@@ -82,6 +82,12 @@ exchange-rates store-by-date <date>		storeCurrencyExchangeRatesByDate	POST /v1/e
 exchange-rates store-by-pair <from> <to>		storeCurrencyExchangeRatesByPair	POST /v1/exchange-rates/by-currencies/{from}/{to}	
 exchange-rates update <id>		updateCurrencyExchangeRate	PUT /v1/exchange-rates/{id}	
 exchange-rates update-on-date <from> <to> <date>		updateCurrencyExchangeRateByDate	PUT /v1/exchange-rates/{from}/{to}/{date}	override
+link-types delete <id>		deleteLinkType	DELETE /v1/link-types/{id}	
+link-types get <id>		getLinkType	GET /v1/link-types/{id}	
+link-types list	--limit --page	listLinkType	GET /v1/link-types	
+link-types list-transaction <id>	--limit --page --start --end --type	listTransactionByLinkType	GET /v1/link-types/{id}/transactions	
+link-types store		storeLinkType	POST /v1/link-types	
+link-types update <id>		updateLinkType	PUT /v1/link-types/{id}	
 notifications test <channel>		testNotification	GET /v1/notifications/test/{channel}	overlay
 object-groups delete <id>		deleteObjectGroup	DELETE /v1/object-groups/{id}	
 object-groups get <id>		getObjectGroup	GET /v1/object-groups/{id}	
