@@ -9,6 +9,13 @@ accounts list-piggy-bank <id>	--limit --page	listPiggyBankByAccount	GET /v1/acco
 accounts list-transaction <id>	--limit --page --start --end --types	listTransactionByAccount	GET /v1/accounts/{id}/transactions	
 accounts store		storeAccount	POST /v1/accounts	
 accounts update <id>		updateAccount	PUT /v1/accounts/{id}	
+attachments delete <id>		deleteAttachment	DELETE /v1/attachments/{id}	
+attachments download <id>		downloadAttachment	GET /v1/attachments/{id}/download	
+attachments get <id>		getAttachment	GET /v1/attachments/{id}	
+attachments list	--limit --page	listAttachment	GET /v1/attachments	
+attachments store		storeAttachment	POST /v1/attachments	
+attachments update <id>		updateAttachment	PUT /v1/attachments/{id}	
+attachments upload <id>		uploadAttachment	POST /v1/attachments/{id}/upload	
 batch finish	--apply-rules	finishBatch	POST /v1/batch/finish	
 configuration get		getConfiguration	GET /v1/configuration	
 configuration get-single <name>		getSingleConfiguration	GET /v1/configuration/{name}	
