@@ -2624,6 +2624,188 @@ func Bindings() map[string]func() Binding {
 				},
 			}
 		},
+		"listRule": func() Binding {
+			var params ListRuleParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "listRule", Method: "GET", Path: "/v1/rules",
+					Summary: "List all rules.",
+					Args:    []ArgMeta{},
+					Query: []QueryMeta{
+						{Name: "limit", Explode: true, Required: false, Usage: "Number of items per page. The default pagination is per 50 items.", Enum: []string{}},
+						{Name: "page", Explode: true, Required: false, Usage: "Page number. The default pagination is per 50 items.", Enum: []string{}},
+					},
+					Body:      "",
+					Responses: []string{"application/vnd.api+json"},
+				},
+				Path:   []any{},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.ListRule(ctx, &params)
+				},
+			}
+		},
+		"storeRule": func() Binding {
+			var params StoreRuleParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "storeRule", Method: "POST", Path: "/v1/rules",
+					Summary:   "Store a new rule",
+					Args:      []ArgMeta{},
+					Query:     []QueryMeta{},
+					Body:      "application/json",
+					Responses: []string{"application/vnd.api+json"},
+				},
+				Path:   []any{},
+				Params: &params,
+				Body:   new(RuleStore),
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.StoreRuleWithBody(ctx, &params, contentType, body)
+				},
+			}
+		},
+		"validateActionExpression": func() Binding {
+			var params ValidateActionExpressionParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "validateActionExpression", Method: "GET", Path: "/v1/rules/validate-expression",
+					Summary: "Validate an action expression.",
+					Args:    []ArgMeta{},
+					Query: []QueryMeta{
+						{Name: "expression", Explode: true, Required: true, Usage: "The action expression to validate.", Enum: []string{}},
+					},
+					Body:      "",
+					Responses: []string{"application/json"},
+				},
+				Path:   []any{},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.ValidateActionExpression(ctx, &params)
+				},
+			}
+		},
+		"deleteRule": func() Binding {
+			var id string
+			var params DeleteRuleParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "deleteRule", Method: "DELETE", Path: "/v1/rules/{id}",
+					Summary: "Delete an rule.",
+					Args: []ArgMeta{
+						{Name: "id", Usage: "The ID of the rule."},
+					},
+					Query:     []QueryMeta{},
+					Body:      "",
+					Responses: []string{},
+				},
+				Path:   []any{&id},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.DeleteRule(ctx, id, &params)
+				},
+			}
+		},
+		"getRule": func() Binding {
+			var id string
+			var params GetRuleParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "getRule", Method: "GET", Path: "/v1/rules/{id}",
+					Summary: "Get a single rule.",
+					Args: []ArgMeta{
+						{Name: "id", Usage: "The ID of the object."},
+					},
+					Query:     []QueryMeta{},
+					Body:      "",
+					Responses: []string{"application/vnd.api+json"},
+				},
+				Path:   []any{&id},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.GetRule(ctx, id, &params)
+				},
+			}
+		},
+		"updateRule": func() Binding {
+			var id string
+			var params UpdateRuleParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "updateRule", Method: "PUT", Path: "/v1/rules/{id}",
+					Summary: "Update existing rule.",
+					Args: []ArgMeta{
+						{Name: "id", Usage: "The ID of the object."},
+					},
+					Query:     []QueryMeta{},
+					Body:      "application/json",
+					Responses: []string{"application/vnd.api+json"},
+				},
+				Path:   []any{&id},
+				Params: &params,
+				Body:   new(RuleUpdate),
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.UpdateRuleWithBody(ctx, id, &params, contentType, body)
+				},
+			}
+		},
+		"testRule": func() Binding {
+			var id string
+			var params TestRuleParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "testRule", Method: "GET", Path: "/v1/rules/{id}/test",
+					Summary: "Test which transactions would be hit by the rule. No changes will be made.",
+					Args: []ArgMeta{
+						{Name: "id", Usage: "The ID of the rule."},
+					},
+					Query: []QueryMeta{
+						{Name: "start", Explode: true, Required: false, Usage: "A date formatted YYYY-MM-DD, to limit the transactions the test will be applied to. Both the start date and the end date must be present.\n", Enum: []string{}},
+						{Name: "end", Explode: true, Required: false, Usage: "A date formatted YYYY-MM-DD, to limit the transactions the test will be applied to. Both the start date and the end date must be present.\n", Enum: []string{}},
+						{Name: "accounts[]", Explode: true, Required: false, Usage: "Limit the testing of the rule to these asset accounts or liabilities. Only asset accounts and liabilities will be accepted. Other types will be silently dropped.\n", Enum: []string{}},
+					},
+					Body:      "",
+					Responses: []string{"application/vnd.api+json"},
+				},
+				Path:   []any{&id},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.TestRule(ctx, id, &params)
+				},
+			}
+		},
+		"fireRule": func() Binding {
+			var id string
+			var params FireRuleParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "fireRule", Method: "POST", Path: "/v1/rules/{id}/trigger",
+					Summary: "Fire the rule on your transactions.",
+					Args: []ArgMeta{
+						{Name: "id", Usage: "The ID of the rule."},
+					},
+					Query: []QueryMeta{
+						{Name: "start", Explode: true, Required: false, Usage: "A date formatted YYYY-MM-DD, to limit the transactions the actions will be applied to. If the start date is not present, it will be set to one year ago. If you use this field, both the start date and the end date must be present.\n", Enum: []string{}},
+						{Name: "end", Explode: true, Required: false, Usage: "A date formatted YYYY-MM-DD, to limit the transactions the actions will be applied to. If the end date is not present, it will be set to today. If you use this field, both the start date and the end date must be present.\n", Enum: []string{}},
+						{Name: "accounts[]", Explode: true, Required: false, Usage: "Limit the triggering of the rule to these asset accounts or liabilities. Only asset accounts and liabilities will be accepted. Other types will be silently dropped.\n", Enum: []string{}},
+					},
+					Body:      "",
+					Responses: []string{},
+				},
+				Path:   []any{&id},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.FireRule(ctx, id, &params)
+				},
+			}
+		},
 		"listSubscription": func() Binding {
 			var params ListSubscriptionParams
 
