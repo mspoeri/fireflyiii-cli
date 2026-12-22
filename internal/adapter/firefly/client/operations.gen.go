@@ -1744,6 +1744,31 @@ func Bindings() map[string]func() Binding {
 				},
 			}
 		},
+		"getCron": func() Binding {
+			var cliToken string
+			var params GetCronParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "getCron", Method: "GET", Path: "/v1/cron/{cliToken}",
+					Summary: "Cron job endpoint",
+					Args: []ArgMeta{
+						{Name: "cliToken", Usage: "The CLI token of any user in Firefly III, required to run the cron job. OR this is the `STATIC_CRON_TOKEN`."},
+					},
+					Query: []QueryMeta{
+						{Name: "date", Explode: true, Required: false, Usage: "A date formatted YYYY-MM-DD. This can be used to make the cron job pretend it's running\non another day.\n", Enum: []string{}},
+						{Name: "force", Explode: true, Required: false, Usage: "Forces the cron job to fire, regardless of whether it has fired before. This may result\nin double transactions or weird budgets, so be careful. Only system owners can do this.\n", Enum: []string{}},
+					},
+					Body:      "",
+					Responses: []string{"application/json"},
+				},
+				Path:   []any{&cliToken},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.GetCron(ctx, cliToken, &params)
+				},
+			}
+		},
 		"listCurrency": func() Binding {
 			var params ListCurrencyParams
 
