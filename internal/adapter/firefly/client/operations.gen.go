@@ -509,6 +509,198 @@ func Bindings() map[string]func() Binding {
 				},
 			}
 		},
+		"listBill": func() Binding {
+			var params ListBillParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "listBill", Method: "GET", Path: "/v1/bills",
+					Summary: "List all bills.",
+					Args:    []ArgMeta{},
+					Query: []QueryMeta{
+						{Name: "limit", Explode: true, Required: false, Usage: "Number of items per page. The default pagination is per 50 items.", Enum: []string{}},
+						{Name: "page", Explode: true, Required: false, Usage: "Page number. The default pagination is per 50 items.", Enum: []string{}},
+						{Name: "start", Explode: true, Required: false, Usage: "A date formatted YYYY-MM-DD. If it is are added to the request, Firefly III will calculate the appropriate payment and paid dates.\n", Enum: []string{}},
+						{Name: "end", Explode: true, Required: false, Usage: "A date formatted YYYY-MM-DD. If it is added to the request, Firefly III will calculate the appropriate payment and paid dates.\n", Enum: []string{}},
+					},
+					Body:      "",
+					Responses: []string{"application/vnd.api+json"},
+				},
+				Path:   []any{},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.ListBill(ctx, &params)
+				},
+			}
+		},
+		"storeBill": func() Binding {
+			var params StoreBillParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "storeBill", Method: "POST", Path: "/v1/bills",
+					Summary:   "Store a new bill",
+					Args:      []ArgMeta{},
+					Query:     []QueryMeta{},
+					Body:      "application/json",
+					Responses: []string{"application/vnd.api+json"},
+				},
+				Path:   []any{},
+				Params: &params,
+				Body:   new(BillStore),
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.StoreBillWithBody(ctx, &params, contentType, body)
+				},
+			}
+		},
+		"deleteBill": func() Binding {
+			var id string
+			var params DeleteBillParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "deleteBill", Method: "DELETE", Path: "/v1/bills/{id}",
+					Summary: "Delete a bill.",
+					Args: []ArgMeta{
+						{Name: "id", Usage: "The ID of the bill."},
+					},
+					Query:     []QueryMeta{},
+					Body:      "",
+					Responses: []string{},
+				},
+				Path:   []any{&id},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.DeleteBill(ctx, id, &params)
+				},
+			}
+		},
+		"getBill": func() Binding {
+			var id string
+			var params GetBillParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "getBill", Method: "GET", Path: "/v1/bills/{id}",
+					Summary: "Get a single bill.",
+					Args: []ArgMeta{
+						{Name: "id", Usage: "The ID of the bill."},
+					},
+					Query: []QueryMeta{
+						{Name: "start", Explode: true, Required: false, Usage: "A date formatted YYYY-MM-DD. If it is are added to the request, Firefly III will calculate the appropriate payment and paid dates.\n", Enum: []string{}},
+						{Name: "end", Explode: true, Required: false, Usage: "A date formatted YYYY-MM-DD. If it is added to the request, Firefly III will calculate the appropriate payment and paid dates.\n", Enum: []string{}},
+					},
+					Body:      "",
+					Responses: []string{"application/vnd.api+json"},
+				},
+				Path:   []any{&id},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.GetBill(ctx, id, &params)
+				},
+			}
+		},
+		"updateBill": func() Binding {
+			var id string
+			var params UpdateBillParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "updateBill", Method: "PUT", Path: "/v1/bills/{id}",
+					Summary: "Update existing bill.",
+					Args: []ArgMeta{
+						{Name: "id", Usage: "The ID of the bill."},
+					},
+					Query:     []QueryMeta{},
+					Body:      "application/json",
+					Responses: []string{"application/vnd.api+json"},
+				},
+				Path:   []any{&id},
+				Params: &params,
+				Body:   new(BillUpdate),
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.UpdateBillWithBody(ctx, id, &params, contentType, body)
+				},
+			}
+		},
+		"listAttachmentByBill": func() Binding {
+			var id string
+			var params ListAttachmentByBillParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "listAttachmentByBill", Method: "GET", Path: "/v1/bills/{id}/attachments",
+					Summary: "List all attachments uploaded to the bill.",
+					Args: []ArgMeta{
+						{Name: "id", Usage: "The ID of the bill."},
+					},
+					Query: []QueryMeta{
+						{Name: "limit", Explode: true, Required: false, Usage: "Number of items per page. The default pagination is per 50 items.", Enum: []string{}},
+						{Name: "page", Explode: true, Required: false, Usage: "Page number. The default pagination is per 50 items.", Enum: []string{}},
+					},
+					Body:      "",
+					Responses: []string{"application/vnd.api+json"},
+				},
+				Path:   []any{&id},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.ListAttachmentByBill(ctx, id, &params)
+				},
+			}
+		},
+		"listRuleByBill": func() Binding {
+			var id string
+			var params ListRuleByBillParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "listRuleByBill", Method: "GET", Path: "/v1/bills/{id}/rules",
+					Summary: "List all rules associated with the bill.",
+					Args: []ArgMeta{
+						{Name: "id", Usage: "The ID of the bill."},
+					},
+					Query: []QueryMeta{
+						{Name: "limit", Explode: true, Required: false, Usage: "Number of items per page. The default pagination is per 50 items.", Enum: []string{}},
+						{Name: "page", Explode: true, Required: false, Usage: "Page number. The default pagination is per 50 items.", Enum: []string{}},
+					},
+					Body:      "",
+					Responses: []string{"application/vnd.api+json"},
+				},
+				Path:   []any{&id},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.ListRuleByBill(ctx, id, &params)
+				},
+			}
+		},
+		"listTransactionByBill": func() Binding {
+			var id string
+			var params ListTransactionByBillParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "listTransactionByBill", Method: "GET", Path: "/v1/bills/{id}/transactions",
+					Summary: "List all transactions associated with the  bill.",
+					Args: []ArgMeta{
+						{Name: "id", Usage: "The ID of the bill."},
+					},
+					Query: []QueryMeta{
+						{Name: "limit", Explode: true, Required: false, Usage: "Number of items per page. The default pagination is per 50 items.", Enum: []string{}},
+						{Name: "page", Explode: true, Required: false, Usage: "Page number. The default pagination is per 50 items.", Enum: []string{}},
+						{Name: "start", Explode: true, Required: false, Usage: "A date formatted YYYY-MM-DD.\n", Enum: []string{}},
+						{Name: "end", Explode: true, Required: false, Usage: "A date formatted YYYY-MM-DD.\n", Enum: []string{}},
+						{Name: "types", Explode: true, Required: false, Usage: "Optional filter on the transaction type(s) returned", Enum: []string{"all", "withdrawal", "withdrawals", "expense", "deposit", "deposits", "income", "transfer", "transfers", "opening_balance", "reconciliation", "special", "specials", "default"}},
+					},
+					Body:      "",
+					Responses: []string{"application/vnd.api+json"},
+				},
+				Path:   []any{&id},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.ListTransactionByBill(ctx, id, &params)
+				},
+			}
+		},
 		"listBudgetLimit": func() Binding {
 			var params ListBudgetLimitParams
 

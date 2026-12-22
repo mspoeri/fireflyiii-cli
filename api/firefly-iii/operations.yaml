@@ -49,15 +49,6 @@ output-options:
     - getTransactionTypesAC
     - getTransactionsAC
     - getTransactionsWithMeta
-    # bills
-    - deleteBill
-    - getBill
-    - listAttachmentByBill
-    - listBill
-    - listRuleByBill
-    - listTransactionByBill
-    - storeBill
-    - updateBill
     # chart
     - getChartAccountOverview
     - getChartBalance

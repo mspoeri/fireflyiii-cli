@@ -19,6 +19,14 @@ attachments upload <id>		uploadAttachment	POST /v1/attachments/{id}/upload
 available-budgets get <id>		getAvailableBudget	GET /v1/available-budgets/{id}	
 available-budgets list	--limit --page --start --end	listAvailableBudgets	GET /v1/available-budgets	
 batch finish	--apply-rules	finishBatch	POST /v1/batch/finish	
+bills delete <id>		deleteBill	DELETE /v1/bills/{id}	
+bills get <id>	--start --end	getBill	GET /v1/bills/{id}	
+bills list	--limit --page --start --end	listBill	GET /v1/bills	
+bills list-attachment <id>	--limit --page	listAttachmentByBill	GET /v1/bills/{id}/attachments	
+bills list-rule <id>	--limit --page	listRuleByBill	GET /v1/bills/{id}/rules	
+bills list-transaction <id>	--limit --page --start --end --types	listTransactionByBill	GET /v1/bills/{id}/transactions	
+bills store		storeBill	POST /v1/bills	
+bills update <id>		updateBill	PUT /v1/bills/{id}	
 budget-limits list	--start --end --limit --page	listBudgetLimit	GET /v1/budget-limits	
 budgets delete <id>		deleteBudget	DELETE /v1/budgets/{id}	
 budgets delete-limit <id> <limitId>		deleteBudgetLimit	DELETE /v1/budgets/{id}/limits/{limitId}	
