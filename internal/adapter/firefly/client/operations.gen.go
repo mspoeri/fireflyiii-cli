@@ -577,6 +577,299 @@ func Bindings() map[string]func() Binding {
 				},
 			}
 		},
+		"listCurrencyExchangeRates": func() Binding {
+			var params ListCurrencyExchangeRatesParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "listCurrencyExchangeRates", Method: "GET", Path: "/v1/exchange-rates",
+					Summary: "List all exchange rates that Firefly III knows.",
+					Args:    []ArgMeta{},
+					Query: []QueryMeta{
+						{Name: "limit", Explode: true, Required: false, Usage: "Number of items per page. The default pagination is per 50 items.", Enum: []string{}},
+						{Name: "page", Explode: true, Required: false, Usage: "Page number. The default pagination is per 50 items.", Enum: []string{}},
+					},
+					Body:      "",
+					Responses: []string{"application/vnd.api+json"},
+				},
+				Path:   []any{},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.ListCurrencyExchangeRates(ctx, &params)
+				},
+			}
+		},
+		"storeCurrencyExchangeRate": func() Binding {
+			var params StoreCurrencyExchangeRateParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "storeCurrencyExchangeRate", Method: "POST", Path: "/v1/exchange-rates",
+					Summary:   "Store a new currency exchange rate.",
+					Args:      []ArgMeta{},
+					Query:     []QueryMeta{},
+					Body:      "application/json",
+					Responses: []string{"application/vnd.api+json"},
+				},
+				Path:   []any{},
+				Params: &params,
+				Body:   new(CurrencyExchangeRateStore),
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.StoreCurrencyExchangeRateWithBody(ctx, &params, contentType, body)
+				},
+			}
+		},
+		"storeCurrencyExchangeRatesByPair": func() Binding {
+			var from string
+			var to string
+			var params StoreCurrencyExchangeRatesByPairParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "storeCurrencyExchangeRatesByPair", Method: "POST", Path: "/v1/exchange-rates/by-currencies/{from}/{to}",
+					Summary: "Store new currency exchange rates under this from/to pair.",
+					Args: []ArgMeta{
+						{Name: "from", Usage: "The currency code of the 'from' currency."},
+						{Name: "to", Usage: "The currency code of the 'to' currency."},
+					},
+					Query:     []QueryMeta{},
+					Body:      "application/json",
+					Responses: []string{"application/vnd.api+json"},
+				},
+				Path:   []any{&from, &to},
+				Params: &params,
+				Body:   new(CurrencyExchangeRateStoreByPair),
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.StoreCurrencyExchangeRatesByPairWithBody(ctx, from, to, &params, contentType, body)
+				},
+			}
+		},
+		"storeCurrencyExchangeRatesByDate": func() Binding {
+			var date string
+			var params StoreCurrencyExchangeRatesByDateParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "storeCurrencyExchangeRatesByDate", Method: "POST", Path: "/v1/exchange-rates/by-date/{date}",
+					Summary: "Store new currency exchange rates under this date",
+					Args: []ArgMeta{
+						{Name: "date", Usage: ""},
+					},
+					Query:     []QueryMeta{},
+					Body:      "application/json",
+					Responses: []string{"application/vnd.api+json"},
+				},
+				Path:   []any{&date},
+				Params: &params,
+				Body:   new(CurrencyExchangeRateStoreByDate),
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.StoreCurrencyExchangeRatesByDateWithBody(ctx, date, &params, contentType, body)
+				},
+			}
+		},
+		"deleteSpecificCurrencyExchangeRates": func() Binding {
+			var from string
+			var to string
+			var params DeleteSpecificCurrencyExchangeRatesParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "deleteSpecificCurrencyExchangeRates", Method: "DELETE", Path: "/v1/exchange-rates/{from}/{to}",
+					Summary: "Deletes ALL currency exchange rates from 'from' to 'to'.",
+					Args: []ArgMeta{
+						{Name: "from", Usage: "The currency code of the 'from' currency."},
+						{Name: "to", Usage: "The currency code of the 'to' currency."},
+					},
+					Query:     []QueryMeta{},
+					Body:      "",
+					Responses: []string{},
+				},
+				Path:   []any{&from, &to},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.DeleteSpecificCurrencyExchangeRates(ctx, from, to, &params)
+				},
+			}
+		},
+		"listSpecificCurrencyExchangeRates": func() Binding {
+			var from string
+			var to string
+			var params ListSpecificCurrencyExchangeRatesParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "listSpecificCurrencyExchangeRates", Method: "GET", Path: "/v1/exchange-rates/{from}/{to}",
+					Summary: "List all exchange rates from/to the mentioned currencies.",
+					Args: []ArgMeta{
+						{Name: "from", Usage: "The currency code of the 'from' currency."},
+						{Name: "to", Usage: "The currency code of the 'to' currency."},
+					},
+					Query: []QueryMeta{
+						{Name: "limit", Explode: true, Required: false, Usage: "Number of items per page. The default pagination is per 50 items.", Enum: []string{}},
+						{Name: "page", Explode: true, Required: false, Usage: "Page number. The default pagination is per 50 items.", Enum: []string{}},
+					},
+					Body:      "",
+					Responses: []string{"application/vnd.api+json"},
+				},
+				Path:   []any{&from, &to},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.ListSpecificCurrencyExchangeRates(ctx, from, to, &params)
+				},
+			}
+		},
+		"deleteSpecificCurrencyExchangeRateOnDate": func() Binding {
+			var from string
+			var to string
+			var date string
+			var params DeleteSpecificCurrencyExchangeRateOnDateParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "deleteSpecificCurrencyExchangeRateOnDate", Method: "DELETE", Path: "/v1/exchange-rates/{from}/{to}/{date}",
+					Summary: "Delete the currency exchange rate from 'from' to 'to' on the specified date.",
+					Args: []ArgMeta{
+						{Name: "from", Usage: "The currency code of the 'from' currency."},
+						{Name: "to", Usage: "The currency code of the 'to' currency."},
+						{Name: "date", Usage: ""},
+					},
+					Query:     []QueryMeta{},
+					Body:      "",
+					Responses: []string{},
+				},
+				Path:   []any{&from, &to, &date},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.DeleteSpecificCurrencyExchangeRateOnDate(ctx, from, to, date, &params)
+				},
+			}
+		},
+		"listSpecificCurrencyExchangeRateOnDate": func() Binding {
+			var from string
+			var to string
+			var date string
+			var params ListSpecificCurrencyExchangeRateOnDateParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "listSpecificCurrencyExchangeRateOnDate", Method: "GET", Path: "/v1/exchange-rates/{from}/{to}/{date}",
+					Summary: "List the exchange rate for the from and to-currency on the requested date.",
+					Args: []ArgMeta{
+						{Name: "from", Usage: "The currency code of the 'from' currency."},
+						{Name: "to", Usage: "The currency code of the 'to' currency."},
+						{Name: "date", Usage: ""},
+					},
+					Query: []QueryMeta{
+						{Name: "limit", Explode: true, Required: false, Usage: "Number of items per page. The default pagination is per 50 items.", Enum: []string{}},
+						{Name: "page", Explode: true, Required: false, Usage: "Page number. The default pagination is per 50 items.", Enum: []string{}},
+					},
+					Body:      "",
+					Responses: []string{"application/vnd.api+json"},
+				},
+				Path:   []any{&from, &to, &date},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.ListSpecificCurrencyExchangeRateOnDate(ctx, from, to, date, &params)
+				},
+			}
+		},
+		"updateCurrencyExchangeRateByDate": func() Binding {
+			var from string
+			var to string
+			var date string
+			var params UpdateCurrencyExchangeRateByDateParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "updateCurrencyExchangeRateByDate", Method: "PUT", Path: "/v1/exchange-rates/{from}/{to}/{date}",
+					Summary: "Update existing currency exchange rate.",
+					Args: []ArgMeta{
+						{Name: "from", Usage: "The currency code of the 'from' currency."},
+						{Name: "to", Usage: "The currency code of the 'to' currency."},
+						{Name: "date", Usage: ""},
+					},
+					Query:     []QueryMeta{},
+					Body:      "application/json",
+					Responses: []string{"application/vnd.api+json"},
+				},
+				Path:   []any{&from, &to, &date},
+				Params: &params,
+				Body:   new(CurrencyExchangeRateUpdateNoDate),
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.UpdateCurrencyExchangeRateByDateWithBody(ctx, from, to, date, &params, contentType, body)
+				},
+			}
+		},
+		"deleteSpecificCurrencyExchangeRate": func() Binding {
+			var id string
+			var params DeleteSpecificCurrencyExchangeRateParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "deleteSpecificCurrencyExchangeRate", Method: "DELETE", Path: "/v1/exchange-rates/{id}",
+					Summary: "Delete a specific currency exchange rate.",
+					Args: []ArgMeta{
+						{Name: "id", Usage: "The ID of the requested currency exchange rate."},
+					},
+					Query:     []QueryMeta{},
+					Body:      "",
+					Responses: []string{},
+				},
+				Path:   []any{&id},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.DeleteSpecificCurrencyExchangeRate(ctx, id, &params)
+				},
+			}
+		},
+		"listSpecificCurrencyExchangeRate": func() Binding {
+			var id string
+			var params ListSpecificCurrencyExchangeRateParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "listSpecificCurrencyExchangeRate", Method: "GET", Path: "/v1/exchange-rates/{id}",
+					Summary: "List a single specific exchange rate.",
+					Args: []ArgMeta{
+						{Name: "id", Usage: "The ID of the requested currency exchange rate."},
+					},
+					Query: []QueryMeta{
+						{Name: "limit", Explode: true, Required: false, Usage: "Number of items per page. The default pagination is per 50 items.", Enum: []string{}},
+						{Name: "page", Explode: true, Required: false, Usage: "Page number. The default pagination is per 50 items.", Enum: []string{}},
+					},
+					Body:      "",
+					Responses: []string{"application/vnd.api+json"},
+				},
+				Path:   []any{&id},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.ListSpecificCurrencyExchangeRate(ctx, id, &params)
+				},
+			}
+		},
+		"updateCurrencyExchangeRate": func() Binding {
+			var id string
+			var params UpdateCurrencyExchangeRateParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "updateCurrencyExchangeRate", Method: "PUT", Path: "/v1/exchange-rates/{id}",
+					Summary: "Update existing currency exchange rate.",
+					Args: []ArgMeta{
+						{Name: "id", Usage: "The ID of the currency exchange rate."},
+					},
+					Query:     []QueryMeta{},
+					Body:      "application/json",
+					Responses: []string{"application/vnd.api+json"},
+				},
+				Path:   []any{&id},
+				Params: &params,
+				Body:   new(CurrencyExchangeRateUpdate),
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.UpdateCurrencyExchangeRateWithBody(ctx, id, &params, contentType, body)
+				},
+			}
+		},
 		"testNotification": func() Binding {
 			var channel string
 			var params TestNotificationParams

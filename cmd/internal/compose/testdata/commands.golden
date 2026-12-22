@@ -22,6 +22,18 @@ currencies list-transaction <code>	--limit --page --start --end --type	listTrans
 currencies set-primary <code>		primaryCurrency	POST /v1/currencies/{code}/primary	override
 currencies store		storeCurrency	POST /v1/currencies	
 currencies update <code>		updateCurrency	PUT /v1/currencies/{code}	
+exchange-rates delete <id>		deleteSpecificCurrencyExchangeRate	DELETE /v1/exchange-rates/{id}	override
+exchange-rates delete-on-date <from> <to> <date>		deleteSpecificCurrencyExchangeRateOnDate	DELETE /v1/exchange-rates/{from}/{to}/{date}	override
+exchange-rates delete-pair <from> <to>		deleteSpecificCurrencyExchangeRates	DELETE /v1/exchange-rates/{from}/{to}	override
+exchange-rates get <id>	--limit --page	listSpecificCurrencyExchangeRate	GET /v1/exchange-rates/{id}	override
+exchange-rates get-on-date <from> <to> <date>	--limit --page	listSpecificCurrencyExchangeRateOnDate	GET /v1/exchange-rates/{from}/{to}/{date}	override
+exchange-rates list	--limit --page	listCurrencyExchangeRates	GET /v1/exchange-rates	
+exchange-rates list-pair <from> <to>	--limit --page	listSpecificCurrencyExchangeRates	GET /v1/exchange-rates/{from}/{to}	override
+exchange-rates store		storeCurrencyExchangeRate	POST /v1/exchange-rates	
+exchange-rates store-by-date <date>		storeCurrencyExchangeRatesByDate	POST /v1/exchange-rates/by-date/{date}	
+exchange-rates store-by-pair <from> <to>		storeCurrencyExchangeRatesByPair	POST /v1/exchange-rates/by-currencies/{from}/{to}	
+exchange-rates update <id>		updateCurrencyExchangeRate	PUT /v1/exchange-rates/{id}	
+exchange-rates update-on-date <from> <to> <date>		updateCurrencyExchangeRateByDate	PUT /v1/exchange-rates/{from}/{to}/{date}	override
 notifications test <channel>		testNotification	GET /v1/notifications/test/{channel}	overlay
 preferences get <name>		getPreference	GET /v1/preferences/{name}	
 preferences list	--limit --page	listPreference	GET /v1/preferences	
