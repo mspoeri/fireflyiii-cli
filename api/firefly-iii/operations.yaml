@@ -153,15 +153,6 @@ output-options:
     - countTransactions
     - searchAccounts
     - searchTransactions
-    # subscriptions
-    - deleteSubscription
-    - getSubscription
-    - listAttachmentBySubscription
-    - listRuleBySubscription
-    - listSubscription
-    - listTransactionBySubscription
-    - storeSubscription
-    - updateSubscription
     # summary
     - getBasicSummary
     # tags

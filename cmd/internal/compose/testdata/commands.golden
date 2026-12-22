@@ -88,6 +88,14 @@ preferences list	--limit --page	listPreference	GET /v1/preferences
 preferences store		storePreference	POST /v1/preferences	
 preferences update <name>		updatePreference	PUT /v1/preferences/{name}	
 preferences-list get <preferenceList>		getPreferenceList	GET /v1/preferences-list/{preferenceList}	overlay
+subscriptions delete <id>		deleteSubscription	DELETE /v1/subscriptions/{id}	
+subscriptions get <id>	--start --end	getSubscription	GET /v1/subscriptions/{id}	
+subscriptions list	--limit --page --start --end	listSubscription	GET /v1/subscriptions	
+subscriptions list-attachment <id>	--limit --page	listAttachmentBySubscription	GET /v1/subscriptions/{id}/attachments	
+subscriptions list-rule <id>	--limit --page	listRuleBySubscription	GET /v1/subscriptions/{id}/rules	
+subscriptions list-transaction <id>	--limit --page --start --end --types	listTransactionBySubscription	GET /v1/subscriptions/{id}/transactions	
+subscriptions store		storeSubscription	POST /v1/subscriptions	
+subscriptions update <id>		updateSubscription	PUT /v1/subscriptions/{id}	
 transaction-journals delete <id>		deleteTransactionJournal	DELETE /v1/transaction-journals/{id}	
 transaction-journals get-transaction <id>		getTransactionByJournal	GET /v1/transaction-journals/{id}	
 transaction-journals list-links <id>	--limit --page	listLinksByJournal	GET /v1/transaction-journals/{id}/links	

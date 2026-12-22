@@ -2140,6 +2140,198 @@ func Bindings() map[string]func() Binding {
 				},
 			}
 		},
+		"listSubscription": func() Binding {
+			var params ListSubscriptionParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "listSubscription", Method: "GET", Path: "/v1/subscriptions",
+					Summary: "List all subscriptions.",
+					Args:    []ArgMeta{},
+					Query: []QueryMeta{
+						{Name: "limit", Explode: true, Required: false, Usage: "Number of items per page. The default pagination is per 50 items.", Enum: []string{}},
+						{Name: "page", Explode: true, Required: false, Usage: "Page number. The default pagination is per 50 items.", Enum: []string{}},
+						{Name: "start", Explode: true, Required: false, Usage: "A date formatted YYYY-MM-DD. If it is are added to the request, Firefly III will calculate the appropriate payment and paid dates.\n", Enum: []string{}},
+						{Name: "end", Explode: true, Required: false, Usage: "A date formatted YYYY-MM-DD. If it is added to the request, Firefly III will calculate the appropriate payment and paid dates.\n", Enum: []string{}},
+					},
+					Body:      "",
+					Responses: []string{"application/vnd.api+json"},
+				},
+				Path:   []any{},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.ListSubscription(ctx, &params)
+				},
+			}
+		},
+		"storeSubscription": func() Binding {
+			var params StoreSubscriptionParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "storeSubscription", Method: "POST", Path: "/v1/subscriptions",
+					Summary:   "Store a new subscription",
+					Args:      []ArgMeta{},
+					Query:     []QueryMeta{},
+					Body:      "application/json",
+					Responses: []string{"application/vnd.api+json"},
+				},
+				Path:   []any{},
+				Params: &params,
+				Body:   new(BillStore),
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.StoreSubscriptionWithBody(ctx, &params, contentType, body)
+				},
+			}
+		},
+		"deleteSubscription": func() Binding {
+			var id string
+			var params DeleteSubscriptionParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "deleteSubscription", Method: "DELETE", Path: "/v1/subscriptions/{id}",
+					Summary: "Delete a subscription.",
+					Args: []ArgMeta{
+						{Name: "id", Usage: "The ID of the subscription."},
+					},
+					Query:     []QueryMeta{},
+					Body:      "",
+					Responses: []string{},
+				},
+				Path:   []any{&id},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.DeleteSubscription(ctx, id, &params)
+				},
+			}
+		},
+		"getSubscription": func() Binding {
+			var id string
+			var params GetSubscriptionParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "getSubscription", Method: "GET", Path: "/v1/subscriptions/{id}",
+					Summary: "Get a single subscription.",
+					Args: []ArgMeta{
+						{Name: "id", Usage: "The ID of the subscription."},
+					},
+					Query: []QueryMeta{
+						{Name: "start", Explode: true, Required: false, Usage: "A date formatted YYYY-MM-DD. If it is are added to the request, Firefly III will calculate the appropriate payment and paid dates.\n", Enum: []string{}},
+						{Name: "end", Explode: true, Required: false, Usage: "A date formatted YYYY-MM-DD. If it is added to the request, Firefly III will calculate the appropriate payment and paid dates.\n", Enum: []string{}},
+					},
+					Body:      "",
+					Responses: []string{"application/vnd.api+json"},
+				},
+				Path:   []any{&id},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.GetSubscription(ctx, id, &params)
+				},
+			}
+		},
+		"updateSubscription": func() Binding {
+			var id string
+			var params UpdateSubscriptionParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "updateSubscription", Method: "PUT", Path: "/v1/subscriptions/{id}",
+					Summary: "Update existing subscription.",
+					Args: []ArgMeta{
+						{Name: "id", Usage: "The ID of the subscription."},
+					},
+					Query:     []QueryMeta{},
+					Body:      "application/json",
+					Responses: []string{"application/vnd.api+json"},
+				},
+				Path:   []any{&id},
+				Params: &params,
+				Body:   new(BillUpdate),
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.UpdateSubscriptionWithBody(ctx, id, &params, contentType, body)
+				},
+			}
+		},
+		"listAttachmentBySubscription": func() Binding {
+			var id string
+			var params ListAttachmentBySubscriptionParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "listAttachmentBySubscription", Method: "GET", Path: "/v1/subscriptions/{id}/attachments",
+					Summary: "List all attachments uploaded to the subscription.",
+					Args: []ArgMeta{
+						{Name: "id", Usage: "The ID of the subscription."},
+					},
+					Query: []QueryMeta{
+						{Name: "limit", Explode: true, Required: false, Usage: "Number of items per page. The default pagination is per 50 items.", Enum: []string{}},
+						{Name: "page", Explode: true, Required: false, Usage: "Page number. The default pagination is per 50 items.", Enum: []string{}},
+					},
+					Body:      "",
+					Responses: []string{"application/vnd.api+json"},
+				},
+				Path:   []any{&id},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.ListAttachmentBySubscription(ctx, id, &params)
+				},
+			}
+		},
+		"listRuleBySubscription": func() Binding {
+			var id string
+			var params ListRuleBySubscriptionParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "listRuleBySubscription", Method: "GET", Path: "/v1/subscriptions/{id}/rules",
+					Summary: "List all rules associated with the subscription.",
+					Args: []ArgMeta{
+						{Name: "id", Usage: "The ID of the subscription."},
+					},
+					Query: []QueryMeta{
+						{Name: "limit", Explode: true, Required: false, Usage: "Number of items per page. The default pagination is per 50 items.", Enum: []string{}},
+						{Name: "page", Explode: true, Required: false, Usage: "Page number. The default pagination is per 50 items.", Enum: []string{}},
+					},
+					Body:      "",
+					Responses: []string{"application/vnd.api+json"},
+				},
+				Path:   []any{&id},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.ListRuleBySubscription(ctx, id, &params)
+				},
+			}
+		},
+		"listTransactionBySubscription": func() Binding {
+			var id string
+			var params ListTransactionBySubscriptionParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "listTransactionBySubscription", Method: "GET", Path: "/v1/subscriptions/{id}/transactions",
+					Summary: "List all transactions associated with the subscription.",
+					Args: []ArgMeta{
+						{Name: "id", Usage: "The ID of the subscription."},
+					},
+					Query: []QueryMeta{
+						{Name: "limit", Explode: true, Required: false, Usage: "Number of items per page. The default pagination is per 50 items.", Enum: []string{}},
+						{Name: "page", Explode: true, Required: false, Usage: "Page number. The default pagination is per 50 items.", Enum: []string{}},
+						{Name: "start", Explode: true, Required: false, Usage: "A date formatted YYYY-MM-DD.\n", Enum: []string{}},
+						{Name: "end", Explode: true, Required: false, Usage: "A date formatted YYYY-MM-DD.\n", Enum: []string{}},
+						{Name: "types", Explode: true, Required: false, Usage: "Optional filter on the transaction type(s) returned", Enum: []string{"all", "withdrawal", "withdrawals", "expense", "deposit", "deposits", "income", "transfer", "transfers", "opening_balance", "reconciliation", "special", "specials", "default"}},
+					},
+					Body:      "",
+					Responses: []string{"application/vnd.api+json"},
+				},
+				Path:   []any{&id},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.ListTransactionBySubscription(ctx, id, &params)
+				},
+			}
+		},
 		"deleteTransactionJournal": func() Binding {
 			var id string
 			var params DeleteTransactionJournalParams
