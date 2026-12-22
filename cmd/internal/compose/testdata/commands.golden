@@ -1,3 +1,6 @@
 # command	flags	operation id	method and path	note
 about get		getAbout	GET /v1/about	
 about get-current-user		getCurrentUser	GET /v1/about/user	
+configuration get		getConfiguration	GET /v1/configuration	
+configuration get-single <name>		getSingleConfiguration	GET /v1/configuration/{name}	
+configuration set <name>		setConfiguration	PUT /v1/configuration/{name}	
