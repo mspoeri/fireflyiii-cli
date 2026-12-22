@@ -17,6 +17,20 @@ attachments store		storeAttachment	POST /v1/attachments
 attachments update <id>		updateAttachment	PUT /v1/attachments/{id}	
 attachments upload <id>		uploadAttachment	POST /v1/attachments/{id}/upload	
 batch finish	--apply-rules	finishBatch	POST /v1/batch/finish	
+budgets delete <id>		deleteBudget	DELETE /v1/budgets/{id}	
+budgets delete-limit <id> <limitId>		deleteBudgetLimit	DELETE /v1/budgets/{id}/limits/{limitId}	
+budgets get <id>	--start --end	getBudget	GET /v1/budgets/{id}	
+budgets get-limit <id> <limitId>		getBudgetLimit	GET /v1/budgets/{id}/limits/{limitId}	
+budgets list	--limit --page --start --end	listBudget	GET /v1/budgets	
+budgets list-attachment <id>	--limit --page	listAttachmentByBudget	GET /v1/budgets/{id}/attachments	
+budgets list-limit <id>	--start --end --limit --page	listBudgetLimitByBudget	GET /v1/budgets/{id}/limits	
+budgets list-limit-transaction <id> <limitId>	--limit --page --type	listTransactionByBudgetLimit	GET /v1/budgets/{id}/limits/{limitId}/transactions	override
+budgets list-transaction <id>	--limit --page --start --end --type	listTransactionByBudget	GET /v1/budgets/{id}/transactions	
+budgets list-transaction-without-budget	--limit --page --start --end	listTransactionWithoutBudget	GET /v1/budgets/transactions-without-budget	
+budgets store		storeBudget	POST /v1/budgets	
+budgets store-limit <id>		storeBudgetLimit	POST /v1/budgets/{id}/limits	
+budgets update <id>		updateBudget	PUT /v1/budgets/{id}	
+budgets update-limit <id> <limitId>		updateBudgetLimit	PUT /v1/budgets/{id}/limits/{limitId}	
 categories delete <id>		deleteCategory	DELETE /v1/categories/{id}	
 categories get <id>	--start --end	getCategory	GET /v1/categories/{id}	
 categories list	--limit --page	listCategory	GET /v1/categories	
