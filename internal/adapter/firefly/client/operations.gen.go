@@ -3730,6 +3730,171 @@ func Bindings() map[string]func() Binding {
 				},
 			}
 		},
+		"listTag": func() Binding {
+			var params ListTagParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "listTag", Method: "GET", Path: "/v1/tags",
+					Summary: "List all tags.",
+					Args:    []ArgMeta{},
+					Query: []QueryMeta{
+						{Name: "limit", Explode: true, Required: false, Usage: "Number of items per page. The default pagination is per 50 items.", Enum: []string{}},
+						{Name: "page", Explode: true, Required: false, Usage: "Page number. The default pagination is per 50 items.", Enum: []string{}},
+					},
+					Body:      "",
+					Responses: []string{"application/vnd.api+json"},
+				},
+				Path:   []any{},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.ListTag(ctx, &params)
+				},
+			}
+		},
+		"storeTag": func() Binding {
+			var params StoreTagParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "storeTag", Method: "POST", Path: "/v1/tags",
+					Summary:   "Store a new tag",
+					Args:      []ArgMeta{},
+					Query:     []QueryMeta{},
+					Body:      "application/json",
+					Responses: []string{"application/vnd.api+json"},
+				},
+				Path:   []any{},
+				Params: &params,
+				Body:   new(TagModelStore),
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.StoreTagWithBody(ctx, &params, contentType, body)
+				},
+			}
+		},
+		"deleteTag": func() Binding {
+			var tag string
+			var params DeleteTagParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "deleteTag", Method: "DELETE", Path: "/v1/tags/{tag}",
+					Summary: "Delete an tag.",
+					Args: []ArgMeta{
+						{Name: "tag", Usage: "Either the tag itself or the tag ID. If you use the tag itself, and it contains international (non-ASCII) characters, your mileage may vary."},
+					},
+					Query:     []QueryMeta{},
+					Body:      "",
+					Responses: []string{},
+				},
+				Path:   []any{&tag},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.DeleteTag(ctx, tag, &params)
+				},
+			}
+		},
+		"getTag": func() Binding {
+			var tag string
+			var params GetTagParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "getTag", Method: "GET", Path: "/v1/tags/{tag}",
+					Summary: "Get a single tag.",
+					Args: []ArgMeta{
+						{Name: "tag", Usage: "Either the tag itself or the tag ID. If you use the tag itself, and it contains international (non-ASCII) characters, your mileage may vary."},
+					},
+					Query: []QueryMeta{
+						{Name: "limit", Explode: true, Required: false, Usage: "Number of items per page. The default pagination is per 50 items.", Enum: []string{}},
+						{Name: "page", Explode: true, Required: false, Usage: "Page number. The default pagination is per 50 items.", Enum: []string{}},
+					},
+					Body:      "",
+					Responses: []string{"application/vnd.api+json"},
+				},
+				Path:   []any{&tag},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.GetTag(ctx, tag, &params)
+				},
+			}
+		},
+		"updateTag": func() Binding {
+			var tag string
+			var params UpdateTagParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "updateTag", Method: "PUT", Path: "/v1/tags/{tag}",
+					Summary: "Update existing tag.",
+					Args: []ArgMeta{
+						{Name: "tag", Usage: "Either the tag itself or the tag ID. If you use the tag itself, and it contains international (non-ASCII) characters, your mileage may vary."},
+					},
+					Query:     []QueryMeta{},
+					Body:      "application/json",
+					Responses: []string{"application/vnd.api+json"},
+				},
+				Path:   []any{&tag},
+				Params: &params,
+				Body:   new(TagModelUpdate),
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.UpdateTagWithBody(ctx, tag, &params, contentType, body)
+				},
+			}
+		},
+		"listAttachmentByTag": func() Binding {
+			var tag string
+			var params ListAttachmentByTagParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "listAttachmentByTag", Method: "GET", Path: "/v1/tags/{tag}/attachments",
+					Summary: "Lists all attachments.",
+					Args: []ArgMeta{
+						{Name: "tag", Usage: "Either the tag itself or the tag ID."},
+					},
+					Query: []QueryMeta{
+						{Name: "limit", Explode: true, Required: false, Usage: "Number of items per page. The default pagination is per 50 items.", Enum: []string{}},
+						{Name: "page", Explode: true, Required: false, Usage: "Page number. The default pagination is per 50 items.", Enum: []string{}},
+					},
+					Body:      "",
+					Responses: []string{"application/vnd.api+json"},
+				},
+				Path:   []any{&tag},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.ListAttachmentByTag(ctx, tag, &params)
+				},
+			}
+		},
+		"listTransactionByTag": func() Binding {
+			var tag string
+			var params ListTransactionByTagParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "listTransactionByTag", Method: "GET", Path: "/v1/tags/{tag}/transactions",
+					Summary: "List all transactions with this tag.",
+					Args: []ArgMeta{
+						{Name: "tag", Usage: "Either the tag itself or the tag ID."},
+					},
+					Query: []QueryMeta{
+						{Name: "limit", Explode: true, Required: false, Usage: "Number of items per page. The default pagination is per 50 items.", Enum: []string{}},
+						{Name: "page", Explode: true, Required: false, Usage: "Page number. The default pagination is per 50 items.", Enum: []string{}},
+						{Name: "start", Explode: true, Required: false, Usage: "A date formatted YYYY-MM-DD. This is the start date of the selected range (inclusive).\n", Enum: []string{}},
+						{Name: "end", Explode: true, Required: false, Usage: "A date formatted YYYY-MM-DD. This is the end date of the selected range (inclusive).\n", Enum: []string{}},
+						{Name: "type", Explode: true, Required: false, Usage: "Optional filter on the transaction type(s) returned.", Enum: []string{"all", "withdrawal", "withdrawals", "expense", "deposit", "deposits", "income", "transfer", "transfers", "opening_balance", "reconciliation", "special", "specials", "default"}},
+					},
+					Body:      "",
+					Responses: []string{"application/vnd.api+json"},
+				},
+				Path:   []any{&tag},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.ListTransactionByTag(ctx, tag, &params)
+				},
+			}
+		},
 		"deleteTransactionJournal": func() Binding {
 			var id string
 			var params DeleteTransactionJournalParams
