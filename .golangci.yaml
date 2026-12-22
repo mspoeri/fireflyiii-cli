@@ -1,0 +1,396 @@
+---
+version: "2"
+run:
+  timeout: 6m
+  tests: true
+  # All tag sets are compiled together, so unit, integration and e2e test files in one package must not declare
+  # the same identifiers.
+  build-tags:
+    - unit
+    - integration
+    - e2e
+  modules-download-mode: readonly
+  allow-parallel-runners: true
+
+output:
+  formats:
+    text:
+      path: stdout
+      colors: true
+
+linters:
+  # Everything is enabled; each exception below states why. A linter added by a golangci-lint upgrade is
+  # active immediately, so new findings surface on the upgrade.
+  default: all
+  disable:
+    - decorder                # declaration order is not enforced; funcorder covers constructors and methods
+    - exhaustruct             # deprecated, replaced by exhaustruct_v5
+    - exhaustruct_v5          # requiring every field in every literal is noise; zero values are intentional
+    - ginkgolinter            # ginkgo/gomega are not used; tests use testify
+    - arangolint              # ArangoDB client is not used
+    - clickhouselint          # ClickHouse driver is not used
+    - zerologlint             # zerolog is not used; logging is log/slog
+    - protogetter             # protobuf messages are not used
+    - goheader                # no file header policy
+    - gomodguard              # deprecated, replaced by gomodguard_v2
+    - gomodguard_v2           # no module allow or block list; minimal dependencies are a review matter
+    - grouper                 # declaration grouping is not enforced; gofumpt covers formatting
+    - importas                # no import alias policy
+    - noinlineerr             # forbids `if err := f(); err != nil`, the idiom that limits the error's scope
+    - paralleltest            # tests share fixtures and use testify suites; t.Parallel is not the default
+    - varnamelen              # short names (ctx, err, s, t, tc) are idiomatic in small scopes
+    - wsl                     # deprecated, replaced by wsl_v5
+    - wsl_v5                  # overlaps nlreturn with far stricter cuddling rules
+
+  settings:
+    # To check that a rule fires, import the denied package by name and use it (`var _ = pkg.X`). golangci-lint
+    # reports one finding per line, and a blank `_` import shows revive blank-imports instead of depguard.
+    #
+    # Every layer has a deny list scoped to its directory; imports outside these rules are unaffected. The one
+    # allow list is domain-allow (strict mode), which limits the production files of internal/domain to the
+    # standard library and internal/port.
+    # Edges that the compiler cannot forbid are added here (cmd/internal/compose is compiler-enforced via
+    # the internal-path rule; it is listed for domain to give a clearer message).
+    depguard:
+      rules:
+        # Allow list for the production code of the domain: the standard library and the ports, nothing else. Test
+        # files are not covered here (they use test libraries); the deny rule below still applies to them.
+        domain-allow:
+          list-mode: strict
+          files:
+            - "**/internal/domain/**"
+            - "!$test"
+          allow:
+            - $gostd
+            - github.com/mspoeri/go-template/internal/port
+        domain:
+          files:
+            - "**/internal/domain/**"
+          deny:
+            - pkg: github.com/mspoeri/go-template/internal/adapter
+              desc: domain depends only on ports; adapters are injected from cmd/internal/compose
+            - pkg: github.com/mspoeri/go-template/cmd/internal/compose
+              desc: the composition root wires the domain, never the other way round
+            - pkg: net/http
+              desc: transport belongs in handlers and adapters, not in the domain
+            - pkg: database/sql
+              desc: persistence belongs in adapters behind a port
+            - pkg: github.com/mspoeri/go-template/internal/handler
+              desc: handlers call the domain, never the other way round
+            - pkg: github.com/mspoeri/go-template/internal/server
+              desc: the domain does not depend on the HTTP server
+            - pkg: github.com/mspoeri/go-template/internal/cli
+              desc: the domain does not depend on the CLI
+            - pkg: github.com/mspoeri/go-template/internal/apperror
+              desc: the error classes of the entry points belong to the programs; the domain defines its own errors
+            - pkg: github.com/mspoeri/go-template/internal/logging
+              desc: loggers are injected as parameters, not created from the logging package
+        port:
+          files:
+            - "**/internal/port/**"
+          deny:
+            - pkg: github.com/mspoeri/go-template/internal/domain
+              desc: ports are defined by the domain's needs and must not import it
+            - pkg: github.com/mspoeri/go-template/internal/adapter
+              desc: ports must not know their implementations
+            - pkg: github.com/mspoeri/go-template/internal/handler
+              desc: ports do not depend on their callers
+            - pkg: github.com/mspoeri/go-template/internal/server
+              desc: ports do not depend on the HTTP server
+            - pkg: github.com/mspoeri/go-template/internal/cli
+              desc: ports do not depend on the CLI
+            - pkg: github.com/mspoeri/go-template/internal/apperror
+              desc: ports do not depend on the error classes of the entry points
+            - pkg: github.com/mspoeri/go-template/internal/logging
+              desc: ports do not depend on the logging package
+        adapter:
+          files:
+            - "**/internal/adapter/**"
+          deny:
+            - pkg: github.com/mspoeri/go-template/internal/domain
+              desc: adapters implement ports and do not call the domain
+            - pkg: github.com/mspoeri/go-template/internal/handler
+              desc: adapters do not depend on the handlers that call the domain
+        infrastructure:
+          files:
+            - "**/internal/server/**"
+            - "**/internal/cli/**"
+          deny:
+            - pkg: github.com/mspoeri/go-template/internal/handler
+              desc: the server and the CLI dispatcher are infrastructure; handlers plug into them, not the reverse
+        central-config:
+          files:
+            - "**/internal/server/**"
+            - "**/internal/logging/**"
+            - "**/internal/cli/**"
+            - "**/internal/domain/**"
+            - "**/internal/adapter/**"
+            - "**/internal/handler/**"
+            - "**/internal/port/**"
+          deny:
+            - pkg: flag
+              desc: flags, environment variables and the config file are resolved in cmd/internal/compose/config
+        # YAML is allowed in internal/adapter only, where data of external systems is parsed.
+        central-config-yaml:
+          files:
+            - "**/internal/server/**"
+            - "**/internal/logging/**"
+            - "**/internal/cli/**"
+            - "**/internal/domain/**"
+            - "**/internal/handler/**"
+            - "**/internal/port/**"
+          deny:
+            - pkg: go.yaml.in/yaml/v3
+              desc: the config file is read in cmd/internal/compose/config; adapters may parse YAML data
+        handler:
+          files:
+            - "**/internal/handler/**"
+          deny:
+            - pkg: github.com/mspoeri/go-template/internal/adapter
+              desc: handlers call the domain; adapters are injected into the domain from cmd/internal/compose
+    cyclop:
+      max-complexity: 10
+      package-average: 5
+
+    dupl:
+      threshold: 100
+
+    errcheck:
+      check-type-assertions: true
+      check-blank: true
+      exclude-functions:
+        # A failed write to stdout, stderr, an injected writer or an HTTP response has no recovery.
+        - fmt.Fprint
+        - fmt.Fprintf
+        - fmt.Fprintln
+        - (net/http.ResponseWriter).Write
+
+    errorlint:
+      errorf: true
+
+    exhaustive:
+      default-signifies-exhaustive: true
+
+    forbidigo:
+      # Output goes through an injected writer or slog. The process environment is read only by the mains, which
+      # pass it on as config.Sources; everything else receives its configuration as parameters.
+      analyze-types: true
+      forbid:
+        - pattern: ^(fmt\.Print(|f|ln)|print|println)$
+          msg: write to an injected io.Writer or use slog
+        - pattern: ^os\.(Getenv|LookupEnv|Environ)$
+          msg: configuration is loaded once in cmd/internal/compose/config; only the mains read the process environment
+
+    funlen:
+      lines: 60
+      statements: 40
+
+    gocognit:
+      min-complexity: 15
+
+    goconst:
+      min-len: 3
+      min-occurrences: 3
+
+    gocritic:
+      enable-all: true
+      disabled-checks:
+        - unnamedResult  # contradicts nonamedreturns
+      settings:
+        hugeParam:
+          sizeThreshold: 128  # configuration structs are passed by value on purpose
+
+    godoclint:
+      default: all
+      options:
+        max-len.length: 120
+
+    gosec:
+      severity: low
+      confidence: low
+
+    govet:
+      enable-all: true
+      disable:
+        - fieldalignment  # struct layout should follow meaning, not padding
+
+    interfacebloat:
+      max: 5
+
+    lll:
+      tab-width: 1
+      line-length: 120
+
+    maintidx:
+      under: 20
+
+    mnd:
+      ignored-numbers:
+        - "2"
+
+    nakedret:
+      max-func-lines: 1
+
+    nestif:
+      min-complexity: 4
+
+    nonamedreturns:
+      # A deferred function that sets a named error result is a named return in disguise.
+      report-error-in-defer: true
+
+    nolintlint:
+      allow-unused: false
+      require-explanation: true
+      require-specific: true
+
+    revive:
+      enable-all-rules: true
+      rules:
+        # Disabled rules duplicate another enabled linter or are style noise.
+        - name: add-constant                 # goconst and mnd cover this
+          disabled: true
+        - name: cognitive-complexity         # gocognit
+          disabled: true
+        - name: cyclomatic                   # cyclop
+          disabled: true
+        - name: function-length              # funlen
+          disabled: true
+        - name: line-length-limit            # lll
+          disabled: true
+        - name: max-public-structs           # arbitrary cap
+          disabled: true
+        - name: banned-characters            # needs a character list
+          disabled: true
+        - name: file-header                  # no header policy
+          disabled: true
+        - name: flag-parameter               # boolean parameters are acceptable
+          disabled: true
+        - name: nested-structs               # anonymous structs are acceptable in table tests
+          disabled: true
+        - name: package-comments             # godoclint requires package comments
+          disabled: true
+        - name: unused-receiver              # methods must keep a uniform receiver name
+          disabled: true
+        - name: unhandled-error              # errcheck
+          disabled: true
+        - name: comment-spacings             # gofumpt
+          disabled: true
+        - name: confusing-results            # contradicts nonamedreturns
+          disabled: true
+
+    staticcheck:
+      checks:
+        - all
+        - -ST1000  # package comments are required by godoclint, which reports them with the repository settings
+
+    tagliatelle:
+      case:
+        rules:
+          json: camel
+          yaml: kebab
+
+    wrapcheck:
+      ignore-sigs:
+        # The defaults of wrapcheck, plus Write: io.Writer decorators pass the underlying error through.
+        - .Errorf(
+        - errors.New(
+        - errors.Unwrap(
+        - errors.Join(
+        - .Wrap(
+        - .Wrapf(
+        - .WithMessage(
+        - .WithMessagef(
+        - .WithStack(
+        - .Write(
+      ignore-package-globs:
+        # Layers of this module add their own context; the module path changes when the template is renamed.
+        - github.com/mspoeri/go-template/*
+
+    testifylint:
+      enable-all: true
+
+    thelper:
+      test:
+        first: true
+        name: true
+        begin: true
+      benchmark:
+        first: true
+        name: true
+        begin: true
+      tb:
+        first: true
+        name: true
+        begin: true
+      fuzz:
+        first: true
+        name: true
+        begin: true
+
+    usetesting:
+      os-temp-dir: true
+
+  exclusions:
+    generated: strict
+    warn-unused: true
+    rules:
+      # The mains read the process environment and hand it to the configuration loader as config.Sources.
+      - path: ^cmd/(server|cli)/main\.go$
+        linters:
+          - forbidigo
+        text: os\.(Getenv|LookupEnv|Environ)
+      # Strict-server operations must return the generated <Operation>ResponseObject interfaces.
+      - path: ^internal/handler/.*_http(_test)?\.go$
+        linters:
+          - ireturn
+        text: ResponseObject
+      # The e2e tests get the images under test from E2E_SERVER_IMAGE and E2E_CLI_IMAGE, set by `make e2e-test`.
+      - path: ^test/e2e/
+        linters:
+          - forbidigo
+        text: os\.LookupEnv
+      # The e2e tests pass test-defined arguments to the docker CLI.
+      - path: ^test/e2e/
+        linters:
+          - gosec
+        text: G204
+      # Tests are table- and suite-driven; their length and branching are not a design signal.
+      - path: _test\.go
+        linters:
+          - cyclop
+          - dupl
+          - funlen
+          - gocognit
+          - maintidx
+      # httptest.NewRequest builds a server-side request; a context adds nothing.
+      - path: _test\.go
+        linters:
+          - noctx
+        text: httptest\.NewRequest
+      # Suite helpers precede the Test methods; repeated literals and sentinel-free errors keep tests readable;
+      # test functions need no doc comment.
+      - path: _test\.go
+        linters:
+          - err113
+          - funcorder
+          - godoclint
+          - goconst
+
+issues:
+  max-issues-per-linter: 0
+  max-same-issues: 0
+
+formatters:
+  enable:
+    - gofmt
+    - gofumpt
+    - goimports
+  settings:
+    gofmt:
+      simplify: true
+      rewrite-rules:
+        - pattern: 'interface{}'
+          replacement: 'any'
+    goimports:
+      local-prefixes:
+        - github.com/mspoeri/go-template

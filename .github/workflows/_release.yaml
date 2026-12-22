@@ -1,0 +1,182 @@
+---
+name: Release
+# Promotes the build of the merged pull request: creates the tag and the GitHub release with the binaries built in
+# the pull request run, and retags the container images built there. Nothing is rebuilt, so the released binaries
+# and images are exactly what was verified on the pull request. The version is the one baked in on the pull request.
+# Pull requests are merged with "Rebase and merge": all their commits land on the base branch in one push, and one
+# push is one release. A pull request is only released if the tree of the pushed commit equals the tree that was built,
+# so a base branch that moved after the build, or a merge that changed the result, is rejected. Pull requests from forks
+# are not released, and neither are commits pushed to the base branch without a pull request.
+# If a check fails (no green pull request run, tree mismatch, version taken), nothing is released for the push and
+# re-running cannot help, because the build is fixed. The commits stay on the base branch and are released by the next
+# merged pull request, which builds on top of them and whose version includes them. A transient failure while promoting
+# the images or creating the release can be re-run; a draft release left by a failed upload is deleted first.
+# The token permissions are granted by the calling job: contents: write (tag and release), packages: write (retag),
+# actions: read (pull request run), pull-requests: read.
+
+on:
+  workflow_call:
+
+jobs:
+  release:
+    name: Release
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash   # Adds pipefail, so a failing gh call in a pipeline is not swallowed
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      SEMVER_RE: '^v(0|[1-9][0-9]{0,5})\.(0|[1-9][0-9]{0,5})\.(0|[1-9][0-9]{0,5})$'
+      RECOVERY: >-
+        Nothing was released for this push. Its commits are released with the next merged pull request;
+        merge a small one (for example a chore: change) to release sooner. Re-running this job cannot help.
+    steps:
+      - name: Find Merged Pull Request
+        id: pr
+        env:
+          SHA: ${{ github.sha }}
+          BASE: ${{ github.ref_name }}
+        run: |
+          # For a rebase merge, merge_commit_sha is the commit the base branch was updated to, which is the pushed
+          # commit. Select on it rather than trusting that the commit is linked to the pull request.
+          # shellcheck disable=SC2016  # $sha is a jq variable
+          select='[.[] | select(.merge_commit_sha == $sha and .merged_at != null)] | first // empty'
+          pr=$(gh api "repos/${GH_REPO}/commits/${SHA}/pulls" | jq -c --arg sha "${SHA}" "${select}")
+          if [[ -z "${pr}" ]]; then
+            # Fallback: closed pull requests, most recently updated first, until they are older than the commit.
+            # A day of margin covers the gap between the merge and the last update of the pull request.
+            cutoff=$(gh api "repos/${GH_REPO}/commits/${SHA}" --jq '(.commit.committer.date | fromdateiso8601) - 86400')
+            exhausted=false
+            for page in $(seq 1 20); do
+              prs=$(gh api "repos/${GH_REPO}/pulls" --method GET -f state=closed -f base="${BASE}" -f sort=updated \
+                -f direction=desc -f per_page=100 -f page="${page}")
+              pr=$(jq -c --arg sha "${SHA}" "${select}" <<<"${prs}")
+              if [[ -n "${pr}" ]]; then
+                break
+              fi
+              oldest=$(jq '[.[].updated_at | fromdateiso8601] | min // empty' <<<"${prs}")
+              if [[ -z "${oldest}" || "${oldest}" -lt "${cutoff}" ]]; then
+                exhausted=true
+                break
+              fi
+            done
+            if [[ -z "${pr}" && "${exhausted}" != "true" ]]; then
+              echo "::error::No pull request found for ${SHA} within 2000 closed pull requests; not ending green"
+              exit 1
+            fi
+          fi
+          if [[ -z "${pr}" ]]; then
+            echo "No release: ${SHA} is not the result of a merged pull request." >> "${GITHUB_STEP_SUMMARY}"
+            echo "release=false" >> "${GITHUB_OUTPUT}"
+            exit 0
+          fi
+          head_repo=$(jq -r '.head.repo.full_name // ""' <<<"${pr}")
+          if [[ "${head_repo}" != "${GH_REPO}" ]]; then
+            number=$(jq -r .number <<<"${pr}")
+            echo "No release: pull request #${number} comes from a fork and has no promotable build." \
+              >> "${GITHUB_STEP_SUMMARY}"
+            echo "release=false" >> "${GITHUB_OUTPUT}"
+            exit 0
+          fi
+          {
+            echo "release=true"
+            echo "head_sha=$(jq -r .head.sha <<<"${pr}")"
+            echo "number=$(jq -r .number <<<"${pr}")"
+            echo "merged_at=$(jq -r .merged_at <<<"${pr}")"
+          } >> "${GITHUB_OUTPUT}"
+      - name: Download Pull Request Build
+        id: build
+        if: ${{ steps.pr.outputs.release == 'true' }}
+        env:
+          HEAD_SHA: ${{ steps.pr.outputs.head_sha }}
+          MERGED_AT: ${{ steps.pr.outputs.merged_at }}
+          SHA: ${{ github.sha }}
+          BASE: ${{ github.ref_name }}
+        run: |
+          # The newest run from before the merge decides: an edited description may have changed the version after
+          # an earlier green run, and runs created after the merge are not what was reviewed.
+          run=$(gh run list --workflow pull-request.yaml --event pull_request --commit "${HEAD_SHA}" --limit 30 \
+            --json databaseId,status,conclusion,createdAt |
+            jq -r --arg merged "${MERGED_AT}" \
+              'map(select(.createdAt <= $merged)) | first // empty | "\(.databaseId) \(.status) \(.conclusion)"')
+          read -r run_id status conclusion <<<"${run}"
+          if [[ -z "${run_id}" ]]; then
+            echo "::error::No pull request run found for ${HEAD_SHA}. ${RECOVERY}"
+            exit 1
+          fi
+          if [[ "${status}" != "completed" || "${conclusion}" != "success" ]]; then
+            echo "::error::The latest pull request run ${run_id} for ${HEAD_SHA} is ${status}/${conclusion}," \
+              "not successful. ${RECOVERY}"
+            exit 1
+          fi
+          gh run download "${run_id}" --name release-dist --dir release
+          (cd release/dist && sha256sum --check --strict SHA256SUMS)
+          version=$(cat release/version.txt)
+          if ! [[ "${version}" =~ ${SEMVER_RE} ]]; then
+            echo "::error::Invalid version '${version}' in the pull request build. ${RECOVERY}"
+            exit 1
+          fi
+          built_tree=$(cat release/tree.txt)
+          merged_tree=$(gh api "repos/${GH_REPO}/git/commits/${SHA}" --jq .tree.sha)
+          if [[ "${built_tree}" != "${merged_tree}" ]]; then
+            echo "::error::The pull request build (tree ${built_tree}) is not the merged result" \
+              "(tree ${merged_tree}): the branch was not up to date when it was built, or the rebase merge replayed" \
+              "the commits differently from the tested merge. ${RECOVERY}"
+            exit 1
+          fi
+          {
+            echo "version=${version}"
+            echo "tree=${merged_tree}"
+          } >> "${GITHUB_OUTPUT}"
+      - name: Verify Version Is Still Free
+        if: ${{ steps.pr.outputs.release == 'true' }}
+        env:
+          VERSION: ${{ steps.build.outputs.version }}
+        run: |
+          tags=$(gh api --paginate "repos/${GH_REPO}/tags" --jq '.[].name')
+          latest=$(grep -E "${SEMVER_RE}" <<<"${tags}" | sort -V | tail -n 1 || true)
+          if [[ -n "${latest}" ]]; then
+            top=$(printf '%s\n%s\n' "${latest}" "${VERSION}" | sort -V | tail -n 1)
+            if [[ "${top}" != "${VERSION}" || "${latest}" == "${VERSION}" ]]; then
+              echo "::error::Version ${VERSION} of the pull request build is not greater than the latest tag" \
+                "${latest}: the base branch moved after the pull request was built. ${RECOVERY}"
+              exit 1
+            fi
+          fi
+      - name: Login to GHCR
+        if: ${{ steps.pr.outputs.release == 'true' }}
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - name: Promote Images
+        if: ${{ steps.pr.outputs.release == 'true' }}
+        env:
+          VERSION: ${{ steps.build.outputs.version }}
+          TREE: ${{ steps.build.outputs.tree }}
+        run: |
+          # Retagging copies no layers and can be repeated; it runs before the release so that step can be re-run.
+          for app in server cli; do
+            image="ghcr.io/${GH_REPO,,}/${app}"
+            docker buildx imagetools create --tag "${image}:${VERSION}" --tag "${image}:latest" \
+              "${image}:tree-${TREE}-${VERSION}"
+          done
+      - name: Create Release
+        if: ${{ steps.pr.outputs.release == 'true' }}
+        env:
+          VERSION: ${{ steps.build.outputs.version }}
+          PR_NUMBER: ${{ steps.pr.outputs.number }}
+        run: |
+          # A failed upload leaves a draft release behind, which would make a re-run fail
+          if [[ "$(gh release view "${VERSION}" --json isDraft --jq .isDraft 2>/dev/null || true)" == "true" ]]; then
+            gh release delete "${VERSION}" --yes
+          fi
+          gh release create "${VERSION}" release/dist/* \
+            --target "${GITHUB_SHA}" \
+            --title "${VERSION}" \
+            --generate-notes \
+            --latest
+          echo "Released ${VERSION} from pull request #${PR_NUMBER}" >> "${GITHUB_STEP_SUMMARY}"

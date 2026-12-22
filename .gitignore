@@ -1,0 +1,29 @@
+# Build output and reports
+/go-template/build/
+
+# Go
+*.test
+*.out
+go.work
+go.work.sum
+
+# Local environment
+.env
+.envrc
+.direnv/
+
+# IDEs
+.idea/
+.vscode/
+*.swp
+.DS_Store
+
+# Claude Code local state
+.claude/settings.local.json
+.claude/.cc-writes
+
+# Node tooling for markdownlint (.github/tools)
+node_modules/
+
+# Agent review artifacts
+/.ai/

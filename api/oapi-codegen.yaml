@@ -1,0 +1,12 @@
+---
+# Configuration of oapi-codegen, run from internal/handler/api by go generate (see generate.go); the output path is
+# relative to that directory.
+package: api
+output: api.gen.go
+generate:
+  models: true
+  std-http-server: true
+  strict-server: true
+  embedded-spec: true
+output-options:
+  skip-prune: true

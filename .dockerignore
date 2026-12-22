@@ -1,0 +1,3 @@
+# Allowlist: only the linux binaries of `make dist`.
+*
+!build/dist/*_linux_*

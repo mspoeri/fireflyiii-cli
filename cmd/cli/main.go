@@ -1,0 +1,57 @@
+// Command cli is the command-line interface; see internal/cli for the commands.
+package main
+
+import (
+	"context"
+	"fmt"
+	"io"
+	"os"
+	"os/signal"
+	"path/filepath"
+	"syscall"
+
+	"github.com/mspoeri/go-template/cmd/internal/compose"
+	"github.com/mspoeri/go-template/cmd/internal/exitcode"
+)
+
+func main() {
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	// After the first signal, restore default handling so a second one terminates the process.
+	context.AfterFunc(ctx, stop)
+	err := compose.RunCLI(ctx, compose.CLIProcess{
+		Args:            os.Args[1:],
+		LookupEnv:       os.LookupEnv,
+		ReadFile:        os.ReadFile,
+		OpenFile:        openFile,
+		Stdin:           os.Stdin,
+		StdinIsTerminal: stdinIsTerminal(),
+		Stdout:          os.Stdout,
+		Stderr:          os.Stderr,
+	})
+	stop()
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "error:", err)
+		os.Exit(exitcode.Of(err))
+	}
+}
+
+// stdinIsTerminal reports whether standard input is an interactive terminal: a character device other than
+// /dev/null, which is what containers without -i and cron jobs provide.
+func stdinIsTerminal() bool {
+	info, err := os.Stdin.Stat()
+	if err != nil || info.Mode()&os.ModeCharDevice == 0 {
+		return false
+	}
+	null, err := os.Stat(os.DevNull)
+
+	return err != nil || !os.SameFile(info, null)
+}
+
+func openFile(name string) (io.ReadCloser, error) {
+	f, err := os.Open(filepath.Clean(name))
+	if err != nil {
+		return nil, fmt.Errorf("open input: %w", err)
+	}
+
+	return f, nil
+}

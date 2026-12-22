@@ -1,0 +1,52 @@
+---
+name: Dist
+# Cross-compiles the release binaries with the release version. The artifact is attached to the release when the
+# pull request is merged. The token permissions are granted by the calling job.
+
+on:
+  workflow_call:
+    inputs:
+      version:
+        description: Release version, vX.Y.Z
+        type: string
+        required: true
+      commit:
+        description: Commit the binaries are built from
+        type: string
+        required: true
+
+jobs:
+  dist:
+    name: Dist
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Setup Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Build Binaries
+        env:
+          VERSION: ${{ inputs.version }}
+          COMMIT: ${{ inputs.commit }}
+        run: |
+          make dist VERSION="${VERSION}" COMMIT="${COMMIT}"
+          (cd build/dist && sha256sum -- * > SHA256SUMS)
+          echo "${VERSION}" > build/version.txt
+          git rev-parse 'HEAD^{tree}' > build/tree.txt
+      - name: Upload Release Artifact
+        # Default retention: the artifact must outlive the pull request until it is merged
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-dist
+          path: |
+            build/dist/*
+            build/version.txt
+            build/tree.txt
+          if-no-files-found: error
+          overwrite: true   # Re-runs of the pull request run replace the artifact

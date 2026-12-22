@@ -1,0 +1,8 @@
+{
+  "name": "go-template-lint-tools",
+  "private": true,
+  "description": "Pinned lint tools for CI, tracked by Dependabot",
+  "devDependencies": {
+    "markdownlint-cli2": "0.25.0"
+  }
+}

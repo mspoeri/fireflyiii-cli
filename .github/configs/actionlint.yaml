@@ -1,0 +1,6 @@
+---
+# actionlint 1.7.12 does not know the GitHub-hosted ubuntu-26.04 label yet (supported on its main branch).
+# Remove this file, and -config-file in the Makefile, once a release with the label is in .github/tools/go.mod.
+self-hosted-runner:
+  labels:
+    - ubuntu-26.04

@@ -1,0 +1,39 @@
+---
+name: Version
+# Determines the release version of a pull request. It is baked into the binaries and images built for the pull
+# request and released unchanged when the pull request is merged. The token permissions are granted by the calling
+# job.
+
+on:
+  workflow_call:
+    outputs:
+      version:
+        description: Release version of the pull request, vX.Y.Z
+        value: ${{ jobs.version.outputs.version }}
+
+jobs:
+  version:
+    name: Version
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0    # The version is derived from the full history and all tags
+          persist-credentials: false
+      - name: Determine Version
+        id: version
+        env:
+          BASE_REF: ${{ github.base_ref }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          # Bot descriptions quote upstream release notes and must not set the version
+          PR_BODY: ${{ github.event.pull_request.user.type != 'Bot' && github.event.pull_request.body || '' }}
+        run: bash .github/scripts/next-version.sh "origin/${BASE_REF}" "${HEAD_SHA}" >> "${GITHUB_OUTPUT}"
+      - name: Summary
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          SOURCE: ${{ steps.version.outputs.source }}
+        run: echo "## Release version ${VERSION} (${SOURCE})" >> "${GITHUB_STEP_SUMMARY}"

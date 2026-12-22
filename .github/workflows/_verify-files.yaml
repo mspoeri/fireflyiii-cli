@@ -1,0 +1,61 @@
+---
+name: Verify Files
+# Lints workflows, YAML, Markdown and shell scripts with the make targets of the same name. Checks file structure and
+# style only. The token permissions are granted by the calling job.
+
+on:
+  workflow_call:
+
+jobs:
+  actionlint:
+    name: Actionlint
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Setup Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Lint Workflows
+        run: make lint-actions
+
+  yamllint:
+    name: Yamllint
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Lint YAML Files
+        run: make lint-yaml YAMLLINT_FLAGS="-f github"
+
+  markdownlint:
+    name: Markdownlint
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Lint Markdown Files
+        run: make lint-markdown
+
+  shellcheck:
+    name: Shellcheck
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Lint Shell Scripts
+        run: make lint-shell

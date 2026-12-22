@@ -1,0 +1,26 @@
+---
+name: Push to Main
+# Releases the merged pull request build. The pull request run that built it verified the identical tree, which the
+# release checks.
+
+on:
+  push:
+    branches: [main]
+
+# Releases must not run in parallel and a started release must not be cancelled.
+concurrency:
+  group: push-main
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    name: Release
+    permissions:
+      contents: write         # Required to create the tag and the release
+      packages: write         # Required to retag the images in GHCR
+      actions: read           # Required to find and download the pull request run artifact
+      pull-requests: read     # Required to find the merged pull request of the commit
+    uses: ./.github/workflows/_release.yaml

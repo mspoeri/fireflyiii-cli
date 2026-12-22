@@ -1,0 +1,162 @@
+MODULE      = $(shell go list -m)
+APPS        := server cli
+BUILD_DIR   := build
+REPORTS_DIR := $(BUILD_DIR)/reports
+BIN_DIR     := $(BUILD_DIR)/bin
+DIST_DIR    := $(BUILD_DIR)/dist
+DIST_PLATFORMS ?= linux/amd64 linux/arm64 darwin/amd64 darwin/arm64
+comma       := ,
+
+VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
+COMMIT  ?= $(shell git rev-parse --short HEAD 2>/dev/null || echo none)
+LDFLAGS = -s -w \
+	-X $(MODULE)/internal/version.Version=$(VERSION) \
+	-X $(MODULE)/internal/version.Commit=$(COMMIT)
+
+IMAGE_PREFIX ?= $(notdir $(MODULE))
+PLATFORM     ?= linux/$(shell go env GOARCH)
+DOCKER_FLAGS ?= --load
+
+GO_TOOL := go tool -modfile=tools/go.mod
+GOTESTSUM := $(GO_TOOL) gotest.tools/gotestsum --format pkgname
+
+# Extra flags for the file linters; CI sets YAMLLINT_FLAGS="-f github".
+ACTIONLINT       = go tool -modfile=.github/tools/go.mod github.com/rhysd/actionlint/cmd/actionlint
+ACTIONLINT_FLAGS ?=
+YAMLLINT_FLAGS   ?=
+SHELLCHECK_FLAGS ?=
+
+##@ General
+
+.PHONY: help
+help: ## Show this help.
+	@awk 'BEGIN {FS = ":.*##"; printf "\nUsage:\n  make \033[36m<target>\033[0m\n"} \
+		/^[a-zA-Z_0-9-]+:.*?##/ { printf "  \033[36m%-18s\033[0m %s\n", $$1, $$2 } \
+		/^##@/ { printf "\n\033[1m%s\033[0m\n", substr($$0, 5) }' $(MAKEFILE_LIST)
+
+.PHONY: clean
+clean: ## Remove the build directory.
+	rm -rf $(BUILD_DIR)
+
+##@ Development
+
+.PHONY: generate
+generate: ## Run go generate.
+	go generate ./...
+
+.PHONY: fmt
+fmt: ## Format the code (gofmt, gofumpt and goimports through golangci-lint).
+	$(GO_TOOL) github.com/golangci/golangci-lint/v2/cmd/golangci-lint fmt
+
+.PHONY: lint
+lint: lint-api ## Run golangci-lint and lint the OpenAPI spec.
+	$(GO_TOOL) github.com/golangci/golangci-lint/v2/cmd/golangci-lint run
+
+.PHONY: lint-api
+lint-api: ## Lint the OpenAPI spec with vacuum (recommended ruleset; warnings fail).
+	$(GO_TOOL) github.com/daveshanley/vacuum lint --no-update-check --no-banner --details --fail-severity warn \
+		api/openapi.yaml
+
+.PHONY: lint-fix
+lint-fix: ## Run golangci-lint and apply automatic fixes.
+	$(GO_TOOL) github.com/golangci/golangci-lint/v2/cmd/golangci-lint run --fix
+
+.PHONY: lint-files
+lint-files: lint-actions lint-yaml lint-markdown lint-shell ## Lint workflows, YAML, Markdown and shell scripts like CI does.
+
+.PHONY: lint-actions
+lint-actions: ## Lint the GitHub Actions workflows with actionlint.
+	$(ACTIONLINT) -config-file .github/configs/actionlint.yaml $(ACTIONLINT_FLAGS)
+
+.PHONY: lint-yaml
+lint-yaml: ## Lint tracked YAML files with yamllint (needs yamllint; CI uses the runner image version).
+	@command -v yamllint >/dev/null || { echo "yamllint is not installed"; exit 1; }
+	git ls-files -z '*.yaml' '*.yml' | xargs -0 -r yamllint --strict -c .github/configs/yamllint.yaml $(YAMLLINT_FLAGS)
+
+.PHONY: lint-markdown
+lint-markdown: ## Lint Markdown files with markdownlint-cli2 (needs npm).
+	@command -v npm >/dev/null || { echo "npm is not installed"; exit 1; }
+	npm ci --ignore-scripts --prefix .github/tools
+	git ls-files -z --cached --others --exclude-standard '*.md' ':!:**/node_modules/**' | \
+		xargs -0 -r .github/tools/node_modules/.bin/markdownlint-cli2 --config .github/configs/markdownlint.yaml
+
+.PHONY: lint-shell
+lint-shell: ## Lint tracked shell scripts with shellcheck (needs shellcheck; CI uses the runner image version).
+	@command -v shellcheck >/dev/null || { echo "shellcheck is not installed"; exit 1; }
+	git ls-files -z '*.sh' | xargs -0 -r shellcheck $(SHELLCHECK_FLAGS)
+
+.PHONY: vuln
+vuln: ## Check dependencies for known vulnerabilities.
+	$(GO_TOOL) golang.org/x/vuln/cmd/govulncheck ./...
+
+.PHONY: run-server
+run-server: ## Run the server with ARGS="--log-format text".
+	go run ./cmd/server $(ARGS)
+
+.PHONY: run-cli
+run-cli: ## Run the CLI with ARGS="version".
+	go run ./cmd/cli $(ARGS)
+
+##@ Testing
+
+.PHONY: unit-test
+unit-test: ## Run unit tests with race detector and write reports to build/reports.
+	@mkdir -p $(REPORTS_DIR)
+	$(GOTESTSUM) --junitfile $(REPORTS_DIR)/unit-tests.xml -- \
+		-tags unit -race -count=1 -coverprofile $(REPORTS_DIR)/unit-coverage.out ./...
+	@# Generated code is not production code of this project; it is left out of the coverage figure.
+	@grep -v '\.gen\.go:' $(REPORTS_DIR)/unit-coverage.out > $(REPORTS_DIR)/unit-coverage.filtered && \
+		mv $(REPORTS_DIR)/unit-coverage.filtered $(REPORTS_DIR)/unit-coverage.out
+
+.PHONY: coverage
+coverage: ## Print the unit test coverage per function (run unit-test first).
+	go tool cover -func=$(REPORTS_DIR)/unit-coverage.out
+
+.PHONY: integration-test
+integration-test: ## Run integration tests with race detector and write the report to build/reports.
+	@mkdir -p $(REPORTS_DIR)
+	$(GOTESTSUM) --junitfile $(REPORTS_DIR)/integration-tests.xml -- \
+		-tags integration -race -count=1 ./...
+
+.PHONY: e2e-test
+e2e-test: export E2E_SERVER_IMAGE ?= $(IMAGE_PREFIX)/server:local
+e2e-test: export E2E_CLI_IMAGE ?= $(IMAGE_PREFIX)/cli:local
+e2e-test: docker ## Run end-to-end tests against the container images.
+	@mkdir -p $(REPORTS_DIR)
+	$(GOTESTSUM) --junitfile $(REPORTS_DIR)/e2e-tests.xml -- \
+		-tags e2e -count=1 ./test/e2e/...
+
+##@ Build
+
+.PHONY: build
+build: ## Build the host binaries into build/bin.
+	@mkdir -p $(BIN_DIR)
+	@for app in $(APPS); do \
+		echo "build $(BIN_DIR)/$$app"; \
+		CGO_ENABLED=0 go build -trimpath -ldflags "$(LDFLAGS)" -o $(BIN_DIR)/$$app ./cmd/$$app || exit 1; \
+	done
+
+.PHONY: dist
+dist: ## Cross-compile all apps for linux and darwin on amd64 and arm64 into build/dist.
+	@mkdir -p $(DIST_DIR)
+	@for platform in $(DIST_PLATFORMS); do \
+		os=$${platform%/*}; arch=$${platform#*/}; \
+		for app in $(APPS); do \
+			echo "build $(DIST_DIR)/$${app}_$${os}_$${arch}"; \
+			CGO_ENABLED=0 GOOS=$$os GOARCH=$$arch go build -trimpath -ldflags "$(LDFLAGS)" \
+				-o $(DIST_DIR)/$${app}_$${os}_$${arch} ./cmd/$$app || exit 1; \
+		done; \
+	done
+
+.PHONY: docker
+docker: DIST_PLATFORMS = $(subst $(comma), ,$(PLATFORM))
+docker: dist ## Build the linux binaries and the container images (host platform, loaded into the local daemon).
+	@$(MAKE) --no-print-directory images
+
+.PHONY: images
+images: ## Package the existing linux binaries in build/dist into container images, tagged <VERSION> and local.
+	@for app in $(APPS); do \
+		echo "build image $(IMAGE_PREFIX)/$$app:$(VERSION)"; \
+		docker buildx build --platform $(PLATFORM) --build-arg APP=$$app \
+			-t $(IMAGE_PREFIX)/$$app:$(VERSION) -t $(IMAGE_PREFIX)/$$app:local $(DOCKER_FLAGS) . || exit 1; \
+	done

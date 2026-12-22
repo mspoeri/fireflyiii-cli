@@ -1,0 +1,145 @@
+---
+name: PR
+# Everything that runs on a pull request. Require the "PR Passed" job in the branch protection rule.
+# The called workflows need no aggregation job of their own: a called workflow fails its calling job if any of
+# its jobs fails. "PR Passed" combines the calling jobs into one required check.
+# The description is re-evaluated on edit because "release-version:" in it can change the version of the build.
+# Merged and closed pull requests are skipped: an edit after the merge must not produce a build of the base branch.
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited]
+
+concurrency:
+  group: pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  files:
+    name: Files
+    if: ${{ github.event.pull_request.state == 'open' }}
+    uses: ./.github/workflows/_verify-files.yaml
+
+  code:
+    name: Code
+    if: ${{ github.event.pull_request.state == 'open' }}
+    uses: ./.github/workflows/_verify-code.yaml
+
+  commits:
+    name: Commit Messages
+    if: ${{ github.event.pull_request.state == 'open' }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0    # The commits of the pull request are read from the history
+          persist-credentials: false
+      - name: Check Conventional Commit Subjects
+        env:
+          BASE_REF: ${{ github.base_ref }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          # The commits land on the base branch one by one (rebase and merge) and drive the release version
+          types='feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert'
+          pattern="^(${types})(\([A-Za-z0-9._/,-]+\))?!?:\ [^[:space:]]"
+          range="origin/${BASE_REF}..${HEAD_SHA}"
+          # Rebase and merge discards merge commits, so the commits that land would differ from the ones reviewed
+          merges=$(git rev-list --merges "${range}")
+          if [[ -n "${merges}" ]]; then
+            echo "::error::The pull request contains merge commits, rebase the branch instead: ${merges//$'\n'/ }"
+            exit 1
+          fi
+          status=0
+          while read -r sha subject; do
+            if ! [[ "${subject}" =~ ${pattern} ]]; then
+              echo "::error::Commit ${sha:0:12} has no Conventional Commit subject (type(scope)!: subject," \
+                "type one of ${types//|/, }): ${subject}"
+              status=1
+            fi
+          done < <(git log --format='%H %s' "${range}")
+          exit "${status}"
+
+  version:
+    name: Version
+    if: ${{ github.event.pull_request.state == 'open' }}
+    uses: ./.github/workflows/_version.yaml
+
+  dist:
+    name: Dist
+    needs: [version]
+    uses: ./.github/workflows/_dist.yaml
+    with:
+      version: ${{ needs.version.outputs.version }}
+      commit: ${{ github.event.pull_request.head.sha }}
+
+  e2e:
+    name: E2E Tests
+    needs: [dist]
+    if: ${{ github.event.pull_request.state == 'open' }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Download Binaries
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-dist
+          path: build
+      - name: Setup Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Run E2E Tests
+        # Packages the binaries that get released into images for the runner platform, then runs the tests
+        run: make images e2e-test
+      - name: Upload E2E Test Reports
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-test-reports
+          path: build/reports/
+          if-no-files-found: ignore
+          retention-days: 14
+
+  container:
+    name: Container
+    needs: [version, dist]
+    permissions:
+      contents: read
+      packages: write   # Required to push the PR image; ignored for fork PRs, which only build
+    uses: ./.github/workflows/_container.yaml
+    with:
+      push: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
+      version: ${{ needs.version.outputs.version }}
+      commit: ${{ github.event.pull_request.head.sha }}
+
+  pr-passed:
+    name: PR Passed
+    # always() is required: a skipped required check counts as passed, so this job must run and fail
+    # when a needed job did not succeed.
+    if: ${{ always() && github.event.pull_request.state == 'open' }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    permissions: {}
+    needs: [files, code, commits, version, dist, e2e, container]
+    steps:
+      - name: Verify all needed jobs succeeded
+        env:
+          NEEDS_RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          for result in ${NEEDS_RESULTS}; do
+            if [[ "${result}" != "success" ]]; then
+              echo "# Pull request checks have failed (job results: ${NEEDS_RESULTS})" >> "${GITHUB_STEP_SUMMARY}"
+              exit 1
+            fi
+          done
+          echo "# Pull request checks have passed" >> "${GITHUB_STEP_SUMMARY}"
