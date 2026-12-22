@@ -442,4 +442,7 @@ func TestFirefly(t *testing.T) {
 	t.Run("insight", func(t *testing.T) {
 		suite.Run(t, &InsightSuite{env: env})
 	})
+	t.Run("summary", func(t *testing.T) {
+		suite.Run(t, &SummarySuite{env: env})
+	})
 }
