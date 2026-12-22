@@ -451,4 +451,7 @@ func TestFirefly(t *testing.T) {
 	t.Run("users", func(t *testing.T) {
 		suite.Run(t, &UsersSuite{env: env})
 	})
+	t.Run("cron", func(t *testing.T) {
+		suite.Run(t, &CronSuite{env: env})
+	})
 }
