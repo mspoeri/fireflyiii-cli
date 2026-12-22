@@ -5,6 +5,9 @@ const (
 	EnvConfig    = "FIREFLY_CONFIG"
 	EnvLogLevel  = "FIREFLY_LOG_LEVEL"
 	EnvLogFormat = "FIREFLY_LOG_FORMAT"
+	EnvURL       = "FIREFLY_URL"
+	EnvToken     = "FIREFLY_TOKEN"
+	EnvTimeout   = "FIREFLY_TIMEOUT"
 
 	EnvVersionShort = "FIREFLY_VERSION_SHORT"
 )

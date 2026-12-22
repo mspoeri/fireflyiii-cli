@@ -1,0 +1,256 @@
+//go:build unit
+
+package config_test
+
+import (
+	"bytes"
+	"flag"
+	"testing"
+
+	"github.com/stretchr/testify/suite"
+
+	"github.com/mspoeri/fireflyiii-cli/cmd/internal/compose/config"
+	"github.com/mspoeri/fireflyiii-cli/internal/apperror"
+	"github.com/mspoeri/fireflyiii-cli/internal/cli"
+)
+
+// operationSpecs has one operation per shape of a command line.
+func operationSpecs() []cli.OperationSpec {
+	return []cli.OperationSpec{
+		{
+			Group: "accounts", Verb: "list", Summary: "List all accounts.",
+			Params: []cli.ParamSpec{
+				{Flag: "limit", Name: "limit", Kind: cli.ParamString, Type: "integer", Usage: "Items per page."},
+				{Flag: "active", Name: "active", Kind: cli.ParamBool, Type: "boolean"},
+				{Flag: "type", Name: "type", Kind: cli.ParamString, Type: "string", Enum: []string{"all", "asset"}},
+			},
+			Results: []cli.ResultKind{cli.ResultJSON},
+		},
+		{
+			Group: "accounts", Verb: "update", Summary: "Update existing account.",
+			Args: []cli.ArgSpec{{Name: "id", Usage: "The ID of the account."}},
+			Body: cli.BodyJSON, BodyFields: []string{"active", "name"}, Results: []cli.ResultKind{cli.ResultJSON},
+		},
+		{
+			Group: "attachments", Verb: "upload", Summary: "Upload an attachment.",
+			Args: []cli.ArgSpec{{Name: "id"}}, Body: cli.BodyBinary, Results: []cli.ResultKind{cli.ResultEmpty},
+		},
+		{
+			Group: "insight", Verb: "asset", Summary: "Insight.",
+			Params: []cli.ParamSpec{
+				{Flag: "start", Name: "start", Type: "string", Required: true, Usage: "First day."},
+				{Flag: "end", Name: "end", Type: "string", Required: true},
+				{Flag: "accounts", Name: "accounts[]", Kind: cli.ParamList, Type: "integer", Usage: "The accounts."},
+			},
+			Results: []cli.ResultKind{cli.ResultJSON},
+		},
+	}
+}
+
+type OperationSuite struct {
+	suite.Suite
+}
+
+func (s *OperationSuite) load(args ...string) (cli.Invocation, error) {
+	s.T().Helper()
+
+	return config.LoadOperation(args[0], args[1:], operationSpecs())
+}
+
+func (s *OperationSuite) TestInvocation() {
+	none := map[string][]string{}
+	for name, in := range map[string]struct {
+		args []string
+		want cli.Invocation
+	}{
+		"no command group": {[]string{"version", "--bogus"}, cli.Invocation{}},
+		"nothing given":    {[]string{"accounts", "list"}, cli.Invocation{Group: "accounts", Verb: "list", Query: none}},
+		"a bool needs no value": {
+			[]string{"accounts", "list", "--limit=2", "--active"},
+			cli.Invocation{Group: "accounts", Verb: "list", Query: map[string][]string{"limit": {"2"}, "active": {"true"}}},
+		},
+		"a bool passes its text": {
+			[]string{"accounts", "list", "--active=false"},
+			cli.Invocation{Group: "accounts", Verb: "list", Query: map[string][]string{"active": {"false"}}},
+		},
+		"a list collects under the API name": {
+			[]string{"insight", "asset", "--accounts", "1", "--start", "a", "--accounts", "2", "--end", "b"},
+			cli.Invocation{Group: "insight", Verb: "asset", Query: map[string][]string{
+				"accounts[]": {"1", "2"}, "start": {"a"}, "end": {"b"},
+			}},
+		},
+		"arguments before inputs": {
+			[]string{"accounts", "update", "42", "a.json", "-"},
+			cli.Invocation{
+				Group: "accounts", Verb: "update", Query: none, Args: []string{"42"}, Inputs: []string{"a.json", "-"},
+			},
+		},
+		"literal after --": {
+			[]string{"accounts", "update", "--", "-x", "--y"},
+			cli.Invocation{Group: "accounts", Verb: "update", Query: none, Args: []string{"-x"}, Inputs: []string{"--y"}},
+		},
+		"batch takes inputs only": {
+			[]string{"accounts", "update", "--batch", "a.ndjson"},
+			cli.Invocation{Group: "accounts", Verb: "update", Query: none, Inputs: []string{"a.ndjson"}, Batch: true},
+		},
+		"batch needs no required flag": {
+			[]string{"insight", "asset", "--batch"},
+			cli.Invocation{Group: "insight", Verb: "asset", Query: none, Batch: true},
+		},
+	} {
+		s.Run(name, func() {
+			got, err := s.load(in.args...)
+
+			s.Require().NoError(err)
+			if len(got.Args) == 0 {
+				got.Args = nil
+			}
+			if len(got.Inputs) == 0 {
+				got.Inputs = nil
+			}
+			s.Equal(in.want, got)
+		})
+	}
+}
+
+func (s *OperationSuite) TestErrors() {
+	for want, args := range map[string][]string{
+		"no command given, see 'firefly help accounts'": {"accounts"},
+		"unknown command \"accounts frob\", see 'firefly help accounts'": {
+			"accounts", "frob", "--x",
+		},
+		"accounts update: missing argument <id>, see 'firefly help accounts update'": {
+			"accounts", "update",
+		},
+		"accounts list: unexpected argument \"x\", see 'firefly help accounts list'": {
+			"accounts", "list", "x",
+		},
+		"accounts update: unexpected argument \"--x\", see 'firefly help accounts update'": {
+			"accounts", "update", "42", "--x",
+		},
+		"accounts update: unexpected argument \"-x\", see 'firefly help accounts update'": {
+			"accounts", "update", "--batch", "a", "-x",
+		},
+		"attachments upload: unexpected argument \"b\", see 'firefly help attachments upload'": {
+			"attachments", "upload", "1", "a", "b",
+		},
+		"attachments upload: --batch not supported, see 'firefly help attachments upload'": {
+			"attachments", "upload", "--batch",
+		},
+		"insight asset: missing flags --start, --end, see 'firefly help insight asset'": {
+			"insight", "asset",
+		},
+		"insight asset: missing flag --end, see 'firefly help insight asset'": {
+			"insight", "asset", "--start", "a",
+		},
+		"insight asset: unexpected argument \"x\", see 'firefly help insight asset'": {
+			"insight", "asset", "x",
+		},
+		"insight asset: --start, --accounts not supported with --batch, see 'firefly help insight asset'": {
+			"insight", "asset", "--batch", "--accounts", "1", "--start", "a",
+		},
+	} {
+		s.Run(want, func() {
+			_, err := s.load(args...)
+
+			s.Require().ErrorIs(err, apperror.ErrUsage)
+			s.Require().EqualError(err, "usage error: "+want)
+		})
+	}
+
+	s.Run("a flag value -- does not end the flags", func() {
+		_, err := s.load("accounts", "list", "--limit", "--", "-x")
+		s.Require().ErrorIs(err, apperror.ErrInvalidFlag)
+
+		_, err = s.load("accounts", "list", "--active", "--type", "--", "x", "-y")
+		s.Require().EqualError(err, `usage error: accounts list: unexpected argument "-y", see 'firefly help accounts list'`)
+	})
+
+	s.Run("a flag of a single value is given once, whatever its values", func() {
+		for name, in := range map[string]struct {
+			args []string
+			flag string
+		}{
+			"values":              {[]string{"--limit", "1", "--limit=2"}, "--limit"},
+			"the same value":      {[]string{"--type", "all", "--type", "all"}, "--type"},
+			"bool":                {[]string{"--active", "--active"}, "--active"},
+			"bool, then false":    {[]string{"--active", "--active=false"}, "--active"},
+			"before --batch":      {[]string{"--batch", "--limit", "1", "--limit", "2"}, "--limit"},
+			"before the argument": {[]string{"--limit", "1", "--limit", "2", "extra"}, "--limit"},
+			"the first of two":    {[]string{"--active", "--limit=1", "--limit=2", "--active"}, "--limit"},
+		} {
+			_, err := s.load(append([]string{"accounts", "list"}, in.args...)...)
+
+			s.Require().ErrorIs(err, apperror.ErrUsage, name)
+			s.Require().EqualError(err, "usage error: accounts list: "+in.flag+
+				" given more than once, see 'firefly help accounts list'", name)
+		}
+
+		_, err := s.load("insight", "asset", "--start", "a", "--start", "b")
+		s.Require().EqualError(err,
+			"usage error: insight asset: --start given more than once, see 'firefly help insight asset'",
+			"before the missing flag --end")
+	})
+
+	s.Run("an unknown flag is an invalid flag", func() {
+		_, err := s.load("accounts", "list", "--bogus")
+
+		s.Require().ErrorIs(err, apperror.ErrInvalidFlag)
+		s.Require().EqualError(err, "invalid flag: flag provided but not defined: -bogus")
+	})
+
+	s.Run("asking for help names the verb", func() {
+		for _, arg := range []string{"-h", "--help"} {
+			inv, err := s.load("accounts", "update", arg)
+
+			s.Require().ErrorIs(err, flag.ErrHelp)
+			s.Equal("accounts", inv.Group)
+			s.Equal("update", inv.Verb)
+		}
+	})
+}
+
+func (s *OperationSuite) usage(command, verb string) string {
+	s.T().Helper()
+	var out bytes.Buffer
+	config.CLIUsage(operationSpecs())(&out, command, verb)
+
+	return out.String()
+}
+
+func (s *OperationSuite) TestUsage() {
+	const batch = "  --batch\n        read NDJSON request envelopes from the inputs, one request per line\n"
+
+	s.Run("a group lists its verbs", func() {
+		s.Equal("\nVerbs:\n  list   List all accounts.\n  update Update existing account.\n", s.usage("accounts", ""))
+		s.Empty(s.usage("nope", ""))
+		s.Empty(s.usage("accounts", "nope"))
+	})
+
+	s.Run("a verb shows its flags", func() {
+		s.Equal("Usage: firefly [global flags] accounts list [flags]\n\nList all accounts.\n\nFlags:\n"+
+			"  --limit integer\n        Items per page.\n  --active\n        \n"+
+			"  --type string\n        \n        one of: all, asset\n"+batch, s.usage("accounts", "list"))
+	})
+
+	s.Run("a verb shows required and repeatable flags", func() {
+		s.Equal("Usage: firefly [global flags] insight asset [flags]\n\nInsight.\n\nFlags:\n"+
+			"  --start string\n        First day. (required)\n  --end string\n        (required)\n"+
+			"  --accounts integer (repeatable)\n        The accounts.\n"+batch, s.usage("insight", "asset"))
+	})
+
+	s.Run("a verb shows its arguments and body fields", func() {
+		s.Equal("Usage: firefly [global flags] accounts update [flags] <id> [input...]\n\nUpdate existing account.\n\n"+
+			"Arguments:\n  <id>\n        The ID of the account.\n\nFlags:\n"+batch+
+			"\nBody fields (JSON from stdin or files):\n  active\n  name\n", s.usage("accounts", "update"))
+	})
+
+	s.Run("an upload has no batch flag", func() {
+		s.Equal("Usage: firefly [global flags] attachments upload [flags] <id> [input]\n\nUpload an attachment.\n\n"+
+			"Arguments:\n  <id>\n        \n\nBody: raw bytes from stdin or one file\n", s.usage("attachments", "upload"))
+	})
+}
+
+func TestOperation(t *testing.T) {
+	suite.Run(t, new(OperationSuite))
+}

@@ -8,13 +8,11 @@
 // (cmd/internal/compose/config) in the Run functions and passed in as typed values; a factory maps it onto the plain
 // options struct of its component, because components cannot import package config.
 //
-// Factories for the hexagonal layers go here as the project grows, named after what they create:
+// The factories of the hexagonal layers are named after what they create: [FireflyAdapter] returns a concrete adapter
+// that implements a port, [FireflyDomain] the service on top of it and [FireflyCommands] the commands of the service,
+// which [CLICommands] appends to the others. The handler types live in internal/handler; compose only constructs and
+// wires them. [RunCLI] builds the adapters and the domain services eagerly.
 //
-//	func UserAdapter(cfg config.UserStore) (*adapter.UserStore, error) // concrete adapter that implements a port
-//	func UserDomain(reader port.UserReader) (*domain.UserService, error)
-//	func UserCommands(streams cli.IO, logger *slog.Logger, svc *domain.UserService) []cli.Command
-//
-// UserCommands wraps handler.NewUserCommands and is appended in CLICommands. The handler types live in
-// internal/handler; compose only constructs and wires them. RunCLI builds the adapters and the domain services
-// eagerly and passes the services to CLICommands.
+// The flags of the Firefly III commands come from the operations of the service. So RunCLI loads them in a second
+// step, config.LoadOperation, after the service exists.
 package compose

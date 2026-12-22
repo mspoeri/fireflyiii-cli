@@ -1,0 +1,97 @@
+package port
+
+import "errors"
+
+// Errors of a call that got no answer from the API.
+var (
+	// ErrInvalidRequest marks a request that failed its check and was not sent.
+	ErrInvalidRequest = errors.New("invalid request")
+	// ErrNotConfigured marks missing or unusable settings.
+	ErrNotConfigured = errors.New("firefly not configured")
+	// ErrUnknownOperation marks a request for an operation that does not exist.
+	ErrUnknownOperation = errors.New("unknown operation")
+	// ErrTransport marks a call without a complete answer; the request may have been applied.
+	ErrTransport = errors.New("transport")
+)
+
+// The kinds of a [ResponseError]. Their texts are part of the output of the CLI.
+var (
+	// ErrUnauthorized marks an answer to a missing or wrong token.
+	ErrUnauthorized = errors.New("unauthorized")
+	// ErrForbidden marks a call the token's user may not make.
+	ErrForbidden = errors.New("forbidden")
+	// ErrNotFound marks an object that does not exist.
+	ErrNotFound = errors.New("not found")
+	// ErrRejected marks a request whose content the API refused.
+	ErrRejected = errors.New("rejected")
+	// ErrRedirected marks an answer that points to another address; it is never followed.
+	ErrRedirected = errors.New("redirected")
+	// ErrServer marks a failure inside Firefly III.
+	ErrServer = errors.New("server error")
+	// ErrUnexpected marks any other answer.
+	ErrUnexpected = errors.New("unexpected response")
+)
+
+// InvalidRequestError says why a request failed its check. It matches [ErrInvalidRequest].
+type InvalidRequestError struct {
+	// Arg or Param is the name of the argument or parameter with the invalid value; both are empty for any other
+	// reason.
+	Arg   string
+	Param string
+	// Reason is the finding, without the name.
+	Reason string
+}
+
+// Error returns the detail after the text of [ErrInvalidRequest].
+func (e *InvalidRequestError) Error() string { return ErrInvalidRequest.Error() + ": " + e.Detail() }
+
+// Detail returns the reason with the name it belongs to, for example "query type: invalid value ...".
+func (e *InvalidRequestError) Detail() string {
+	switch {
+	case e.Arg != "":
+		return "path " + e.Arg + ": " + e.Reason
+	case e.Param != "":
+		return "query " + e.Param + ": " + e.Reason
+	default:
+		return e.Reason
+	}
+}
+
+// Unwrap returns [ErrInvalidRequest].
+func (*InvalidRequestError) Unwrap() error { return ErrInvalidRequest }
+
+// TransportError holds the cause of a call without a complete answer. It matches [ErrTransport] and its cause.
+type TransportError struct {
+	Cause error
+}
+
+// Error returns the cause after the text of [ErrTransport].
+func (e *TransportError) Error() string { return ErrTransport.Error() + ": " + e.Cause.Error() }
+
+// Unwrap returns [ErrTransport] and the cause.
+func (e *TransportError) Unwrap() []error { return []error{ErrTransport, e.Cause} }
+
+// ResponseError is an answer of the API that reports a failure. It matches its Kind.
+type ResponseError struct {
+	// Kind is one of the kinds declared in this package, from [ErrUnauthorized] to [ErrUnexpected].
+	Kind error
+	// Message is the text of the API, empty if the answer has none.
+	Message string
+	// Unauthenticated tells, for [ErrUnauthorized], that the API did not accept the credentials, as opposed to a lack of
+	// rights.
+	Unauthenticated bool
+	// Fields holds the messages per field of a rejected request, in the order of the API.
+	Fields map[string][]string
+}
+
+// Error returns the kind and the message, if there is one.
+func (e *ResponseError) Error() string {
+	if e.Message == "" {
+		return e.Kind.Error()
+	}
+
+	return e.Kind.Error() + ": " + e.Message
+}
+
+// Unwrap returns the kind.
+func (e *ResponseError) Unwrap() error { return e.Kind }

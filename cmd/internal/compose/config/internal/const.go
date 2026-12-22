@@ -6,10 +6,15 @@
 // values.
 package internal
 
+import "time"
+
 // Defaults of the CLI binary and its commands.
 const (
 	DefaultLogLevel     = "info"
 	DefaultCLILogFormat = "text"
+	DefaultURL          = ""
+	DefaultToken        = ""
+	DefaultTimeout      = 30 * time.Second
 
 	DefaultVersionShort = false
 )

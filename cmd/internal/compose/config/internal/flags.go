@@ -39,6 +39,27 @@ func LogFormatCLI() Setting[string] {
 	return Setting[string]{"log-format", EnvLogFormat, "log format: json or text", DefaultCLILogFormat}
 }
 
+// URL is the address of Firefly III.
+func URL() Setting[string] {
+	return Setting[string]{"url", EnvURL, "address of Firefly III as in the browser, without /api", DefaultURL}
+}
+
+// Token is the personal access token for Firefly III.
+func Token() Setting[string] {
+	return Setting[string]{
+		"token", EnvToken, "personal access token; prefer the environment variable or the config file, because flags " +
+			"are visible in the process list", DefaultToken,
+	}
+}
+
+// Timeout limits the pauses of a request to Firefly III.
+func Timeout() Setting[time.Duration] {
+	return Setting[time.Duration]{
+		"timeout", EnvTimeout, "limit for connecting, for the wait for an answer and for each pause while reading it; " +
+			"0 for none", DefaultTimeout,
+	}
+}
+
 // VersionShort is the --short flag of the version command.
 func VersionShort() Setting[bool] {
 	return Setting[bool]{"short", EnvVersionShort, "print only the version number", DefaultVersionShort}
@@ -92,6 +113,9 @@ func RegisterCLI(s *Set) {
 	Define(s, Config())
 	Define(s, LogLevel())
 	Define(s, LogFormatCLI())
+	Define(s, URL())
+	Define(s, Token())
+	Define(s, Timeout())
 }
 
 // RegisterVersion defines the flags of the version command.

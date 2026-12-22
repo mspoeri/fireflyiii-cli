@@ -1,0 +1,203 @@
+package config
+
+import (
+	"flag"
+	"fmt"
+	"io"
+	"slices"
+	"strings"
+
+	"github.com/mspoeri/fireflyiii-cli/internal/apperror"
+	"github.com/mspoeri/fireflyiii-cli/internal/cli"
+)
+
+const (
+	batchFlag  = "batch"
+	stdinArg   = "-"
+	endOfFlags = "--"
+)
+
+// LoadOperation parses the arguments of a command group: the verb, its flags, its positional arguments and its
+// inputs. For a command that is no group of specs it returns the zero value. The flags of an operation have no
+// environment variable and no key in the config file, because a forgotten one would silently change requests.
+//
+// The error matches [apperror.ErrUsage], or [flag.ErrHelp] if the arguments ask for the help of the verb; the
+// invocation then names the group and the verb.
+func LoadOperation(command string, args []string, specs []cli.OperationSpec) (cli.Invocation, error) {
+	if !slices.ContainsFunc(specs, func(s cli.OperationSpec) bool { return s.Group == command }) {
+		return cli.Invocation{}, nil
+	}
+	if len(args) == 0 {
+		return cli.Invocation{}, cli.NoVerbError(command)
+	}
+	i := slices.IndexFunc(specs, func(s cli.OperationSpec) bool { return s.Group == command && s.Verb == args[0] })
+	if i < 0 {
+		return cli.Invocation{}, cli.UnknownVerbError(command, args[0])
+	}
+
+	return parseOperation(&specs[i], args[1:])
+}
+
+func parseOperation(spec *cli.OperationSpec, args []string) (cli.Invocation, error) {
+	inv := cli.Invocation{Group: spec.Group, Verb: spec.Verb, Query: map[string][]string{}}
+	var repeated []string
+	fs := operationFlags(spec, &inv, &repeated)
+	if err := parse(fs, args); err != nil {
+		return inv, err
+	}
+	if len(repeated) > 0 {
+		return inv, operationError(spec, repeated[0]+" given more than once")
+	}
+	if inv.Batch && !spec.Batch() {
+		return inv, operationError(spec, "--batch not supported")
+	}
+	positional := fs.Args()
+	literal := endedExplicitly(fs, args[:len(args)-len(positional)])
+	load := loadSingle
+	if inv.Batch {
+		load = loadBatch
+	}
+	err := load(spec, &inv, positional, literal)
+
+	return inv, err
+}
+
+// operationFlags returns the flag set of an operation. Its flags write into inv. A flag of a single value that is given
+// again goes into repeated, because keeping one of the values would silently change the request; the flag package would
+// put its own text around an error.
+func operationFlags(spec *cli.OperationSpec, inv *cli.Invocation, repeated *[]string) *flag.FlagSet {
+	fs := flag.NewFlagSet(spec.Group+" "+spec.Verb, flag.ContinueOnError)
+	fs.SetOutput(io.Discard)
+	for _, param := range spec.Params {
+		set := func(value string) error {
+			if _, ok := inv.Query[param.Name]; ok {
+				*repeated = append(*repeated, "--"+param.Flag)
+			}
+			inv.Query[param.Name] = []string{value}
+
+			return nil
+		}
+		switch param.Kind {
+		case cli.ParamBool:
+			fs.BoolFunc(param.Flag, param.Usage, set)
+		case cli.ParamList:
+			fs.Func(param.Flag, param.Usage, func(value string) error {
+				inv.Query[param.Name] = append(inv.Query[param.Name], value)
+
+				return nil
+			})
+		default:
+			fs.Func(param.Flag, param.Usage, set)
+		}
+	}
+	fs.BoolVar(&inv.Batch, batchFlag, false, "")
+
+	return fs
+}
+
+// loadBatch takes every positional argument as an input: the values of arguments and flags come from the lines.
+func loadBatch(spec *cli.OperationSpec, inv *cli.Invocation, positional []string, literal bool) error {
+	if len(inv.Query) > 0 {
+		var given []string
+		for _, param := range spec.Params {
+			if _, ok := inv.Query[param.Name]; ok {
+				given = append(given, "--"+param.Flag)
+			}
+		}
+
+		return operationError(spec, strings.Join(given, ", ")+" not supported with --batch")
+	}
+	if err := checkExtra(spec, positional, literal); err != nil {
+		return err
+	}
+	inv.Inputs = positional
+
+	return nil
+}
+
+func loadSingle(spec *cli.OperationSpec, inv *cli.Invocation, positional []string, literal bool) error {
+	count := len(spec.Args)
+	if len(positional) < count {
+		return operationError(spec, "missing argument <"+spec.Args[len(positional)].Name+">")
+	}
+	if err := checkExtra(spec, positional, literal); err != nil {
+		return err
+	}
+	inv.Args, inv.Inputs = positional[:count], positional[count:]
+	if allowed := maxInputs(spec); allowed >= 0 && len(inv.Inputs) > allowed {
+		return unexpectedArgument(spec, inv.Inputs[allowed])
+	}
+
+	return checkRequired(spec, inv)
+}
+
+// checkRequired reports the missing flags of required parameters in one error.
+func checkRequired(spec *cli.OperationSpec, inv *cli.Invocation) error {
+	var missing []string
+	for _, param := range spec.Params {
+		if _, ok := inv.Query[param.Name]; param.Required && !ok {
+			missing = append(missing, "--"+param.Flag)
+		}
+	}
+	switch len(missing) {
+	case 0:
+		return nil
+	case 1:
+		return operationError(spec, "missing flag "+missing[0])
+	default:
+		return operationError(spec, "missing flags "+strings.Join(missing, ", "))
+	}
+}
+
+// maxInputs returns how many inputs a single run takes, or -1 for any number.
+func maxInputs(spec *cli.OperationSpec) int {
+	switch spec.Body {
+	case cli.BodyJSON:
+		return -1
+	case cli.BodyBinary:
+		return 1
+	default:
+		return 0
+	}
+}
+
+// checkExtra rejects a flag behind the first positional argument, where the flag package no longer reads flags. After
+// "--" every argument is meant literally.
+func checkExtra(spec *cli.OperationSpec, positional []string, literal bool) error {
+	if literal {
+		return nil
+	}
+	for _, arg := range positional {
+		if strings.HasPrefix(arg, "-") && arg != stdinArg {
+			return unexpectedArgument(spec, arg)
+		}
+	}
+
+	return nil
+}
+
+// endedExplicitly reports whether the parsed arguments end in "--" as the end of the flags, not as a flag value.
+func endedExplicitly(fs *flag.FlagSet, parsed []string) bool {
+	for i := 0; i < len(parsed); i++ {
+		if parsed[i] == endOfFlags {
+			return true
+		}
+		name, _, hasValue := strings.Cut(strings.TrimLeft(parsed[i], "-"), "=")
+		boolean, ok := fs.Lookup(name).Value.(interface{ IsBoolFlag() bool })
+		if !hasValue && (!ok || !boolean.IsBoolFlag()) {
+			i++ // the next argument is the value
+		}
+	}
+
+	return false
+}
+
+func unexpectedArgument(spec *cli.OperationSpec, arg string) error {
+	return operationError(spec, fmt.Sprintf("unexpected argument %q", arg))
+}
+
+func operationError(spec *cli.OperationSpec, detail string) error {
+	name := spec.Group + " " + spec.Verb
+
+	return fmt.Errorf("%w: %s: %s, see '%s help %s'", apperror.ErrUsage, name, detail, programCLI, name)
+}

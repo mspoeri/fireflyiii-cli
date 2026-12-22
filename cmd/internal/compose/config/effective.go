@@ -59,6 +59,9 @@ func LoadCLI(args []string, src Sources) (CLIConfig, error) {
 	var cfg CLIConfig
 	get(l, &cfg.Logging.Level, file.LogLevel, internal.LogLevel())
 	get(l, &cfg.Logging.Format, file.LogFormat, internal.LogFormatCLI())
+	get(l, &cfg.Firefly.URL, file.URL, internal.URL())
+	get(l, &cfg.Firefly.Token, file.Token, internal.Token())
+	get(l, &cfg.Firefly.Timeout, file.Timeout, internal.Timeout())
 	if err := l.err(); err != nil {
 		return CLIConfig{}, err
 	}

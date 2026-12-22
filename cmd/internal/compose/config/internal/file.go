@@ -7,6 +7,7 @@ import (
 	"reflect"
 	"slices"
 	"strings"
+	"time"
 
 	"go.yaml.in/yaml/v3"
 
@@ -16,8 +17,11 @@ import (
 // File is the model of the YAML config file. Keys are flag names; the settings of a command are nested under the
 // command name. A nil field means the key is absent.
 type File struct {
-	LogLevel  *string `yaml:"log-level"`
-	LogFormat *string `yaml:"log-format"`
+	LogLevel  *string        `yaml:"log-level"`
+	LogFormat *string        `yaml:"log-format"`
+	URL       *string        `yaml:"url"`
+	Token     *string        `yaml:"token"`
+	Timeout   *time.Duration `yaml:"timeout"`
 
 	Version FileVersion `yaml:"version"`
 }

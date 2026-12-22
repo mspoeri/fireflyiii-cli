@@ -1,0 +1,713 @@
+//go:build unit
+
+package handler_test
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"io"
+	"log/slog"
+	"os"
+	"strings"
+	"testing"
+
+	"github.com/stretchr/testify/suite"
+
+	"github.com/mspoeri/fireflyiii-cli/internal/apperror"
+	"github.com/mspoeri/fireflyiii-cli/internal/cli"
+	"github.com/mspoeri/fireflyiii-cli/internal/domain"
+	"github.com/mspoeri/fireflyiii-cli/internal/handler"
+	"github.com/mspoeri/fireflyiii-cli/internal/port"
+)
+
+const mebibyte = 1 << 20
+
+var errBroken = errors.New("broken")
+
+// fakeAPI is a Firefly III that records the order of the calls. A body that contains "bad" fails the check.
+type fakeAPI struct {
+	checkErr error
+	// validateErr is the result of every check, if set.
+	validateErr error
+	// respond answers a call; the default is the JSON body {"n":<number of the call>}.
+	respond func(n int, body string) (port.FireflyResult, error)
+	calls   []string
+	closed  int
+	// last is the last request, without its body.
+	last port.FireflyRequest
+}
+
+func (*fakeAPI) Operations() []port.FireflyOperation {
+	id := []port.FireflyArg{{Name: "id"}}
+
+	return []port.FireflyOperation{
+		{
+			ID: "listAccount", Resource: "accounts", Results: []port.ResultKind{port.ResultJSON},
+			Params: []port.FireflyParam{{Name: "accounts[]", List: true}, {Name: "page", Kind: port.ValueInteger}},
+		},
+		{ID: "storeAccount", Resource: "accounts", Body: port.BodyJSON, Results: []port.ResultKind{port.ResultJSON}},
+		{ID: "deleteAccount", Resource: "accounts", Args: id, Results: []port.ResultKind{port.ResultEmpty}},
+		{ID: "uploadAttachment", Resource: "attachments", Args: id, Body: port.BodyBinary},
+	}
+}
+
+func (f *fakeAPI) Check() error { return f.checkErr }
+
+func (f *fakeAPI) read(req port.FireflyRequest) string {
+	f.last = req
+	f.last.Body = nil
+	if req.Body == nil {
+		return ""
+	}
+	data, err := io.ReadAll(req.Body)
+	if err != nil {
+		return err.Error()
+	}
+
+	return string(data)
+}
+
+func (f *fakeAPI) Validate(req port.FireflyRequest) error {
+	if req.OperationID == "uploadAttachment" && req.Body != nil {
+		return errBroken
+	}
+	body := f.read(req)
+	f.calls = append(f.calls, strings.TrimSpace("validate "+body))
+	switch {
+	case f.validateErr != nil:
+		return f.validateErr
+	case strings.Contains(body, "bad"):
+		return &port.InvalidRequestError{Reason: "unknown fields: bad"}
+	case len(req.Args) > 0 && req.Args[0] == "x":
+		return &port.InvalidRequestError{Arg: "id", Reason: "no id"}
+	case len(req.Query["accounts[]"]) > 0 && req.Query["accounts[]"][0] == "x":
+		return &port.InvalidRequestError{Param: "accounts[]", Reason: "no account"}
+	default:
+		return nil
+	}
+}
+
+func (f *fakeAPI) Call(_ context.Context, req port.FireflyRequest) (port.FireflyResult, error) {
+	body := f.read(req)
+	f.calls = append(f.calls, strings.TrimSpace("call "+body))
+	n := 0
+	for _, call := range f.calls {
+		if strings.HasPrefix(call, "call") {
+			n++
+		}
+	}
+	if f.respond != nil {
+		return f.respond(n, body)
+	}
+
+	return f.result(port.ResultJSON, strings.NewReader(`{"n":`+string(rune('0'+n))+`}`)), nil
+}
+
+// result returns a result whose Close is counted.
+func (f *fakeAPI) result(kind port.ResultKind, body io.Reader) port.FireflyResult {
+	return port.FireflyResult{Kind: kind, Body: closer{Reader: body, close: func() error {
+		f.closed++
+
+		return nil
+	}}}
+}
+
+type closer struct {
+	io.Reader
+
+	close func() error
+}
+
+func (c closer) Close() error { return c.close() }
+
+// brokenReader fails like an answer that breaks off.
+type brokenReader struct{ err error }
+
+func (r brokenReader) Read([]byte) (int, error) { return 0, r.err }
+
+type brokenWriter struct{}
+
+func (brokenWriter) Write([]byte) (int, error) { return 0, errBroken }
+
+type zeros struct{}
+
+func (zeros) Read(p []byte) (int, error) {
+	for i := range p {
+		p[i] = '0'
+	}
+
+	return len(p), nil
+}
+
+type FireflySuite struct {
+	suite.Suite
+
+	api   *fakeAPI
+	files map[string]string
+	out   bytes.Buffer
+}
+
+func (s *FireflySuite) reset() {
+	s.api = &fakeAPI{}
+	s.files = map[string]string{}
+	s.out.Reset()
+}
+
+func (s *FireflySuite) SetupTest() { s.reset() }
+
+func (s *FireflySuite) SetupSubTest() { s.reset() }
+
+func (s *FireflySuite) streams(stdin string) cli.IO {
+	open := func(name string) (io.ReadCloser, error) {
+		content, ok := s.files[name]
+		if !ok {
+			return nil, os.ErrNotExist
+		}
+
+		return io.NopCloser(strings.NewReader(content)), nil
+	}
+
+	return cli.IO{In: strings.NewReader(stdin), Out: &s.out, Err: io.Discard, Open: open}
+}
+
+// lines returns the output line by line.
+func (s *FireflySuite) lines() []string {
+	s.T().Helper()
+
+	return strings.Split(strings.TrimSuffix(s.out.String(), "\n"), "\n")
+}
+
+// runIO runs the operation of inv with the given streams.
+func (s *FireflySuite) runIO(ctx context.Context, streams cli.IO, inv cli.Invocation) error {
+	s.T().Helper()
+	svc := domain.NewFirefly(s.api)
+	commands := handler.NewFireflyCommands(
+		streams, slog.New(slog.DiscardHandler), svc, handler.FireflySpecs(svc.Operations()), inv)
+	for _, command := range commands {
+		if command.Name == inv.Group {
+			return command.Run(ctx, []string{"ignored"})
+		}
+	}
+	s.FailNow("no such group", inv.Group)
+
+	return nil
+}
+
+func (s *FireflySuite) run(stdin string, inv cli.Invocation) error {
+	s.T().Helper()
+
+	return s.runIO(s.T().Context(), s.streams(stdin), inv)
+}
+
+func store(inputs ...string) cli.Invocation {
+	return cli.Invocation{Group: "accounts", Verb: "store", Inputs: inputs}
+}
+
+func list() cli.Invocation { return cli.Invocation{Group: "accounts", Verb: "list"} }
+
+func upload(inputs ...string) cli.Invocation {
+	return cli.Invocation{Group: "attachments", Verb: "upload", Args: []string{"1"}, Inputs: inputs}
+}
+
+func batch(verb string, inputs ...string) cli.Invocation {
+	return cli.Invocation{Group: "accounts", Verb: verb, Inputs: inputs, Batch: true}
+}
+
+func (s *FireflySuite) TestCommands() {
+	s.Run("one command per group with its verbs", func() {
+		svc := domain.NewFirefly(s.api)
+		commands := handler.NewFireflyCommands(
+			cli.IO{}, slog.New(slog.DiscardHandler), svc, handler.FireflySpecs(svc.Operations()), cli.Invocation{})
+
+		s.Require().Len(commands, 2)
+		s.Equal("accounts", commands[0].Name)
+		s.Equal([]string{"delete", "list", "store"}, commands[0].Verbs)
+		s.Equal("attachments", commands[1].Name)
+		for _, command := range commands {
+			s.NotEmpty(command.Summary)
+			s.Require().ErrorIs(command.Run(s.T().Context(), nil), apperror.ErrUsage)
+		}
+	})
+}
+
+func (s *FireflySuite) TestSettings() {
+	s.Run("unusable settings stop the run before any input is read", func() {
+		for _, inv := range []cli.Invocation{store(), batch("store")} {
+			s.api.checkErr = port.ErrNotConfigured
+			streams := s.streams("")
+			streams.In = brokenReader{errBroken}
+
+			err := s.runIO(s.T().Context(), streams, inv)
+
+			s.Require().ErrorIs(err, apperror.ErrConfig)
+			s.Require().EqualError(err, "invalid configuration: firefly not configured")
+			s.Empty(s.api.calls)
+		}
+	})
+
+	s.Run("another error of the check stays as it is", func() {
+		s.api.checkErr = errBroken
+
+		s.Require().Equal(errBroken, s.run("", list()))
+	})
+}
+
+func (s *FireflySuite) TestSingleOrder() {
+	s.Run("every input is checked before the first request is sent", func() {
+		s.files = map[string]string{"a": `{"a":1}`, "b": `{"b":1}`}
+
+		s.Require().NoError(s.run(`{"in":1}`, store("a", "-", "b")))
+
+		s.Equal([]string{
+			`validate {"a":1}`, `validate {"in":1}`, `validate {"b":1}`, `call {"a":1}`, `call {"in":1}`, `call {"b":1}`,
+		}, s.api.calls)
+		s.Equal("{\"n\":1}\n{\"n\":2}\n{\"n\":3}\n", s.out.String())
+		s.Equal(3, s.api.closed)
+	})
+
+	s.Run("an invalid input behind a valid one sends nothing", func() {
+		s.files = map[string]string{"valid.json": `{}`, "invalid.json": `{"bad":1}`}
+
+		err := s.run("", store("valid.json", "invalid.json"))
+
+		s.Require().ErrorIs(err, apperror.ErrUsage)
+		s.Require().EqualError(err, "usage error: invalid.json: invalid request: unknown fields: bad")
+		s.Equal([]string{"validate {}", `validate {"bad":1}`}, s.api.calls)
+		s.Empty(s.out.String())
+	})
+
+	s.Run("a missing file stops the run before any check", func() {
+		s.files = map[string]string{"a": `{"bad":1}`}
+
+		err := s.run("", store("a", "missing"))
+
+		s.Require().ErrorIs(err, os.ErrNotExist)
+		s.Require().NotErrorIs(err, apperror.ErrUsage)
+		s.Empty(s.api.calls)
+	})
+
+	s.Run("an input over 10 MiB stops the run", func() {
+		err := s.run(strings.Repeat(" ", 10*mebibyte+1), store())
+
+		s.Require().ErrorIs(err, cli.ErrInputTooLarge)
+		s.Empty(s.api.calls)
+	})
+
+	s.Run("an input that breaks off stops the run", func() {
+		streams := s.streams("")
+		streams.In = brokenReader{errBroken}
+
+		s.Require().ErrorIs(s.runIO(s.T().Context(), streams, store()), errBroken)
+		s.Empty(s.api.calls)
+	})
+
+	s.Run("a terminal is no input", func() {
+		for _, inv := range []cli.Invocation{store(), upload(), batch("store")} {
+			streams := s.streams("")
+			streams.InIsTerminal = true
+
+			s.Require().ErrorIs(s.runIO(s.T().Context(), streams, inv), apperror.ErrUsage)
+		}
+	})
+
+	s.Run("the first failing request stops the run after the results before it", func() {
+		s.files = map[string]string{"a": "1", "b": "2", "c": "3"}
+		s.api.respond = func(n int, _ string) (port.FireflyResult, error) {
+			if n == 2 {
+				return port.FireflyResult{}, &port.ResponseError{Kind: port.ErrServer}
+			}
+
+			return s.api.result(port.ResultJSON, strings.NewReader("{}\n")), nil
+		}
+
+		err := s.run("", store("a", "b", "c"))
+
+		s.Require().EqualError(err, "firefly api: server error")
+		s.Equal("{}\n", s.out.String())
+		s.Len(s.api.calls, 5)
+	})
+}
+
+func (s *FireflySuite) TestSingleValues() {
+	s.Run("an operation without a body does not read standard input", func() {
+		streams := s.streams("")
+		streams.In = brokenReader{errBroken}
+		inv := list()
+		inv.Query = map[string][]string{"page": {"2"}}
+
+		s.Require().NoError(s.runIO(s.T().Context(), streams, inv))
+		s.Equal([]string{"validate", "call"}, s.api.calls)
+		s.Equal(port.FireflyRequest{OperationID: "listAccount", Query: inv.Query}, s.api.last)
+	})
+
+	s.Run("an invalid flag value names the flag", func() {
+		inv := list()
+		inv.Query = map[string][]string{"accounts[]": {"x"}}
+
+		err := s.run("", inv)
+
+		s.Require().ErrorIs(err, apperror.ErrUsage)
+		s.Require().EqualError(err, "usage error: accounts list: --accounts: no account")
+		s.Equal([]string{"validate"}, s.api.calls)
+	})
+
+	s.Run("any other finding names the command", func() {
+		s.api.validateErr = &port.InvalidRequestError{Reason: "no"}
+
+		s.Require().EqualError(s.run("", list()), "usage error: accounts list: invalid request: no")
+	})
+
+	s.Run("an error that is no finding stays as it is", func() {
+		s.api.validateErr = errBroken
+
+		s.Require().Equal(errBroken, s.run("", list()))
+	})
+
+	s.Run("an invalid argument names the argument", func() {
+		err := s.run("", cli.Invocation{Group: "accounts", Verb: "delete", Args: []string{"x"}})
+
+		s.Require().ErrorIs(err, apperror.ErrUsage)
+		s.Require().EqualError(err, "usage error: accounts delete: <id>: no id")
+	})
+}
+
+func (s *FireflySuite) TestUpload() {
+	s.Run("is checked without its body, which is read once by the call", func() {
+		s.files = map[string]string{"r.pdf": "\x00raw"}
+
+		s.Require().NoError(s.run("", upload("r.pdf")))
+		s.Equal([]string{"validate", "call \x00raw"}, s.api.calls)
+	})
+
+	s.Run("has no size limit", func() {
+		s.Require().NoError(s.run(strings.Repeat("x", 11*mebibyte), upload()))
+	})
+
+	s.Run("an invalid argument sends nothing", func() {
+		inv := upload()
+		inv.Args = []string{"x"}
+
+		s.Require().EqualError(s.run("raw", inv), "usage error: attachments upload: <id>: no id")
+		s.Equal([]string{"validate"}, s.api.calls)
+	})
+
+	s.Run("a failed call is no error of the input", func() {
+		s.api.respond = func(int, string) (port.FireflyResult, error) {
+			return port.FireflyResult{}, &port.ResponseError{Kind: port.ErrRejected}
+		}
+
+		s.Require().EqualError(s.run("raw", upload()), "firefly api: rejected")
+	})
+}
+
+func (s *FireflySuite) TestSingleOutput() {
+	respond := func(kind port.ResultKind, body io.Reader) {
+		s.api.respond = func(int, string) (port.FireflyResult, error) { return s.api.result(kind, body), nil }
+	}
+
+	s.Run("bytes are copied unchanged and closed", func() {
+		respond(port.ResultBinary, strings.NewReader("a\x00b"))
+
+		s.Require().NoError(s.run("", list()))
+		s.Equal("a\x00b", s.out.String())
+		s.Equal(1, s.api.closed)
+	})
+
+	s.Run("an empty result prints nothing", func() {
+		respond(port.ResultEmpty, strings.NewReader(""))
+
+		s.Require().NoError(s.run("", list()))
+		s.Empty(s.out.String())
+	})
+
+	s.Run("JSON over 64 MiB prints nothing", func() {
+		respond(port.ResultJSON, io.LimitReader(zeros{}, 64*mebibyte+1))
+
+		err := s.run("", list())
+
+		s.Require().EqualError(err, "response too large: JSON body over 64 MiB, not shown (the request was applied)")
+		s.Require().NotErrorIs(err, apperror.ErrUsage)
+		s.Empty(s.out.String())
+		s.Equal(1, s.api.closed)
+	})
+
+	s.Run("an answer that breaks off is a transport error", func() {
+		for _, kind := range []port.ResultKind{port.ResultJSON, port.ResultBinary} {
+			respond(kind, brokenReader{&port.TransportError{Cause: errBroken}})
+
+			s.Require().EqualError(s.run("", list()), "transport: broken")
+		}
+		s.Empty(s.out.String())
+	})
+
+	s.Run("a failed write is reported", func() {
+		for _, kind := range []port.ResultKind{port.ResultJSON, port.ResultBinary} {
+			respond(kind, strings.NewReader("{}"))
+			streams := s.streams("")
+			streams.Out = brokenWriter{}
+
+			s.Require().EqualError(s.runIO(s.T().Context(), streams, list()), "write output: broken")
+		}
+	})
+
+	s.Run("a failed close is reported", func() {
+		s.api.respond = func(int, string) (port.FireflyResult, error) {
+			return port.FireflyResult{
+				Kind: port.ResultBinary, Body: closer{strings.NewReader("a"), func() error { return errBroken }},
+			}, nil
+		}
+
+		s.Require().EqualError(s.run("", list()), "close response: broken")
+	})
+}
+
+func (s *FireflySuite) TestErrors() {
+	for name, in := range map[string]struct {
+		err    error
+		stderr string
+		line   string
+	}{
+		"unauthorized": {
+			&port.ResponseError{Kind: port.ErrUnauthorized, Message: "Un[token]uth.", Unauthenticated: true},
+			"firefly api: unauthorized: Un[token]uth.; check FIREFLY_TOKEN",
+			`"result":"failed","kind":"unauthorized","error":"Un[token]uth."`,
+		},
+		"unauthorized for a lack of rights": {
+			&port.ResponseError{Kind: port.ErrUnauthorized, Message: "This action is unauthorized."},
+			"firefly api: unauthorized: This action is unauthorized.",
+			`"result":"failed","kind":"unauthorized","error":"This action is unauthorized."`,
+		},
+		"unauthorized without a message": {
+			&port.ResponseError{Kind: port.ErrUnauthorized},
+			"firefly api: unauthorized", `"result":"failed","kind":"unauthorized","error":"unauthorized"`,
+		},
+		"forbidden": {
+			&port.ResponseError{Kind: port.ErrForbidden, Message: "no"},
+			"firefly api: forbidden: no", `"result":"failed","kind":"forbidden","error":"no"`,
+		},
+		"not found": {
+			&port.ResponseError{Kind: port.ErrNotFound, Message: "Resource not found."},
+			"firefly api: not found: Resource not found.",
+			`"result":"failed","kind":"not-found","error":"Resource not found."`,
+		},
+		"rejected with fields": {
+			&port.ResponseError{
+				Kind: port.ErrRejected, Message: "invalid",
+				Fields: map[string][]string{"name": {"taken", "a <b>"}, "iban": {"wrong"}},
+			},
+			"firefly api: rejected: invalid\n  iban: wrong\n  name: taken\n  name: a <b>",
+			`"result":"failed","kind":"rejected","error":"invalid","fields":{"iban":["wrong"],"name":["taken","a <b>"]}`,
+		},
+		"rejected without a message": {
+			&port.ResponseError{Kind: port.ErrRejected},
+			"firefly api: rejected", `"result":"failed","kind":"rejected","error":"rejected"`,
+		},
+		"redirected": {
+			&port.ResponseError{Kind: port.ErrRedirected},
+			"firefly api: redirected; check FIREFLY_URL (for example http against https)",
+			`"result":"failed","kind":"redirected","error":"redirected"`,
+		},
+		"server error": {
+			&port.ResponseError{Kind: port.ErrServer},
+			"firefly api: server error", `"result":"failed","kind":"server","error":"server error"`,
+		},
+		"unexpected": {
+			&port.ResponseError{Kind: port.ErrUnexpected, Message: "slow down"},
+			"firefly api: unexpected response: slow down",
+			`"result":"failed","kind":"unexpected","error":"slow down"`,
+		},
+		"transport": {
+			&port.TransportError{Cause: errBroken},
+			"transport: broken", `"result":"unknown","kind":"transport","error":"broken"`,
+		},
+		"any other": {errBroken, "broken", `"result":"failed","kind":"unexpected","error":"broken"`},
+	} {
+		s.Run(name, func() {
+			s.api.respond = func(int, string) (port.FireflyResult, error) { return port.FireflyResult{}, in.err }
+
+			err := s.run("", list())
+			s.Require().ErrorIs(err, in.err)
+			s.Require().NotErrorIs(err, apperror.ErrUsage)
+			s.Require().NotErrorIs(err, apperror.ErrConfig)
+			s.Require().EqualError(err, in.stderr)
+			s.Empty(s.out.String())
+
+			s.Require().Error(s.run("{}", batch("list")))
+			s.Equal(`{"input":"-","line":1,`+in.line+"}\n", s.out.String())
+		})
+	}
+}
+
+const errBatch = "batch failed: at least one line is not ok, see the output"
+
+func (s *FireflySuite) TestBatch() {
+	s.Run("each line is checked and then sent", func() {
+		s.files = map[string]string{"a": `{"body":{"a": 1}}` + "\n" + `{"body":{"bad":1}}` + "\n\n" + `{"body":{"c":1}}`}
+
+		err := s.run("", batch("store", "a"))
+
+		s.Require().EqualError(err, errBatch)
+		s.Equal([]string{
+			`validate {"a": 1}`, `call {"a": 1}`, `validate {"bad":1}`, `validate {"c":1}`, `call {"c":1}`,
+		}, s.api.calls)
+		s.Equal([]string{
+			`{"input":"a","line":1,"result":"ok","kind":"json","body":{"n":1}}`,
+			`{"input":"a","line":2,"result":"invalid","kind":"invalid-request","error":"unknown fields: bad"}`,
+			`{"input":"a","line":4,"result":"ok","kind":"json","body":{"n":2}}`,
+		}, s.lines())
+		s.Equal(2, s.api.closed)
+	})
+
+	s.Run("the values come from the line, with numbers as written", func() {
+		s.Require().NoError(s.run(`{"path":{"id":1e3}}`, batch("delete")))
+		s.Equal([]string{"1e3"}, s.api.last.Args)
+
+		s.Require().NoError(s.run(`{"query":{"page":1.0,"accounts[]":["a",true,3]}}`, batch("list")))
+		s.Equal(map[string][]string{"page": {"1.0"}, "accounts[]": {"a", "true", "3"}}, s.api.last.Query)
+	})
+
+	s.Run("no input is a success", func() {
+		s.Require().NoError(s.run("", batch("list")))
+		s.Empty(s.out.String())
+	})
+}
+
+func (s *FireflySuite) TestBatchEnvelope() {
+	for name, in := range map[string]struct{ line, want string }{
+		"no JSON":              {`x`, "invalid JSON: invalid character 'x' looking for beginning of value"},
+		"no object":            {`[]`, "expected object, got array"},
+		"null":                 {`null`, "expected object, got null"},
+		"two values":           {`{} {}`, "more than one JSON value"},
+		"unknown keys":         {`{"z":1,"a":1}`, "unknown envelope keys a, z"},
+		"path is no object":    {`{"path":[1]}`, "path: expected object, got array"},
+		"query is null":        {`{"query":null}`, "query: expected object, got null"},
+		"missing path value":   {`{}`, "missing path parameter id"},
+		"unknown path value":   {`{"path":{"id":1,"x":1}}`, "unknown path parameter x"},
+		"path value is a list": {`{"path":{"id":["1"]}}`, "path id: expected string, number or boolean"},
+		"path value is null":   {`{"path":{"id":null}}`, "path id: expected string, number or boolean"},
+		"query item is object": {`{"path":{"id":1},"query":{"q":[{}]}}`, "query q: expected string, number or boolean"},
+		"value fails a check":  {`{"path":{"id":"x"}}`, "path id: no id"},
+	} {
+		s.Run(name, func() {
+			s.Require().EqualError(s.run(in.line, batch("delete")), errBatch)
+
+			s.Equal(`{"input":"-","line":1,"result":"invalid","kind":"invalid-request","error":"`+in.want+"\"}\n",
+				s.out.String())
+			s.NotContains(strings.Join(s.api.calls, " "), "call")
+		})
+	}
+}
+
+func (s *FireflySuite) TestBatchLimits() {
+	s.Run("a line over 10 MiB is reported and skipped to its end", func() {
+		s.Require().EqualError(s.run(strings.Repeat("x", 10*mebibyte+1)+"\n{}\n", batch("list")), errBatch)
+
+		s.Equal([]string{
+			`{"input":"-","line":1,"result":"invalid","kind":"invalid-request","error":"line longer than 10 MiB"}`,
+			`{"input":"-","line":2,"result":"ok","kind":"json","body":{"n":1}}`,
+		}, s.lines())
+	})
+
+	s.Run("a line of 10 MiB passes", func() {
+		s.Require().NoError(s.run("{}"+strings.Repeat(" ", 10*mebibyte-2)+"\r\n", batch("list")))
+	})
+}
+
+func (s *FireflySuite) TestBatchResults() {
+	for name, in := range map[string]struct {
+		kind port.ResultKind
+		body io.Reader
+		want string
+		ok   bool
+	}{
+		"JSON is compacted": {
+			port.ResultJSON, strings.NewReader("{\n  \"a\": \"<b>\"\n}\n"), `"ok","kind":"json","body":{"a":"<b>"}`, true,
+		},
+		"text":  {port.ResultBinary, strings.NewReader("a=1&b"), `"ok","kind":"binary","body":"a=1&b"`, true},
+		"empty": {port.ResultEmpty, strings.NewReader(""), `"ok","kind":"empty","body":null`, true},
+		"no JSON after all": {
+			port.ResultJSON, strings.NewReader("<html>"),
+			`"ok","kind":"json","body":null,"error":"response body is not valid JSON, not shown"`, false,
+		},
+		"JSON over 64 MiB": {
+			port.ResultJSON, io.LimitReader(zeros{}, 64*mebibyte+1),
+			`"ok","kind":"json","body":null,"error":"response body larger than 64 MiB, not shown"`, false,
+		},
+		"text over 10 MiB": {
+			port.ResultBinary, io.LimitReader(zeros{}, 10*mebibyte+1),
+			`"ok","kind":"binary","body":null,"error":"response body larger than 10 MiB, not shown"`, false,
+		},
+		"broken off": {
+			port.ResultJSON,
+			brokenReader{&port.TransportError{Cause: errBroken}},
+			`"unknown","kind":"transport","error":"broken"`, false,
+		},
+	} {
+		s.Run(name, func() {
+			s.api.respond = func(int, string) (port.FireflyResult, error) { return s.api.result(in.kind, in.body), nil }
+
+			err := s.run("{}", batch("list"))
+
+			s.Equal(`{"input":"-","line":1,"result":`+in.want+"}\n", s.out.String())
+			s.Equal(1, s.api.closed)
+			if in.ok {
+				s.Require().NoError(err)
+			} else {
+				s.Require().EqualError(err, errBatch)
+			}
+		})
+	}
+
+	s.Run("a failed close does not change the line", func() {
+		s.api.respond = func(int, string) (port.FireflyResult, error) {
+			return port.FireflyResult{
+				Kind: port.ResultJSON, Body: closer{strings.NewReader("1"), func() error { return errBroken }},
+			}, nil
+		}
+
+		s.Require().NoError(s.run("{}", batch("list")))
+	})
+}
+
+func (s *FireflySuite) TestBatchStops() {
+	s.Run("cancellation reports the line in flight and reads no further", func() {
+		ctx, cancel := context.WithCancel(s.T().Context())
+		s.api.respond = func(int, string) (port.FireflyResult, error) {
+			cancel()
+
+			return port.FireflyResult{}, &port.TransportError{Cause: context.Canceled}
+		}
+
+		err := s.runIO(ctx, s.streams("{}\n{}\n{}\n"), batch("list"))
+
+		s.Require().EqualError(err, errBatch)
+		s.Equal([]string{
+			`{"input":"-","line":1,"result":"unknown","kind":"transport","error":"context canceled"}`,
+		}, s.lines())
+	})
+
+	s.Run("a failed write stops the run", func() {
+		streams := s.streams("{}\n{}\n")
+		streams.Out = brokenWriter{}
+
+		s.Require().EqualError(s.runIO(s.T().Context(), streams, batch("list")), "write output: broken")
+		s.Equal([]string{"validate", "call"}, s.api.calls)
+	})
+
+	s.Run("an input that breaks off stops the run", func() {
+		streams := s.streams("")
+		streams.In = io.MultiReader(strings.NewReader("{}\n"), brokenReader{errBroken})
+
+		s.Require().ErrorIs(s.runIO(s.T().Context(), streams, batch("list")), errBroken)
+		s.Contains(s.out.String(), `"line":1,"result":"ok"`)
+	})
+
+	s.Run("a missing file stops the run", func() {
+		s.Require().ErrorIs(s.run("", batch("list", "missing")), os.ErrNotExist)
+	})
+}
+
+func TestFirefly(t *testing.T) {
+	suite.Run(t, new(FireflySuite))
+}

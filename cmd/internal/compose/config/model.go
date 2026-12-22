@@ -9,10 +9,20 @@
 // read is an error.
 package config
 
+import "time"
+
 // Logging holds the logging settings.
 type Logging struct {
 	Level  string
 	Format string
+}
+
+// Firefly holds the settings of the connection to Firefly III. An empty URL or Token is not an error here, because not
+// every command needs them.
+type Firefly struct {
+	URL     string
+	Token   string
+	Timeout time.Duration
 }
 
 // Version holds the settings of the version command.
@@ -25,6 +35,7 @@ type Version struct {
 // command "help".
 type CLIConfig struct {
 	Logging Logging
+	Firefly Firefly
 	Command string
 	Args    []string
 	Version Version

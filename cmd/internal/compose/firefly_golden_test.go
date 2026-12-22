@@ -1,0 +1,217 @@
+//go:build unit
+
+package compose_test
+
+import (
+	"flag"
+	"io/fs"
+	"log/slog"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/stretchr/testify/suite"
+	"go.yaml.in/yaml/v3"
+
+	"github.com/mspoeri/fireflyiii-cli/cmd/internal/compose"
+	"github.com/mspoeri/fireflyiii-cli/cmd/internal/compose/config"
+	"github.com/mspoeri/fireflyiii-cli/internal/cli"
+	"github.com/mspoeri/fireflyiii-cli/internal/handler"
+)
+
+const (
+	goldenFile   = "testdata/commands.golden"
+	goldenHeader = "# command\tflags\toperation id\tmethod and path\tnote"
+	updateFlag   = "update"
+	apiDir       = "../../../api/firefly-iii"
+)
+
+// TestMain adds the flag -update, which rewrites the golden file:
+//
+//	go test -tags unit -run TestFireflyCommandsSuite ./cmd/internal/compose/ -update
+func TestMain(m *testing.M) {
+	flag.Bool(updateFlag, false, "rewrite "+goldenFile)
+	m.Run()
+}
+
+// pathMap is the paths object of an OpenAPI document: path, then method, then operation.
+type pathMap map[string]map[string]yaml.Node
+
+// specOperation is an operation of the vendored spec or of the overlay.
+type specOperation struct {
+	route   string // method and path
+	overlay bool   // added by the overlay
+}
+
+// FireflyCommandsSuite checks the commands made from the operations of the adapter against the spec.
+type FireflyCommandsSuite struct {
+	suite.Suite
+
+	specs      []cli.OperationSpec
+	operations map[string]specOperation // by operation ID
+	pending    []string
+}
+
+func (s *FireflyCommandsSuite) SetupSuite() {
+	api := compose.FireflyAdapter(slog.New(slog.DiscardHandler), config.Firefly{})
+	s.specs = handler.FireflySpecs(compose.FireflyDomain(api).Operations())
+
+	var spec struct {
+		Paths pathMap `yaml:"paths"`
+	}
+	s.decode("v1.yaml", &spec)
+	s.operations = map[string]specOperation{}
+	s.add(spec.Paths, false)
+
+	var overlay struct {
+		Actions []struct {
+			Target string    `yaml:"target"`
+			Update yaml.Node `yaml:"update"`
+		} `yaml:"actions"`
+	}
+	s.decode("overlay.yaml", &overlay)
+	for i := range overlay.Actions {
+		action := &overlay.Actions[i]
+		if action.Target == "$.paths" {
+			var paths pathMap
+			s.Require().NoError(action.Update.Decode(&paths))
+			s.add(paths, true)
+		}
+	}
+
+	var generator struct {
+		OutputOptions struct {
+			Pending []string `yaml:"exclude-operation-ids"`
+		} `yaml:"output-options"`
+	}
+	s.decode("operations.yaml", &generator)
+	s.pending = generator.OutputOptions.Pending
+}
+
+func (s *FireflyCommandsSuite) decode(name string, target any) {
+	s.T().Helper()
+	data, err := fs.ReadFile(os.DirFS(apiDir), name)
+	s.Require().NoError(err)
+	s.Require().NoError(yaml.Unmarshal(data, target))
+}
+
+// add records the operations of paths. Only the keys that are methods hold an operation.
+func (s *FireflyCommandsSuite) add(paths pathMap, overlay bool) {
+	s.T().Helper()
+	for path, item := range paths {
+		for _, method := range []string{"get", "put", "post", "delete", "patch"} {
+			node, ok := item[method]
+			if !ok {
+				continue
+			}
+			var operation map[string]yaml.Node
+			s.Require().NoError(node.Decode(&operation))
+			id := operation["operationId"].Value
+			s.Require().NotEmpty(id, "%s %s", method, path)
+			s.NotContains(s.operations, id, "duplicate operation ID")
+			s.operations[id] = specOperation{route: strings.ToUpper(method) + " " + path, overlay: overlay}
+		}
+	}
+}
+
+// line returns the golden line of a command.
+func (s *FireflyCommandsSuite) line(spec *cli.OperationSpec) string {
+	s.T().Helper()
+	operation, ok := s.operations[spec.OperationID]
+	s.Require().True(ok, "operation %s is not in the spec", spec.OperationID)
+
+	command := make([]string, 0, len(spec.Args)+2)
+	command = append(command, spec.Group, spec.Verb)
+	for _, arg := range spec.Args {
+		command = append(command, "<"+arg.Name+">")
+	}
+	flags := make([]string, 0, len(spec.Params))
+	for _, param := range spec.Params {
+		flags = append(flags, "--"+param.Flag)
+	}
+	var notes []string
+	if _, ok := handler.FireflyVerbOverrides()[spec.OperationID]; ok {
+		notes = append(notes, "override")
+	}
+	if operation.overlay {
+		notes = append(notes, "overlay")
+	}
+
+	return strings.Join([]string{
+		strings.Join(command, " "), strings.Join(flags, " "), spec.OperationID, operation.route, strings.Join(notes, ","),
+	}, "\t")
+}
+
+func (s *FireflyCommandsSuite) TestGolden() {
+	s.Run("the commands match the golden file", func() {
+		lines := make([]string, 0, len(s.specs)+1)
+		for i := range s.specs {
+			lines = append(lines, s.line(&s.specs[i]))
+		}
+		slices.SortFunc(lines, func(a, b string) int {
+			commandA, _, _ := strings.Cut(a, "\t")
+			commandB, _, _ := strings.Cut(b, "\t")
+
+			return strings.Compare(commandA, commandB)
+		})
+		got := strings.Join(append([]string{goldenHeader}, lines...), "\n") + "\n"
+
+		if flag.Lookup(updateFlag).Value.String() == "true" {
+			s.Require().NoError(os.MkdirAll(filepath.Dir(goldenFile), 0o750))
+			s.Require().NoError(os.WriteFile(goldenFile, []byte(got), 0o600))
+		}
+
+		want, err := os.ReadFile(goldenFile)
+		s.Require().NoError(err)
+		s.Equal(string(want), got, "run this test with -update and review the diff")
+	})
+}
+
+func (s *FireflyCommandsSuite) TestNames() {
+	s.Run("no two operations share a command", func() {
+		seen := map[string]string{}
+		for i := range s.specs {
+			spec := &s.specs[i]
+			name := spec.Group + " " + spec.Verb
+			s.Empty(seen[name], "%s is also %s", name, spec.OperationID)
+			seen[name] = spec.OperationID
+		}
+	})
+
+	s.Run("no operation has two equal flags or one that the CLI uses itself", func() {
+		for i := range s.specs {
+			spec := &s.specs[i]
+			seen := map[string]bool{"batch": true, "h": true, "help": true}
+			for _, param := range spec.Params {
+				s.False(seen[param.Flag], "%s %s --%s", spec.Group, spec.Verb, param.Flag)
+				seen[param.Flag] = true
+			}
+		}
+	})
+}
+
+func (s *FireflyCommandsSuite) TestCompleteness() {
+	s.Run("every operation is either a command or pending", func() {
+		enabled := make([]string, 0, len(s.specs))
+		for i := range s.specs {
+			spec := &s.specs[i]
+			enabled = append(enabled, spec.OperationID)
+		}
+		for id := range s.operations {
+			s.NotEqual(slices.Contains(enabled, id), slices.Contains(s.pending, id),
+				"%s must be in the operation table or in exclude-operation-ids, not in both", id)
+		}
+	})
+
+	s.Run("every pending ID exists", func() {
+		for _, id := range s.pending {
+			s.Contains(s.operations, id)
+		}
+	})
+}
+
+func TestFireflyCommandsSuite(t *testing.T) {
+	suite.Run(t, new(FireflyCommandsSuite))
+}

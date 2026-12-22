@@ -1,0 +1,60 @@
+package handler
+
+import (
+	"context"
+	"log/slog"
+
+	"github.com/mspoeri/fireflyiii-cli/internal/cli"
+	"github.com/mspoeri/fireflyiii-cli/internal/domain"
+)
+
+// NewFireflyCommands returns one command per group of specs, which must be sorted by group. The arguments of a group
+// are parsed before the commands exist: its command runs inv and ignores the raw arguments it receives.
+func NewFireflyCommands(
+	streams cli.IO, logger *slog.Logger, svc *domain.Firefly, specs []cli.OperationSpec, inv cli.Invocation,
+) []cli.Command {
+	var commands []cli.Command
+	for i := range specs {
+		group := specs[i].Group
+		if len(commands) == 0 || commands[len(commands)-1].Name != group {
+			commands = append(commands, cli.Command{Name: group, Summary: "Firefly III API: " + group})
+		}
+		command := &commands[len(commands)-1]
+		command.Verbs = append(command.Verbs, specs[i].Verb)
+		if group == inv.Group && specs[i].Verb == inv.Verb {
+			run := &fireflyRun{streams: streams, logger: logger, svc: svc, spec: &specs[i], inv: inv}
+			command.Run = func(ctx context.Context, _ []string) error { return run.run(ctx) }
+		}
+	}
+	for i := range commands {
+		if commands[i].Run == nil {
+			group := commands[i].Name
+			commands[i].Run = func(context.Context, []string) error { return cli.NoVerbError(group) }
+		}
+	}
+
+	return commands
+}
+
+// fireflyRun is one run of an operation.
+type fireflyRun struct {
+	streams cli.IO
+	logger  *slog.Logger
+	svc     *domain.Firefly
+	spec    *cli.OperationSpec
+	inv     cli.Invocation
+}
+
+// run checks the settings before it reads any input.
+func (r *fireflyRun) run(ctx context.Context) error {
+	if err := r.svc.Check(); err != nil {
+		return settingsError(err)
+	}
+	r.logger.DebugContext(ctx, "run operation",
+		slog.String("operation", r.spec.OperationID), slog.Bool("batch", r.inv.Batch))
+	if r.inv.Batch {
+		return r.batch(ctx)
+	}
+
+	return r.single(ctx)
+}

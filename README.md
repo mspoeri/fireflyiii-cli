@@ -1,17 +1,18 @@
 # fireflyiii-cli
 
-Command-line tool `firefly`, built on the standard library and three direct dependencies: `go.yaml.in/yaml/v3`,
+Command-line tool `firefly` for the API of [Firefly III](https://www.firefly-iii.org/), built on the standard library and three direct dependencies: `go.yaml.in/yaml/v3`,
 `testify` and `oapi-codegen/runtime`.
 
 ## Contents
 
-- `cmd/firefly`: command dispatcher with the commands `version` and `help`; commands read files or standard input
-  like `cat`, see [CLI](#cli).
+- `cmd/firefly`: command dispatcher with the commands `version` and `help` and one command group per resource of the
+  Firefly III API; commands read files or standard input like `cat`, see [CLI](#cli). An operation of the API becomes a
+  command when it leaves the pending list, see [Adding Firefly III Operations](#adding-firefly-iii-operations).
 - Configuration from flags, environment variables and a YAML file, see [Configuration](#configuration).
 - Logging with `log/slog` (`--log-level`, `--log-format`) to standard error.
-- Composition root in `cmd/internal/compose`, empty `internal/port` and `internal/domain`
-  packages, the generated API client in `internal/adapter/firefly/client`, and `internal/handler` for the driving adapters,
-  for a hexagonal layout whose import directions `depguard` enforces.
+- Composition root in `cmd/internal/compose` and a hexagonal layout whose import directions `depguard` enforces:
+  `internal/handler`, `internal/domain`, `internal/port` and `internal/adapter`, with the generated API client in
+  `internal/adapter/firefly/client`.
 - Build tooling: Makefile, golangci-lint v2 configuration, tools pinned in a separate module, version injection via
   `-ldflags`, unit, integration and end-to-end tests with JUnit reports and unit coverage.
 
@@ -28,8 +29,9 @@ Command-line tool `firefly`, built on the standard library and three direct depe
 | `internal/cli` | Dispatcher, input handling and commands |
 | `internal/version` | `Version` and `Commit`, set at link time |
 | `internal/port`, `internal/domain`, `internal/adapter` | Hexagonal layers, see [Layer Rules](#layer-rules) |
-| `internal/adapter/firefly/client` | Firefly III API client: generated code only, written by `make generate` |
-| `api/firefly-iii` | Vendored Firefly III API spec, never edited; `overlay.yaml` holds our fixes, `client.yaml` configures oapi-codegen |
+| `internal/adapter/firefly` | Adapter for the Firefly III API: parses values, checks bodies, sends requests and maps the answers |
+| `internal/adapter/firefly/client` | Firefly III API client and table of operations: generated code only, written by `make generate` |
+| `api/firefly-iii` | Vendored Firefly III API spec, never edited; `overlay.yaml` holds our fixes, `client.yaml` and `operations.yaml` configure oapi-codegen |
 | `internal/handler` | Driving adapters of domain components: CLI commands, see [Layer Rules](#layer-rules) |
 | `tools` | golangci-lint, gotestsum, govulncheck, oapi-codegen |
 | `.github/tools` | CI lint tools: `go.mod` for actionlint (separate because its `go.yaml.in/yaml/v4` version conflicts with oapi-codegen) and `package.json` with its lockfile for markdownlint-cli2 |
@@ -238,6 +240,9 @@ is an error, as is any key that is not a setting.
 ```yaml
 log-level: debug
 log-format: json
+url: https://firefly.example.com
+token: <personal access token>
+timeout: 1m
 version:
   short: true
 ```
@@ -249,6 +254,13 @@ version:
 | `--config` | `FIREFLY_CONFIG` | | none | Path of the YAML config file |
 | `--log-level` | `FIREFLY_LOG_LEVEL` | `log-level` | `info` | `debug`, `info`, `warn` or `error` |
 | `--log-format` | `FIREFLY_LOG_FORMAT` | `log-format` | `text` | `json` or `text` |
+| `--url` | `FIREFLY_URL` | `url` | none | Address of Firefly III as in the browser; requests go to `<url>/api/v1/...` |
+| `--token` | `FIREFLY_TOKEN` | `token` | none | Personal access token |
+| `--timeout` | `FIREFLY_TIMEOUT` | `timeout` | `30s` | Limit for connecting, for the TLS handshake, for the wait for an answer and for each pause while reading it, each on its own; `0` for none |
+
+Pass the token through `FIREFLY_TOKEN` or a config file that only you can read. A flag is visible in the process list and
+in the shell history. The token appears in no log line and no error message, and redirects are not followed, so it
+reaches the configured address only. Proxy variables such as `HTTPS_PROXY` are not read.
 
 Command `version`:
 
@@ -262,10 +274,29 @@ Command `version`:
 firefly [global flags] <command> [command flags] [args]
 ```
 
-Global flags are `--config`, `--log-level` and `--log-format`. They must precede the command name. `firefly help` lists the
-commands, `firefly help <command>` and `firefly <command> -h` show the help of a command.
+The global flags are those of the first table in [Settings](#settings). They must precede the command name. `firefly help`
+lists the commands, `firefly help <command>` and `firefly <command> -h` show the help of a command.
 
 Exit codes: 0 success, 1 runtime error, 2 usage error (unknown flag or command, invalid configuration, missing input).
+
+#### Firefly III Commands
+
+```text
+firefly [global flags] <group> <verb> [flags] [arguments] [inputs]
+```
+
+A group is a resource of the API, a verb one of its operations. `firefly help <group>` lists the verbs,
+`firefly help <group> <verb>` shows the arguments, flags and body fields of one. Flags precede the arguments.
+`cmd/internal/compose/testdata/commands.golden` lists every command with its flags and its route.
+
+- A JSON body comes from standard input or files; each input is one request. All inputs are checked before the first
+  request is sent: unknown fields, wrong types and invalid values are usage errors, and nothing is sent.
+- The answer goes to standard output as received. An error of the API exits with 1 and is reported on standard error.
+- `--batch` reads one request per line, `{"path": {...}, "query": {...}, "body": ...}`, checks and sends them one after
+  another, and writes one line of JSON per request. `result` is `ok`, `failed`, `invalid` (not sent) or `unknown` (no
+  answer; it may have been applied). The exit code is 1 if any line is not `ok`.
+
+[docs/architecture.md](docs/architecture.md), section 7, is the full contract.
 
 #### Input and Output
 
@@ -293,10 +324,33 @@ diagnostics go to standard error, where the logger writes them (`--log-level`, `
    convention above, closes the files and guards the terminal case. A command that holds a whole input in memory adds
    `cli.WithMaxBytes(n)`; an input that is larger fails with `cli.ErrInputTooLarge` (exit code 1).
 3. Write results to `streams.Out` only, and log through the logger the constructor receives, which writes to stderr.
-4. Append the command to `CLICommands` in `cmd/internal/compose/factories.go`, which passes the streams. The first command that
+4. Append the command to `CLICommands` in `cmd/internal/compose/factories.go`, which passes the streams. The first command there that
    logs adds a `logger *slog.Logger` parameter to `CLICommands`; `RunCLI` already creates the logger.
 5. Test it with fake streams: standard input, file arguments, `-`, the terminal guard, a missing file and the output
    separation, as in `internal/cli/io_test.go`.
+
+### Adding Firefly III Operations
+
+`api/firefly-iii/operations.yaml` lists the operations that are no command yet under `exclude-operation-ids`, by
+group. No Go code is written per operation. To enable a group:
+
+1. Remove the entries of the group, with its comment line, from `exclude-operation-ids`.
+2. `make generate` adds the operations to `internal/adapter/firefly/client/operations.gen.go`.
+3. `go test -tags unit -run TestFireflyCommandsSuite ./cmd/internal/compose/ -update` adds the commands to
+   `cmd/internal/compose/testdata/commands.golden`. Review the names and flags in the diff; a name that collides or
+   misleads gets an entry in `FireflyVerbOverrides` (`internal/handler/firefly_names.go`).
+4. Where the server differs from the spec, add an action to `api/firefly-iii/overlay.yaml` and a test for its effect to
+   `internal/adapter/firefly/client/overlay_test.go`.
+5. Run the checks of `AGENTS.md` and the e2e suite of the group, `accounts` in this example, against a fresh image
+   (`make docker`):
+
+   ```bash
+   export E2E_CLI_IMAGE=fireflyiii-cli/firefly:local
+   export E2E_FIREFLY_IMAGE=... E2E_POSTGRES_IMAGE=...   # the values in the Makefile
+   go test -tags e2e -count=1 -run '^TestFirefly$/^(Setup|spec-routes|spec-params|accounts)$' ./test/e2e/
+   ```
+
+The unit and integration tests cover every operation of the table without a change.
 
 ### Adding a Setting
 
@@ -329,7 +383,7 @@ example, needs these steps in `cmd/internal/compose/config`:
 5. `cmd/internal/compose/config/effective.go`: a command name constant (`commandVersion`), a set helper (`versionSet()`), a `loadVersion` function
    that parses the command flags and calls `get`, and a branch for it in `LoadCLI`. Parsing `-h` in `loadVersion`
    turns the call into `help <command>`.
-6. `cmd/internal/compose/config/usage.go`: a case for the command name in `WriteCLIUsage`.
+6. `cmd/internal/compose/config/usage.go`: a case for the command name in `CLIUsage`.
 7. `cmd/internal/compose/factories.go`: pass the effective settings to the command constructor in `CLICommands`, for
    example `cli.NewVersionCommand(streams, cli.VersionOptions{Short: cfg.Version.Short})`.
 8. Tests: in `cmd/internal/compose/config/internal/settings_test.go`, add the command and its register function to `commands()`; the completeness,

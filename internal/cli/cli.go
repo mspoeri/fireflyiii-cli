@@ -2,6 +2,8 @@
 //
 // Usage: firefly [global flags] <command> [command flags] [args]
 //
+// A command can be a group of verbs: firefly [global flags] <group> <verb> [flags] [args].
+//
 // The dispatcher knows commands by name only. Flags, environment variables and the config file are resolved before
 // the dispatcher runs; each command receives its settings as a typed options value through its constructor.
 package cli
@@ -17,19 +19,25 @@ import (
 
 const program = "firefly"
 
+// HelpCommand is the name of the help command, which every [Dispatcher] has.
+const HelpCommand = "help"
+
 // Command is one subcommand of the CLI.
 type Command struct {
 	Name    string
 	Summary string
+	// Verbs are the verbs of a command group. The help command knows them; the group's Run handles its verb itself.
+	Verbs []string
 	// Run executes the command with the arguments left over after flag parsing and the context passed to
 	// [Dispatcher.Run]. The context carries no logger: a command that logs receives its [*log/slog.Logger] through
 	// its constructor, see the factories in cmd/internal/compose.
 	Run func(ctx context.Context, args []string) error
 }
 
-// Usage writes the flags of a command to w as a titled section with their environment variables and defaults, or
-// nothing if the command has no flags. An empty command means the global flags.
-type Usage func(w io.Writer, command string)
+// Usage writes the details of the help to w: for a command its flags as a titled section with their environment
+// variables and defaults, for a command group its verbs, and nothing if there is neither. An empty command means the
+// global flags. With a verb of a command group, it writes the whole help of that verb.
+type Usage func(w io.Writer, command, verb string)
 
 // Dispatcher runs commands by name and provides the help command.
 type Dispatcher struct {
@@ -42,8 +50,8 @@ type Dispatcher struct {
 func New(stdout io.Writer, usage Usage, commands ...Command) *Dispatcher {
 	d := &Dispatcher{stdout: stdout, usage: usage, commands: slices.Clone(commands)}
 	d.commands = append(d.commands, Command{
-		Name:    "help",
-		Summary: "Show help for the CLI or for one command",
+		Name:    HelpCommand,
+		Summary: "Show help for the CLI, a command or a verb of a command",
 		Run:     d.runHelp,
 	})
 
@@ -75,34 +83,62 @@ func (d *Dispatcher) find(name string) (Command, error) {
 }
 
 func (d *Dispatcher) runHelp(_ context.Context, args []string) error {
-	switch len(args) {
-	case 0:
+	if len(args) == 0 {
 		d.printHelp()
 
 		return nil
-	case 1:
-		cmd, err := d.find(args[0])
-		if err != nil {
-			return err
-		}
+	}
+	cmd, err := d.find(args[0])
+	if err != nil {
+		return err
+	}
+	switch rest := args[1:]; {
+	case len(rest) == 0:
 		d.printCommandHelp(cmd)
 
 		return nil
+	case len(rest) > 1 || len(cmd.Verbs) == 0:
+		return fmt.Errorf("%w: help takes at most a command and one of its verbs", apperror.ErrUsage)
+	case !slices.Contains(cmd.Verbs, rest[0]):
+		return UnknownVerbError(cmd.Name, rest[0])
 	default:
-		return fmt.Errorf("%w: help takes at most one command name", apperror.ErrUsage)
+		d.usage(d.stdout, cmd.Name, rest[0])
+
+		return nil
 	}
+}
+
+// NoVerbError returns the usage error for a command group without a verb.
+func NoVerbError(group string) error {
+	return fmt.Errorf("%w: no command given, see '%s help %s'", apperror.ErrUsage, program, group)
+}
+
+// UnknownVerbError returns the usage error for a verb the command group does not have.
+func UnknownVerbError(group, verb string) error {
+	return fmt.Errorf("%w: unknown command %q, see '%s help %s'", apperror.ErrUsage, group+" "+verb, program, group)
 }
 
 func (d *Dispatcher) printHelp() {
 	fmt.Fprintf(d.stdout, "Usage: %s [global flags] <command> [command flags] [args]\n\nCommands:\n", program)
+	width := 0
 	for _, c := range d.commands {
-		fmt.Fprintf(d.stdout, "  %-10s %s\n", c.Name, c.Summary)
+		width = max(width, len(c.Name))
 	}
-	d.usage(d.stdout, "")
-	fmt.Fprintf(d.stdout, "\nRun '%s help <command>' for the flags of a command.\n", program)
+	for _, c := range d.commands {
+		fmt.Fprintf(d.stdout, "  %-*s %s\n", width, c.Name, c.Summary)
+	}
+	d.usage(d.stdout, "", "")
+	fmt.Fprintf(d.stdout, "\nRun '%s help <command>' for the flags or verbs of a command.\n", program)
 }
 
 func (d *Dispatcher) printCommandHelp(c Command) {
-	fmt.Fprintf(d.stdout, "Usage: %s [global flags] %s [flags] [args]\n\n%s\n", program, c.Name, c.Summary)
-	d.usage(d.stdout, c.Name)
+	synopsis := c.Name + " [flags] [args]"
+	if len(c.Verbs) > 0 {
+		synopsis = c.Name + " <verb> [flags] [args]"
+	}
+	fmt.Fprintf(d.stdout, "Usage: %s [global flags] %s\n\n%s\n", program, synopsis, c.Summary)
+	d.usage(d.stdout, c.Name, "")
+	if len(c.Verbs) > 0 {
+		fmt.Fprintf(d.stdout, "\nRun '%s help %s <verb>' for the flags of a verb.\n", program, c.Name)
+	}
 }

@@ -1,0 +1,103 @@
+package port
+
+import (
+	"context"
+	"io"
+)
+
+// FireflyAPI is the Firefly III API as the domain needs it: a catalogue of operations, a check that sends nothing,
+// and a call.
+type FireflyAPI interface {
+	// Operations returns the available operations, sorted by ID.
+	Operations() []FireflyOperation
+	// Check reports missing or unusable settings as an error that matches [ErrNotConfigured].
+	Check() error
+	// Validate checks the request as Call does, but sends nothing. A failed check is an [*InvalidRequestError].
+	// The body of an operation with a binary body is not read and may be nil.
+	Validate(req FireflyRequest) error
+	// Call checks the request and sends it. The caller closes the body of the result. The error matches
+	// [ErrInvalidRequest], [ErrTransport] or, as a [*ResponseError], the kind of the API's answer.
+	Call(ctx context.Context, req FireflyRequest) (FireflyResult, error)
+}
+
+// FireflyRequest is one call of an operation.
+type FireflyRequest struct {
+	OperationID string
+	// Args are the values of the operation's arguments, in the order of [FireflyOperation.Args].
+	Args []string
+	// Query holds the parameter values by API parameter name.
+	Query map[string][]string
+	// Body is one JSON document or raw bytes, depending on the body kind of the operation, and nil without a body.
+	Body io.Reader
+}
+
+// FireflyResult is the answer to a successful call.
+type FireflyResult struct {
+	Kind ResultKind
+	// Body streams the answer. It is never nil and empty for [ResultEmpty]. A read error matches [ErrTransport].
+	Body io.ReadCloser
+}
+
+// ResultKind says what a successful call answers with.
+type ResultKind int
+
+// The result kinds.
+const (
+	ResultEmpty ResultKind = iota
+	ResultJSON
+	ResultBinary
+)
+
+// BodyKind says what an operation takes as its body.
+type BodyKind int
+
+// The body kinds.
+const (
+	BodyNone BodyKind = iota
+	BodyJSON
+	BodyBinary
+)
+
+// ValueKind is the type of a parameter value.
+type ValueKind int
+
+// The value kinds.
+const (
+	ValueString ValueKind = iota
+	ValueInteger
+	ValueNumber
+	ValueBoolean
+)
+
+// FireflyOperation describes one operation of the API.
+type FireflyOperation struct {
+	ID string
+	// Resource is the resource the operation belongs to, for example "accounts".
+	Resource string
+	Summary  string
+	Args     []FireflyArg
+	Params   []FireflyParam
+	Body     BodyKind
+	// BodyFields are the top-level fields of a JSON body, sorted by name.
+	BodyFields []string
+	// Results are the kinds a successful call can answer with.
+	Results []ResultKind
+}
+
+// FireflyArg is a mandatory argument that names the object of an operation.
+type FireflyArg struct {
+	Name  string
+	Usage string
+}
+
+// FireflyParam is a parameter of an operation.
+type FireflyParam struct {
+	Name string
+	Kind ValueKind
+	// List tells whether the parameter takes several values of Kind.
+	List     bool
+	Required bool
+	Usage    string
+	// Enum holds the values the parameter accepts, in the order of the API description; empty if it is not an enum.
+	Enum []string
+}

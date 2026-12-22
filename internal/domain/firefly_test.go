@@ -1,0 +1,62 @@
+//go:build unit
+
+package domain_test
+
+import (
+	"context"
+	"errors"
+	"testing"
+
+	"github.com/stretchr/testify/suite"
+
+	"github.com/mspoeri/fireflyiii-cli/internal/domain"
+	"github.com/mspoeri/fireflyiii-cli/internal/port"
+)
+
+var (
+	errCheck    = errors.New("check")
+	errValidate = errors.New("validate")
+	errCall     = errors.New("call")
+)
+
+// fakeAPI answers every call with an error of its own and records the requests.
+type fakeAPI struct{ got []string }
+
+func (*fakeAPI) Operations() []port.FireflyOperation { return []port.FireflyOperation{{ID: "one"}} }
+
+func (*fakeAPI) Check() error { return errCheck }
+
+func (f *fakeAPI) Validate(req port.FireflyRequest) error {
+	f.got = append(f.got, "validate "+req.OperationID)
+
+	return errValidate
+}
+
+func (f *fakeAPI) Call(_ context.Context, req port.FireflyRequest) (port.FireflyResult, error) {
+	f.got = append(f.got, "call "+req.OperationID)
+
+	return port.FireflyResult{Kind: port.ResultJSON}, errCall
+}
+
+type FireflySuite struct {
+	suite.Suite
+}
+
+func (s *FireflySuite) TestFirefly() {
+	s.Run("passes requests, results and errors through", func() {
+		api := &fakeAPI{}
+		svc := domain.NewFirefly(api)
+
+		s.Equal([]port.FireflyOperation{{ID: "one"}}, svc.Operations())
+		s.Require().ErrorIs(svc.Check(), errCheck)
+		s.Require().ErrorIs(svc.Validate(port.FireflyRequest{OperationID: "a"}), errValidate)
+		result, err := svc.Call(s.T().Context(), port.FireflyRequest{OperationID: "b"})
+		s.Require().ErrorIs(err, errCall)
+		s.Equal(port.ResultJSON, result.Kind)
+		s.Equal([]string{"validate a", "call b"}, api.got)
+	})
+}
+
+func TestFirefly(t *testing.T) {
+	suite.Run(t, new(FireflySuite))
+}
