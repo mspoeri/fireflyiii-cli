@@ -188,6 +188,7 @@ subscriptions list-rule <id>	--limit --page	listRuleBySubscription	GET /v1/subsc
 subscriptions list-transaction <id>	--limit --page --start --end --types	listTransactionBySubscription	GET /v1/subscriptions/{id}/transactions	
 subscriptions store		storeSubscription	POST /v1/subscriptions	
 subscriptions update <id>		updateSubscription	PUT /v1/subscriptions/{id}	
+summary get-basic	--start --end --code	getBasicSummary	GET /v1/summary/basic	
 tags delete <tag>		deleteTag	DELETE /v1/tags/{tag}	
 tags get <tag>	--limit --page	getTag	GET /v1/tags/{tag}	
 tags list	--limit --page	listTag	GET /v1/tags	

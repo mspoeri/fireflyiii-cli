@@ -4453,6 +4453,29 @@ func Bindings() map[string]func() Binding {
 				},
 			}
 		},
+		"getBasicSummary": func() Binding {
+			var params GetBasicSummaryParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "getBasicSummary", Method: "GET", Path: "/v1/summary/basic",
+					Summary: "Returns basic sums of the users data.",
+					Args:    []ArgMeta{},
+					Query: []QueryMeta{
+						{Name: "start", Explode: true, Required: true, Usage: "A date formatted YYYY-MM-DD.\n", Enum: []string{}},
+						{Name: "end", Explode: true, Required: true, Usage: "A date formatted YYYY-MM-DD.\n", Enum: []string{}},
+						{Name: "code", Explode: true, Required: false, Usage: "A currency code like EUR or USD, to filter the result.\n", Enum: []string{}},
+					},
+					Body:      "",
+					Responses: []string{"application/vnd.api+json"},
+				},
+				Path:   []any{},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.GetBasicSummary(ctx, &params)
+				},
+			}
+		},
 		"listTag": func() Binding {
 			var params ListTagParams
 
