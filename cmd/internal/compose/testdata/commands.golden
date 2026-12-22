@@ -1,6 +1,14 @@
 # command	flags	operation id	method and path	note
 about get		getAbout	GET /v1/about	
 about get-current-user		getCurrentUser	GET /v1/about/user	
+accounts delete <id>		deleteAccount	DELETE /v1/accounts/{id}	
+accounts get <id>	--start --end --date	getAccount	GET /v1/accounts/{id}	
+accounts list	--limit --page --active --start --end --date --type	listAccount	GET /v1/accounts	
+accounts list-attachment <id>	--limit --page	listAttachmentByAccount	GET /v1/accounts/{id}/attachments	
+accounts list-piggy-bank <id>	--limit --page	listPiggyBankByAccount	GET /v1/accounts/{id}/piggy-banks	
+accounts list-transaction <id>	--limit --page --start --end --types	listTransactionByAccount	GET /v1/accounts/{id}/transactions	
+accounts store		storeAccount	POST /v1/accounts	
+accounts update <id>		updateAccount	PUT /v1/accounts/{id}	
 configuration get		getConfiguration	GET /v1/configuration	
 configuration get-single <name>		getSingleConfiguration	GET /v1/configuration/{name}	
 configuration set <name>		setConfiguration	PUT /v1/configuration/{name}	
