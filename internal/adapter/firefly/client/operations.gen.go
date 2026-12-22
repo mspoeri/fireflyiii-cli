@@ -2031,6 +2031,190 @@ func Bindings() map[string]func() Binding {
 				},
 			}
 		},
+		"listPiggyBank": func() Binding {
+			var params ListPiggyBankParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "listPiggyBank", Method: "GET", Path: "/v1/piggy-banks",
+					Summary: "List all piggy banks.",
+					Args:    []ArgMeta{},
+					Query: []QueryMeta{
+						{Name: "limit", Explode: true, Required: false, Usage: "Number of items per page. The default pagination is per 50 items.", Enum: []string{}},
+						{Name: "page", Explode: true, Required: false, Usage: "Page number. The default pagination is per 50 items.", Enum: []string{}},
+					},
+					Body:      "",
+					Responses: []string{"application/vnd.api+json"},
+				},
+				Path:   []any{},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.ListPiggyBank(ctx, &params)
+				},
+			}
+		},
+		"storePiggyBank": func() Binding {
+			var params StorePiggyBankParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "storePiggyBank", Method: "POST", Path: "/v1/piggy-banks",
+					Summary:   "Store a new piggy bank",
+					Args:      []ArgMeta{},
+					Query:     []QueryMeta{},
+					Body:      "application/json",
+					Responses: []string{"application/vnd.api+json"},
+				},
+				Path:   []any{},
+				Params: &params,
+				Body:   new(PiggyBankStore),
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.StorePiggyBankWithBody(ctx, &params, contentType, body)
+				},
+			}
+		},
+		"deletePiggyBank": func() Binding {
+			var id string
+			var params DeletePiggyBankParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "deletePiggyBank", Method: "DELETE", Path: "/v1/piggy-banks/{id}",
+					Summary: "Delete a piggy bank.",
+					Args: []ArgMeta{
+						{Name: "id", Usage: "The ID of the piggy bank."},
+					},
+					Query:     []QueryMeta{},
+					Body:      "",
+					Responses: []string{},
+				},
+				Path:   []any{&id},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.DeletePiggyBank(ctx, id, &params)
+				},
+			}
+		},
+		"getPiggyBank": func() Binding {
+			var id string
+			var params GetPiggyBankParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "getPiggyBank", Method: "GET", Path: "/v1/piggy-banks/{id}",
+					Summary: "Get a single piggy bank.",
+					Args: []ArgMeta{
+						{Name: "id", Usage: "The ID of the piggy bank."},
+					},
+					Query:     []QueryMeta{},
+					Body:      "",
+					Responses: []string{"application/vnd.api+json"},
+				},
+				Path:   []any{&id},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.GetPiggyBank(ctx, id, &params)
+				},
+			}
+		},
+		"updatePiggyBank": func() Binding {
+			var id string
+			var params UpdatePiggyBankParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "updatePiggyBank", Method: "PUT", Path: "/v1/piggy-banks/{id}",
+					Summary: "Update existing piggy bank.",
+					Args: []ArgMeta{
+						{Name: "id", Usage: "The ID of the piggy bank"},
+					},
+					Query:     []QueryMeta{},
+					Body:      "application/json",
+					Responses: []string{"application/vnd.api+json"},
+				},
+				Path:   []any{&id},
+				Params: &params,
+				Body:   new(PiggyBankUpdate),
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.UpdatePiggyBankWithBody(ctx, id, &params, contentType, body)
+				},
+			}
+		},
+		"listAccountByPiggyBank": func() Binding {
+			var id string
+			var params ListAccountByPiggyBankParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "listAccountByPiggyBank", Method: "GET", Path: "/v1/piggy-banks/{id}/accounts",
+					Summary: "List all accounts linked to a piggy bank.",
+					Args: []ArgMeta{
+						{Name: "id", Usage: "The ID of the piggy bank."},
+					},
+					Query: []QueryMeta{
+						{Name: "limit", Explode: true, Required: false, Usage: "Number of items per page. The default pagination is per 50 items.", Enum: []string{}},
+						{Name: "page", Explode: true, Required: false, Usage: "Page number. The default pagination is per 50 items.", Enum: []string{}},
+					},
+					Body:      "",
+					Responses: []string{"application/vnd.api+json"},
+				},
+				Path:   []any{&id},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.ListAccountByPiggyBank(ctx, id, &params)
+				},
+			}
+		},
+		"listAttachmentByPiggyBank": func() Binding {
+			var id string
+			var params ListAttachmentByPiggyBankParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "listAttachmentByPiggyBank", Method: "GET", Path: "/v1/piggy-banks/{id}/attachments",
+					Summary: "Lists all attachments.",
+					Args: []ArgMeta{
+						{Name: "id", Usage: "The ID of the piggy bank."},
+					},
+					Query: []QueryMeta{
+						{Name: "limit", Explode: true, Required: false, Usage: "Number of items per page. The default pagination is per 50 items.", Enum: []string{}},
+						{Name: "page", Explode: true, Required: false, Usage: "Page number. The default pagination is per 50 items.", Enum: []string{}},
+					},
+					Body:      "",
+					Responses: []string{"application/vnd.api+json"},
+				},
+				Path:   []any{&id},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.ListAttachmentByPiggyBank(ctx, id, &params)
+				},
+			}
+		},
+		"listEventByPiggyBank": func() Binding {
+			var id string
+			var params ListEventByPiggyBankParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "listEventByPiggyBank", Method: "GET", Path: "/v1/piggy-banks/{id}/events",
+					Summary: "List all events linked to a piggy bank.",
+					Args: []ArgMeta{
+						{Name: "id", Usage: "The ID of the piggy bank"},
+					},
+					Query: []QueryMeta{
+						{Name: "limit", Explode: true, Required: false, Usage: "Number of items per page. The default pagination is per 50 items.", Enum: []string{}},
+						{Name: "page", Explode: true, Required: false, Usage: "Page number. The default pagination is per 50 items.", Enum: []string{}},
+					},
+					Body:      "",
+					Responses: []string{"application/vnd.api+json"},
+				},
+				Path:   []any{&id},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.ListEventByPiggyBank(ctx, id, &params)
+				},
+			}
+		},
 		"listPreference": func() Binding {
 			var params ListPreferenceParams
 
