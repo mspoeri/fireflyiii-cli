@@ -57,7 +57,7 @@
 - `make lint` compiles the `unit`, `integration` and `e2e` tags together: test files with different tags in one
   package must not declare the same identifier. An untagged test file runs in every test target.
 - The app name `firefly` also lives in `Makefile` (`APPS`, `E2E_CLI_IMAGE`),
-  `.github/workflows/_container.yaml`, `_release.yaml` and `_e2e.yaml`, `test/e2e`, and the `forbidigo` exclusion in
+  `.github/workflows/_container.yaml` and `_release.yaml`, `test/e2e`, and the `forbidigo` exclusion in
   `.golangci.yaml`; a main missing from `APPS` is silently not built or released. README "Adopting the Template"
   lists the places for renaming the module path or the `FIREFLY_` prefix.
 
