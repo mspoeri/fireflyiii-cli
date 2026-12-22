@@ -415,4 +415,7 @@ func TestFirefly(t *testing.T) {
 	t.Run("rules", func(t *testing.T) {
 		suite.Run(t, &RulesSuite{env: env})
 	})
+	t.Run("rule-groups", func(t *testing.T) {
+		suite.Run(t, &RuleGroupsSuite{env: env})
+	})
 }
