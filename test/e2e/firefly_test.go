@@ -352,4 +352,7 @@ func TestFirefly(t *testing.T) {
 	t.Run("about", func(t *testing.T) {
 		suite.Run(t, &AboutSuite{env: env})
 	})
+	t.Run("configuration", func(t *testing.T) {
+		suite.Run(t, &ConfigurationSuite{env: env})
+	})
 }
