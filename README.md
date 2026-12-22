@@ -6,8 +6,8 @@ Command-line tool `firefly` for the API of [Firefly III](https://www.firefly-iii
 ## Contents
 
 - `cmd/firefly`: command dispatcher with the commands `version` and `help` and one command group per resource of the
-  Firefly III API; commands read files or standard input like `cat`, see [CLI](#cli). An operation of the API becomes a
-  command when it leaves the pending list, see [Adding Firefly III Operations](#adding-firefly-iii-operations).
+  Firefly III API; commands read files or standard input like `cat`, see [CLI](#cli). Every operation of
+  the API is a command, see [Adding Firefly III Operations](#adding-firefly-iii-operations).
 - Configuration from flags, environment variables and a YAML file, see [Configuration](#configuration).
 - Logging with `log/slog` (`--log-level`, `--log-format`) to standard error.
 - Composition root in `cmd/internal/compose` and a hexagonal layout whose import directions `depguard` enforces:
@@ -339,10 +339,11 @@ diagnostics go to standard error, where the logger writes them (`--log-level`, `
 
 ### Adding Firefly III Operations
 
-`api/firefly-iii/operations.yaml` lists the operations that are no command yet under `exclude-operation-ids`, by
-group. No Go code is written per operation. To enable a group:
+Every operation of `api/firefly-iii/v1.yaml` and `overlay.yaml` is a command; no Go code is written per operation. The
+pending list, `exclude-operation-ids` in `api/firefly-iii/operations.yaml`, is empty, and a unit test keeps it so. For
+an operation that a new version of the API adds:
 
-1. Remove the entries of the group, with its comment line, from `exclude-operation-ids`.
+1. Replace `v1.yaml` with the new version of the spec, or add the operation to `overlay.yaml` if the spec lacks it.
 2. `make generate` adds the operations to `internal/adapter/firefly/client/operations.gen.go`.
 3. `go test -tags unit -run TestFireflyCommandsSuite ./cmd/internal/compose/ -update` adds the commands to
    `cmd/internal/compose/testdata/commands.golden`. Review the names and flags in the diff; a name that collides or

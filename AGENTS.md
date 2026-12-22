@@ -49,9 +49,8 @@
 
 - The package comments of `cmd/internal/compose` and `internal/handler` describe the factory and handler shapes for
   new domain components; the `firefly` files of each layer are the example.
-- Firefly III commands are generated: enabling a group means removing its IDs from `exclude-operation-ids` in
-  `api/firefly-iii/operations.yaml`, `make generate` and the `-update` run of the golden test; README "Adding Firefly
-  III Operations" has the steps. Tests that loop over the enabled operations skip while there is none.
+- Firefly III commands are generated from the spec and the overlay: a change to either needs `make generate` and the
+  `-update` run of the golden test; README "Adding Firefly III Operations" has the steps.
 - Hand-written code never goes into `internal/adapter/firefly/client`: it holds generated code only, and `cyclop`
   counts generated functions in the average complexity of a package.
 - A new setting touches eight places; README "Adding a Setting" lists them, plus a row in the README settings table.

@@ -30,20 +30,6 @@ output-options:
   user-templates:
     client.tmpl: ../../../../api/firefly-iii/operations.tmpl
     client-with-responses.tmpl: ../../../../api/firefly-iii/no-client-with-responses.tmpl
-  # The pending list: operations of the spec that are no command yet, by command group. To enable a group, remove its
-  # entries; the unit tests of cmd/internal/compose fail for an operation that is neither here nor in the table.
-  exclude-operation-ids:
-    # data
-    - bulkUpdateTransactions
-    - destroyData
-    - exportAccounts
-    - exportBills
-    - exportBudgets
-    - exportCategories
-    - exportPiggies
-    - exportRecurring
-    - exportRules
-    - exportSubscriptions
-    - exportTags
-    - exportTransactions
-    - purgeData
+  # The pending list: operations of the spec that are no command. It stays empty, which a unit test of
+  # cmd/internal/compose checks, so an operation that a spec upgrade adds becomes a command.
+  exclude-operation-ids: []

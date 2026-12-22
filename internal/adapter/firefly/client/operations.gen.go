@@ -2189,6 +2189,281 @@ func Bindings() map[string]func() Binding {
 				},
 			}
 		},
+		"bulkUpdateTransactions": func() Binding {
+			var params BulkUpdateTransactionsParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "bulkUpdateTransactions", Method: "POST", Path: "/v1/data/bulk/transactions",
+					Summary: "Bulk update transaction properties. For more information, see https://docs.firefly-iii.org/references/firefly-iii/api/specials/",
+					Args:    []ArgMeta{},
+					Query: []QueryMeta{
+						{Name: "query", Explode: true, Required: true, Usage: "The JSON query.", Enum: []string{}},
+					},
+					Body:      "",
+					Responses: []string{},
+				},
+				Path:   []any{},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.BulkUpdateTransactions(ctx, &params)
+				},
+			}
+		},
+		"destroyData": func() Binding {
+			var params DestroyDataParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "destroyData", Method: "DELETE", Path: "/v1/data/destroy",
+					Summary: "Endpoint to destroy user data",
+					Args:    []ArgMeta{},
+					Query: []QueryMeta{
+						{Name: "objects", Explode: true, Required: true, Usage: "The type of data that you wish to destroy. You can only use one at a time.", Enum: []string{"not_assets_liabilities", "budgets", "bills", "piggy_banks", "rules", "recurring", "categories", "tags", "object_groups", "accounts", "asset_accounts", "expense_accounts", "revenue_accounts", "liabilities", "transactions", "withdrawals", "deposits", "transfers"}},
+						{Name: "unused", Explode: true, Required: false, Usage: "Only applies when \"objects\" is set to: not_assets_liabilities, accounts, asset_accounts, expense_accounts, revenue_accounts or liabilities.\n\nIf set to true, only unused accounts will be destroyed. This effectively cleans up the autocomplete dropdowns.\n", Enum: []string{}},
+					},
+					Body:      "",
+					Responses: []string{},
+				},
+				Path:   []any{},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.DestroyData(ctx, &params)
+				},
+			}
+		},
+		"exportAccounts": func() Binding {
+			var params ExportAccountsParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "exportAccounts", Method: "GET", Path: "/v1/data/export/accounts",
+					Summary: "Export account data from Firefly III",
+					Args:    []ArgMeta{},
+					Query: []QueryMeta{
+						{Name: "type", Explode: true, Required: false, Usage: "The file type the export file (CSV is currently the only option).", Enum: []string{"csv"}},
+					},
+					Body:      "",
+					Responses: []string{"application/octet-stream"},
+				},
+				Path:   []any{},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.ExportAccounts(ctx, &params)
+				},
+			}
+		},
+		"exportBills": func() Binding {
+			var params ExportBillsParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "exportBills", Method: "GET", Path: "/v1/data/export/bills",
+					Summary: "Export bills from Firefly III",
+					Args:    []ArgMeta{},
+					Query: []QueryMeta{
+						{Name: "type", Explode: true, Required: false, Usage: "The file type the export file (CSV is currently the only option).", Enum: []string{"csv"}},
+					},
+					Body:      "",
+					Responses: []string{"application/octet-stream"},
+				},
+				Path:   []any{},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.ExportBills(ctx, &params)
+				},
+			}
+		},
+		"exportBudgets": func() Binding {
+			var params ExportBudgetsParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "exportBudgets", Method: "GET", Path: "/v1/data/export/budgets",
+					Summary: "Export budgets and budget amount data from Firefly III",
+					Args:    []ArgMeta{},
+					Query: []QueryMeta{
+						{Name: "type", Explode: true, Required: false, Usage: "The file type the export file (CSV is currently the only option).", Enum: []string{"csv"}},
+					},
+					Body:      "",
+					Responses: []string{"application/octet-stream"},
+				},
+				Path:   []any{},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.ExportBudgets(ctx, &params)
+				},
+			}
+		},
+		"exportCategories": func() Binding {
+			var params ExportCategoriesParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "exportCategories", Method: "GET", Path: "/v1/data/export/categories",
+					Summary: "Export category data from Firefly III",
+					Args:    []ArgMeta{},
+					Query: []QueryMeta{
+						{Name: "type", Explode: true, Required: false, Usage: "The file type the export file (CSV is currently the only option).", Enum: []string{"csv"}},
+					},
+					Body:      "",
+					Responses: []string{"application/octet-stream"},
+				},
+				Path:   []any{},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.ExportCategories(ctx, &params)
+				},
+			}
+		},
+		"exportPiggies": func() Binding {
+			var params ExportPiggiesParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "exportPiggies", Method: "GET", Path: "/v1/data/export/piggy-banks",
+					Summary: "Export piggy banks from Firefly III",
+					Args:    []ArgMeta{},
+					Query: []QueryMeta{
+						{Name: "type", Explode: true, Required: false, Usage: "The file type the export file (CSV is currently the only option).", Enum: []string{"csv"}},
+					},
+					Body:      "",
+					Responses: []string{"application/octet-stream"},
+				},
+				Path:   []any{},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.ExportPiggies(ctx, &params)
+				},
+			}
+		},
+		"exportRecurring": func() Binding {
+			var params ExportRecurringParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "exportRecurring", Method: "GET", Path: "/v1/data/export/recurring",
+					Summary: "Export recurring transaction data from Firefly III",
+					Args:    []ArgMeta{},
+					Query: []QueryMeta{
+						{Name: "type", Explode: true, Required: false, Usage: "The file type the export file (CSV is currently the only option).", Enum: []string{"csv"}},
+					},
+					Body:      "",
+					Responses: []string{"application/octet-stream"},
+				},
+				Path:   []any{},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.ExportRecurring(ctx, &params)
+				},
+			}
+		},
+		"exportRules": func() Binding {
+			var params ExportRulesParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "exportRules", Method: "GET", Path: "/v1/data/export/rules",
+					Summary: "Export rule groups and rule data from Firefly III",
+					Args:    []ArgMeta{},
+					Query: []QueryMeta{
+						{Name: "type", Explode: true, Required: false, Usage: "The file type the export file (CSV is currently the only option).", Enum: []string{"csv"}},
+					},
+					Body:      "",
+					Responses: []string{"application/octet-stream"},
+				},
+				Path:   []any{},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.ExportRules(ctx, &params)
+				},
+			}
+		},
+		"exportSubscriptions": func() Binding {
+			var params ExportSubscriptionsParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "exportSubscriptions", Method: "GET", Path: "/v1/data/export/subscriptions",
+					Summary: "Export subscriptions from Firefly III",
+					Args:    []ArgMeta{},
+					Query: []QueryMeta{
+						{Name: "type", Explode: true, Required: false, Usage: "The file type the export file (CSV is currently the only option).", Enum: []string{"csv"}},
+					},
+					Body:      "",
+					Responses: []string{"application/octet-stream"},
+				},
+				Path:   []any{},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.ExportSubscriptions(ctx, &params)
+				},
+			}
+		},
+		"exportTags": func() Binding {
+			var params ExportTagsParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "exportTags", Method: "GET", Path: "/v1/data/export/tags",
+					Summary: "Export tag data from Firefly III",
+					Args:    []ArgMeta{},
+					Query: []QueryMeta{
+						{Name: "type", Explode: true, Required: false, Usage: "The file type the export file (CSV is currently the only option).", Enum: []string{"csv"}},
+					},
+					Body:      "",
+					Responses: []string{"application/octet-stream"},
+				},
+				Path:   []any{},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.ExportTags(ctx, &params)
+				},
+			}
+		},
+		"exportTransactions": func() Binding {
+			var params ExportTransactionsParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "exportTransactions", Method: "GET", Path: "/v1/data/export/transactions",
+					Summary: "Export transaction data from Firefly III",
+					Args:    []ArgMeta{},
+					Query: []QueryMeta{
+						{Name: "start", Explode: true, Required: true, Usage: "A date formatted YYYY-MM-DD.\n", Enum: []string{}},
+						{Name: "end", Explode: true, Required: true, Usage: "A date formatted YYYY-MM-DD.\n", Enum: []string{}},
+						{Name: "accounts", Explode: false, Required: false, Usage: "Limit the export of transactions to these accounts only. Only asset accounts will be accepted. Other types will be silently dropped.\n", Enum: []string{}},
+						{Name: "type", Explode: true, Required: false, Usage: "The file type the export file (CSV is currently the only option).", Enum: []string{"csv"}},
+					},
+					Body:      "",
+					Responses: []string{"application/octet-stream"},
+				},
+				Path:   []any{},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.ExportTransactions(ctx, &params)
+				},
+			}
+		},
+		"purgeData": func() Binding {
+			var params PurgeDataParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "purgeData", Method: "DELETE", Path: "/v1/data/purge",
+					Summary:   "Endpoint to purge user data",
+					Args:      []ArgMeta{},
+					Query:     []QueryMeta{},
+					Body:      "",
+					Responses: []string{},
+				},
+				Path:   []any{},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.PurgeData(ctx, &params)
+				},
+			}
+		},
 		"listCurrencyExchangeRates": func() Binding {
 			var params ListCurrencyExchangeRatesParams
 

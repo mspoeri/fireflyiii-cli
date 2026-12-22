@@ -205,10 +205,8 @@ func (s *FireflyCommandsSuite) TestCompleteness() {
 		}
 	})
 
-	s.Run("every pending ID exists", func() {
-		for _, id := range s.pending {
-			s.Contains(s.operations, id)
-		}
+	s.Run("no operation is pending", func() {
+		s.Empty(s.pending, "every operation of the API is a command")
 	})
 }
 
