@@ -102,6 +102,32 @@ exchange-rates store-by-date <date>		storeCurrencyExchangeRatesByDate	POST /v1/e
 exchange-rates store-by-pair <from> <to>		storeCurrencyExchangeRatesByPair	POST /v1/exchange-rates/by-currencies/{from}/{to}	
 exchange-rates update <id>		updateCurrencyExchangeRate	PUT /v1/exchange-rates/{id}	
 exchange-rates update-on-date <from> <to> <date>		updateCurrencyExchangeRateByDate	PUT /v1/exchange-rates/{from}/{to}/{date}	override
+insight expense-asset	--start --end --accounts	insightExpenseAsset	GET /v1/insight/expense/asset	
+insight expense-bill	--start --end --bills --accounts	insightExpenseBill	GET /v1/insight/expense/bill	
+insight expense-budget	--start --end --budgets --accounts	insightExpenseBudget	GET /v1/insight/expense/budget	
+insight expense-category	--start --end --categories --accounts	insightExpenseCategory	GET /v1/insight/expense/category	
+insight expense-expense	--start --end --accounts	insightExpenseExpense	GET /v1/insight/expense/expense	
+insight expense-no-bill	--start --end --accounts	insightExpenseNoBill	GET /v1/insight/expense/no-bill	
+insight expense-no-budget	--start --end --accounts	insightExpenseNoBudget	GET /v1/insight/expense/no-budget	
+insight expense-no-category	--start --end --accounts	insightExpenseNoCategory	GET /v1/insight/expense/no-category	
+insight expense-no-subscription	--start --end --accounts	insightExpenseNoSubscription	GET /v1/insight/expense/no-subscription	overlay
+insight expense-no-tag	--start --end --accounts	insightExpenseNoTag	GET /v1/insight/expense/no-tag	
+insight expense-subscription	--start --end --bills --accounts	insightExpenseSubscription	GET /v1/insight/expense/subscription	overlay
+insight expense-tag	--start --end --tags --accounts	insightExpenseTag	GET /v1/insight/expense/tag	
+insight expense-total	--start --end --accounts	insightExpenseTotal	GET /v1/insight/expense/total	
+insight income-asset	--start --end --accounts	insightIncomeAsset	GET /v1/insight/income/asset	
+insight income-category	--start --end --categories --accounts	insightIncomeCategory	GET /v1/insight/income/category	
+insight income-no-category	--start --end --accounts	insightIncomeNoCategory	GET /v1/insight/income/no-category	
+insight income-no-tag	--start --end --accounts	insightIncomeNoTag	GET /v1/insight/income/no-tag	
+insight income-revenue	--start --end --accounts	insightIncomeRevenue	GET /v1/insight/income/revenue	
+insight income-tag	--start --end --tags --accounts	insightIncomeTag	GET /v1/insight/income/tag	
+insight income-total	--start --end --accounts	insightIncomeTotal	GET /v1/insight/income/total	
+insight transfer-asset	--start --end --accounts	insightTransfers	GET /v1/insight/transfer/asset	override
+insight transfer-category	--start --end --categories --accounts	insightTransferCategory	GET /v1/insight/transfer/category	
+insight transfer-no-category	--start --end --accounts	insightTransferNoCategory	GET /v1/insight/transfer/no-category	
+insight transfer-no-tag	--start --end --accounts	insightTransferNoTag	GET /v1/insight/transfer/no-tag	
+insight transfer-tag	--start --end --tags --accounts	insightTransferTag	GET /v1/insight/transfer/tag	
+insight transfer-total	--start --end --accounts	insightTransferTotal	GET /v1/insight/transfer/total	
 link-types delete <id>		deleteLinkType	DELETE /v1/link-types/{id}	
 link-types get <id>		getLinkType	GET /v1/link-types/{id}	
 link-types list	--limit --page	listLinkType	GET /v1/link-types	
