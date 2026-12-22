@@ -157,6 +157,93 @@ func Bindings() map[string]func() Binding {
 				},
 			}
 		},
+		"listPreference": func() Binding {
+			var params ListPreferenceParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "listPreference", Method: "GET", Path: "/v1/preferences",
+					Summary: "List all users preferences.",
+					Args:    []ArgMeta{},
+					Query: []QueryMeta{
+						{Name: "limit", Explode: true, Required: false, Usage: "Number of items per page. The default pagination is per 50 items.", Enum: []string{}},
+						{Name: "page", Explode: true, Required: false, Usage: "Page number. The default pagination is per 50 items.", Enum: []string{}},
+					},
+					Body:      "",
+					Responses: []string{"application/vnd.api+json"},
+				},
+				Path:   []any{},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.ListPreference(ctx, &params)
+				},
+			}
+		},
+		"storePreference": func() Binding {
+			var params StorePreferenceParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "storePreference", Method: "POST", Path: "/v1/preferences",
+					Summary:   "Store a new preference for this user.",
+					Args:      []ArgMeta{},
+					Query:     []QueryMeta{},
+					Body:      "application/json",
+					Responses: []string{"application/vnd.api+json"},
+				},
+				Path:   []any{},
+				Params: &params,
+				Body:   new(Preference),
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.StorePreferenceWithBody(ctx, &params, contentType, body)
+				},
+			}
+		},
+		"getPreference": func() Binding {
+			var name string
+			var params GetPreferenceParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "getPreference", Method: "GET", Path: "/v1/preferences/{name}",
+					Summary: "Return a single preference.",
+					Args: []ArgMeta{
+						{Name: "name", Usage: "The name of the preference."},
+					},
+					Query:     []QueryMeta{},
+					Body:      "",
+					Responses: []string{"application/vnd.api+json"},
+				},
+				Path:   []any{&name},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.GetPreference(ctx, name, &params)
+				},
+			}
+		},
+		"updatePreference": func() Binding {
+			var name string
+			var params UpdatePreferenceParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "updatePreference", Method: "PUT", Path: "/v1/preferences/{name}",
+					Summary: "Update preference",
+					Args: []ArgMeta{
+						{Name: "name", Usage: "The name of the preference. Will always overwrite. Will be created if it does not exist."},
+					},
+					Query:     []QueryMeta{},
+					Body:      "application/json",
+					Responses: []string{"application/vnd.api+json"},
+				},
+				Path:   []any{&name},
+				Params: &params,
+				Body:   new(PreferenceUpdate),
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.UpdatePreferenceWithBody(ctx, name, &params, contentType, body)
+				},
+			}
+		},
 	}
 }
 
