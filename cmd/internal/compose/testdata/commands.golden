@@ -16,6 +16,8 @@ attachments list	--limit --page	listAttachment	GET /v1/attachments
 attachments store		storeAttachment	POST /v1/attachments	
 attachments update <id>		updateAttachment	PUT /v1/attachments/{id}	
 attachments upload <id>		uploadAttachment	POST /v1/attachments/{id}/upload	
+available-budgets get <id>		getAvailableBudget	GET /v1/available-budgets/{id}	
+available-budgets list	--limit --page --start --end	listAvailableBudgets	GET /v1/available-budgets	
 batch finish	--apply-rules	finishBatch	POST /v1/batch/finish	
 budget-limits list	--start --end --limit --page	listBudgetLimit	GET /v1/budget-limits	
 budgets delete <id>		deleteBudget	DELETE /v1/budgets/{id}	

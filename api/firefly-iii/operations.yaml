@@ -49,9 +49,6 @@ output-options:
     - getTransactionTypesAC
     - getTransactionsAC
     - getTransactionsWithMeta
-    # available-budgets
-    - getAvailableBudget
-    - listAvailableBudgets
     # bills
     - deleteBill
     - getBill
