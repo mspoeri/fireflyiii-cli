@@ -1,5 +1,5 @@
 # Build output and reports
-/fireflyiii-cli/build/
+/build/
 
 # Go
 *.test
