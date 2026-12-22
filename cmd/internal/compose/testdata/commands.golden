@@ -1,1 +1,3 @@
 # command	flags	operation id	method and path	note
+about get		getAbout	GET /v1/about	
+about get-current-user		getCurrentUser	GET /v1/about/user	

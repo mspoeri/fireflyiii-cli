@@ -54,7 +54,46 @@ type QueryMeta struct {
 // Bindings returns, per operation ID, a constructor of the values of one call. The entries hold no logic; package
 // firefly fills the values, checks the body and calls Call.
 func Bindings() map[string]func() Binding {
-	return map[string]func() Binding{}
+	return map[string]func() Binding{
+		"getAbout": func() Binding {
+			var params GetAboutParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "getAbout", Method: "GET", Path: "/v1/about",
+					Summary:   "System information end point.",
+					Args:      []ArgMeta{},
+					Query:     []QueryMeta{},
+					Body:      "",
+					Responses: []string{"application/json"},
+				},
+				Path:   []any{},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.GetAbout(ctx, &params)
+				},
+			}
+		},
+		"getCurrentUser": func() Binding {
+			var params GetCurrentUserParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "getCurrentUser", Method: "GET", Path: "/v1/about/user",
+					Summary:   "Currently authenticated user endpoint.",
+					Args:      []ArgMeta{},
+					Query:     []QueryMeta{},
+					Body:      "",
+					Responses: []string{"application/vnd.api+json"},
+				},
+				Path:   []any{},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.GetCurrentUser(ctx, &params)
+				},
+			}
+		},
+	}
 }
 
 // The client with responses is not generated.
