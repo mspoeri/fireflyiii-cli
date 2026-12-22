@@ -3665,6 +3665,313 @@ func Bindings() map[string]func() Binding {
 				},
 			}
 		},
+		"listWebhook": func() Binding {
+			var params ListWebhookParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "listWebhook", Method: "GET", Path: "/v1/webhooks",
+					Summary: "List all webhooks.",
+					Args:    []ArgMeta{},
+					Query: []QueryMeta{
+						{Name: "limit", Explode: true, Required: false, Usage: "Number of items per page. The default pagination is per 50 items.", Enum: []string{}},
+						{Name: "page", Explode: true, Required: false, Usage: "Page number. The default pagination is per 50 items.", Enum: []string{}},
+					},
+					Body:      "",
+					Responses: []string{"application/vnd.api+json"},
+				},
+				Path:   []any{},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.ListWebhook(ctx, &params)
+				},
+			}
+		},
+		"storeWebhook": func() Binding {
+			var params StoreWebhookParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "storeWebhook", Method: "POST", Path: "/v1/webhooks",
+					Summary:   "Store a new webhook",
+					Args:      []ArgMeta{},
+					Query:     []QueryMeta{},
+					Body:      "application/json",
+					Responses: []string{"application/vnd.api+json"},
+				},
+				Path:   []any{},
+				Params: &params,
+				Body:   new(WebhookStore),
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.StoreWebhookWithBody(ctx, &params, contentType, body)
+				},
+			}
+		},
+		"deleteWebhook": func() Binding {
+			var id string
+			var params DeleteWebhookParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "deleteWebhook", Method: "DELETE", Path: "/v1/webhooks/{id}",
+					Summary: "Delete a webhook.",
+					Args: []ArgMeta{
+						{Name: "id", Usage: "The webhook ID."},
+					},
+					Query:     []QueryMeta{},
+					Body:      "",
+					Responses: []string{},
+				},
+				Path:   []any{&id},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.DeleteWebhook(ctx, id, &params)
+				},
+			}
+		},
+		"getWebhook": func() Binding {
+			var id string
+			var params GetWebhookParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "getWebhook", Method: "GET", Path: "/v1/webhooks/{id}",
+					Summary: "Get a single webhook.",
+					Args: []ArgMeta{
+						{Name: "id", Usage: "The webhook ID."},
+					},
+					Query:     []QueryMeta{},
+					Body:      "",
+					Responses: []string{"application/vnd.api+json"},
+				},
+				Path:   []any{&id},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.GetWebhook(ctx, id, &params)
+				},
+			}
+		},
+		"updateWebhook": func() Binding {
+			var id string
+			var params UpdateWebhookParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "updateWebhook", Method: "PUT", Path: "/v1/webhooks/{id}",
+					Summary: "Update existing webhook.",
+					Args: []ArgMeta{
+						{Name: "id", Usage: "The webhook ID."},
+					},
+					Query:     []QueryMeta{},
+					Body:      "application/json",
+					Responses: []string{"application/vnd.api+json"},
+				},
+				Path:   []any{&id},
+				Params: &params,
+				Body:   new(WebhookUpdate),
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.UpdateWebhookWithBody(ctx, id, &params, contentType, body)
+				},
+			}
+		},
+		"getWebhookMessages": func() Binding {
+			var id string
+			var params GetWebhookMessagesParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "getWebhookMessages", Method: "GET", Path: "/v1/webhooks/{id}/messages",
+					Summary: "Get all the messages of a single webhook.",
+					Args: []ArgMeta{
+						{Name: "id", Usage: "The webhook ID."},
+					},
+					Query: []QueryMeta{
+						{Name: "limit", Explode: true, Required: false, Usage: "Number of items per page. The default pagination is per 50 items.", Enum: []string{}},
+						{Name: "page", Explode: true, Required: false, Usage: "Page number. The default pagination is per 50 items.", Enum: []string{}},
+					},
+					Body:      "",
+					Responses: []string{"application/vnd.api+json"},
+				},
+				Path:   []any{&id},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.GetWebhookMessages(ctx, id, &params)
+				},
+			}
+		},
+		"deleteWebhookMessage": func() Binding {
+			var id string
+			var messageId int
+			var params DeleteWebhookMessageParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "deleteWebhookMessage", Method: "DELETE", Path: "/v1/webhooks/{id}/messages/{messageId}",
+					Summary: "Delete a webhook message.",
+					Args: []ArgMeta{
+						{Name: "id", Usage: "The webhook ID."},
+						{Name: "messageId", Usage: "The webhook message ID."},
+					},
+					Query:     []QueryMeta{},
+					Body:      "",
+					Responses: []string{},
+				},
+				Path:   []any{&id, &messageId},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.DeleteWebhookMessage(ctx, id, messageId, &params)
+				},
+			}
+		},
+		"getSingleWebhookMessage": func() Binding {
+			var id string
+			var messageId int
+			var params GetSingleWebhookMessageParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "getSingleWebhookMessage", Method: "GET", Path: "/v1/webhooks/{id}/messages/{messageId}",
+					Summary: "Get a single message from a webhook.",
+					Args: []ArgMeta{
+						{Name: "id", Usage: "The webhook ID."},
+						{Name: "messageId", Usage: "The webhook message ID."},
+					},
+					Query:     []QueryMeta{},
+					Body:      "",
+					Responses: []string{"application/vnd.api+json"},
+				},
+				Path:   []any{&id, &messageId},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.GetSingleWebhookMessage(ctx, id, messageId, &params)
+				},
+			}
+		},
+		"getWebhookMessageAttempts": func() Binding {
+			var id string
+			var messageId int
+			var params GetWebhookMessageAttemptsParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "getWebhookMessageAttempts", Method: "GET", Path: "/v1/webhooks/{id}/messages/{messageId}/attempts",
+					Summary: "Get all the failed attempts of a single webhook message.",
+					Args: []ArgMeta{
+						{Name: "id", Usage: "The webhook ID."},
+						{Name: "messageId", Usage: "The webhook message ID."},
+					},
+					Query: []QueryMeta{
+						{Name: "limit", Explode: true, Required: false, Usage: "Number of items per page. The default pagination is per 50 items.", Enum: []string{}},
+						{Name: "page", Explode: true, Required: false, Usage: "Page number. The default pagination is per 50 items.", Enum: []string{}},
+					},
+					Body:      "",
+					Responses: []string{"application/vnd.api+json"},
+				},
+				Path:   []any{&id, &messageId},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.GetWebhookMessageAttempts(ctx, id, messageId, &params)
+				},
+			}
+		},
+		"deleteWebhookMessageAttempt": func() Binding {
+			var id string
+			var messageId int
+			var attemptId int
+			var params DeleteWebhookMessageAttemptParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "deleteWebhookMessageAttempt", Method: "DELETE", Path: "/v1/webhooks/{id}/messages/{messageId}/attempts/{attemptId}",
+					Summary: "Delete a webhook attempt.",
+					Args: []ArgMeta{
+						{Name: "id", Usage: "The webhook ID."},
+						{Name: "messageId", Usage: "The webhook message ID."},
+						{Name: "attemptId", Usage: "The webhook message attempt ID."},
+					},
+					Query:     []QueryMeta{},
+					Body:      "",
+					Responses: []string{},
+				},
+				Path:   []any{&id, &messageId, &attemptId},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.DeleteWebhookMessageAttempt(ctx, id, messageId, attemptId, &params)
+				},
+			}
+		},
+		"getSingleWebhookMessageAttempt": func() Binding {
+			var id string
+			var messageId int
+			var attemptId int
+			var params GetSingleWebhookMessageAttemptParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "getSingleWebhookMessageAttempt", Method: "GET", Path: "/v1/webhooks/{id}/messages/{messageId}/attempts/{attemptId}",
+					Summary: "Get a single failed attempt from a single webhook message.",
+					Args: []ArgMeta{
+						{Name: "id", Usage: "The webhook ID."},
+						{Name: "messageId", Usage: "The webhook message ID."},
+						{Name: "attemptId", Usage: "The webhook attempt ID."},
+					},
+					Query:     []QueryMeta{},
+					Body:      "",
+					Responses: []string{"application/vnd.api+json"},
+				},
+				Path:   []any{&id, &messageId, &attemptId},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.GetSingleWebhookMessageAttempt(ctx, id, messageId, attemptId, &params)
+				},
+			}
+		},
+		"submitWebhook": func() Binding {
+			var id string
+			var params SubmitWebhookParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "submitWebhook", Method: "POST", Path: "/v1/webhooks/{id}/submit",
+					Summary: "Submit messages for a webhook.",
+					Args: []ArgMeta{
+						{Name: "id", Usage: "The webhook ID."},
+					},
+					Query:     []QueryMeta{},
+					Body:      "",
+					Responses: []string{},
+				},
+				Path:   []any{&id},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.SubmitWebhook(ctx, id, &params)
+				},
+			}
+		},
+		"triggerTransactionWebhook": func() Binding {
+			var id string
+			var transactionId string
+			var params TriggerTransactionWebhookParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "triggerTransactionWebhook", Method: "POST", Path: "/v1/webhooks/{id}/trigger-transaction/{transactionId}",
+					Summary: "Trigger webhook for a given transaction.",
+					Args: []ArgMeta{
+						{Name: "id", Usage: "The webhook ID."},
+						{Name: "transactionId", Usage: "The transaction ID."},
+					},
+					Query:     []QueryMeta{},
+					Body:      "",
+					Responses: []string{},
+				},
+				Path:   []any{&id, &transactionId},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.TriggerTransactionWebhook(ctx, id, transactionId, &params)
+				},
+			}
+		},
 	}
 }
 

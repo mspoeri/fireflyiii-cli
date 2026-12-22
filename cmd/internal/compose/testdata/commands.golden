@@ -154,3 +154,16 @@ transactions list-attachment <id>	--limit --page	listAttachmentByTransaction	GET
 transactions list-event <id>	--limit --page	listEventByTransaction	GET /v1/transactions/{id}/piggy-bank-events	
 transactions store		storeTransaction	POST /v1/transactions	
 transactions update <id>		updateTransaction	PUT /v1/transactions/{id}	
+webhooks delete <id>		deleteWebhook	DELETE /v1/webhooks/{id}	
+webhooks delete-message <id> <messageId>		deleteWebhookMessage	DELETE /v1/webhooks/{id}/messages/{messageId}	
+webhooks delete-message-attempt <id> <messageId> <attemptId>		deleteWebhookMessageAttempt	DELETE /v1/webhooks/{id}/messages/{messageId}/attempts/{attemptId}	
+webhooks get <id>		getWebhook	GET /v1/webhooks/{id}	
+webhooks get-message-attempts <id> <messageId>	--limit --page	getWebhookMessageAttempts	GET /v1/webhooks/{id}/messages/{messageId}/attempts	
+webhooks get-messages <id>	--limit --page	getWebhookMessages	GET /v1/webhooks/{id}/messages	
+webhooks get-single-message <id> <messageId>		getSingleWebhookMessage	GET /v1/webhooks/{id}/messages/{messageId}	
+webhooks get-single-message-attempt <id> <messageId> <attemptId>		getSingleWebhookMessageAttempt	GET /v1/webhooks/{id}/messages/{messageId}/attempts/{attemptId}	
+webhooks list	--limit --page	listWebhook	GET /v1/webhooks	
+webhooks store		storeWebhook	POST /v1/webhooks	
+webhooks submit <id>		submitWebhook	POST /v1/webhooks/{id}/submit	
+webhooks trigger-transaction <id> <transactionId>		triggerTransactionWebhook	POST /v1/webhooks/{id}/trigger-transaction/{transactionId}	
+webhooks update <id>		updateWebhook	PUT /v1/webhooks/{id}	
