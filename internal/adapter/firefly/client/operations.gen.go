@@ -463,6 +463,30 @@ func Bindings() map[string]func() Binding {
 				},
 			}
 		},
+		"listBudgetLimit": func() Binding {
+			var params ListBudgetLimitParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "listBudgetLimit", Method: "GET", Path: "/v1/budget-limits",
+					Summary: "Get list of budget limits by date",
+					Args:    []ArgMeta{},
+					Query: []QueryMeta{
+						{Name: "start", Explode: true, Required: true, Usage: "A date formatted YYYY-MM-DD.\n", Enum: []string{}},
+						{Name: "end", Explode: true, Required: true, Usage: "A date formatted YYYY-MM-DD.\n", Enum: []string{}},
+						{Name: "limit", Explode: true, Required: false, Usage: "Number of items per page. The default pagination is per 50 items.", Enum: []string{}},
+						{Name: "page", Explode: true, Required: false, Usage: "Page number. The default pagination is per 50 items.", Enum: []string{}},
+					},
+					Body:      "",
+					Responses: []string{"application/vnd.api+json"},
+				},
+				Path:   []any{},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.ListBudgetLimit(ctx, &params)
+				},
+			}
+		},
 		"listBudget": func() Binding {
 			var params ListBudgetParams
 

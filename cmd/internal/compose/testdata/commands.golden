@@ -17,6 +17,7 @@ attachments store		storeAttachment	POST /v1/attachments
 attachments update <id>		updateAttachment	PUT /v1/attachments/{id}	
 attachments upload <id>		uploadAttachment	POST /v1/attachments/{id}/upload	
 batch finish	--apply-rules	finishBatch	POST /v1/batch/finish	
+budget-limits list	--start --end --limit --page	listBudgetLimit	GET /v1/budget-limits	
 budgets delete <id>		deleteBudget	DELETE /v1/budgets/{id}	
 budgets delete-limit <id> <limitId>		deleteBudgetLimit	DELETE /v1/budgets/{id}/limits/{limitId}	
 budgets get <id>	--start --end	getBudget	GET /v1/budgets/{id}	
