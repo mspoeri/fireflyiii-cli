@@ -436,4 +436,7 @@ func TestFirefly(t *testing.T) {
 	t.Run("tags", func(t *testing.T) {
 		suite.Run(t, &TagsSuite{env: env})
 	})
+	t.Run("chart", func(t *testing.T) {
+		suite.Run(t, &ChartSuite{env: env})
+	})
 }
