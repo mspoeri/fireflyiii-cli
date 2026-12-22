@@ -289,6 +289,27 @@ func Bindings() map[string]func() Binding {
 				},
 			}
 		},
+		"finishBatch": func() Binding {
+			var params FinishBatchParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "finishBatch", Method: "POST", Path: "/v1/batch/finish",
+					Summary: "Finish a batch of unprocessed transactions.",
+					Args:    []ArgMeta{},
+					Query: []QueryMeta{
+						{Name: "apply_rules", Explode: true, Required: false, Usage: "Apply the rules to the journals of the batch.", Enum: []string{}},
+					},
+					Body:      "",
+					Responses: []string{},
+				},
+				Path:   []any{},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.FinishBatch(ctx, &params)
+				},
+			}
+		},
 		"getConfiguration": func() Binding {
 			var params GetConfigurationParams
 

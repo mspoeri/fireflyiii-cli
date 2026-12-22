@@ -60,8 +60,6 @@ output-options:
     # available-budgets
     - getAvailableBudget
     - listAvailableBudgets
-    # batch
-    - finishBatch
     # bills
     - deleteBill
     - getBill

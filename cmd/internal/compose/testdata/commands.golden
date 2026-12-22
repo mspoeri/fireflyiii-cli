@@ -9,6 +9,7 @@ accounts list-piggy-bank <id>	--limit --page	listPiggyBankByAccount	GET /v1/acco
 accounts list-transaction <id>	--limit --page --start --end --types	listTransactionByAccount	GET /v1/accounts/{id}/transactions	
 accounts store		storeAccount	POST /v1/accounts	
 accounts update <id>		updateAccount	PUT /v1/accounts/{id}	
+batch finish	--apply-rules	finishBatch	POST /v1/batch/finish	
 configuration get		getConfiguration	GET /v1/configuration	
 configuration get-single <name>		getSingleConfiguration	GET /v1/configuration/{name}	
 configuration set <name>		setConfiguration	PUT /v1/configuration/{name}	
