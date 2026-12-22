@@ -5,7 +5,7 @@ import (
 	"log/slog"
 	"net/http"
 
-	"github.com/mspoeri/go-template/internal/handler/api"
+	"github.com/mspoeri/fireflyiii-cli/internal/handler/api"
 )
 
 // greetingHTTP implements the operations of api/openapi.yaml. It is an example without a domain behind it; a real

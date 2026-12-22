@@ -15,7 +15,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/mspoeri/go-template/internal/server"
+	"github.com/mspoeri/fireflyiii-cli/internal/server"
 )
 
 // syncBuffer is a bytes.Buffer that can be written from server goroutines while the test reads it.

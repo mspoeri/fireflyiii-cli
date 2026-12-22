@@ -1,4 +1,4 @@
-module github.com/mspoeri/go-template/ci
+module github.com/mspoeri/fireflyiii-cli/ci
 
 go 1.27.0
 

@@ -8,8 +8,8 @@ import (
 	"os/signal"
 	"syscall"
 
-	"github.com/mspoeri/go-template/cmd/internal/compose"
-	"github.com/mspoeri/go-template/cmd/internal/exitcode"
+	"github.com/mspoeri/fireflyiii-cli/cmd/internal/compose"
+	"github.com/mspoeri/fireflyiii-cli/cmd/internal/exitcode"
 )
 
 func main() {

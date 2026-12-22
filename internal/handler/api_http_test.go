@@ -15,8 +15,8 @@ import (
 
 	"github.com/stretchr/testify/suite"
 
-	"github.com/mspoeri/go-template/internal/handler"
-	"github.com/mspoeri/go-template/internal/handler/api"
+	"github.com/mspoeri/fireflyiii-cli/internal/handler"
+	"github.com/mspoeri/fireflyiii-cli/internal/handler/api"
 )
 
 // mux registers the routes of a handler factory on a fresh mux.

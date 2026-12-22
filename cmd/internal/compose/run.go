@@ -8,9 +8,9 @@ import (
 	"io"
 	"net"
 
-	"github.com/mspoeri/go-template/cmd/internal/compose/config"
-	"github.com/mspoeri/go-template/internal/cli"
-	"github.com/mspoeri/go-template/internal/server"
+	"github.com/mspoeri/fireflyiii-cli/cmd/internal/compose/config"
+	"github.com/mspoeri/fireflyiii-cli/internal/cli"
+	"github.com/mspoeri/fireflyiii-cli/internal/server"
 )
 
 // ServerProcess holds the process-level inputs of RunServer. cmd/server fills it from the real process; tests fill
@@ -85,7 +85,7 @@ func listen(ctx context.Context, cfg config.Server) (net.Listener, net.Listener,
 	return api, internal, nil
 }
 
-// CLIProcess holds the process-level inputs of RunCLI. cmd/cli fills it from the real process; tests fill it with
+// CLIProcess holds the process-level inputs of RunCLI. cmd/firefly fills it from the real process; tests fill it with
 // fakes.
 type CLIProcess struct {
 	Args      []string

@@ -11,7 +11,7 @@ import (
 
 	"go.yaml.in/yaml/v3"
 
-	"github.com/mspoeri/go-template/internal/apperror"
+	"github.com/mspoeri/fireflyiii-cli/internal/apperror"
 )
 
 // File is the model of the YAML config file. Keys are flag names; the settings of a command are nested under the

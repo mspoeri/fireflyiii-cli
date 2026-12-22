@@ -1,5 +1,5 @@
 {
-  "name": "go-template-lint-tools",
+  "name": "fireflyiii-cli-lint-tools",
   "private": true,
   "description": "Pinned lint tools for CI, tracked by Dependabot",
   "devDependencies": {

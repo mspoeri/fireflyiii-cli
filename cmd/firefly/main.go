@@ -1,4 +1,4 @@
-// Command cli is the command-line interface; see internal/cli for the commands.
+// Command firefly is the command-line interface; see internal/cli for the commands.
 package main
 
 import (
@@ -10,8 +10,8 @@ import (
 	"path/filepath"
 	"syscall"
 
-	"github.com/mspoeri/go-template/cmd/internal/compose"
-	"github.com/mspoeri/go-template/cmd/internal/exitcode"
+	"github.com/mspoeri/fireflyiii-cli/cmd/internal/compose"
+	"github.com/mspoeri/fireflyiii-cli/cmd/internal/exitcode"
 )
 
 func main() {

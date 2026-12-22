@@ -4,7 +4,7 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/mspoeri/go-template/internal/version"
+	"github.com/mspoeri/fireflyiii-cli/internal/version"
 )
 
 // VersionOptions are the settings of the version command.

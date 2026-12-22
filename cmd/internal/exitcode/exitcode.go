@@ -4,7 +4,7 @@ package exitcode
 import (
 	"errors"
 
-	"github.com/mspoeri/go-template/internal/apperror"
+	"github.com/mspoeri/fireflyiii-cli/internal/apperror"
 )
 
 // Of maps an error to a process exit code: 0 for nil, 2 for usage errors (see package errors), 1 otherwise.

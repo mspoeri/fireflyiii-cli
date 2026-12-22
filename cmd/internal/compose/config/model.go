@@ -5,7 +5,7 @@
 // usage, registration) and file.go (YAML keys).
 //
 // Precedence, highest first: command-line flags, environment variables, the YAML config file, defaults. The
-// config file path comes from --config or APP_CONFIG; without a path no file is read, and a path that cannot be
+// config file path comes from --config or FIREFLY_CONFIG; without a path no file is read, and a path that cannot be
 // read is an error.
 package config
 

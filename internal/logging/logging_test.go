@@ -11,8 +11,8 @@ import (
 
 	"github.com/stretchr/testify/suite"
 
-	"github.com/mspoeri/go-template/internal/apperror"
-	"github.com/mspoeri/go-template/internal/logging"
+	"github.com/mspoeri/fireflyiii-cli/internal/apperror"
+	"github.com/mspoeri/fireflyiii-cli/internal/logging"
 )
 
 const levelInfo = "info"

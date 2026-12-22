@@ -12,9 +12,9 @@ import (
 
 	"github.com/stretchr/testify/suite"
 
-	"github.com/mspoeri/go-template/internal/apperror"
-	"github.com/mspoeri/go-template/internal/cli"
-	"github.com/mspoeri/go-template/internal/version"
+	"github.com/mspoeri/fireflyiii-cli/internal/apperror"
+	"github.com/mspoeri/fireflyiii-cli/internal/cli"
+	"github.com/mspoeri/fireflyiii-cli/internal/version"
 )
 
 const (
@@ -110,7 +110,7 @@ func (s *CLISuite) TestVersion() {
 	}
 
 	s.Run("prints program and build", func() {
-		s.Equal("cli "+version.String()+"\n", run(cli.VersionOptions{}))
+		s.Equal("firefly "+version.String()+"\n", run(cli.VersionOptions{}))
 	})
 
 	s.Run("short prints the version only", func() {
@@ -127,7 +127,7 @@ func (s *CLISuite) TestHelp() {
 		s.Require().NoError(f.dispatcher.Run(s.T().Context(), cmdHelp, nil))
 
 		out := f.stdout.String()
-		s.Contains(out, "Usage: cli [global flags] <command>")
+		s.Contains(out, "Usage: firefly [global flags] <command>")
 		s.Contains(out, cmdVersion)
 		s.Contains(out, cmdHelp)
 		s.Contains(out, `[usage of ""]`)

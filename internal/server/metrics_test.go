@@ -9,7 +9,7 @@ import (
 
 	"github.com/stretchr/testify/suite"
 
-	"github.com/mspoeri/go-template/internal/server"
+	"github.com/mspoeri/fireflyiii-cli/internal/server"
 )
 
 type MetricsSuite struct {

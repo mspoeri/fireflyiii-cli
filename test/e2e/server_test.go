@@ -120,8 +120,8 @@ func (s *ServerSuite) TestConfiguration() {
 		s.True(json.Valid([]byte(line)), "first log line is not JSON: %q", line)
 	})
 
-	s.Run("APP_LOG_FORMAT=text switches to text logs", func() {
-		line := firstLine(s.ready(map[string]string{"APP_LOG_FORMAT": "text"}))
+	s.Run("FIREFLY_LOG_FORMAT=text switches to text logs", func() {
+		line := firstLine(s.ready(map[string]string{"FIREFLY_LOG_FORMAT": "text"}))
 
 		s.False(json.Valid([]byte(line)), "first log line is JSON: %q", line)
 		s.Contains(line, "msg=")
@@ -129,7 +129,7 @@ func (s *ServerSuite) TestConfiguration() {
 
 	s.Run("an invalid value makes the container exit with the usage code and name the setting", func() {
 		res, err := docker(s.T().Context(), "run", "--rm", "--label", e2eLabel,
-			"-e", "APP_SHUTDOWN_TIMEOUT=0s", image(s.T(), envServerImage))
+			"-e", "FIREFLY_SHUTDOWN_TIMEOUT=0s", image(s.T(), envServerImage))
 
 		s.Require().NoError(err)
 		s.Equal(2, res.exitCode)
@@ -160,7 +160,7 @@ func (s *ServerSuite) TestShutdown() {
 	})
 
 	s.Run("readiness fails during the shutdown delay while liveness keeps answering", func() {
-		c := s.ready(map[string]string{"APP_SHUTDOWN_DELAY": shutdownDelay.String()})
+		c := s.ready(map[string]string{"FIREFLY_SHUTDOWN_DELAY": shutdownDelay.String()})
 
 		mustDocker(s.T(), "kill", "--signal", "SIGTERM", c.name)
 

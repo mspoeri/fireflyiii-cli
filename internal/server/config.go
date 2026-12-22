@@ -6,7 +6,7 @@ import (
 	"net"
 	"time"
 
-	"github.com/mspoeri/go-template/internal/apperror"
+	"github.com/mspoeri/fireflyiii-cli/internal/apperror"
 )
 
 // Config holds the server settings. Compose maps the effective configuration onto it.

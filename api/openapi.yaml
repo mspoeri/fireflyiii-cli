@@ -1,12 +1,12 @@
 ---
 openapi: 3.2.0
 info:
-  title: go-template API
-  description: Example API of the go-template project. Replace the greeting operation with the real API.
+  title: fireflyiii-cli API
+  description: Example API of the fireflyiii-cli project. Replace the greeting operation with the real API.
   version: 0.1.0
   contact:
     name: mspoeri
-    url: https://github.com/mspoeri/go-template
+    url: https://github.com/mspoeri/fireflyiii-cli
   license:
     name: MIT
     url: https://opensource.org/license/mit

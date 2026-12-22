@@ -14,7 +14,7 @@ import (
 
 	"github.com/stretchr/testify/suite"
 
-	"github.com/mspoeri/go-template/cmd/internal/compose"
+	"github.com/mspoeri/fireflyiii-cli/cmd/internal/compose"
 )
 
 type lockedWriter struct {
