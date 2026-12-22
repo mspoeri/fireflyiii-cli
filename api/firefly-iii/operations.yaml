@@ -116,15 +116,6 @@ output-options:
     - storeRuleGroup
     - testRuleGroup
     - updateRuleGroup
-    # rules
-    - deleteRule
-    - fireRule
-    - getRule
-    - listRule
-    - storeRule
-    - testRule
-    - updateRule
-    - validateActionExpression
     # search
     - countTransactions
     - searchAccounts
