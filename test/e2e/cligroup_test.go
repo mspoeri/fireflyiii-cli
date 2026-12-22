@@ -446,6 +446,26 @@ func (s *groupSuite) api(f *firefly, method, path, body string) (int, any) {
 	return resp.StatusCode, s.decodeJSON(data)
 }
 
+// raw sends method /api+path with the body bytes to f from the test process with the owner's token, as the content
+// of an upload or for a binary answer (a download or an export), and returns the status code and the answer bytes.
+func (s *groupSuite) raw(f *firefly, method, path string, body []byte) (int, []byte) {
+	s.T().Helper()
+
+	req, err := http.NewRequestWithContext(s.T().Context(), method, f.hostURL+"/api"+path, bytes.NewReader(body))
+	s.Require().NoError(err)
+	// 6.7.23 answers a download with only application/octet-stream in Accept with 406 Not Acceptable.
+	req.Header.Set("Accept", attachmentMediaType+", application/json")
+	req.Header.Set("Authorization", "Bearer "+f.token)
+	req.Header.Set("Content-Type", attachmentMediaType)
+	resp, err := s.client.Do(req)
+	s.Require().NoError(err)
+	data, err := io.ReadAll(resp.Body)
+	s.Require().NoError(err)
+	s.Require().NoError(resp.Body.Close())
+
+	return resp.StatusCode, data
+}
+
 // apiStore sends POST /api+path with the JSON body to f through the API, not the CLI, requires success and returns
 // the stored object, the data of the answer.
 func (s *groupSuite) apiStore(f *firefly, path, body string) any {
