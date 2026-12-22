@@ -77,8 +77,6 @@ linters:
               desc: persistence belongs in adapters behind a port
             - pkg: github.com/mspoeri/fireflyiii-cli/internal/handler
               desc: handlers call the domain, never the other way round
-            - pkg: github.com/mspoeri/fireflyiii-cli/internal/server
-              desc: the domain does not depend on the HTTP server
             - pkg: github.com/mspoeri/fireflyiii-cli/internal/cli
               desc: the domain does not depend on the CLI
             - pkg: github.com/mspoeri/fireflyiii-cli/internal/apperror
@@ -95,8 +93,6 @@ linters:
               desc: ports must not know their implementations
             - pkg: github.com/mspoeri/fireflyiii-cli/internal/handler
               desc: ports do not depend on their callers
-            - pkg: github.com/mspoeri/fireflyiii-cli/internal/server
-              desc: ports do not depend on the HTTP server
             - pkg: github.com/mspoeri/fireflyiii-cli/internal/cli
               desc: ports do not depend on the CLI
             - pkg: github.com/mspoeri/fireflyiii-cli/internal/apperror
@@ -113,14 +109,12 @@ linters:
               desc: adapters do not depend on the handlers that call the domain
         infrastructure:
           files:
-            - "**/internal/server/**"
             - "**/internal/cli/**"
           deny:
             - pkg: github.com/mspoeri/fireflyiii-cli/internal/handler
-              desc: the server and the CLI dispatcher are infrastructure; handlers plug into them, not the reverse
+              desc: the CLI dispatcher is infrastructure; handlers plug into it, not the reverse
         central-config:
           files:
-            - "**/internal/server/**"
             - "**/internal/logging/**"
             - "**/internal/cli/**"
             - "**/internal/domain/**"
@@ -133,7 +127,6 @@ linters:
         # YAML is allowed in internal/adapter only, where data of external systems is parsed.
         central-config-yaml:
           files:
-            - "**/internal/server/**"
             - "**/internal/logging/**"
             - "**/internal/cli/**"
             - "**/internal/domain/**"
@@ -335,16 +328,11 @@ linters:
     warn-unused: true
     rules:
       # The mains read the process environment and hand it to the configuration loader as config.Sources.
-      - path: ^cmd/(server|firefly)/main\.go$
+      - path: ^cmd/firefly/main\.go$
         linters:
           - forbidigo
         text: os\.(Getenv|LookupEnv|Environ)
-      # Strict-server operations must return the generated <Operation>ResponseObject interfaces.
-      - path: ^internal/handler/.*_http(_test)?\.go$
-        linters:
-          - ireturn
-        text: ResponseObject
-      # The e2e tests get the images under test from E2E_SERVER_IMAGE and E2E_CLI_IMAGE, set by `make e2e-test`.
+      # The e2e tests get the image under test from E2E_CLI_IMAGE, set by `make e2e-test`.
       - path: ^test/e2e/
         linters:
           - forbidigo
@@ -362,11 +350,6 @@ linters:
           - funlen
           - gocognit
           - maintidx
-      # httptest.NewRequest builds a server-side request; a context adds nothing.
-      - path: _test\.go
-        linters:
-          - noctx
-        text: httptest\.NewRequest
       # Suite helpers precede the Test methods; repeated literals and sentinel-free errors keep tests readable;
       # test functions need no doc comment.
       - path: _test\.go

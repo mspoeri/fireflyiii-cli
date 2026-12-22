@@ -7,7 +7,6 @@ import (
 	"reflect"
 	"slices"
 	"strings"
-	"time"
 
 	"go.yaml.in/yaml/v3"
 
@@ -15,21 +14,10 @@ import (
 )
 
 // File is the model of the YAML config file. Keys are flag names; the settings of a command are nested under the
-// command name. A nil field means the key is absent. The server and the CLI read the same file model and ignore
-// the keys of the other binary.
+// command name. A nil field means the key is absent.
 type File struct {
 	LogLevel  *string `yaml:"log-level"`
 	LogFormat *string `yaml:"log-format"`
-
-	APIAddr              *string        `yaml:"api-addr"`
-	InternalAddr         *string        `yaml:"internal-addr"`
-	ReadHeaderTimeout    *time.Duration `yaml:"read-header-timeout"`
-	ReadTimeout          *time.Duration `yaml:"read-timeout"`
-	WriteTimeout         *time.Duration `yaml:"write-timeout"`
-	InternalWriteTimeout *time.Duration `yaml:"internal-write-timeout"`
-	IdleTimeout          *time.Duration `yaml:"idle-timeout"`
-	ShutdownDelay        *time.Duration `yaml:"shutdown-delay"`
-	ShutdownTimeout      *time.Duration `yaml:"shutdown-timeout"`
 
 	Version FileVersion `yaml:"version"`
 }

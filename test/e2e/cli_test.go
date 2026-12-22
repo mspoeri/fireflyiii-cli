@@ -3,8 +3,6 @@
 package e2e_test
 
 import (
-	"io"
-	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/suite"
@@ -18,17 +16,19 @@ func (s *CLISuite) SetupSuite() {
 	requireImage(s.T(), envCLIImage)
 }
 
-// run executes the CLI image once and removes the container afterwards. A non-nil stdin is piped to the command
-// (docker run -i); nil leaves standard input empty.
-func (s *CLISuite) run(stdin io.Reader, args ...string) dockerResult {
+// run executes the CLI image once with standard input empty and the environment variables env set in the container,
+// and removes the container afterwards.
+func (s *CLISuite) run(env map[string]string, args ...string) dockerResult {
 	s.T().Helper()
 
-	runArgs := []string{"run", "--rm", "--label", e2eLabel}
-	if stdin != nil {
-		runArgs = append(runArgs, "-i")
+	runArgs := make([]string, 0, 5+2*len(env)+len(args))
+	runArgs = append(runArgs, "run", "--rm", "--label", e2eLabel)
+	for k, v := range env {
+		runArgs = append(runArgs, "-e", k+"="+v)
 	}
 	runArgs = append(runArgs, image(s.T(), envCLIImage))
-	res, err := dockerStdin(s.T().Context(), stdin, append(runArgs, args...)...)
+	runArgs = append(runArgs, args...)
+	res, err := docker(s.T().Context(), runArgs...)
 	s.Require().NoError(err)
 
 	return res
@@ -69,36 +69,22 @@ func (s *CLISuite) TestCommands() {
 
 		s.Equal(2, res.exitCode)
 	})
-}
-
-func (s *CLISuite) TestLines() {
-	counts := map[string]struct{ stdin, want string }{
-		"counts newline-terminated lines":      {"a\nb\nc\n", "3\n"},
-		"counts a last line without a newline": {"a\nb", "2\n"},
-		"counts zero lines of empty input":     {"", "0\n"},
-	}
-	for name, tc := range counts {
-		s.Run(name, func() {
-			res := s.run(strings.NewReader(tc.stdin), "lines")
-
-			s.Equal(0, res.exitCode, res.stderr)
-			s.Equal(tc.want, res.stdout)
-		})
-	}
-
-	s.Run("a missing file is a runtime error with exit code 1 and no output", func() {
-		res := s.run(nil, "lines", "/nope")
-
-		s.Equal(1, res.exitCode)
-		s.Contains(res.stderr, "/nope")
-		s.Empty(res.stdout)
-	})
 
 	s.Run("debug logs go to stderr only", func() {
-		res := s.run(strings.NewReader("x\n"), "--log-level", "debug", "lines")
+		res := s.run(nil, "--log-level", "debug", "version", "--short")
 
 		s.Equal(0, res.exitCode, res.stderr)
-		s.Equal("1\n", res.stdout)
+		s.Regexp(`^\S+\n$`, res.stdout)
+		s.Contains(res.stderr, "run command")
+	})
+
+	s.Run("settings come from FIREFLY_ environment variables", func() {
+		res := s.run(nil, "version")
+		short := s.run(map[string]string{"FIREFLY_VERSION_SHORT": "true"}, "version")
+
+		s.Equal(0, short.exitCode, short.stderr)
+		s.Regexp(`^\S+\n$`, short.stdout)
+		s.NotEqual(res.stdout, short.stdout)
 	})
 }
 

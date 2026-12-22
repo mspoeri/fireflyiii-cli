@@ -159,7 +159,7 @@ jobs:
           TREE: ${{ steps.build.outputs.tree }}
         run: |
           # Retagging copies no layers and can be repeated; it runs before the release so that step can be re-run.
-          for app in server firefly; do
+          for app in firefly; do
             image="ghcr.io/${GH_REPO,,}/${app}"
             docker buildx imagetools create --tag "${image}:${VERSION}" --tag "${image}:latest" \
               "${image}:tree-${TREE}-${VERSION}"
