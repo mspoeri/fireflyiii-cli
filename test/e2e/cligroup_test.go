@@ -883,3 +883,35 @@ func (s *groupSuite) splitNotes(f *firefly, id string) any {
 
 	return s.field(splits[0], "notes")
 }
+
+// newLinkTypeName returns a unique link type name.
+func newLinkTypeName() string {
+	return "e2e link type " + randomSuffix()
+}
+
+// linkType returns the JSON body of a link type named name, with inward and outward descriptions derived from it.
+func linkType(name string) string {
+	return `{"name":"` + name + `","inward":"` + name + ` inward","outward":"` + name + ` outward"}`
+}
+
+// storeLinkType creates a link type with a unique name on f through the API, not the CLI, and returns its id.
+func (s *groupSuite) storeLinkType(f *firefly) string {
+	s.T().Helper()
+
+	return s.str(s.apiStore(f, "/v1/link-types", linkType(newLinkTypeName())), "id")
+}
+
+// transactionPair stores two withdrawals on date (YYYY-MM-DD) from a new own asset account on f through the API, not
+// the CLI, and returns their transaction group ids and the journal ids of their first splits, which a transaction link
+// connects.
+func (s *groupSuite) transactionPair(f *firefly, date string) ([]string, []string) {
+	s.T().Helper()
+
+	account := s.storeAccount(f)
+	groups, journals := make([]string, 2), make([]string, 2)
+	for i := range groups {
+		groups[i], journals[i] = s.storeTransaction(f, withdrawal(account, "e2e linked "+randomSuffix(), date, "1"))
+	}
+
+	return groups, journals
+}
