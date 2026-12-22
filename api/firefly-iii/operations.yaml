@@ -61,8 +61,6 @@ output-options:
     - listTransactionByBill
     - storeBill
     - updateBill
-    # budget-limits
-    - listBudgetLimit
     # chart
     - getChartAccountOverview
     - getChartBalance
