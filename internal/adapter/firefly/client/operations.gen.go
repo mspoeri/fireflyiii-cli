@@ -157,6 +157,28 @@ func Bindings() map[string]func() Binding {
 				},
 			}
 		},
+		"testNotification": func() Binding {
+			var channel string
+			var params TestNotificationParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "testNotification", Method: "GET", Path: "/v1/notifications/test/{channel}",
+					Summary: "Send a test notification.",
+					Args: []ArgMeta{
+						{Name: "channel", Usage: "The notification channel, for example email."},
+					},
+					Query:     []QueryMeta{},
+					Body:      "",
+					Responses: []string{},
+				},
+				Path:   []any{&channel},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.TestNotification(ctx, channel, &params)
+				},
+			}
+		},
 		"listPreference": func() Binding {
 			var params ListPreferenceParams
 
