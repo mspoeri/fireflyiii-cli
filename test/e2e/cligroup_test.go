@@ -789,3 +789,46 @@ func (s *groupSuite) storeBillRule(f *firefly, billName string) string {
 
 	return s.str(s.apiStore(f, "/v1/rules", body), "id")
 }
+
+// transactionTypeFilter is the value list of the query enum TransactionTypeFilter, the --type flag of the
+// list-transaction operations, in spec order.
+const transactionTypeFilter = "all, withdrawal, withdrawals, expense, deposit, deposits, income, transfer, " +
+	"transfers, opening_balance, reconciliation, special, specials, default"
+
+// storeExpenseAccount creates an expense account with a unique name on f through the API, not the CLI, and returns its
+// id.
+func (s *groupSuite) storeExpenseAccount(f *firefly) string {
+	s.T().Helper()
+
+	body := `{"name":"e2e expense account ` + randomSuffix() + `","type":"expense"}`
+
+	return s.str(s.apiStore(f, "/v1/accounts", body), "id")
+}
+
+// recurrence returns the body of a recurring withdrawal titled title, on the first day of every month of 2030, of 1
+// from the asset account sourceID to the expense account destinationID, with the fields of RecurrenceStore only. The
+// description is set because 6.7.23 rejects an update of a recurrence whose description is empty.
+func recurrence(title, sourceID, destinationID string) map[string]any {
+	return map[string]any{
+		"type":         "withdrawal",
+		"title":        title,
+		"description":  "e2e recurrence description",
+		"first_date":   "2030-01-01",
+		"repeat_until": "2030-12-31",
+		"repetitions":  []any{map[string]any{"type": "monthly", "moment": "1"}},
+		"transactions": []any{map[string]any{
+			"description": title + " transaction", "amount": "1", "source_id": sourceID, "destination_id": destinationID,
+		}},
+	}
+}
+
+// storeRecurrence creates the recurrence of [recurrence] with a unique title between own accounts on f through the
+// API, not the CLI, and returns its id and title.
+func (s *groupSuite) storeRecurrence(f *firefly) (string, string) {
+	s.T().Helper()
+
+	title := "e2e recurrence " + randomSuffix()
+	body := s.jsonBody(recurrence(title, s.storeAccount(f), s.storeExpenseAccount(f)))
+
+	return s.str(s.apiStore(f, "/v1/recurrences", body), "id"), title
+}
