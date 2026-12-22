@@ -8,8 +8,8 @@ import (
 
 	"github.com/stretchr/testify/suite"
 
-	"github.com/mspoeri/go-template/cmd/internal/exitcode"
-	"github.com/mspoeri/go-template/internal/apperror"
+	"github.com/mspoeri/fireflyiii-cli/cmd/internal/exitcode"
+	"github.com/mspoeri/fireflyiii-cli/internal/apperror"
 )
 
 type ExitCodeSuite struct {

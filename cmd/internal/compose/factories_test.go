@@ -13,11 +13,11 @@ import (
 
 	"github.com/stretchr/testify/suite"
 
-	"github.com/mspoeri/go-template/cmd/internal/compose"
-	"github.com/mspoeri/go-template/cmd/internal/compose/config"
-	"github.com/mspoeri/go-template/internal/apperror"
-	"github.com/mspoeri/go-template/internal/cli"
-	"github.com/mspoeri/go-template/internal/server"
+	"github.com/mspoeri/fireflyiii-cli/cmd/internal/compose"
+	"github.com/mspoeri/fireflyiii-cli/cmd/internal/compose/config"
+	"github.com/mspoeri/fireflyiii-cli/internal/apperror"
+	"github.com/mspoeri/fireflyiii-cli/internal/cli"
+	"github.com/mspoeri/fireflyiii-cli/internal/server"
 )
 
 // defaultServerConfig returns the effective server configuration without any file, flag or environment input.
@@ -180,7 +180,7 @@ func (s *FactorySuite) TestCLICommands() {
 
 		s.Require().NoError(commands[0].Run(s.T().Context(), nil))
 
-		s.NotContains(out.String(), "cli ")
+		s.NotContains(out.String(), "firefly ")
 	})
 
 	s.Run("contains the version and lines commands", func() {

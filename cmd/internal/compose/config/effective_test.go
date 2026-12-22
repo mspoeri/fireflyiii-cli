@@ -13,9 +13,9 @@ import (
 
 	"github.com/stretchr/testify/suite"
 
-	"github.com/mspoeri/go-template/cmd/internal/compose/config"
-	"github.com/mspoeri/go-template/cmd/internal/compose/config/internal"
-	"github.com/mspoeri/go-template/internal/apperror"
+	"github.com/mspoeri/fireflyiii-cli/cmd/internal/compose/config"
+	"github.com/mspoeri/fireflyiii-cli/cmd/internal/compose/config/internal"
+	"github.com/mspoeri/fireflyiii-cli/internal/apperror"
 )
 
 const (
@@ -654,10 +654,11 @@ func (s *UsageSuite) TestServerUsage() {
 
 	text := out.String()
 	s.Contains(text, "Usage: server [flags]")
-	s.Contains(text, "--api-addr string\n        listen address of the API server (default :8080) [env APP_API_ADDR]\n")
+	s.Contains(text,
+		"--api-addr string\n        listen address of the API server (default :8080) [env FIREFLY_API_ADDR]\n")
 	s.Contains(text, "--shutdown-timeout duration\n")
-	s.Contains(text, "(default 30s) [env APP_SHUTDOWN_TIMEOUT]")
-	s.Contains(text, "--config string\n        path to the YAML config file [env APP_CONFIG]\n")
+	s.Contains(text, "(default 30s) [env FIREFLY_SHUTDOWN_TIMEOUT]")
+	s.Contains(text, "--config string\n        path to the YAML config file [env FIREFLY_CONFIG]\n")
 	s.Contains(text, "--log-format string\n        log format: json or text (default json)")
 	s.NotContains(text, "--short")
 }
@@ -679,7 +680,8 @@ func (s *UsageSuite) TestCLIUsage() {
 		config.WriteCLIUsage(&out, "version")
 
 		s.Contains(out.String(), "Flags:")
-		s.Contains(out.String(), "--short\n        print only the version number (default false) [env APP_VERSION_SHORT]\n")
+		s.Contains(out.String(),
+			"--short\n        print only the version number (default false) [env FIREFLY_VERSION_SHORT]\n")
 	})
 
 	s.Run("command without flags prints nothing", func() {

@@ -62,61 +62,61 @@ linters:
             - "!$test"
           allow:
             - $gostd
-            - github.com/mspoeri/go-template/internal/port
+            - github.com/mspoeri/fireflyiii-cli/internal/port
         domain:
           files:
             - "**/internal/domain/**"
           deny:
-            - pkg: github.com/mspoeri/go-template/internal/adapter
+            - pkg: github.com/mspoeri/fireflyiii-cli/internal/adapter
               desc: domain depends only on ports; adapters are injected from cmd/internal/compose
-            - pkg: github.com/mspoeri/go-template/cmd/internal/compose
+            - pkg: github.com/mspoeri/fireflyiii-cli/cmd/internal/compose
               desc: the composition root wires the domain, never the other way round
             - pkg: net/http
               desc: transport belongs in handlers and adapters, not in the domain
             - pkg: database/sql
               desc: persistence belongs in adapters behind a port
-            - pkg: github.com/mspoeri/go-template/internal/handler
+            - pkg: github.com/mspoeri/fireflyiii-cli/internal/handler
               desc: handlers call the domain, never the other way round
-            - pkg: github.com/mspoeri/go-template/internal/server
+            - pkg: github.com/mspoeri/fireflyiii-cli/internal/server
               desc: the domain does not depend on the HTTP server
-            - pkg: github.com/mspoeri/go-template/internal/cli
+            - pkg: github.com/mspoeri/fireflyiii-cli/internal/cli
               desc: the domain does not depend on the CLI
-            - pkg: github.com/mspoeri/go-template/internal/apperror
+            - pkg: github.com/mspoeri/fireflyiii-cli/internal/apperror
               desc: the error classes of the entry points belong to the programs; the domain defines its own errors
-            - pkg: github.com/mspoeri/go-template/internal/logging
+            - pkg: github.com/mspoeri/fireflyiii-cli/internal/logging
               desc: loggers are injected as parameters, not created from the logging package
         port:
           files:
             - "**/internal/port/**"
           deny:
-            - pkg: github.com/mspoeri/go-template/internal/domain
+            - pkg: github.com/mspoeri/fireflyiii-cli/internal/domain
               desc: ports are defined by the domain's needs and must not import it
-            - pkg: github.com/mspoeri/go-template/internal/adapter
+            - pkg: github.com/mspoeri/fireflyiii-cli/internal/adapter
               desc: ports must not know their implementations
-            - pkg: github.com/mspoeri/go-template/internal/handler
+            - pkg: github.com/mspoeri/fireflyiii-cli/internal/handler
               desc: ports do not depend on their callers
-            - pkg: github.com/mspoeri/go-template/internal/server
+            - pkg: github.com/mspoeri/fireflyiii-cli/internal/server
               desc: ports do not depend on the HTTP server
-            - pkg: github.com/mspoeri/go-template/internal/cli
+            - pkg: github.com/mspoeri/fireflyiii-cli/internal/cli
               desc: ports do not depend on the CLI
-            - pkg: github.com/mspoeri/go-template/internal/apperror
+            - pkg: github.com/mspoeri/fireflyiii-cli/internal/apperror
               desc: ports do not depend on the error classes of the entry points
-            - pkg: github.com/mspoeri/go-template/internal/logging
+            - pkg: github.com/mspoeri/fireflyiii-cli/internal/logging
               desc: ports do not depend on the logging package
         adapter:
           files:
             - "**/internal/adapter/**"
           deny:
-            - pkg: github.com/mspoeri/go-template/internal/domain
+            - pkg: github.com/mspoeri/fireflyiii-cli/internal/domain
               desc: adapters implement ports and do not call the domain
-            - pkg: github.com/mspoeri/go-template/internal/handler
+            - pkg: github.com/mspoeri/fireflyiii-cli/internal/handler
               desc: adapters do not depend on the handlers that call the domain
         infrastructure:
           files:
             - "**/internal/server/**"
             - "**/internal/cli/**"
           deny:
-            - pkg: github.com/mspoeri/go-template/internal/handler
+            - pkg: github.com/mspoeri/fireflyiii-cli/internal/handler
               desc: the server and the CLI dispatcher are infrastructure; handlers plug into them, not the reverse
         central-config:
           files:
@@ -146,7 +146,7 @@ linters:
           files:
             - "**/internal/handler/**"
           deny:
-            - pkg: github.com/mspoeri/go-template/internal/adapter
+            - pkg: github.com/mspoeri/fireflyiii-cli/internal/adapter
               desc: handlers call the domain; adapters are injected into the domain from cmd/internal/compose
     cyclop:
       max-complexity: 10
@@ -304,7 +304,7 @@ linters:
         - .Write(
       ignore-package-globs:
         # Layers of this module add their own context; the module path changes when the template is renamed.
-        - github.com/mspoeri/go-template/*
+        - github.com/mspoeri/fireflyiii-cli/*
 
     testifylint:
       enable-all: true
@@ -335,7 +335,7 @@ linters:
     warn-unused: true
     rules:
       # The mains read the process environment and hand it to the configuration loader as config.Sources.
-      - path: ^cmd/(server|cli)/main\.go$
+      - path: ^cmd/(server|firefly)/main\.go$
         linters:
           - forbidigo
         text: os\.(Getenv|LookupEnv|Environ)
@@ -393,4 +393,4 @@ formatters:
           replacement: 'any'
     goimports:
       local-prefixes:
-        - github.com/mspoeri/go-template
+        - github.com/mspoeri/fireflyiii-cli

@@ -1,6 +1,6 @@
-// Package cli implements the command dispatcher of cmd/cli.
+// Package cli implements the command dispatcher of cmd/firefly.
 //
-// Usage: cli [global flags] <command> [command flags] [args]
+// Usage: firefly [global flags] <command> [command flags] [args]
 //
 // The dispatcher knows commands by name only. Flags, environment variables and the config file are resolved before
 // the dispatcher runs; each command receives its settings as a typed options value through its constructor.
@@ -12,10 +12,10 @@ import (
 	"io"
 	"slices"
 
-	"github.com/mspoeri/go-template/internal/apperror"
+	"github.com/mspoeri/fireflyiii-cli/internal/apperror"
 )
 
-const program = "cli"
+const program = "firefly"
 
 // Command is one subcommand of the CLI.
 type Command struct {

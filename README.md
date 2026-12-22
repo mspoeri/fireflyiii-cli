@@ -1,4 +1,4 @@
-# go-template
+# fireflyiii-cli
 
 Template for Go projects with an HTTP server and a command-line tool, built on the standard library and six
 direct dependencies: `go.yaml.in/yaml/v3`, `prometheus/client_golang`, `testify`, and for the OpenAPI example
@@ -29,7 +29,7 @@ direct dependencies: `go.yaml.in/yaml/v3`, `prometheus/client_golang`, `testify`
 
 | Path | Content |
 | --- | --- |
-| `cmd`, `cmd/cli` | Entry points: signal context, run function, exit code |
+| `cmd`, `cmd/firefly` | Entry points: signal context, run function, exit code |
 | `api` | OpenAPI spec (`openapi.yaml`) and the oapi-codegen configuration |
 | `internal` | Code generated from the spec (`api.gen.go`), see [API](#api) |
 | `cmd` | Composition root: one factory per component; importable from `cmd` only |
@@ -71,7 +71,7 @@ extending the template are in this README.
 - `internal`, `internal/logging`, `internal/cli`, `internal/domain`, `internal/adapter`, `internal/handler` and
   `internal/port` must not import `flag`. Of these, only `internal/adapter` may import the YAML library
   (`go.yaml.in/yaml/v3`), because adapters parse the data of external systems. No package except the two mains
-  (`cmd/server/main.go`, `cmd/cli/main.go`) may call `os.Getenv`, `os.LookupEnv` or `os.Environ` (`forbidigo`). Flags,
+  (`cmd/server/main.go`, `cmd/firefly/main.go`) may call `os.Getenv`, `os.LookupEnv` or `os.Environ` (`forbidigo`). Flags,
   environment variables and the config file are handled in `cmd/internal/compose/config`; only the mains read the
   process environment and pass it on.
 
@@ -85,7 +85,7 @@ are added as `deny` entries in the `depguard` rules of `.golangci.yaml`.
 ## Adopting the Template
 
 1. Create a repository from the template on GitHub.
-2. Rename the module path `github.com/mspoeri/go-template`, either with
+2. Rename the module path `github.com/mspoeri/fireflyiii-cli`, either with
    [`gonew`](https://pkg.go.dev/golang.org/x/tools/cmd/gonew) or by search and replace.
    Files that contain the path:
    - `go.mod`, `tools/go.mod` (`.../tools`) and `.github/tools/go.mod` (`.../ci`)
@@ -97,15 +97,15 @@ are added as `deny` entries in the `depguard` rules of `.golangci.yaml`.
    The `Makefile` derives the module path with `go list -m` and needs no change.
 
    ```sh
-   grep -rIl 'github.com/mspoeri/go-template' --exclude-dir=.git . | xargs sed -i '' 's#github.com/mspoeri/go-template#github.com/you/project#g'
+   grep -rIl 'github.com/mspoeri/fireflyiii-cli' --exclude-dir=.git . | xargs sed -i '' 's#github.com/mspoeri/fireflyiii-cli#github.com/you/project#g'
    ```
 
    Use `sed -i` without `''` on GNU systems.
 3. Delete what is not needed:
-   - No CLI: remove `cmd`, `internal/cli`, the `*_cli.go` files in `internal/handler`, `RunCLI` and `CLICommands` in
-     `cmd/internal/compose`, `cli` from `APPS` in the `Makefile` and its `run-cli` target, the `E2E_CLI_IMAGE` variable
-     and default in the `Makefile`, `cli` from the container matrix in `.github/workflows/_container.yaml` and from the
-     retag loop in `.github/workflows/_release.yaml`, the CLI suite in `test/e2e`, and `cmd/cli/main.go` from the
+   - No CLI: remove `cmd/firefly`, `internal/cli`, the `*_cli.go` files in `internal/handler`, `RunCLI` and `CLICommands` in
+     `cmd/internal/compose`, `firefly` from `APPS` in the `Makefile` and its `run-firefly` target, the `E2E_CLI_IMAGE` variable
+     and default in the `Makefile`, `firefly` from the container matrix in `.github/workflows/_container.yaml` and from the
+     retag loop in `.github/workflows/_release.yaml`, the CLI suite in `test/e2e`, and `cmd/firefly/main.go` from the
      `forbidigo` exclusion in `.golangci.yaml`.
    - No server: remove `cmd`, `internal/server`, `api`, `internal/handler/api`, `api_http.go`, `greeting_http.go` and
      their tests in `internal/handler`, the server factories and `RunServer` in `cmd/internal/compose`, `server` from
@@ -124,15 +124,15 @@ are added as `deny` entries in the `depguard` rules of `.golangci.yaml`.
    `EnvVersionShort`. For the server: `LoadServer`, `serverSet`, `WriteServerUsage`, `ServerConfig`, `Server`, and in
    `internal/`: `RegisterServer`, `LogFormatServer`, the server descriptors and their defaults and env names. Remove
    the matching tests as well. The `ARG APP=server` default in the `Dockerfile` has to name the remaining app.
-4. Change the environment variable prefix (default `APP_`) in every place it is written out: the names in
+4. Change the environment variable prefix (default `FIREFLY_`) in every place it is written out: the names in
    `cmd`, the naming-convention test in
    `cmd/internal/compose/config/internal/settings_test.go`, the other tests, comments, this README and `AGENTS.md`
-   (`grep -rn --exclude-dir=.git --exclude-dir=build APP_ .`). Also change the program names to the project's names: the
+   (`grep -rn --exclude-dir=.git --exclude-dir=build FIREFLY_ .`). Also change the program names to the project's names: the
    `program` constant in `internal/cli/cli.go` and the constants `programServer` and `programCLI` in
    `cmd/internal/compose/config/effective.go`.
-5. Replace the short name `go-template`, which appears in the e2e container label (`test`), in the
+5. Replace the short name `fireflyiii-cli`, which appears in the e2e container label (`test`), in the
    OpenAPI `info` of `api/openapi.yaml` and as the `name` in `.github/tools/package.json`. `grep -rn --exclude-dir=.git
-   --exclude-dir=node_modules --exclude-dir=build go-template .` lists every remaining place.
+   --exclude-dir=node_modules --exclude-dir=build fireflyiii-cli .` lists every remaining place.
 6. Update the copyright holder in `LICENSE` (MIT), or replace the license.
 7. Run `go mod tidy` in both modules and `make generate fmt lint unit-test integration-test vuln build docker e2e-test`.
 
@@ -158,7 +158,7 @@ are added as `deny` entries in the `depguard` rules of `.golangci.yaml`.
 | `dist` | linux and darwin on amd64 and arm64 in `build/dist/<app>_<os>_<arch>` |
 | `images` | Container image per app from the existing linux binaries in `build`, see [Container Images](#container-images) |
 | `docker` | `dist` for the requested platform, then `images` |
-| `run-server`, `run-cli` | `go run` with `ARGS="..."` |
+| `run-server`, `run-firefly` | `go run` with `ARGS="..."` |
 | `clean` | Remove `build` |
 
 `VERSION` (default `git describe --tags --always --dirty`) and `COMMIT` (default short SHA) can be overridden:
@@ -170,16 +170,16 @@ Only unit tests count towards coverage; integration and e2e tests never feed a c
 ### End-to-End Tests
 
 The e2e tests start the container images with the docker CLI and check their behaviour from the outside: probes,
-metrics, configuration through `APP_*` variables, the non-root user, graceful shutdown and the CLI exit codes. They
+metrics, configuration through `FIREFLY_*` variables, the non-root user, graceful shutdown and the CLI exit codes. They
 need a running Docker daemon. Run `make docker e2e-test` together after any change: `make docker` builds the images and
-also tags them as `<prefix>/server:local` and `<prefix>/cli:local`, and `make e2e-test` does not build images but tests
+also tags them as `<prefix>/server:local` and `<prefix>/firefly:local`, and `make e2e-test` does not build images but tests
 those `:local` tags by default, whatever image they currently point to, so a run of `make e2e-test` alone can test a
 stale image. Set `E2E_SERVER_IMAGE` and `E2E_CLI_IMAGE` to test other images. CI runs `make images e2e-test` against
 the binaries of the pull request build that gets released. The JUnit report is written to
 `build`.
 
-Every test container carries the label `e2e=go-template`. Leftovers of a killed test run are removed with `docker rm -f
-$(docker ps -aq --filter label=e2e=go-template)`.
+Every test container carries the label `e2e=fireflyiii-cli`. Leftovers of a killed test run are removed with `docker rm -f
+$(docker ps -aq --filter label=e2e=fireflyiii-cli)`.
 
 ## Container Images
 
@@ -222,7 +222,7 @@ defaults, `internal/env.go` the environment variable names, `internal/flags.go` 
 name and usage text, and `internal/file.go` the YAML keys. The YAML key of a setting is its flag name. Settings of a CLI command are nested
 under the command name. Empty environment variables count as unset.
 
-The config file path comes from `--config` or `APP_CONFIG`. Without a path no file is read; a path that cannot be read
+The config file path comes from `--config` or `FIREFLY_CONFIG`. Without a path no file is read; a path that cannot be read
 is an error, as is any key that is not a setting. The server and the CLI read the same file model and ignore the keys
 of the other binary.
 
@@ -239,38 +239,38 @@ version:
 
 | Flag | Environment variable | YAML key | Default | Description |
 | --- | --- | --- | --- | --- |
-| `--config` | `APP_CONFIG` | | none | Path of the YAML config file |
-| `--log-level` | `APP_LOG_LEVEL` | `log-level` | `info` | `debug`, `info`, `warn` or `error` |
-| `--log-format` | `APP_LOG_FORMAT` | `log-format` | `json` (server), `text` (CLI) | `json` or `text` |
+| `--config` | `FIREFLY_CONFIG` | | none | Path of the YAML config file |
+| `--log-level` | `FIREFLY_LOG_LEVEL` | `log-level` | `info` | `debug`, `info`, `warn` or `error` |
+| `--log-format` | `FIREFLY_LOG_FORMAT` | `log-format` | `json` (server), `text` (CLI) | `json` or `text` |
 
 Server only:
 
 | Flag | Environment variable | YAML key | Default | Description |
 | --- | --- | --- | --- | --- |
-| `--api-addr` | `APP_API_ADDR` | `api-addr` | `:8080` | API listen address |
-| `--internal-addr` | `APP_INTERNAL_ADDR` | `internal-addr` | `:9090` | Internal listen address (metrics, pprof) |
-| `--read-header-timeout` | `APP_READ_HEADER_TIMEOUT` | `read-header-timeout` | `5s` | Time allowed to read request headers |
-| `--read-timeout` | `APP_READ_TIMEOUT` | `read-timeout` | `15s` | Time allowed to read a request |
-| `--write-timeout` | `APP_WRITE_TIMEOUT` | `write-timeout` | `30s` | Time allowed to write an API response |
-| `--internal-write-timeout` | `APP_INTERNAL_WRITE_TIMEOUT` | `internal-write-timeout` | `2m` | Time allowed to write an internal response; must exceed the longest pprof profile |
-| `--idle-timeout` | `APP_IDLE_TIMEOUT` | `idle-timeout` | `2m` | Keep-alive idle time |
-| `--shutdown-delay` | `APP_SHUTDOWN_DELAY` | `shutdown-delay` | `0s` | Time to keep serving with failing readiness before shutdown starts |
-| `--shutdown-timeout` | `APP_SHUTDOWN_TIMEOUT` | `shutdown-timeout` | `30s` | Time allowed for graceful shutdown |
+| `--api-addr` | `FIREFLY_API_ADDR` | `api-addr` | `:8080` | API listen address |
+| `--internal-addr` | `FIREFLY_INTERNAL_ADDR` | `internal-addr` | `:9090` | Internal listen address (metrics, pprof) |
+| `--read-header-timeout` | `FIREFLY_READ_HEADER_TIMEOUT` | `read-header-timeout` | `5s` | Time allowed to read request headers |
+| `--read-timeout` | `FIREFLY_READ_TIMEOUT` | `read-timeout` | `15s` | Time allowed to read a request |
+| `--write-timeout` | `FIREFLY_WRITE_TIMEOUT` | `write-timeout` | `30s` | Time allowed to write an API response |
+| `--internal-write-timeout` | `FIREFLY_INTERNAL_WRITE_TIMEOUT` | `internal-write-timeout` | `2m` | Time allowed to write an internal response; must exceed the longest pprof profile |
+| `--idle-timeout` | `FIREFLY_IDLE_TIMEOUT` | `idle-timeout` | `2m` | Keep-alive idle time |
+| `--shutdown-delay` | `FIREFLY_SHUTDOWN_DELAY` | `shutdown-delay` | `0s` | Time to keep serving with failing readiness before shutdown starts |
+| `--shutdown-timeout` | `FIREFLY_SHUTDOWN_TIMEOUT` | `shutdown-timeout` | `30s` | Time allowed for graceful shutdown |
 
 Command `version`:
 
 | Flag | Environment variable | YAML key | Default | Description |
 | --- | --- | --- | --- | --- |
-| `--short` | `APP_VERSION_SHORT` | `version.short` | `false` | Print only the version number |
+| `--short` | `FIREFLY_VERSION_SHORT` | `version.short` | `false` | Print only the version number |
 
 ### CLI
 
 ```text
-cli [global flags] <command> [command flags] [args]
+firefly [global flags] <command> [command flags] [args]
 ```
 
-Global flags are `--config`, `--log-level` and `--log-format`. They must precede the command name. `cli help` lists the
-commands, `cli help <command>` and `cli <command> -h` show the help of a command.
+Global flags are `--config`, `--log-level` and `--log-format`. They must precede the command name. `firefly help` lists the
+commands, `firefly help <command>` and `firefly <command> -h` show the help of a command.
 
 Exit codes: 0 success, 1 runtime error, 2 usage error (unknown flag or command, invalid configuration, missing input).
 
@@ -279,9 +279,9 @@ Exit codes: 0 success, 1 runtime error, 2 usage error (unknown flag or command, 
 Commands that read input follow the convention of `cat`:
 
 ```text
-cat data.txt | cli lines      # standard input
-cli lines data.txt other.txt  # files, read in the order given
-cli lines data.txt - other.txt  # "-" stands for standard input
+cat data.txt | firefly lines  # standard input
+firefly lines data.txt other.txt  # files, read in the order given
+firefly lines data.txt - other.txt  # "-" stands for standard input
 ```
 
 Without file arguments a command reads standard input. If standard input would be read but is an interactive terminal,
@@ -291,7 +291,7 @@ treated as a terminal. A file that cannot be opened is a runtime error (exit cod
 The result of a command goes to standard output and nothing else does, so the output can be piped. Log lines and
 diagnostics go to standard error, where the logger writes them (`--log-level`, `--log-format`).
 
-The example command `cli lines` prints the number of lines of its inputs, a last line without a newline included. It is
+The example command `firefly lines` prints the number of lines of its inputs, a last line without a newline included. It is
 deletable: remove `internal` and its tests, and its entry in `CLICommands`.
 
 #### Adding a Command That Reads Input
@@ -328,7 +328,7 @@ A command without settings needs only its constructor in `internal` (or `interna
 `CLICommands`; `LoadCLI` hands it the raw arguments. A command with settings of its own, using `version` as the
 example, needs these steps in `cmd/internal/compose/config`:
 
-1. `internal/const.go`, `internal/env.go`, `internal/flags.go`: the default, the env name (`APP_VERSION_SHORT`) and a
+1. `internal/const.go`, `internal/env.go`, `internal/flags.go`: the default, the env name (`FIREFLY_VERSION_SHORT`) and a
    descriptor (`VersionShort()`) for each setting, as in [Adding a Setting](#adding-a-setting).
 2. `internal/flags.go`: a `RegisterVersion(s *Set)` function that calls `Define` for each descriptor of the command.
 3. `internal/file.go`: a section struct (`FileVersion`) and a field of that type in `File`, tagged with the command name
@@ -358,7 +358,7 @@ The template has no mocks. To generate them with mockery v3:
    template-data:
      unroll-variadic: true
    packages:
-     github.com/mspoeri/go-template/internal/port:
+     github.com/mspoeri/fireflyiii-cli/internal/port:
        interfaces:
          UserReader:
        config:

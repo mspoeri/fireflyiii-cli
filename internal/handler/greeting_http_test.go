@@ -10,7 +10,7 @@ import (
 
 	"github.com/stretchr/testify/suite"
 
-	"github.com/mspoeri/go-template/internal/handler/api"
+	"github.com/mspoeri/fireflyiii-cli/internal/handler/api"
 )
 
 type GreetingHTTPSuite struct {

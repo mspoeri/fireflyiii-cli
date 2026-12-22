@@ -1,5 +1,5 @@
 MODULE      = $(shell go list -m)
-APPS        := server cli
+APPS        := server firefly
 BUILD_DIR   := build
 REPORTS_DIR := $(BUILD_DIR)/reports
 BIN_DIR     := $(BUILD_DIR)/bin
@@ -93,9 +93,9 @@ vuln: ## Check dependencies for known vulnerabilities.
 run-server: ## Run the server with ARGS="--log-format text".
 	go run ./cmd/server $(ARGS)
 
-.PHONY: run-cli
-run-cli: ## Run the CLI with ARGS="version".
-	go run ./cmd/cli $(ARGS)
+.PHONY: run-firefly
+run-firefly: ## Run the CLI with ARGS="version".
+	go run ./cmd/firefly $(ARGS)
 
 ##@ Testing
 
@@ -120,7 +120,7 @@ integration-test: ## Run integration tests with race detector and write the repo
 
 .PHONY: e2e-test
 e2e-test: export E2E_SERVER_IMAGE ?= $(IMAGE_PREFIX)/server:local
-e2e-test: export E2E_CLI_IMAGE ?= $(IMAGE_PREFIX)/cli:local
+e2e-test: export E2E_CLI_IMAGE ?= $(IMAGE_PREFIX)/firefly:local
 e2e-test: docker ## Run end-to-end tests against the container images.
 	@mkdir -p $(REPORTS_DIR)
 	$(GOTESTSUM) --junitfile $(REPORTS_DIR)/e2e-tests.xml -- \

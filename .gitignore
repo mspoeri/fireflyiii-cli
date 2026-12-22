@@ -1,5 +1,5 @@
 # Build output and reports
-/go-template/build/
+/fireflyiii-cli/build/
 
 # Go
 *.test

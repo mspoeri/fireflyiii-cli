@@ -15,9 +15,9 @@ import (
 
 	"github.com/stretchr/testify/suite"
 
-	"github.com/mspoeri/go-template/cmd/internal/compose"
-	"github.com/mspoeri/go-template/cmd/internal/exitcode"
-	"github.com/mspoeri/go-template/internal/apperror"
+	"github.com/mspoeri/fireflyiii-cli/cmd/internal/compose"
+	"github.com/mspoeri/fireflyiii-cli/cmd/internal/exitcode"
+	"github.com/mspoeri/fireflyiii-cli/internal/apperror"
 )
 
 const (
@@ -82,7 +82,7 @@ func (s *RunServerSuite) TestInvalidInvocation() {
 		"unknown flag":        {args: []string{"--nope"}, want: apperror.ErrInvalidFlag},
 		"positional argument": {args: []string{"extra"}, want: apperror.ErrUsage},
 		"invalid log level":   {args: []string{"--log-level", "loud"}, want: apperror.ErrInvalidValue},
-		"invalid log format":  {vars: map[string]string{"APP_LOG_FORMAT": "xml"}, want: apperror.ErrInvalidValue},
+		"invalid log format":  {vars: map[string]string{"FIREFLY_LOG_FORMAT": "xml"}, want: apperror.ErrInvalidValue},
 		"invalid address":     {args: []string{flagAPIAddr, "nope"}, want: apperror.ErrInvalidValue},
 		"missing config file": {args: []string{"--config", "/missing.yaml"}, want: apperror.ErrConfigFile},
 		"unknown key in file": {
@@ -114,7 +114,7 @@ func (s *RunServerSuite) TestHelp() {
 
 		s.Require().NoError(err)
 		s.Contains(stdout.String(), "--api-addr string")
-		s.Contains(stdout.String(), "[env APP_API_ADDR]")
+		s.Contains(stdout.String(), "[env FIREFLY_API_ADDR]")
 		s.Contains(stdout.String(), "--log-level")
 		s.Empty(stderr.String(), "help goes to stdout")
 	})
@@ -149,7 +149,7 @@ func (s *RunServerSuite) TestListen() {
 func (s *RunServerSuite) TestRun() {
 	s.Run("serves with settings from env and file and stops on cancel", func() {
 		files := map[string]string{cfgPath: "api-addr: 127.0.0.1:0\nlog-format: text\n"}
-		vars := map[string]string{"APP_INTERNAL_ADDR": loopbackAny, "APP_SHUTDOWN_TIMEOUT": "5s"}
+		vars := map[string]string{"FIREFLY_INTERNAL_ADDR": loopbackAny, "FIREFLY_SHUTDOWN_TIMEOUT": "5s"}
 		p, _, stderr := s.process([]string{"--config", cfgPath, "--log-level", "debug"}, vars, files)
 		ctx, cancel := context.WithCancel(s.T().Context())
 		p.OnListening = func(api, internal net.Addr) {
@@ -224,7 +224,7 @@ func (s *RunCLISuite) TestRunCLI() {
 		out, err := s.run([]string{"version"}, nil, nil)
 
 		s.Require().NoError(err)
-		s.Contains(out, "cli ")
+		s.Contains(out, "firefly ")
 	})
 
 	s.Run("version settings reach the command from every source", func() {
@@ -234,7 +234,7 @@ func (s *RunCLISuite) TestRunCLI() {
 			files map[string]string
 		}{
 			"flag": {args: []string{"version", "--short"}},
-			"env":  {args: []string{"version"}, vars: map[string]string{"APP_VERSION_SHORT": "true"}},
+			"env":  {args: []string{"version"}, vars: map[string]string{"FIREFLY_VERSION_SHORT": "true"}},
 			"file": {
 				args:  []string{"--config", cfgPath, "version"},
 				files: map[string]string{cfgPath: "version:\n  short: true\n"},
@@ -243,7 +243,7 @@ func (s *RunCLISuite) TestRunCLI() {
 			out, err := s.run(in.args, in.vars, in.files)
 
 			s.Require().NoError(err, name)
-			s.NotContains(out, "cli ", name)
+			s.NotContains(out, "firefly ", name)
 		}
 	})
 
@@ -253,7 +253,7 @@ func (s *RunCLISuite) TestRunCLI() {
 		s.Require().NoError(err)
 		s.Contains(out, "version")
 		s.Contains(out, "Global flags:")
-		s.Contains(out, "[env APP_LOG_LEVEL]")
+		s.Contains(out, "[env FIREFLY_LOG_LEVEL]")
 	})
 
 	s.Run("every help flag shows the same help", func() {
@@ -273,7 +273,7 @@ func (s *RunCLISuite) TestRunCLI() {
 
 		s.Require().NoError(err)
 		s.Contains(out, "--short")
-		s.Contains(out, "[env APP_VERSION_SHORT]")
+		s.Contains(out, "[env FIREFLY_VERSION_SHORT]")
 	})
 
 	s.Run("lines reads standard input and files and keeps logs off stdout", func() {

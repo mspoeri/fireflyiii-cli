@@ -12,7 +12,7 @@ import (
 	"github.com/getkin/kin-openapi/routers/gorillamux"
 	nethttpmiddleware "github.com/oapi-codegen/nethttp-middleware"
 
-	"github.com/mspoeri/go-template/internal/handler/api"
+	"github.com/mspoeri/fireflyiii-cli/internal/handler/api"
 )
 
 // Error codes of the error body, see the Error schema in api/openapi.yaml.

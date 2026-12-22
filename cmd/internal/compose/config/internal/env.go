@@ -2,19 +2,19 @@ package internal
 
 // Environment variable names. They are written out in full; the prefix is part of each name.
 const (
-	EnvConfig    = "APP_CONFIG"
-	EnvLogLevel  = "APP_LOG_LEVEL"
-	EnvLogFormat = "APP_LOG_FORMAT"
+	EnvConfig    = "FIREFLY_CONFIG"
+	EnvLogLevel  = "FIREFLY_LOG_LEVEL"
+	EnvLogFormat = "FIREFLY_LOG_FORMAT"
 
-	EnvAPIAddr              = "APP_API_ADDR"
-	EnvInternalAddr         = "APP_INTERNAL_ADDR"
-	EnvReadHeaderTimeout    = "APP_READ_HEADER_TIMEOUT"
-	EnvReadTimeout          = "APP_READ_TIMEOUT"
-	EnvWriteTimeout         = "APP_WRITE_TIMEOUT"
-	EnvInternalWriteTimeout = "APP_INTERNAL_WRITE_TIMEOUT"
-	EnvIdleTimeout          = "APP_IDLE_TIMEOUT"
-	EnvShutdownDelay        = "APP_SHUTDOWN_DELAY"
-	EnvShutdownTimeout      = "APP_SHUTDOWN_TIMEOUT"
+	EnvAPIAddr              = "FIREFLY_API_ADDR"
+	EnvInternalAddr         = "FIREFLY_INTERNAL_ADDR"
+	EnvReadHeaderTimeout    = "FIREFLY_READ_HEADER_TIMEOUT"
+	EnvReadTimeout          = "FIREFLY_READ_TIMEOUT"
+	EnvWriteTimeout         = "FIREFLY_WRITE_TIMEOUT"
+	EnvInternalWriteTimeout = "FIREFLY_INTERNAL_WRITE_TIMEOUT"
+	EnvIdleTimeout          = "FIREFLY_IDLE_TIMEOUT"
+	EnvShutdownDelay        = "FIREFLY_SHUTDOWN_DELAY"
+	EnvShutdownTimeout      = "FIREFLY_SHUTDOWN_TIMEOUT"
 
-	EnvVersionShort = "APP_VERSION_SHORT"
+	EnvVersionShort = "FIREFLY_VERSION_SHORT"
 )

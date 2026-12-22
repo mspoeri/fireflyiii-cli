@@ -7,7 +7,7 @@ import (
 
 	"github.com/stretchr/testify/suite"
 
-	"github.com/mspoeri/go-template/internal/version"
+	"github.com/mspoeri/fireflyiii-cli/internal/version"
 )
 
 type VersionSuite struct {

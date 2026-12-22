@@ -39,7 +39,7 @@ func (s *CLISuite) TestCommands() {
 		res := s.run(nil, "version")
 
 		s.Equal(0, res.exitCode, res.stderr)
-		s.Regexp(`^cli \S+ \(commit \S+\)\n$`, res.stdout)
+		s.Regexp(`^firefly \S+ \(commit \S+\)\n$`, res.stdout)
 	})
 
 	s.Run("version --short prints the version only", func() {
@@ -53,7 +53,7 @@ func (s *CLISuite) TestCommands() {
 		res := s.run(nil, "help")
 
 		s.Equal(0, res.exitCode, res.stderr)
-		s.Contains(res.stdout, "Usage: cli")
+		s.Contains(res.stdout, "Usage: firefly")
 		s.Contains(res.stdout, "version")
 	})
 

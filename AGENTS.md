@@ -35,7 +35,7 @@
 - Settings are resolved only in `cmd`; only the two mains read the process environment.
   Components (`server`, `logging`, `cli`, the hexagonal layers) receive plain structs that compose factories fill.
 - Environment variable names are written out in full in `config/internal/env.go`, not derived from flag names.
-  `settings_test.go` enforces `APP_<FLAG>` and `APP_<COMMAND>_<FLAG>`.
+  `settings_test.go` enforces `FIREFLY_<FLAG>` and `FIREFLY_<COMMAND>_<FLAG>`.
 - `internal` holds every driving adapter of a domain component: HTTP handlers and CLI commands. A command
   that belongs to no domain component (like `version`) stays in `internal/cli`.
 - Probes and readiness stay in `internal`. Readiness that depends on the domain (a database ping) is a checker
@@ -62,10 +62,10 @@
   label.
 - `make lint` compiles the `unit`, `integration` and `e2e` tags together: test files with different tags in one
   package must not declare the same identifier. An untagged test file runs in every test target.
-- The app names `server` and `cli` also live in `Makefile` (`APPS`, `E2E_SERVER_IMAGE`, `E2E_CLI_IMAGE`),
+- The app names `server` and `firefly` also live in `Makefile` (`APPS`, `E2E_SERVER_IMAGE`, `E2E_CLI_IMAGE`),
   `.github/workflows/_container.yaml`, `_release.yaml` and `_e2e.yaml`, `test/e2e`, and the `forbidigo` exclusion in
   `.golangci.yaml`; a main missing from `APPS` is silently not built or released. README "Adopting the Template"
-  lists the places for renaming the module path or the `APP_` prefix.
+  lists the places for renaming the module path or the `FIREFLY_` prefix.
 
 ## Code Rules
 

@@ -6,11 +6,11 @@ import (
 	"log/slog"
 	"net/http"
 
-	"github.com/mspoeri/go-template/cmd/internal/compose/config"
-	"github.com/mspoeri/go-template/internal/cli"
-	"github.com/mspoeri/go-template/internal/handler"
-	"github.com/mspoeri/go-template/internal/logging"
-	"github.com/mspoeri/go-template/internal/server"
+	"github.com/mspoeri/fireflyiii-cli/cmd/internal/compose/config"
+	"github.com/mspoeri/fireflyiii-cli/internal/cli"
+	"github.com/mspoeri/fireflyiii-cli/internal/handler"
+	"github.com/mspoeri/fireflyiii-cli/internal/logging"
+	"github.com/mspoeri/fireflyiii-cli/internal/server"
 )
 
 // Logger creates the process logger writing to w.

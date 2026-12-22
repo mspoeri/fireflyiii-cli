@@ -1,4 +1,4 @@
-module github.com/mspoeri/go-template
+module github.com/mspoeri/fireflyiii-cli
 
 go 1.27
 

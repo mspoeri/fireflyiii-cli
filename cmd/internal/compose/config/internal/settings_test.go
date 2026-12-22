@@ -11,8 +11,8 @@ import (
 
 	"github.com/stretchr/testify/suite"
 
-	"github.com/mspoeri/go-template/cmd/internal/compose/config/internal"
-	"github.com/mspoeri/go-template/internal/apperror"
+	"github.com/mspoeri/fireflyiii-cli/cmd/internal/compose/config/internal"
+	"github.com/mspoeri/fireflyiii-cli/internal/apperror"
 )
 
 type SettingsSuite struct {
@@ -58,8 +58,8 @@ func commands() map[string]func(*internal.Set) {
 // binaries lists the top-level settings of the two binaries.
 func binaries() map[string]func(*internal.Set) {
 	return map[string]func(*internal.Set){
-		"server": internal.RegisterServer,
-		"cli":    internal.RegisterCLI,
+		"server":  internal.RegisterServer,
+		"firefly": internal.RegisterCLI,
 	}
 }
 
@@ -80,7 +80,7 @@ func (s *SettingsSuite) TestEverySettingIsComplete() {
 func (s *SettingsSuite) TestEnvNamesAreUniqueAndFollowTheConvention() {
 	envOwner := map[string]string{} // env name -> owner
 	check := func(owner string, d internal.Doc, prefix string) {
-		want := "APP_" + prefix + strings.ToUpper(strings.ReplaceAll(d.Flag, "-", "_"))
+		want := "FIREFLY_" + prefix + strings.ToUpper(strings.ReplaceAll(d.Flag, "-", "_"))
 		s.Equal(want, d.Env, "setting %s", owner+d.Flag)
 
 		// The same top-level flag appears once per binary (log-format has different defaults) and keeps one name.
@@ -188,7 +188,7 @@ func (s *SettingsSuite) TestWriteUsage() {
 
 		set.WriteUsage(&out, "Flags")
 
-		s.Equal("\nFlags:\n  --short\n        print only the version number (default false) [env APP_VERSION_SHORT]\n",
+		s.Equal("\nFlags:\n  --short\n        print only the version number (default false) [env FIREFLY_VERSION_SHORT]\n",
 			out.String())
 	})
 

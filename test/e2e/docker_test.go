@@ -26,8 +26,8 @@ const (
 	envCLIImage    = "E2E_CLI_IMAGE"
 
 	// e2eLabel marks every container the tests start, so leftovers of a killed test binary can be removed with
-	// `docker rm -f $(docker ps -aq --filter label=e2e=go-template)`.
-	e2eLabel = "e2e=go-template"
+	// `docker rm -f $(docker ps -aq --filter label=e2e=fireflyiii-cli)`.
+	e2eLabel = "e2e=fireflyiii-cli"
 
 	// nonRootUser is the numeric user ID of the distroless nonroot user the images run as.
 	nonRootUser = "65532"

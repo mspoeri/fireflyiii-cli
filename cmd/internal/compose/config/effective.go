@@ -7,8 +7,8 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/mspoeri/go-template/cmd/internal/compose/config/internal"
-	"github.com/mspoeri/go-template/internal/apperror"
+	"github.com/mspoeri/fireflyiii-cli/cmd/internal/compose/config/internal"
+	"github.com/mspoeri/fireflyiii-cli/internal/apperror"
 )
 
 var errUnsupportedType = errors.New("unsupported setting type")
@@ -16,7 +16,7 @@ var errUnsupportedType = errors.New("unsupported setting type")
 // Program names, used as flag set names and in the usage output.
 const (
 	programServer = "server"
-	programCLI    = "cli"
+	programCLI    = "firefly"
 )
 
 // Names of CLI commands the configuration knows. They must match the names of the commands in package cli.
@@ -194,7 +194,7 @@ func parse(fs *flag.FlagSet, args []string) error {
 	}
 }
 
-// loadFile reads the config file named by --config or APP_CONFIG. Without a path it returns an empty file.
+// loadFile reads the config file named by --config or FIREFLY_CONFIG. Without a path it returns an empty file.
 func loadFile(fs *flag.FlagSet, src Sources) (internal.File, error) {
 	path := fs.Lookup(internal.Config().Flag).Value.String()
 	if path == "" {
