@@ -112,15 +112,6 @@ output-options:
     - listObjectGroups
     - listPiggyBankByObjectGroup
     - updateObjectGroup
-    # piggy-banks
-    - deletePiggyBank
-    - getPiggyBank
-    - listAccountByPiggyBank
-    - listAttachmentByPiggyBank
-    - listEventByPiggyBank
-    - listPiggyBank
-    - storePiggyBank
-    - updatePiggyBank
     # recurrences
     - deleteRecurrence
     - getRecurrence
