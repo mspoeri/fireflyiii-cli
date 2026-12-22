@@ -8,3 +8,4 @@ preferences get <name>		getPreference	GET /v1/preferences/{name}
 preferences list	--limit --page	listPreference	GET /v1/preferences	
 preferences store		storePreference	POST /v1/preferences	
 preferences update <name>		updatePreference	PUT /v1/preferences/{name}	
+preferences-list get <preferenceList>		getPreferenceList	GET /v1/preferences-list/{preferenceList}	overlay
