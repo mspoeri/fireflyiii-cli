@@ -2009,6 +2009,143 @@ func Bindings() map[string]func() Binding {
 				},
 			}
 		},
+		"listLinkType": func() Binding {
+			var params ListLinkTypeParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "listLinkType", Method: "GET", Path: "/v1/link-types",
+					Summary: "List all types of links.",
+					Args:    []ArgMeta{},
+					Query: []QueryMeta{
+						{Name: "limit", Explode: true, Required: false, Usage: "Number of items per page. The default pagination is per 50 items.", Enum: []string{}},
+						{Name: "page", Explode: true, Required: false, Usage: "Page number. The default pagination is per 50 items.", Enum: []string{}},
+					},
+					Body:      "",
+					Responses: []string{"application/vnd.api+json"},
+				},
+				Path:   []any{},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.ListLinkType(ctx, &params)
+				},
+			}
+		},
+		"storeLinkType": func() Binding {
+			var params StoreLinkTypeParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "storeLinkType", Method: "POST", Path: "/v1/link-types",
+					Summary:   "Create a new link type",
+					Args:      []ArgMeta{},
+					Query:     []QueryMeta{},
+					Body:      "application/json",
+					Responses: []string{"application/vnd.api+json"},
+				},
+				Path:   []any{},
+				Params: &params,
+				Body:   new(LinkType),
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.StoreLinkTypeWithBody(ctx, &params, contentType, body)
+				},
+			}
+		},
+		"deleteLinkType": func() Binding {
+			var id string
+			var params DeleteLinkTypeParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "deleteLinkType", Method: "DELETE", Path: "/v1/link-types/{id}",
+					Summary: "Permanently delete link type.",
+					Args: []ArgMeta{
+						{Name: "id", Usage: "The ID of the link type."},
+					},
+					Query:     []QueryMeta{},
+					Body:      "",
+					Responses: []string{},
+				},
+				Path:   []any{&id},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.DeleteLinkType(ctx, id, &params)
+				},
+			}
+		},
+		"getLinkType": func() Binding {
+			var id string
+			var params GetLinkTypeParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "getLinkType", Method: "GET", Path: "/v1/link-types/{id}",
+					Summary: "Get single a link type.",
+					Args: []ArgMeta{
+						{Name: "id", Usage: "The ID of the link type."},
+					},
+					Query:     []QueryMeta{},
+					Body:      "",
+					Responses: []string{"application/vnd.api+json"},
+				},
+				Path:   []any{&id},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.GetLinkType(ctx, id, &params)
+				},
+			}
+		},
+		"updateLinkType": func() Binding {
+			var id string
+			var params UpdateLinkTypeParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "updateLinkType", Method: "PUT", Path: "/v1/link-types/{id}",
+					Summary: "Update existing link type.",
+					Args: []ArgMeta{
+						{Name: "id", Usage: "The ID of the link type."},
+					},
+					Query:     []QueryMeta{},
+					Body:      "application/json",
+					Responses: []string{"application/vnd.api+json"},
+				},
+				Path:   []any{&id},
+				Params: &params,
+				Body:   new(LinkTypeUpdate),
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.UpdateLinkTypeWithBody(ctx, id, &params, contentType, body)
+				},
+			}
+		},
+		"listTransactionByLinkType": func() Binding {
+			var id string
+			var params ListTransactionByLinkTypeParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "listTransactionByLinkType", Method: "GET", Path: "/v1/link-types/{id}/transactions",
+					Summary: "List all transactions under this link type.",
+					Args: []ArgMeta{
+						{Name: "id", Usage: "The ID of the link type."},
+					},
+					Query: []QueryMeta{
+						{Name: "limit", Explode: true, Required: false, Usage: "Number of items per page. The default pagination is per 50 items.", Enum: []string{}},
+						{Name: "page", Explode: true, Required: false, Usage: "Page number. The default pagination is per 50 items.", Enum: []string{}},
+						{Name: "start", Explode: true, Required: false, Usage: "A date formatted YYYY-MM-DD, to limit the results.\n", Enum: []string{}},
+						{Name: "end", Explode: true, Required: false, Usage: "A date formatted YYYY-MM-DD, to limit the results.\n", Enum: []string{}},
+						{Name: "type", Explode: true, Required: false, Usage: "Optional filter on the transaction type(s) returned.", Enum: []string{"all", "withdrawal", "withdrawals", "expense", "deposit", "deposits", "income", "transfer", "transfers", "opening_balance", "reconciliation", "special", "specials", "default"}},
+					},
+					Body:      "",
+					Responses: []string{"application/json"},
+				},
+				Path:   []any{&id},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.ListTransactionByLinkType(ctx, id, &params)
+				},
+			}
+		},
 		"testNotification": func() Binding {
 			var channel string
 			var params TestNotificationParams

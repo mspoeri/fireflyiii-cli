@@ -98,13 +98,6 @@ output-options:
     - insightTransferTag
     - insightTransferTotal
     - insightTransfers
-    # link-types
-    - deleteLinkType
-    - getLinkType
-    - listLinkType
-    - listTransactionByLinkType
-    - storeLinkType
-    - updateLinkType
     # release-notes
     - getReleaseNotes
     # search
