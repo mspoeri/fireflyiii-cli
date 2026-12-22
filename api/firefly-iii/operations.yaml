@@ -47,5 +47,3 @@ output-options:
     - exportTags
     - exportTransactions
     - purgeData
-    # release-notes
-    - getReleaseNotes
