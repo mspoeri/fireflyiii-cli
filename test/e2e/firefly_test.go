@@ -433,4 +433,7 @@ func TestFirefly(t *testing.T) {
 	t.Run("webhooks", func(t *testing.T) {
 		suite.Run(t, &WebhooksSuite{env: env})
 	})
+	t.Run("tags", func(t *testing.T) {
+		suite.Run(t, &TagsSuite{env: env})
+	})
 }
