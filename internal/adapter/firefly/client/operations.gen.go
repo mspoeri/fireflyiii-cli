@@ -2463,6 +2463,167 @@ func Bindings() map[string]func() Binding {
 				},
 			}
 		},
+		"listRecurrence": func() Binding {
+			var params ListRecurrenceParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "listRecurrence", Method: "GET", Path: "/v1/recurrences",
+					Summary: "List all recurring transactions.",
+					Args:    []ArgMeta{},
+					Query: []QueryMeta{
+						{Name: "limit", Explode: true, Required: false, Usage: "Number of items per page. The default pagination is per 50 items.", Enum: []string{}},
+						{Name: "page", Explode: true, Required: false, Usage: "Page number. The default pagination is per 50 items.", Enum: []string{}},
+					},
+					Body:      "",
+					Responses: []string{"application/vnd.api+json"},
+				},
+				Path:   []any{},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.ListRecurrence(ctx, &params)
+				},
+			}
+		},
+		"storeRecurrence": func() Binding {
+			var params StoreRecurrenceParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "storeRecurrence", Method: "POST", Path: "/v1/recurrences",
+					Summary:   "Store a new recurring transaction",
+					Args:      []ArgMeta{},
+					Query:     []QueryMeta{},
+					Body:      "application/json",
+					Responses: []string{"application/vnd.api+json"},
+				},
+				Path:   []any{},
+				Params: &params,
+				Body:   new(RecurrenceStore),
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.StoreRecurrenceWithBody(ctx, &params, contentType, body)
+				},
+			}
+		},
+		"deleteRecurrence": func() Binding {
+			var id string
+			var params DeleteRecurrenceParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "deleteRecurrence", Method: "DELETE", Path: "/v1/recurrences/{id}",
+					Summary: "Delete a recurring transaction.",
+					Args: []ArgMeta{
+						{Name: "id", Usage: "The ID of the recurring transaction."},
+					},
+					Query:     []QueryMeta{},
+					Body:      "",
+					Responses: []string{},
+				},
+				Path:   []any{&id},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.DeleteRecurrence(ctx, id, &params)
+				},
+			}
+		},
+		"getRecurrence": func() Binding {
+			var id string
+			var params GetRecurrenceParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "getRecurrence", Method: "GET", Path: "/v1/recurrences/{id}",
+					Summary: "Get a single recurring transaction.",
+					Args: []ArgMeta{
+						{Name: "id", Usage: "The ID of the recurring transaction."},
+					},
+					Query:     []QueryMeta{},
+					Body:      "",
+					Responses: []string{"application/vnd.api+json"},
+				},
+				Path:   []any{&id},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.GetRecurrence(ctx, id, &params)
+				},
+			}
+		},
+		"updateRecurrence": func() Binding {
+			var id string
+			var params UpdateRecurrenceParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "updateRecurrence", Method: "PUT", Path: "/v1/recurrences/{id}",
+					Summary: "Update existing recurring transaction.",
+					Args: []ArgMeta{
+						{Name: "id", Usage: "The ID of the recurring transaction."},
+					},
+					Query:     []QueryMeta{},
+					Body:      "application/json",
+					Responses: []string{"application/vnd.api+json"},
+				},
+				Path:   []any{&id},
+				Params: &params,
+				Body:   new(RecurrenceUpdate),
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.UpdateRecurrenceWithBody(ctx, id, &params, contentType, body)
+				},
+			}
+		},
+		"listTransactionByRecurrence": func() Binding {
+			var id string
+			var params ListTransactionByRecurrenceParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "listTransactionByRecurrence", Method: "GET", Path: "/v1/recurrences/{id}/transactions",
+					Summary: "List all transactions created by a recurring transaction.",
+					Args: []ArgMeta{
+						{Name: "id", Usage: "The ID of the recurring transaction."},
+					},
+					Query: []QueryMeta{
+						{Name: "limit", Explode: true, Required: false, Usage: "Number of items per page. The default pagination is per 50 items.", Enum: []string{}},
+						{Name: "page", Explode: true, Required: false, Usage: "Page number. The default pagination is per 50 items.", Enum: []string{}},
+						{Name: "start", Explode: true, Required: false, Usage: "A date formatted YYYY-MM-DD. Both the start and end date must be present.\n", Enum: []string{}},
+						{Name: "end", Explode: true, Required: false, Usage: "A date formatted YYYY-MM-DD. Both the start and end date must be present.\n", Enum: []string{}},
+						{Name: "type", Explode: true, Required: false, Usage: "Optional filter on the transaction type(s) returned", Enum: []string{"all", "withdrawal", "withdrawals", "expense", "deposit", "deposits", "income", "transfer", "transfers", "opening_balance", "reconciliation", "special", "specials", "default"}},
+					},
+					Body:      "",
+					Responses: []string{"application/vnd.api+json"},
+				},
+				Path:   []any{&id},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.ListTransactionByRecurrence(ctx, id, &params)
+				},
+			}
+		},
+		"triggerRecurrenceRecurrence": func() Binding {
+			var id string
+			var params TriggerRecurrenceRecurrenceParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "triggerRecurrenceRecurrence", Method: "POST", Path: "/v1/recurrences/{id}/trigger",
+					Summary: "Trigger the creation of a transaction for a specific recurring transaction",
+					Args: []ArgMeta{
+						{Name: "id", Usage: "The ID of the recurring transaction."},
+					},
+					Query: []QueryMeta{
+						{Name: "date", Explode: true, Required: true, Usage: "A date formatted YYYY-MM-DD. This is the date for which you want the recurrence to fire. You can take the date from the list of occurrences in the recurring transaction.\n", Enum: []string{}},
+					},
+					Body:      "",
+					Responses: []string{"application/vnd.api+json"},
+				},
+				Path:   []any{&id},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.TriggerRecurrenceRecurrence(ctx, id, &params)
+				},
+			}
+		},
 		"listSubscription": func() Binding {
 			var params ListSubscriptionParams
 
