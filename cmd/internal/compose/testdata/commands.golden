@@ -109,6 +109,14 @@ recurrences list-transaction <id>	--limit --page --start --end --type	listTransa
 recurrences store		storeRecurrence	POST /v1/recurrences	
 recurrences trigger <id>	--date	triggerRecurrenceRecurrence	POST /v1/recurrences/{id}/trigger	
 recurrences update <id>		updateRecurrence	PUT /v1/recurrences/{id}	
+rule-groups delete <id>		deleteRuleGroup	DELETE /v1/rule-groups/{id}	
+rule-groups fire <id>	--start --end --accounts	fireRuleGroup	POST /v1/rule-groups/{id}/trigger	
+rule-groups get <id>		getRuleGroup	GET /v1/rule-groups/{id}	
+rule-groups list	--limit --page	listRuleGroup	GET /v1/rule-groups	
+rule-groups list-rule <id>	--limit --page	listRuleByGroup	GET /v1/rule-groups/{id}/rules	
+rule-groups store		storeRuleGroup	POST /v1/rule-groups	
+rule-groups test <id>	--limit --page --start --end --search-limit --triggered-limit --accounts	testRuleGroup	GET /v1/rule-groups/{id}/test	
+rule-groups update <id>		updateRuleGroup	PUT /v1/rule-groups/{id}	
 rules delete <id>		deleteRule	DELETE /v1/rules/{id}	
 rules fire <id>	--start --end --accounts	fireRule	POST /v1/rules/{id}/trigger	
 rules get <id>		getRule	GET /v1/rules/{id}	

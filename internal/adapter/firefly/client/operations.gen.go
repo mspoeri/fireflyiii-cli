@@ -2624,6 +2624,196 @@ func Bindings() map[string]func() Binding {
 				},
 			}
 		},
+		"listRuleGroup": func() Binding {
+			var params ListRuleGroupParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "listRuleGroup", Method: "GET", Path: "/v1/rule-groups",
+					Summary: "List all rule groups.",
+					Args:    []ArgMeta{},
+					Query: []QueryMeta{
+						{Name: "limit", Explode: true, Required: false, Usage: "Number of items per page. The default pagination is per 50 items.", Enum: []string{}},
+						{Name: "page", Explode: true, Required: false, Usage: "Page number. The default pagination is per 50 items.", Enum: []string{}},
+					},
+					Body:      "",
+					Responses: []string{"application/vnd.api+json"},
+				},
+				Path:   []any{},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.ListRuleGroup(ctx, &params)
+				},
+			}
+		},
+		"storeRuleGroup": func() Binding {
+			var params StoreRuleGroupParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "storeRuleGroup", Method: "POST", Path: "/v1/rule-groups",
+					Summary:   "Store a new rule group.",
+					Args:      []ArgMeta{},
+					Query:     []QueryMeta{},
+					Body:      "application/json",
+					Responses: []string{"application/vnd.api+json"},
+				},
+				Path:   []any{},
+				Params: &params,
+				Body:   new(RuleGroupStore),
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.StoreRuleGroupWithBody(ctx, &params, contentType, body)
+				},
+			}
+		},
+		"deleteRuleGroup": func() Binding {
+			var id string
+			var params DeleteRuleGroupParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "deleteRuleGroup", Method: "DELETE", Path: "/v1/rule-groups/{id}",
+					Summary: "Delete a rule group.",
+					Args: []ArgMeta{
+						{Name: "id", Usage: "The ID of the rule group."},
+					},
+					Query:     []QueryMeta{},
+					Body:      "",
+					Responses: []string{},
+				},
+				Path:   []any{&id},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.DeleteRuleGroup(ctx, id, &params)
+				},
+			}
+		},
+		"getRuleGroup": func() Binding {
+			var id string
+			var params GetRuleGroupParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "getRuleGroup", Method: "GET", Path: "/v1/rule-groups/{id}",
+					Summary: "Get a single rule group.",
+					Args: []ArgMeta{
+						{Name: "id", Usage: "The ID of the rule group."},
+					},
+					Query:     []QueryMeta{},
+					Body:      "",
+					Responses: []string{"application/vnd.api+json"},
+				},
+				Path:   []any{&id},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.GetRuleGroup(ctx, id, &params)
+				},
+			}
+		},
+		"updateRuleGroup": func() Binding {
+			var id string
+			var params UpdateRuleGroupParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "updateRuleGroup", Method: "PUT", Path: "/v1/rule-groups/{id}",
+					Summary: "Update existing rule group.",
+					Args: []ArgMeta{
+						{Name: "id", Usage: "The ID of the rule group."},
+					},
+					Query:     []QueryMeta{},
+					Body:      "application/json",
+					Responses: []string{"application/vnd.api+json"},
+				},
+				Path:   []any{&id},
+				Params: &params,
+				Body:   new(RuleGroupUpdate),
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.UpdateRuleGroupWithBody(ctx, id, &params, contentType, body)
+				},
+			}
+		},
+		"listRuleByGroup": func() Binding {
+			var id string
+			var params ListRuleByGroupParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "listRuleByGroup", Method: "GET", Path: "/v1/rule-groups/{id}/rules",
+					Summary: "List rules in this rule group.",
+					Args: []ArgMeta{
+						{Name: "id", Usage: "The ID of the rule group."},
+					},
+					Query: []QueryMeta{
+						{Name: "limit", Explode: true, Required: false, Usage: "Number of items per page. The default pagination is per 50 items.", Enum: []string{}},
+						{Name: "page", Explode: true, Required: false, Usage: "Page number. The default pagination is per 50 items.", Enum: []string{}},
+					},
+					Body:      "",
+					Responses: []string{"application/vnd.api+json"},
+				},
+				Path:   []any{&id},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.ListRuleByGroup(ctx, id, &params)
+				},
+			}
+		},
+		"testRuleGroup": func() Binding {
+			var id string
+			var params TestRuleGroupParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "testRuleGroup", Method: "GET", Path: "/v1/rule-groups/{id}/test",
+					Summary: "Test which transactions would be hit by the rule group. No changes will be made.",
+					Args: []ArgMeta{
+						{Name: "id", Usage: "The ID of the rule group."},
+					},
+					Query: []QueryMeta{
+						{Name: "limit", Explode: true, Required: false, Usage: "Number of items per page. The default pagination is per 50 items.", Enum: []string{}},
+						{Name: "page", Explode: true, Required: false, Usage: "Page number. The default pagination is per 50 items.", Enum: []string{}},
+						{Name: "start", Explode: true, Required: false, Usage: "A date formatted YYYY-MM-DD, to limit the transactions the test will be applied to. Both the start date and the end date must be present.\n", Enum: []string{}},
+						{Name: "end", Explode: true, Required: false, Usage: "A date formatted YYYY-MM-DD, to limit the transactions the test will be applied to. Both the start date and the end date must be present.\n", Enum: []string{}},
+						{Name: "search_limit", Explode: true, Required: false, Usage: "Maximum number of transactions Firefly III will try. Don't set this too high, or it will take Firefly III very long to run the test. I suggest a max of 200.\n", Enum: []string{}},
+						{Name: "triggered_limit", Explode: true, Required: false, Usage: "Maximum number of transactions the rule group can actually trigger on, before Firefly III stops. I would suggest setting this to 10 or 15. Don't go above the user's page size, because browsing to page 2 or 3 of a test result would fire the test again, making any navigation efforts very slow.\n", Enum: []string{}},
+						{Name: "accounts[]", Explode: true, Required: false, Usage: "Limit the testing of the rule group to these asset accounts or liabilities. Only asset accounts and liabilities will be accepted. Other types will be silently dropped.\n", Enum: []string{}},
+					},
+					Body:      "",
+					Responses: []string{"application/vnd.api+json"},
+				},
+				Path:   []any{&id},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.TestRuleGroup(ctx, id, &params)
+				},
+			}
+		},
+		"fireRuleGroup": func() Binding {
+			var id string
+			var params FireRuleGroupParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "fireRuleGroup", Method: "POST", Path: "/v1/rule-groups/{id}/trigger",
+					Summary: "Fire the rule group on your transactions.",
+					Args: []ArgMeta{
+						{Name: "id", Usage: "The ID of the rule group."},
+					},
+					Query: []QueryMeta{
+						{Name: "start", Explode: true, Required: false, Usage: "A date formatted YYYY-MM-DD, to limit the transactions the actions will be applied to. Both the start date and the end date must be present.\n", Enum: []string{}},
+						{Name: "end", Explode: true, Required: false, Usage: "A date formatted YYYY-MM-DD, to limit the transactions the actions will be applied to. Both the start date and the end date must be present.\n", Enum: []string{}},
+						{Name: "accounts[]", Explode: true, Required: false, Usage: "Limit the triggering of the rule group to these asset accounts or liabilities. Only asset accounts and liabilities will be accepted. Other types will be silently dropped.\n", Enum: []string{}},
+					},
+					Body:      "",
+					Responses: []string{},
+				},
+				Path:   []any{&id},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.FireRuleGroup(ctx, id, &params)
+				},
+			}
+		},
 		"listRule": func() Binding {
 			var params ListRuleParams
 
