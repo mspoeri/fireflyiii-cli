@@ -78,14 +78,6 @@ output-options:
     - storeBudgetLimit
     - updateBudget
     - updateBudgetLimit
-    # categories
-    - deleteCategory
-    - getCategory
-    - listAttachmentByCategory
-    - listCategory
-    - listTransactionByCategory
-    - storeCategory
-    - updateCategory
     # chart
     - getChartAccountOverview
     - getChartBalance
