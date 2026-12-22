@@ -832,3 +832,54 @@ func (s *groupSuite) storeRecurrence(f *firefly) (string, string) {
 
 	return s.str(s.apiStore(f, "/v1/recurrences", body), "id"), title
 }
+
+// newRuleGroupTitle returns a unique rule group title.
+func newRuleGroupTitle() string {
+	return "e2e rule group " + randomSuffix()
+}
+
+// storeRuleGroup creates a rule group with a unique title on f through the API, not the CLI, and returns its id.
+func (s *groupSuite) storeRuleGroup(f *firefly) string {
+	s.T().Helper()
+
+	return s.str(s.apiStore(f, "/v1/rule-groups", `{"title":"`+newRuleGroupTitle()+`"}`), "id")
+}
+
+// newRuleTitle returns a unique rule title.
+func newRuleTitle() string {
+	return "e2e rule " + randomSuffix()
+}
+
+// rule returns the body of a rule titled title in the rule group groupID, run on the journal event trigger (a value
+// of RuleTriggerType), whose only trigger matches the journals whose description contains marker and whose only action
+// sets their notes to notes. With a unique marker it matches only the test's own journals.
+func rule(title, groupID, trigger, marker, notes string) map[string]any {
+	return map[string]any{
+		"title":         title,
+		"rule_group_id": groupID,
+		"trigger":       trigger,
+		"triggers":      []any{map[string]any{"type": "description_contains", "value": marker}},
+		"actions":       []any{map[string]any{"type": "set_notes", "value": notes}},
+	}
+}
+
+// storeRule creates the rule of [rule] with a unique title in the rule group groupID on f through the API, not the
+// CLI, run on update-journal, so that storing a journal does not run it. It returns the rule id.
+func (s *groupSuite) storeRule(f *firefly, groupID, marker, notes string) string {
+	s.T().Helper()
+
+	body := s.jsonBody(rule(newRuleTitle(), groupID, "update-journal", marker, notes))
+
+	return s.str(s.apiStore(f, "/v1/rules", body), "id")
+}
+
+// splitNotes returns the notes of the first split of the transaction group id on f, read through the API; nil if it
+// has none.
+func (s *groupSuite) splitNotes(f *firefly, id string) any {
+	s.T().Helper()
+
+	splits := s.items(s.apiData(f, "/v1/transactions/"+id), "attributes", "transactions")
+	s.Require().NotEmpty(splits, "transaction %s has no split", id)
+
+	return s.field(splits[0], "notes")
+}
