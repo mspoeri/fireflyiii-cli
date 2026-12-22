@@ -3394,6 +3394,115 @@ func Bindings() map[string]func() Binding {
 				},
 			}
 		},
+		"listTransactionLink": func() Binding {
+			var params ListTransactionLinkParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "listTransactionLink", Method: "GET", Path: "/v1/transaction-links",
+					Summary: "List all transaction links.",
+					Args:    []ArgMeta{},
+					Query: []QueryMeta{
+						{Name: "limit", Explode: true, Required: false, Usage: "Number of items per page. The default pagination is per 50 items.", Enum: []string{}},
+						{Name: "page", Explode: true, Required: false, Usage: "Page number. The default pagination is per 50 items.", Enum: []string{}},
+					},
+					Body:      "",
+					Responses: []string{"application/vnd.api+json"},
+				},
+				Path:   []any{},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.ListTransactionLink(ctx, &params)
+				},
+			}
+		},
+		"storeTransactionLink": func() Binding {
+			var params StoreTransactionLinkParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "storeTransactionLink", Method: "POST", Path: "/v1/transaction-links",
+					Summary:   "Create a new link between transactions",
+					Args:      []ArgMeta{},
+					Query:     []QueryMeta{},
+					Body:      "application/json",
+					Responses: []string{"application/vnd.api+json"},
+				},
+				Path:   []any{},
+				Params: &params,
+				Body:   new(TransactionLinkStore),
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.StoreTransactionLinkWithBody(ctx, &params, contentType, body)
+				},
+			}
+		},
+		"deleteTransactionLink": func() Binding {
+			var id string
+			var params DeleteTransactionLinkParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "deleteTransactionLink", Method: "DELETE", Path: "/v1/transaction-links/{id}",
+					Summary: "Permanently delete link between transactions.",
+					Args: []ArgMeta{
+						{Name: "id", Usage: "The ID of the transaction link."},
+					},
+					Query:     []QueryMeta{},
+					Body:      "",
+					Responses: []string{},
+				},
+				Path:   []any{&id},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.DeleteTransactionLink(ctx, id, &params)
+				},
+			}
+		},
+		"getTransactionLink": func() Binding {
+			var id string
+			var params GetTransactionLinkParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "getTransactionLink", Method: "GET", Path: "/v1/transaction-links/{id}",
+					Summary: "Get a single link.",
+					Args: []ArgMeta{
+						{Name: "id", Usage: "The ID of the transaction link."},
+					},
+					Query:     []QueryMeta{},
+					Body:      "",
+					Responses: []string{"application/vnd.api+json"},
+				},
+				Path:   []any{&id},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.GetTransactionLink(ctx, id, &params)
+				},
+			}
+		},
+		"updateTransactionLink": func() Binding {
+			var id string
+			var params UpdateTransactionLinkParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "updateTransactionLink", Method: "PUT", Path: "/v1/transaction-links/{id}",
+					Summary: "Update an existing link between transactions.",
+					Args: []ArgMeta{
+						{Name: "id", Usage: "The ID of the transaction link."},
+					},
+					Query:     []QueryMeta{},
+					Body:      "application/json",
+					Responses: []string{"application/vnd.api+json"},
+				},
+				Path:   []any{&id},
+				Params: &params,
+				Body:   new(TransactionLinkUpdate),
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.UpdateTransactionLinkWithBody(ctx, id, &params, contentType, body)
+				},
+			}
+		},
 		"listTransaction": func() Binding {
 			var params ListTransactionParams
 
