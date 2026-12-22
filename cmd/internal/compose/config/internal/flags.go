@@ -29,86 +29,14 @@ func Config() Setting[string] {
 	return Setting[string]{"config", EnvConfig, "path to the YAML config file", ""}
 }
 
-// LogLevel is the log level of both binaries.
+// LogLevel is the log level of the CLI.
 func LogLevel() Setting[string] {
 	return Setting[string]{"log-level", EnvLogLevel, "log level: debug, info, warn or error", DefaultLogLevel}
-}
-
-// LogFormatServer is the log format of the server.
-func LogFormatServer() Setting[string] {
-	return Setting[string]{"log-format", EnvLogFormat, "log format: json or text", DefaultServerLogFormat}
 }
 
 // LogFormatCLI is the log format of the CLI.
 func LogFormatCLI() Setting[string] {
 	return Setting[string]{"log-format", EnvLogFormat, "log format: json or text", DefaultCLILogFormat}
-}
-
-// APIAddr is the listen address of the API server.
-func APIAddr() Setting[string] {
-	return Setting[string]{"api-addr", EnvAPIAddr, "listen address of the API server", DefaultAPIAddr}
-}
-
-// AddrInternal is the listen address of the internal server. The names AddrInternal and WriteTimeoutInternal put
-// "internal" last: outside this package, which is called internal, InternalAddr would read internal.InternalAddr.
-func AddrInternal() Setting[string] {
-	return Setting[string]{
-		"internal-addr", EnvInternalAddr,
-		"listen address of the internal server (metrics, pprof); never expose it publicly", DefaultInternalAddr,
-	}
-}
-
-// ReadHeaderTimeout limits reading the request headers.
-func ReadHeaderTimeout() Setting[time.Duration] {
-	return Setting[time.Duration]{
-		"read-header-timeout", EnvReadHeaderTimeout, "time allowed to read request headers", DefaultReadHeaderTimeout,
-	}
-}
-
-// ReadTimeout limits reading a whole request.
-func ReadTimeout() Setting[time.Duration] {
-	return Setting[time.Duration]{
-		"read-timeout", EnvReadTimeout, "time allowed to read the whole request", DefaultReadTimeout,
-	}
-}
-
-// WriteTimeout limits writing an API response.
-func WriteTimeout() Setting[time.Duration] {
-	return Setting[time.Duration]{
-		"write-timeout", EnvWriteTimeout, "time allowed to write an API response", DefaultWriteTimeout,
-	}
-}
-
-// WriteTimeoutInternal limits writing an internal response.
-func WriteTimeoutInternal() Setting[time.Duration] {
-	return Setting[time.Duration]{
-		"internal-write-timeout", EnvInternalWriteTimeout,
-		"time allowed to write an internal response; must exceed the longest pprof profile",
-		DefaultInternalWriteTimeout,
-	}
-}
-
-// IdleTimeout limits how long an idle keep-alive connection stays open.
-func IdleTimeout() Setting[time.Duration] {
-	return Setting[time.Duration]{
-		"idle-timeout", EnvIdleTimeout, "time an idle keep-alive connection stays open", DefaultIdleTimeout,
-	}
-}
-
-// ShutdownDelay is the time the server keeps serving after readiness started to fail.
-func ShutdownDelay() Setting[time.Duration] {
-	return Setting[time.Duration]{
-		"shutdown-delay", EnvShutdownDelay,
-		"time to keep serving with readiness failing before shutdown starts, so load balancers can drain",
-		DefaultShutdownDelay,
-	}
-}
-
-// ShutdownTimeout limits the graceful shutdown.
-func ShutdownTimeout() Setting[time.Duration] {
-	return Setting[time.Duration]{
-		"shutdown-timeout", EnvShutdownTimeout, "time allowed for graceful shutdown", DefaultShutdownTimeout,
-	}
 }
 
 // VersionShort is the --short flag of the version command.
@@ -157,22 +85,6 @@ func Define[T SettingValue](s *Set, setting Setting[T]) {
 	default: // not reachable: SettingValue lists the cases above
 	}
 	s.docs = append(s.docs, doc)
-}
-
-// RegisterServer defines the flags of the server binary.
-func RegisterServer(s *Set) {
-	Define(s, Config())
-	Define(s, LogLevel())
-	Define(s, LogFormatServer())
-	Define(s, APIAddr())
-	Define(s, AddrInternal())
-	Define(s, ReadHeaderTimeout())
-	Define(s, ReadTimeout())
-	Define(s, WriteTimeout())
-	Define(s, WriteTimeoutInternal())
-	Define(s, IdleTimeout())
-	Define(s, ShutdownDelay())
-	Define(s, ShutdownTimeout())
 }
 
 // RegisterCLI defines the global flags of the CLI binary.

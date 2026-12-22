@@ -55,10 +55,9 @@ func commands() map[string]func(*internal.Set) {
 	}
 }
 
-// binaries lists the top-level settings of the two binaries.
+// binaries lists the top-level settings of the binary.
 func binaries() map[string]func(*internal.Set) {
 	return map[string]func(*internal.Set){
-		"server":  internal.RegisterServer,
 		"firefly": internal.RegisterCLI,
 	}
 }
@@ -83,7 +82,7 @@ func (s *SettingsSuite) TestEnvNamesAreUniqueAndFollowTheConvention() {
 		want := "FIREFLY_" + prefix + strings.ToUpper(strings.ReplaceAll(d.Flag, "-", "_"))
 		s.Equal(want, d.Env, "setting %s", owner+d.Flag)
 
-		// The same top-level flag appears once per binary (log-format has different defaults) and keeps one name.
+		// An environment variable belongs to exactly one setting.
 		if previous, ok := envOwner[d.Env]; ok {
 			s.Equal(previous, owner+d.Flag, "env %s is used by two settings", d.Env)
 		}
@@ -138,7 +137,7 @@ func keys(m map[string]bool) []string {
 func (s *SettingsSuite) TestDefine() {
 	s.Run("registers every documented flag with its default and usage", func() {
 		set := internal.NewSet("t")
-		internal.RegisterServer(set)
+		internal.RegisterCLI(set)
 
 		for _, d := range set.Docs() {
 			f := set.FS.Lookup(d.Flag)
@@ -147,26 +146,18 @@ func (s *SettingsSuite) TestDefine() {
 			s.Equal(d.Default, f.DefValue)
 		}
 		s.Nil(set.FS.Lookup(internal.VersionShort().Flag))
-		s.Equal(internal.DefaultAPIAddr, set.FS.Lookup(internal.APIAddr().Flag).DefValue)
-		s.Equal(internal.DefaultShutdownTimeout.String(), set.FS.Lookup(internal.ShutdownTimeout().Flag).DefValue)
-	})
-
-	s.Run("log format default differs per binary", func() {
-		server := internal.NewSet("s")
-		internal.RegisterServer(server)
-		cli := internal.NewSet("c")
-		internal.RegisterCLI(cli)
-
-		s.Equal("json", server.FS.Lookup("log-format").DefValue)
-		s.Equal("text", cli.FS.Lookup("log-format").DefValue)
+		s.Equal(internal.DefaultCLILogFormat, set.FS.Lookup(internal.LogFormatCLI().Flag).DefValue)
 	})
 
 	s.Run("flags are typed from the setting", func() {
 		set := internal.NewSet("t")
-		internal.RegisterServer(set)
+		internal.RegisterCLI(set)
 		internal.RegisterVersion(set)
+		internal.Define(set, internal.Setting[time.Duration]{
+			Flag: "timeout", Env: "FIREFLY_TIMEOUT", Usage: "time allowed", Default: time.Second,
+		})
 
-		s.Require().NoError(set.FS.Parse([]string{"--read-timeout=3s", "--short", "--api-addr=:1"}))
+		s.Require().NoError(set.FS.Parse([]string{"--timeout=3s", "--short", "--log-level=debug"}))
 
 		value := func(name string) any {
 			getter, ok := set.FS.Lookup(name).Value.(flag.Getter)
@@ -174,9 +165,10 @@ func (s *SettingsSuite) TestDefine() {
 
 			return getter.Get()
 		}
-		s.Equal(3*time.Second, value("read-timeout"))
+		s.Equal(3*time.Second, value("timeout"))
 		s.Equal(true, value("short"))
-		s.Equal(":1", value("api-addr"))
+		s.Equal("debug", value("log-level"))
+		s.Equal("duration", set.Docs()[len(set.Docs())-1].Type)
 	})
 }
 
@@ -204,12 +196,10 @@ func (s *SettingsSuite) TestWriteUsage() {
 func (s *SettingsSuite) TestParseFile() {
 	s.Run("decodes all key types", func() {
 		f, err := internal.ParseFile([]byte(
-			"log-level: debug\napi-addr: ':1'\nshutdown-delay: 7s\nversion:\n  short: true\n"))
+			"log-level: debug\nversion:\n  short: true\n"))
 
 		s.Require().NoError(err)
 		s.Equal("debug", *f.LogLevel)
-		s.Equal(":1", *f.APIAddr)
-		s.Equal(7*time.Second, *f.ShutdownDelay)
 		s.True(*f.Version.Short)
 		s.Nil(f.LogFormat)
 	})
@@ -247,14 +237,14 @@ func (s *SettingsSuite) TestParseFile() {
 	})
 
 	s.Run("syntax error", func() {
-		_, err := internal.ParseFile([]byte("api-addr: [unclosed\n"))
+		_, err := internal.ParseFile([]byte("log-level: [unclosed\n"))
 
 		s.Require().ErrorIs(err, apperror.ErrConfigFile)
 		s.Require().NotErrorIs(err, apperror.ErrUnknownKey)
 	})
 
 	s.Run("wrong value types are reported on one line", func() {
-		_, err := internal.ParseFile([]byte("shutdown-timeout: soon\nversion:\n  short: maybe\n"))
+		_, err := internal.ParseFile([]byte("log-level: [a]\nversion:\n  short: maybe\n"))
 
 		s.Require().ErrorIs(err, apperror.ErrInvalidValue)
 		s.NotContains(err.Error(), "\n")
@@ -262,7 +252,7 @@ func (s *SettingsSuite) TestParseFile() {
 	})
 
 	s.Run("wrong value type", func() {
-		for _, content := range []string{"shutdown-timeout: soon\n", "version:\n  short: maybe\n", "api-addr: [a]\n"} {
+		for _, content := range []string{"version:\n  short: maybe\n", "log-level: [a]\n"} {
 			_, err := internal.ParseFile([]byte(content))
 
 			s.Require().ErrorIs(err, apperror.ErrInvalidValue, content)

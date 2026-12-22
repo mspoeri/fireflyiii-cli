@@ -10,12 +10,12 @@
   `npm`, `yamllint` and `shellcheck`). It lints only tracked YAML and shell files, so `git add` new ones first; new
   Markdown files are linted untracked.
 - Every test file carries a build tag (`unit`, `integration` or `e2e`), so plain `go test` finds no tests. One
-  package: `go test -tags unit -race ./internal/server/`. One suite method:
-  `go test -tags unit -run TestServer -testify.m '^TestValidate$' ./internal/server/`.
-- The e2e tests in `test` run the container images. `make e2e-test` does not rebuild them, and every uncommitted
+  package: `go test -tags unit -race ./internal/cli/`. One suite method:
+  `go test -tags unit -run TestCLI ./internal/cli/ -testify.m '^TestRun$'`.
+- The e2e tests in `test` run the container image. `make e2e-test` does not rebuild it, and every uncommitted
   state shares one `-dirty` image tag, so a stale image passes silently: always run `make docker e2e-test` together.
-  One test against given images:
-  `E2E_SERVER_IMAGE=<image> E2E_CLI_IMAGE=<image> go test -tags e2e -count=1 -run 'TestServerSuite/TestShutdown' ./test/e2e/`.
+  One test against a given image:
+  `E2E_CLI_IMAGE=<image> go test -tags e2e -count=1 -run 'TestCLISuite/TestCommands' ./test/e2e/`.
 - `make fmt` runs gofumpt only; import grouping and the `interface{}` → `any` rewrite are checked by `make lint`.
   `make lint-fix` applies the fixes golangci-lint can make (for example `nlreturn`, `modernize`, `godot`).
 - Tools run as `go tool -modfile=tools/go.mod <package>`; the main `go.mod` has no tool dependencies. Add one with
@@ -23,7 +23,7 @@
 
 ## Decisions
 
-- Dependencies: the standard library, `go.yaml.in/yaml/v3`, `prometheus/client_golang` and `testify`. Ask before
+- Dependencies: the standard library, `go.yaml.in/yaml/v3` and `testify`. Ask before
   adding a module to the main `go.mod`. The template has no mocks yet; the mock setup in README "Adding Mocks" is
   approved.
 - Domain imports are limited by the depguard rules `domain-allow` (production code: standard library and
@@ -32,20 +32,17 @@
   asking.
 - Only unit tests count toward coverage: never add `-coverpkg` to an integration or e2e run, never feed their
   coverage into a report or gate, never exclude production code from coverage.
-- Settings are resolved only in `cmd`; only the two mains read the process environment.
-  Components (`server`, `logging`, `cli`, the hexagonal layers) receive plain structs that compose factories fill.
+- Settings are resolved only in `cmd`; only the main reads the process environment.
+  Components (`logging`, `cli`, the hexagonal layers) receive plain structs that compose factories fill.
 - Environment variable names are written out in full in `config/internal/env.go`, not derived from flag names.
   `settings_test.go` enforces `FIREFLY_<FLAG>` and `FIREFLY_<COMMAND>_<FLAG>`.
-- `internal` holds every driving adapter of a domain component: HTTP handlers and CLI commands. A command
+- `internal` holds every driving adapter of a domain component: the CLI commands. A command
   that belongs to no domain component (like `version`) stays in `internal/cli`.
-- Probes and readiness stay in `internal`. Readiness that depends on the domain (a database ping) is a checker
-  interface in `internal/port`, implemented by an adapter and injected by compose through a checker field to be
-  added to `server.Readiness`; no lint rule enforces this.
-- `RunServer` and `RunCLI` build every adapter and domain service eagerly. An adapter that holds a resource is
-  closed by the Run function that created it.
+- `RunCLI` builds every adapter and domain service eagerly. An adapter that holds a resource is closed by the Run
+  function that created it.
 - Lint exceptions: a whole linter goes into `linters.disable` with a reason, a single check into that linter's
-  `settings`, a test-only exception into `linters.exclusions.rules`. The only production-code exclusion lets the two
-  mains read the environment.
+  `settings`, a test-only exception into `linters.exclusions.rules`. The only production-code exclusion lets the
+  main read the environment.
 
 ## Gotchas
 
@@ -57,12 +54,9 @@
   in `parseEnv` (`config/effective.go`).
 - A CLI command with settings of its own needs further steps in the config package and its tests; README "Adding a
   CLI Command with Settings" lists them.
-- Register routes with method and path patterns (`GET /things/{id}`), not by dispatching on `r.URL.Path`: the
-  metrics `route` label is the matched pattern's path part, so a catch-all route collapses all requests into one
-  label.
 - `make lint` compiles the `unit`, `integration` and `e2e` tags together: test files with different tags in one
   package must not declare the same identifier. An untagged test file runs in every test target.
-- The app names `server` and `firefly` also live in `Makefile` (`APPS`, `E2E_SERVER_IMAGE`, `E2E_CLI_IMAGE`),
+- The app name `firefly` also lives in `Makefile` (`APPS`, `E2E_CLI_IMAGE`),
   `.github/workflows/_container.yaml`, `_release.yaml` and `_e2e.yaml`, `test/e2e`, and the `forbidigo` exclusion in
   `.golangci.yaml`; a main missing from `APPS` is silently not built or released. README "Adopting the Template"
   lists the places for renaming the module path or the `FIREFLY_` prefix.

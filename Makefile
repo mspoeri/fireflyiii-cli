@@ -1,5 +1,5 @@
 MODULE      = $(shell go list -m)
-APPS        := server firefly
+APPS        := firefly
 BUILD_DIR   := build
 REPORTS_DIR := $(BUILD_DIR)/reports
 BIN_DIR     := $(BUILD_DIR)/bin
@@ -49,13 +49,8 @@ fmt: ## Format the code (gofmt, gofumpt and goimports through golangci-lint).
 	$(GO_TOOL) github.com/golangci/golangci-lint/v2/cmd/golangci-lint fmt
 
 .PHONY: lint
-lint: lint-api ## Run golangci-lint and lint the OpenAPI spec.
+lint: ## Run golangci-lint.
 	$(GO_TOOL) github.com/golangci/golangci-lint/v2/cmd/golangci-lint run
-
-.PHONY: lint-api
-lint-api: ## Lint the OpenAPI spec with vacuum (recommended ruleset; warnings fail).
-	$(GO_TOOL) github.com/daveshanley/vacuum lint --no-update-check --no-banner --details --fail-severity warn \
-		api/openapi.yaml
 
 .PHONY: lint-fix
 lint-fix: ## Run golangci-lint and apply automatic fixes.
@@ -89,10 +84,6 @@ lint-shell: ## Lint tracked shell scripts with shellcheck (needs shellcheck; CI 
 vuln: ## Check dependencies for known vulnerabilities.
 	$(GO_TOOL) golang.org/x/vuln/cmd/govulncheck ./...
 
-.PHONY: run-server
-run-server: ## Run the server with ARGS="--log-format text".
-	go run ./cmd/server $(ARGS)
-
 .PHONY: run-firefly
 run-firefly: ## Run the CLI with ARGS="version".
 	go run ./cmd/firefly $(ARGS)
@@ -119,9 +110,8 @@ integration-test: ## Run integration tests with race detector and write the repo
 		-tags integration -race -count=1 ./...
 
 .PHONY: e2e-test
-e2e-test: export E2E_SERVER_IMAGE ?= $(IMAGE_PREFIX)/server:local
 e2e-test: export E2E_CLI_IMAGE ?= $(IMAGE_PREFIX)/firefly:local
-e2e-test: docker ## Run end-to-end tests against the container images.
+e2e-test: docker ## Run end-to-end tests against the container image.
 	@mkdir -p $(REPORTS_DIR)
 	$(GOTESTSUM) --junitfile $(REPORTS_DIR)/e2e-tests.xml -- \
 		-tags e2e -count=1 ./test/e2e/...

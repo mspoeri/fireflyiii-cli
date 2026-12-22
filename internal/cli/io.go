@@ -38,8 +38,8 @@ type inputOptions struct {
 
 // WithMaxBytes limits the size of every single input; an input that is larger fails with ErrInputTooLarge, which
 // takes precedence over an error of the callback. The callback sees at most one byte more than the limit. Use it for
-// commands that hold a whole input in memory, such as parsers of a complete document. Streaming commands need no
-// limit: the example command lines reads its input in blocks and does not use this option.
+// commands that hold a whole input in memory, such as parsers of a complete document. Streaming commands that read
+// their input in blocks need no limit.
 func WithMaxBytes(n int64) InputOption {
 	return func(o *inputOptions) { o.maxBytes = n }
 }

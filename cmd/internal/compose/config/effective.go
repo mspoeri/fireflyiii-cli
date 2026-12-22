@@ -13,11 +13,8 @@ import (
 
 var errUnsupportedType = errors.New("unsupported setting type")
 
-// Program names, used as flag set names and in the usage output.
-const (
-	programServer = "server"
-	programCLI    = "firefly"
-)
+// programCLI is the program name, used as the flag set name.
+const programCLI = "firefly"
 
 // Names of CLI commands the configuration knows. They must match the names of the commands in package cli.
 const (
@@ -36,42 +33,6 @@ type ReadFile func(path string) ([]byte, error)
 type Sources struct {
 	LookupEnv LookupEnv
 	ReadFile  ReadFile
-}
-
-// LoadServer resolves the configuration of the server binary from args and the sources. The server takes no
-// positional arguments. It returns an error wrapping [flag.ErrHelp] when -h or --help was given.
-func LoadServer(args []string, src Sources) (ServerConfig, error) {
-	set := serverSet()
-	if err := parse(set.FS, args); err != nil {
-		return ServerConfig{}, err
-	}
-	if set.FS.NArg() > 0 {
-		return ServerConfig{}, fmt.Errorf("%w: unexpected arguments %q", apperror.ErrUsage, set.FS.Args())
-	}
-	file, err := loadFile(set.FS, src)
-	if err != nil {
-		return ServerConfig{}, err
-	}
-
-	l := newLayers(set, src.LookupEnv)
-	var cfg ServerConfig
-	get(l, &cfg.Logging.Level, file.LogLevel, internal.LogLevel())
-	get(l, &cfg.Logging.Format, file.LogFormat, internal.LogFormatServer())
-	srv := &cfg.Server
-	get(l, &srv.APIAddr, file.APIAddr, internal.APIAddr())
-	get(l, &srv.InternalAddr, file.InternalAddr, internal.AddrInternal())
-	get(l, &srv.ReadHeaderTimeout, file.ReadHeaderTimeout, internal.ReadHeaderTimeout())
-	get(l, &srv.ReadTimeout, file.ReadTimeout, internal.ReadTimeout())
-	get(l, &srv.WriteTimeout, file.WriteTimeout, internal.WriteTimeout())
-	get(l, &srv.InternalWriteTimeout, file.InternalWriteTimeout, internal.WriteTimeoutInternal())
-	get(l, &srv.IdleTimeout, file.IdleTimeout, internal.IdleTimeout())
-	get(l, &srv.ShutdownDelay, file.ShutdownDelay, internal.ShutdownDelay())
-	get(l, &srv.ShutdownTimeout, file.ShutdownTimeout, internal.ShutdownTimeout())
-	if err := l.err(); err != nil {
-		return ServerConfig{}, err
-	}
-
-	return cfg, nil
 }
 
 // LoadCLI resolves the configuration of the CLI binary from args and the sources. The global flags come first, then
@@ -159,13 +120,6 @@ func loadVersion(cfg *CLIConfig, file internal.File, src Sources) error {
 // isHelpFlag is the one definition of the arguments that request help.
 func isHelpFlag(arg string) bool {
 	return arg == "-h" || arg == "--help" || arg == "-help"
-}
-
-func serverSet() *internal.Set {
-	set := internal.NewSet(programServer)
-	internal.RegisterServer(set)
-
-	return set
 }
 
 func cliSet() *internal.Set {

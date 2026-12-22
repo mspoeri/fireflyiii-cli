@@ -5,11 +5,9 @@ package config_test
 import (
 	"bytes"
 	"errors"
-	"flag"
 	"io/fs"
 	"slices"
 	"testing"
-	"time"
 
 	"github.com/stretchr/testify/suite"
 
@@ -47,310 +45,6 @@ func (in inputs) sources(t *testing.T) config.Sources {
 			return []byte(content), nil
 		},
 	}
-}
-
-type ServerSuite struct {
-	suite.Suite
-}
-
-func (s *ServerSuite) load(in inputs) (config.ServerConfig, error) {
-	s.T().Helper()
-
-	return config.LoadServer(in.args, in.sources(s.T()))
-}
-
-func (s *ServerSuite) TestDefaults() {
-	cfg, err := s.load(inputs{})
-
-	s.Require().NoError(err)
-	s.Equal(config.ServerConfig{
-		Logging: config.Logging{Level: "info", Format: "json"},
-		Server: config.Server{
-			APIAddr:              ":8080",
-			InternalAddr:         ":9090",
-			ReadHeaderTimeout:    5 * time.Second,
-			ReadTimeout:          15 * time.Second,
-			WriteTimeout:         30 * time.Second,
-			InternalWriteTimeout: 2 * time.Minute,
-			IdleTimeout:          2 * time.Minute,
-			ShutdownDelay:        0,
-			ShutdownTimeout:      30 * time.Second,
-		},
-	}, cfg)
-}
-
-// serverCase describes how one server setting is set in each source and where it ends up.
-type serverCase struct {
-	key  string // YAML key
-	raw  string // value as written in the sources
-	get  func(config.ServerConfig) any
-	want any
-}
-
-func serverCases() map[string]serverCase {
-	return map[string]serverCase{
-		internal.LogLevel().Flag: {
-			"log-level", "debug", func(c config.ServerConfig) any { return c.Logging.Level }, "debug",
-		},
-		internal.LogFormatServer().Flag: {
-			"log-format", "text", func(c config.ServerConfig) any { return c.Logging.Format }, "text",
-		},
-		internal.APIAddr().Flag: {
-			"api-addr", "127.0.0.1:1", func(c config.ServerConfig) any { return c.Server.APIAddr }, "127.0.0.1:1",
-		},
-		internal.AddrInternal().Flag: {
-			"internal-addr", "127.0.0.1:2", func(c config.ServerConfig) any { return c.Server.InternalAddr }, "127.0.0.1:2",
-		},
-		internal.ReadHeaderTimeout().Flag: {
-			"read-header-timeout", "1s", func(c config.ServerConfig) any { return c.Server.ReadHeaderTimeout }, time.Second,
-		},
-		internal.ReadTimeout().Flag: {
-			"read-timeout", "2s", func(c config.ServerConfig) any { return c.Server.ReadTimeout }, 2 * time.Second,
-		},
-		internal.WriteTimeout().Flag: {
-			"write-timeout", "3s", func(c config.ServerConfig) any { return c.Server.WriteTimeout }, 3 * time.Second,
-		},
-		internal.WriteTimeoutInternal().Flag: {
-			"internal-write-timeout", "4s",
-			func(c config.ServerConfig) any { return c.Server.InternalWriteTimeout }, 4 * time.Second,
-		},
-		internal.IdleTimeout().Flag: {
-			"idle-timeout", "5s", func(c config.ServerConfig) any { return c.Server.IdleTimeout }, 5 * time.Second,
-		},
-		internal.ShutdownDelay().Flag: {
-			"shutdown-delay", "6s", func(c config.ServerConfig) any { return c.Server.ShutdownDelay }, 6 * time.Second,
-		},
-		internal.ShutdownTimeout().Flag: {
-			"shutdown-timeout", "7s", func(c config.ServerConfig) any { return c.Server.ShutdownTimeout }, 7 * time.Second,
-		},
-	}
-}
-
-// TestEverySettingThroughEverySource checks the wiring of each server setting: flag, environment variable and YAML
-// key each change exactly the field the setting belongs to.
-func (s *ServerSuite) TestEverySettingThroughEverySource() {
-	cases := serverCases()
-	defaults, err := s.load(inputs{})
-	s.Require().NoError(err)
-
-	set := internal.NewSet("test")
-	internal.RegisterServer(set)
-	for _, setting := range set.Docs() {
-		if setting.Flag == internal.Config().Flag {
-			continue
-		}
-		c, ok := cases[setting.Flag]
-		s.Require().True(ok, "no wiring case for setting %s", setting.Flag)
-		s.NotEqual(c.want, c.get(defaults), "case for %s must differ from the default", setting.Flag)
-
-		s.Run(setting.Flag+" by flag", func() {
-			cfg, err := s.load(inputs{args: []string{"--" + setting.Flag + "=" + c.raw}})
-
-			s.Require().NoError(err)
-			s.Equal(c.want, c.get(cfg))
-		})
-		s.Run(setting.Flag+" by environment", func() {
-			cfg, err := s.load(inputs{vars: map[string]string{setting.Env: c.raw}})
-
-			s.Require().NoError(err)
-			s.Equal(c.want, c.get(cfg))
-		})
-		s.Run(setting.Flag+" by file", func() {
-			cfg, err := s.load(inputs{
-				args:  []string{flagConfig, appPath},
-				files: map[string]string{appPath: c.key + ": " + c.raw + "\n"},
-			})
-
-			s.Require().NoError(err)
-			s.Equal(c.want, c.get(cfg))
-		})
-	}
-}
-
-func (s *ServerSuite) TestPrecedence() {
-	files := map[string]string{appPath: "api-addr: file\ninternal-addr: file\nread-timeout: 1s\nlog-level: warn\n"}
-	cfgArgs := []string{flagConfig, appPath}
-
-	s.Run("file overrides defaults", func() {
-		cfg, err := s.load(inputs{args: cfgArgs, files: files})
-
-		s.Require().NoError(err)
-		s.Equal("file", cfg.Server.APIAddr)
-		s.Equal(time.Second, cfg.Server.ReadTimeout)
-		s.Equal("warn", cfg.Logging.Level)
-		s.Equal(30*time.Second, cfg.Server.WriteTimeout, "settings absent from the file keep their default")
-	})
-
-	s.Run("environment overrides file", func() {
-		vars := map[string]string{internal.EnvAPIAddr: "env", internal.EnvReadTimeout: "2s"}
-
-		cfg, err := s.load(inputs{args: cfgArgs, files: files, vars: vars})
-
-		s.Require().NoError(err)
-		s.Equal("env", cfg.Server.APIAddr)
-		s.Equal(2*time.Second, cfg.Server.ReadTimeout)
-		s.Equal("file", cfg.Server.InternalAddr)
-	})
-
-	s.Run("flags override environment and file", func() {
-		vars := map[string]string{internal.EnvAPIAddr: "env", internal.EnvInternalAddr: "env"}
-		args := append([]string{"--api-addr", "flag"}, cfgArgs...)
-
-		cfg, err := s.load(inputs{args: args, files: files, vars: vars})
-
-		s.Require().NoError(err)
-		s.Equal("flag", cfg.Server.APIAddr)
-		s.Equal("env", cfg.Server.InternalAddr)
-	})
-
-	s.Run("a flag set to its default value still overrides", func() {
-		vars := map[string]string{internal.EnvAPIAddr: "env"}
-
-		cfg, err := s.load(inputs{args: []string{"--api-addr", internal.DefaultAPIAddr}, vars: vars})
-
-		s.Require().NoError(err)
-		s.Equal(internal.DefaultAPIAddr, cfg.Server.APIAddr)
-	})
-
-	s.Run("empty environment variable counts as unset", func() {
-		cfg, err := s.load(inputs{vars: map[string]string{internal.EnvAPIAddr: ""}})
-
-		s.Require().NoError(err)
-		s.Equal(internal.DefaultAPIAddr, cfg.Server.APIAddr)
-	})
-}
-
-func (s *ServerSuite) TestConfigFileLocation() {
-	files := map[string]string{
-		"/flag.yaml": "api-addr: from-flag-file\n",
-		"/env.yaml":  "api-addr: from-env-file\n",
-	}
-
-	s.Run("path from environment", func() {
-		cfg, err := s.load(inputs{vars: map[string]string{internal.EnvConfig: "/env.yaml"}, files: files})
-
-		s.Require().NoError(err)
-		s.Equal("from-env-file", cfg.Server.APIAddr)
-	})
-
-	s.Run("flag path wins over environment path", func() {
-		cfg, err := s.load(inputs{
-			args: []string{"--config=/flag.yaml"}, vars: map[string]string{internal.EnvConfig: "/env.yaml"}, files: files,
-		})
-
-		s.Require().NoError(err)
-		s.Equal("from-flag-file", cfg.Server.APIAddr)
-	})
-
-	s.Run("no path reads no file", func() {
-		sources := config.Sources{
-			LookupEnv: func(string) (string, bool) { return "", false },
-			ReadFile: func(path string) ([]byte, error) {
-				s.Failf("unexpected read", "path %s", path)
-
-				return nil, errors.New("unexpected read")
-			},
-		}
-
-		_, err := config.LoadServer(nil, sources)
-
-		s.Require().NoError(err)
-	})
-
-	s.Run("missing file named by flag", func() {
-		_, err := s.load(inputs{args: []string{flagConfig, "/missing.yaml"}, files: files})
-
-		s.Require().ErrorIs(err, apperror.ErrConfigFile)
-		s.Require().ErrorIs(err, fs.ErrNotExist)
-	})
-
-	s.Run("missing file named by environment", func() {
-		_, err := s.load(inputs{vars: map[string]string{internal.EnvConfig: "/missing.yaml"}})
-
-		s.Require().ErrorIs(err, apperror.ErrConfigFile)
-	})
-
-	s.Run("empty file is valid", func() {
-		_, err := s.load(inputs{args: []string{flagConfig, appPath}, files: map[string]string{appPath: ""}})
-
-		s.Require().NoError(err)
-	})
-}
-
-func (s *ServerSuite) TestInvalidInput() {
-	fromFile := func(content string) error {
-		s.T().Helper()
-		_, err := s.load(inputs{args: []string{flagConfig, appPath}, files: map[string]string{appPath: content}})
-
-		return err
-	}
-
-	s.Run("unknown file key names the file", func() {
-		err := fromFile("nope: 1\n")
-
-		s.Require().ErrorIs(err, apperror.ErrUnknownKey)
-		s.Require().ErrorIs(err, apperror.ErrUsage)
-		s.Contains(err.Error(), appPath)
-	})
-
-	s.Run("config key inside the file", func() {
-		s.Require().ErrorIs(fromFile("config: /other.yaml\n"), apperror.ErrUnknownKey)
-	})
-
-	s.Run("malformed file", func() {
-		s.Require().ErrorIs(fromFile("api-addr: [unclosed\n"), apperror.ErrConfigFile)
-	})
-
-	s.Run("file value of the wrong type", func() {
-		s.Require().ErrorIs(fromFile("read-timeout: soon\n"), apperror.ErrInvalidValue)
-	})
-
-	s.Run("invalid environment value names the variable", func() {
-		_, err := s.load(inputs{vars: map[string]string{internal.EnvReadTimeout: "soon"}})
-
-		s.Require().ErrorIs(err, apperror.ErrInvalidValue)
-		s.Contains(err.Error(), internal.EnvReadTimeout)
-	})
-
-	s.Run("every invalid environment value is reported", func() {
-		vars := map[string]string{internal.EnvReadTimeout: "soon", internal.EnvShutdownDelay: "later"}
-
-		_, err := s.load(inputs{vars: vars})
-
-		s.Require().Error(err)
-		s.Contains(err.Error(), internal.EnvReadTimeout)
-		s.Contains(err.Error(), internal.EnvShutdownDelay)
-	})
-
-	s.Run("unknown flag", func() {
-		_, err := s.load(inputs{args: []string{"--nope"}})
-
-		s.Require().ErrorIs(err, apperror.ErrInvalidFlag)
-		s.Require().ErrorIs(err, apperror.ErrUsage)
-	})
-
-	s.Run("flag value of the wrong type", func() {
-		_, err := s.load(inputs{args: []string{"--read-timeout", "soon"}})
-
-		s.Require().ErrorIs(err, apperror.ErrInvalidFlag)
-	})
-
-	s.Run("positional arguments", func() {
-		_, err := s.load(inputs{args: []string{"extra"}})
-
-		s.Require().ErrorIs(err, apperror.ErrUsage)
-	})
-
-	s.Run("help wraps flag.ErrHelp", func() {
-		_, err := s.load(inputs{args: []string{"-h"}})
-
-		s.Require().ErrorIs(err, flag.ErrHelp)
-		s.Require().NotErrorIs(err, apperror.ErrUsage)
-	})
-
-	s.Run("the CLI section of the file is accepted and ignored", func() {
-		s.Require().NoError(fromFile("version:\n  short: true\n"))
-	})
 }
 
 type CLISuite struct {
@@ -434,14 +128,6 @@ func (s *CLISuite) TestGlobalSettings() {
 		s.Require().ErrorIs(err, apperror.ErrInvalidFlag)
 	})
 
-	s.Run("server keys in the file are accepted and ignored", func() {
-		_, err := s.load(inputs{
-			args: []string{flagConfig, appPath, "version"}, files: map[string]string{appPath: "api-addr: :1\n"},
-		})
-
-		s.Require().NoError(err)
-	})
-
 	s.Run("unknown file key", func() {
 		_, err := s.load(inputs{
 			args: []string{flagConfig, appPath, "version"}, files: map[string]string{appPath: "nope: 1\n"},
@@ -451,8 +137,154 @@ func (s *CLISuite) TestGlobalSettings() {
 	})
 }
 
-// TestEverySettingThroughEverySource checks the wiring of each CLI setting like the server test does: flag,
-// environment variable and YAML key each change exactly the field the setting belongs to.
+func (s *CLISuite) TestPrecedence() {
+	files := map[string]string{appPath: "log-level: warn\nversion:\n  short: true\n"}
+	cfgArgs := []string{flagConfig, appPath}
+
+	s.Run("file overrides defaults", func() {
+		cfg, err := s.load(inputs{args: append(cfgArgs, "version"), files: files})
+
+		s.Require().NoError(err)
+		s.Equal("warn", cfg.Logging.Level)
+		s.True(cfg.Version.Short)
+		s.Equal(internal.DefaultCLILogFormat, cfg.Logging.Format, "settings absent from the file keep their default")
+	})
+
+	s.Run("environment overrides file", func() {
+		vars := map[string]string{internal.EnvLogLevel: "error", internal.EnvVersionShort: "false"}
+
+		cfg, err := s.load(inputs{args: append(cfgArgs, "version"), files: files, vars: vars})
+
+		s.Require().NoError(err)
+		s.Equal("error", cfg.Logging.Level)
+		s.False(cfg.Version.Short)
+	})
+
+	s.Run("flags override environment and file", func() {
+		vars := map[string]string{internal.EnvLogLevel: "error", internal.EnvLogFormat: "json"}
+		args := slices.Concat([]string{"--log-level", "debug"}, cfgArgs, []string{"version"})
+
+		cfg, err := s.load(inputs{args: args, files: files, vars: vars})
+
+		s.Require().NoError(err)
+		s.Equal("debug", cfg.Logging.Level)
+		s.Equal("json", cfg.Logging.Format)
+	})
+
+	s.Run("a flag set to its default value still overrides", func() {
+		vars := map[string]string{internal.EnvLogLevel: "error"}
+
+		cfg, err := s.load(inputs{args: []string{"--log-level", internal.DefaultLogLevel, "version"}, vars: vars})
+
+		s.Require().NoError(err)
+		s.Equal(internal.DefaultLogLevel, cfg.Logging.Level)
+	})
+
+	s.Run("empty environment variable counts as unset", func() {
+		cfg, err := s.load(inputs{args: []string{"version"}, vars: map[string]string{internal.EnvLogLevel: ""}})
+
+		s.Require().NoError(err)
+		s.Equal(internal.DefaultLogLevel, cfg.Logging.Level)
+	})
+}
+
+func (s *CLISuite) TestConfigFileLocation() {
+	files := map[string]string{
+		"/flag.yaml": "log-level: warn\n",
+		"/env.yaml":  "log-level: error\n",
+	}
+
+	s.Run("flag path wins over environment path", func() {
+		cfg, err := s.load(inputs{
+			args: []string{"--config=/flag.yaml", "version"}, vars: map[string]string{internal.EnvConfig: "/env.yaml"},
+			files: files,
+		})
+
+		s.Require().NoError(err)
+		s.Equal("warn", cfg.Logging.Level)
+	})
+
+	s.Run("no path reads no file", func() {
+		sources := config.Sources{
+			LookupEnv: func(string) (string, bool) { return "", false },
+			ReadFile: func(path string) ([]byte, error) {
+				s.Failf("unexpected read", "path %s", path)
+
+				return nil, errors.New("unexpected read")
+			},
+		}
+
+		_, err := config.LoadCLI([]string{"version"}, sources)
+
+		s.Require().NoError(err)
+	})
+
+	s.Run("missing file named by flag", func() {
+		_, err := s.load(inputs{args: []string{flagConfig, "/missing.yaml", "version"}, files: files})
+
+		s.Require().ErrorIs(err, apperror.ErrConfigFile)
+		s.Require().ErrorIs(err, fs.ErrNotExist)
+	})
+
+	s.Run("missing file named by environment", func() {
+		_, err := s.load(inputs{args: []string{"version"}, vars: map[string]string{internal.EnvConfig: "/missing.yaml"}})
+
+		s.Require().ErrorIs(err, apperror.ErrConfigFile)
+	})
+
+	s.Run("empty file is valid", func() {
+		_, err := s.load(inputs{args: []string{flagConfig, appPath, "version"}, files: map[string]string{appPath: ""}})
+
+		s.Require().NoError(err)
+	})
+}
+
+func (s *CLISuite) TestInvalidInput() {
+	fromFile := func(content string) error {
+		s.T().Helper()
+		_, err := s.load(inputs{
+			args: []string{flagConfig, appPath, "version"}, files: map[string]string{appPath: content},
+		})
+
+		return err
+	}
+
+	s.Run("unknown file key names the file", func() {
+		err := fromFile("nope: 1\n")
+
+		s.Require().ErrorIs(err, apperror.ErrUnknownKey)
+		s.Require().ErrorIs(err, apperror.ErrUsage)
+		s.Contains(err.Error(), appPath)
+	})
+
+	s.Run("config key inside the file", func() {
+		s.Require().ErrorIs(fromFile("config: /other.yaml\n"), apperror.ErrUnknownKey)
+	})
+
+	s.Run("malformed file", func() {
+		s.Require().ErrorIs(fromFile("log-level: [unclosed\n"), apperror.ErrConfigFile)
+	})
+
+	s.Run("file value of the wrong type", func() {
+		s.Require().ErrorIs(fromFile("version:\n  short: maybe\n"), apperror.ErrInvalidValue)
+	})
+
+	s.Run("unknown flag is a usage error", func() {
+		_, err := s.load(inputs{args: []string{"--nope"}})
+
+		s.Require().ErrorIs(err, apperror.ErrInvalidFlag)
+		s.Require().ErrorIs(err, apperror.ErrUsage)
+	})
+
+	s.Run("flag value of the wrong type", func() {
+		_, err := s.load(inputs{args: []string{"version", "--short=maybe"}})
+
+		s.Require().ErrorIs(err, apperror.ErrInvalidFlag)
+	})
+}
+
+// TestEverySettingThroughEverySource checks the wiring of each CLI setting: flag, environment variable and YAML key
+// each change exactly the field the setting belongs to.
 func (s *CLISuite) TestEverySettingThroughEverySource() {
 	type cliCase struct {
 		key  string // YAML path
@@ -607,20 +439,20 @@ func (s *CLISuite) TestCommandSelection() {
 
 	s.Run("-h and --help as the first argument of a command without settings show its help", func() {
 		for _, helpFlag := range []string{"-h", "--help", "-help"} {
-			cfg, err := s.load(inputs{args: []string{"--log-level", "debug", "lines", helpFlag, "x"}})
+			cfg, err := s.load(inputs{args: []string{"--log-level", "debug", "other", helpFlag, "x"}})
 
 			s.Require().NoError(err, helpFlag)
 			s.Equal("help", cfg.Command)
-			s.Equal([]string{"lines"}, cfg.Args)
+			s.Equal([]string{"other"}, cfg.Args)
 			s.Equal("debug", cfg.Logging.Level)
 		}
 	})
 
 	s.Run("-h later in the arguments of a command is an ordinary argument", func() {
-		cfg, err := s.load(inputs{args: []string{"lines", "a.txt", "-h"}})
+		cfg, err := s.load(inputs{args: []string{"other", "a.txt", "-h"}})
 
 		s.Require().NoError(err)
-		s.Equal("lines", cfg.Command)
+		s.Equal("other", cfg.Command)
 		s.Equal([]string{"a.txt", "-h"}, cfg.Args)
 	})
 
@@ -647,22 +479,6 @@ type UsageSuite struct {
 	suite.Suite
 }
 
-func (s *UsageSuite) TestServerUsage() {
-	var out bytes.Buffer
-
-	config.WriteServerUsage(&out)
-
-	text := out.String()
-	s.Contains(text, "Usage: server [flags]")
-	s.Contains(text,
-		"--api-addr string\n        listen address of the API server (default :8080) [env FIREFLY_API_ADDR]\n")
-	s.Contains(text, "--shutdown-timeout duration\n")
-	s.Contains(text, "(default 30s) [env FIREFLY_SHUTDOWN_TIMEOUT]")
-	s.Contains(text, "--config string\n        path to the YAML config file [env FIREFLY_CONFIG]\n")
-	s.Contains(text, "--log-format string\n        log format: json or text (default json)")
-	s.NotContains(text, "--short")
-}
-
 func (s *UsageSuite) TestCLIUsage() {
 	s.Run("global flags", func() {
 		var out bytes.Buffer
@@ -670,8 +486,9 @@ func (s *UsageSuite) TestCLIUsage() {
 		config.WriteCLIUsage(&out, "")
 
 		s.Contains(out.String(), "Global flags:")
+		s.Contains(out.String(), "--config string\n        path to the YAML config file [env FIREFLY_CONFIG]\n")
 		s.Contains(out.String(), "--log-format string\n        log format: json or text (default text)")
-		s.NotContains(out.String(), "--api-addr")
+		s.NotContains(out.String(), "--short")
 	})
 
 	s.Run("command flags", func() {
@@ -694,7 +511,6 @@ func (s *UsageSuite) TestCLIUsage() {
 }
 
 func TestConfig(t *testing.T) {
-	suite.Run(t, new(ServerSuite))
 	suite.Run(t, new(CLISuite))
 	suite.Run(t, new(UsageSuite))
 }

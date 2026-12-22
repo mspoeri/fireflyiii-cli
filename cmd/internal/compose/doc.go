@@ -12,13 +12,9 @@
 //
 //	func UserAdapter(cfg config.UserStore) (*adapter.UserStore, error) // concrete adapter that implements a port
 //	func UserDomain(reader port.UserReader) (*domain.UserService, error)
-//	func APIRoutes(logger *slog.Logger, users *domain.UserService) (func(*http.ServeMux), error)
 //	func UserCommands(streams cli.IO, logger *slog.Logger, svc *domain.UserService) []cli.Command
 //
-// The HTTP API is spec-first: one value implements the generated interface for every operation of the spec, and
-// APIRoutes registers it once through handler.NewAPIHTTP. A domain component contributes its operations to that
-// value (methods in a file like handler/user_http.go); it registers no routes of its own. UserCommands wraps
-// handler.NewUserCommands and is appended in CLICommands. The handler types live in internal/handler; compose only
-// constructs and wires them. Both Run functions build the adapters and the domain services eagerly: RunServer passes
-// the routes to APIHandler, and RunCLI passes the services to CLICommands.
+// UserCommands wraps handler.NewUserCommands and is appended in CLICommands. The handler types live in
+// internal/handler; compose only constructs and wires them. RunCLI builds the adapters and the domain services
+// eagerly and passes the services to CLICommands.
 package compose
