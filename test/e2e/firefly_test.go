@@ -403,4 +403,7 @@ func TestFirefly(t *testing.T) {
 	t.Run("subscriptions", func(t *testing.T) {
 		suite.Run(t, newSubscriptionsSuite(env))
 	})
+	t.Run("piggy-banks", func(t *testing.T) {
+		suite.Run(t, &PiggyBanksSuite{env: env})
+	})
 }
