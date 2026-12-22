@@ -373,4 +373,7 @@ func TestFirefly(t *testing.T) {
 	t.Run("accounts", func(t *testing.T) {
 		suite.Run(t, &AccountsSuite{env: env})
 	})
+	t.Run("transactions", func(t *testing.T) {
+		suite.Run(t, &TransactionsSuite{env: env})
+	})
 }

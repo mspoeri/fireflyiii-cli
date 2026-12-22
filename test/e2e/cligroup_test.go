@@ -633,3 +633,20 @@ func (s *groupSuite) storeAttachment(f *firefly, attachableType, attachableID st
 
 	return s.str(s.apiStore(f, "/v1/attachments", body), "id")
 }
+
+// storePiggyBank creates a piggy bank with a unique name on the asset account accountID on f through the API, not the
+// CLI, and returns its id. The body is the one the server needs (section 14 of docs/architecture.md): account_id in
+// accounts and a currency.
+func (s *groupSuite) storePiggyBank(f *firefly, accountID string) string {
+	s.T().Helper()
+
+	body := s.jsonBody(map[string]any{
+		"name":                      "e2e piggy bank " + randomSuffix(),
+		"accounts":                  []any{map[string]string{"account_id": accountID, "current_amount": "0"}},
+		"target_amount":             "100",
+		"start_date":                "2026-01-01",
+		"transaction_currency_code": seededPrimaryCurrency,
+	})
+
+	return s.str(s.apiStore(f, "/v1/piggy-banks", body), "id")
+}
