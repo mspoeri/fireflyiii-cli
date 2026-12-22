@@ -1,7 +1,7 @@
 # fireflyiii-cli
 
-Command-line tool `firefly`, built on the standard library and two direct dependencies: `go.yaml.in/yaml/v3` and
-`testify`.
+Command-line tool `firefly`, built on the standard library and three direct dependencies: `go.yaml.in/yaml/v3`,
+`testify` and `oapi-codegen/runtime`.
 
 ## Contents
 
@@ -9,9 +9,9 @@ Command-line tool `firefly`, built on the standard library and two direct depend
   like `cat`, see [CLI](#cli).
 - Configuration from flags, environment variables and a YAML file, see [Configuration](#configuration).
 - Logging with `log/slog` (`--log-level`, `--log-format`) to standard error.
-- Composition root in `cmd/internal/compose`, empty `internal/port`, `internal/domain` and `internal/adapter`
-  packages, and `internal/handler` for the driving adapters, for a hexagonal layout whose import directions
-  `depguard` enforces.
+- Composition root in `cmd/internal/compose`, empty `internal/port` and `internal/domain`
+  packages, the generated API client in `internal/adapter/firefly/client`, and `internal/handler` for the driving adapters,
+  for a hexagonal layout whose import directions `depguard` enforces.
 - Build tooling: Makefile, golangci-lint v2 configuration, tools pinned in a separate module, version injection via
   `-ldflags`, unit, integration and end-to-end tests with JUnit reports and unit coverage.
 
@@ -28,6 +28,8 @@ Command-line tool `firefly`, built on the standard library and two direct depend
 | `internal/cli` | Dispatcher, input handling and commands |
 | `internal/version` | `Version` and `Commit`, set at link time |
 | `internal/port`, `internal/domain`, `internal/adapter` | Hexagonal layers, see [Layer Rules](#layer-rules) |
+| `internal/adapter/firefly/client` | Firefly III API client: generated code only, written by `make generate` |
+| `api/firefly-iii` | Vendored Firefly III API spec, never edited; `overlay.yaml` holds our fixes, `client.yaml` configures oapi-codegen |
 | `internal/handler` | Driving adapters of domain components: CLI commands, see [Layer Rules](#layer-rules) |
 | `tools` | golangci-lint, gotestsum, govulncheck, oapi-codegen |
 | `.github/tools` | CI lint tools: `go.mod` for actionlint (separate because its `go.yaml.in/yaml/v4` version conflicts with oapi-codegen) and `package.json` with its lockfile for markdownlint-cli2 |

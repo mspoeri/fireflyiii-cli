@@ -1,0 +1,529 @@
+---
+# Overlay on the vendored spec, applied by oapi-codegen (client.yaml): routes and fields that Firefly III 6.7.23 serves
+# or needs and that spec 6.7.8 lacks or gets wrong. docs/architecture.md, section 14, has the evidence for every action.
+#
+# Rules ("Overlay Reading Rule" in the same section):
+#   - An added operation is a whole path entry in an update of `$.paths`; no action targets a path item or an operation.
+#   - No wildcard or filter in the path or method segment, and no index targets: an index hits another node after a
+#     spec upgrade.
+#   - An update merges and never removes, so replacing a node takes a remove before the update.
+overlay: 1.0.0
+info:
+  title: firefly CLI fixes for Firefly III 6.7.23
+  version: 1.0.0
+actions:
+  - target: $.paths
+    description: Routes 6.7.23 serves that spec 6.7.8 lacks; operation IDs and schemas are ours.
+    update:
+      /v1/insight/expense/subscription:
+        get:
+          summary: Insight into expenses, grouped by subscription (alias of the bill variant).
+          description: |
+            This endpoint gives a summary of the expenses made by the user, grouped by (any) bill.
+          operationId: insightExpenseSubscription
+          tags:
+            - insight
+          parameters:
+            - name: X-Trace-Id
+              in: header
+              description: Unique identifier associated with this request.
+              required: false
+              example: 40c71bbb-c676-4f24-83cf-cc725d7d7a00
+              schema:
+                type: string
+                format: uuid
+                example: 40c71bbb-c676-4f24-83cf-cc725d7d7a00
+            - in: query
+              name: start
+              description: |
+                A date formatted YYYY-MM-DD.
+              required: true
+              schema:
+                type: string
+                format: date
+            - in: query
+              name: end
+              description: |
+                A date formatted YYYY-MM-DD.
+              required: true
+              schema:
+                type: string
+                format: date
+            - in: query
+              name: bills[]
+              description: |
+                The bills to be included in the results.
+              required: false
+              explode: true
+              schema:
+                type: array
+                items:
+                  type: integer
+                  format: int64
+                example:
+                  - 1
+                  - 2
+                  - 3
+            - in: query
+              name: accounts[]
+              description: >
+                The accounts to be included in the results. If you include ID's of asset accounts or liabilities,
+                only withdrawals from those
+
+                asset accounts / liabilities will be included. Other account ID's will be ignored.
+              required: false
+              explode: true
+              schema:
+                type: array
+                items:
+                  type: integer
+                  format: int64
+                example:
+                  - 1
+                  - 2
+                  - 3
+          responses:
+            '401':
+              description: Unauthenticated
+              content:
+                application/json:
+                  schema:
+                    $ref: '#/components/schemas/UnauthenticatedResponse'
+            '404':
+              description: Page not found
+              content:
+                application/json:
+                  schema:
+                    $ref: '#/components/schemas/NotFoundResponse'
+            '400':
+              description: Bad request
+              content:
+                application/json:
+                  schema:
+                    $ref: '#/components/schemas/BadRequestResponse'
+            '500':
+              description: Internal exception
+              content:
+                application/json:
+                  schema:
+                    $ref: '#/components/schemas/InternalExceptionResponse'
+            '422':
+              description: Validation error. The body will have the exact details.
+              content:
+                application/json:
+                  schema:
+                    $ref: '#/components/schemas/ValidationErrorResponse'
+            '200':
+              description: A list of budget and expense details. Each budget has one row per currency.
+              content:
+                application/json:
+                  schema:
+                    $ref: '#/components/schemas/InsightGroup'
+      /v1/insight/expense/no-subscription:
+        get:
+          summary: Insight into expenses, without subscription (alias of the bill variant).
+          description: >
+            This endpoint gives a summary of the expenses made by the user, including only expenses with no bill.
+          operationId: insightExpenseNoSubscription
+          tags:
+            - insight
+          parameters:
+            - name: X-Trace-Id
+              in: header
+              description: Unique identifier associated with this request.
+              required: false
+              example: 40c71bbb-c676-4f24-83cf-cc725d7d7a00
+              schema:
+                type: string
+                format: uuid
+                example: 40c71bbb-c676-4f24-83cf-cc725d7d7a00
+            - in: query
+              name: start
+              description: |
+                A date formatted YYYY-MM-DD.
+              required: true
+              schema:
+                type: string
+                format: date
+            - in: query
+              name: end
+              description: |
+                A date formatted YYYY-MM-DD.
+              required: true
+              schema:
+                type: string
+                format: date
+            - in: query
+              name: accounts[]
+              description: >
+                The accounts to be included in the results. If you include ID's of asset accounts or liabilities,
+                only withdrawals from those
+
+                asset accounts / liabilities will be included. Other account ID's will be ignored.
+              required: false
+              explode: true
+              schema:
+                type: array
+                items:
+                  type: integer
+                  format: int64
+                example:
+                  - 1
+                  - 2
+                  - 3
+          responses:
+            '401':
+              description: Unauthenticated
+              content:
+                application/json:
+                  schema:
+                    $ref: '#/components/schemas/UnauthenticatedResponse'
+            '404':
+              description: Page not found
+              content:
+                application/json:
+                  schema:
+                    $ref: '#/components/schemas/NotFoundResponse'
+            '400':
+              description: Bad request
+              content:
+                application/json:
+                  schema:
+                    $ref: '#/components/schemas/BadRequestResponse'
+            '500':
+              description: Internal exception
+              content:
+                application/json:
+                  schema:
+                    $ref: '#/components/schemas/InternalExceptionResponse'
+            '422':
+              description: Validation error. The body will have the exact details.
+              content:
+                application/json:
+                  schema:
+                    $ref: '#/components/schemas/ValidationErrorResponse'
+            '200':
+              description: A list of expense details. One row per currency.
+              content:
+                application/json:
+                  schema:
+                    $ref: '#/components/schemas/InsightTotal'
+      /v1/notifications/test/{channel}:
+        get:
+          operationId: testNotification
+          tags:
+            - configuration
+          summary: Send a test notification.
+          parameters:
+            - name: X-Trace-Id
+              in: header
+              description: Unique identifier associated with this request.
+              required: false
+              example: 40c71bbb-c676-4f24-83cf-cc725d7d7a00
+              schema:
+                type: string
+                format: uuid
+                example: 40c71bbb-c676-4f24-83cf-cc725d7d7a00
+            - in: path
+              name: channel
+              required: true
+              schema:
+                type: string
+              description: The notification channel, for example email.
+          responses:
+            '204':
+              description: The test notification was sent.
+            '401':
+              description: Unauthenticated
+              content:
+                application/json:
+                  schema:
+                    $ref: '#/components/schemas/UnauthenticatedResponse'
+            '404':
+              description: Page not found
+              content:
+                application/json:
+                  schema:
+                    $ref: '#/components/schemas/NotFoundResponse'
+            '400':
+              description: Bad request
+              content:
+                application/json:
+                  schema:
+                    $ref: '#/components/schemas/BadRequestResponse'
+            '500':
+              description: Internal exception
+              content:
+                application/json:
+                  schema:
+                    $ref: '#/components/schemas/InternalExceptionResponse'
+      /v1/preferences-list/{preferenceList}:
+        get:
+          operationId: getPreferenceList
+          tags:
+            - preferences
+          summary: Return several preferences.
+          parameters:
+            - name: X-Trace-Id
+              in: header
+              description: Unique identifier associated with this request.
+              required: false
+              example: 40c71bbb-c676-4f24-83cf-cc725d7d7a00
+              schema:
+                type: string
+                format: uuid
+                example: 40c71bbb-c676-4f24-83cf-cc725d7d7a00
+            - in: path
+              name: preferenceList
+              required: true
+              schema:
+                type: string
+              description: Comma-separated names of the preferences.
+          responses:
+            '200':
+              description: The preferences.
+              content:
+                application/vnd.api+json:
+                  schema:
+                    type: object
+            '401':
+              description: Unauthenticated
+              content:
+                application/json:
+                  schema:
+                    $ref: '#/components/schemas/UnauthenticatedResponse'
+            '404':
+              description: Page not found
+              content:
+                application/json:
+                  schema:
+                    $ref: '#/components/schemas/NotFoundResponse'
+            '400':
+              description: Bad request
+              content:
+                application/json:
+                  schema:
+                    $ref: '#/components/schemas/BadRequestResponse'
+            '500':
+              description: Internal exception
+              content:
+                application/json:
+                  schema:
+                    $ref: '#/components/schemas/InternalExceptionResponse'
+  - target: $.paths['/v1/summary/basic'].get.parameters[?@.name=='currency_code']
+    description: The server reads code, not currency_code.
+    update:
+      name: code
+  - target: $.paths['/v1/accounts/{id}/transactions'].get.parameters[?@.name=='type']
+    description: The server reads types, not type.
+    update:
+      name: types
+  - target: $.paths['/v1/bills/{id}/transactions'].get.parameters[?@.name=='type']
+    description: The server reads types, not type.
+    update:
+      name: types
+  - target: $.paths['/v1/subscriptions/{id}/transactions'].get.parameters[?@.name=='type']
+    description: The server reads types, not type.
+    update:
+      name: types
+  - target: $.paths['/v1/chart/account/overview'].get.parameters[?@.name=='preselected'].schema.enum[?@=='empty']
+    description: The server rejects empty with 422.
+    remove: true
+  - target: $.paths['/v1/chart/balance/balance'].get.parameters[?@.name=='preselected'].schema.enum[?@=='empty']
+    description: The server rejects empty with 422.
+    remove: true
+  - target: $.paths['/v1/chart/account/overview'].get.parameters
+    description: The server filters by accounts[].
+    update:
+      - in: query
+        name: accounts[]
+        description: >
+          Limit the chart to these asset accounts or liabilities. Only asset accounts and liabilities will be accepted.
+          Other types will be silently dropped.
+
+
+          This list of accounts will be OVERRULED by the `preselected` parameter.
+        required: false
+        explode: true
+        schema:
+          type: array
+          items:
+            type: integer
+            format: int64
+          example:
+            - 1
+            - 2
+            - 3
+  - target: $.paths['/v1/data/destroy'].delete.parameters[?@.name=='unused'].schema
+    description: unused is a boolean on the server; drop the array schema.
+    remove: true
+  - target: $.paths['/v1/data/destroy'].delete.parameters[?@.name=='unused']
+    description: unused is a boolean on the server.
+    update:
+      schema:
+        type: boolean
+  - target: $.paths['/v1/currencies/{code}/primary'].post.responses
+    description: The server answers 200 with the currency.
+    update:
+      '200':
+        description: Currency has been made the primary currency.
+        content:
+          application/vnd.api+json:
+            schema:
+              $ref: '#/components/schemas/CurrencySingle'
+  - target: $.paths['/v1/currencies/{code}/primary'].post.responses['204']
+    description: The server answers 200, not 204.
+    remove: true
+  - target: $.paths['/v1/batch/finish'].post.parameters
+    description: The server reads apply_rules from the query.
+    update:
+      - in: query
+        name: apply_rules
+        description: Apply the rules to the journals of the batch.
+        required: false
+        schema:
+          type: boolean
+  - target: $.paths['/v1/budget-limits'].get.parameters
+    description: The server paginates this list.
+    update:
+      - in: query
+        name: limit
+        description: Number of items per page. The default pagination is per 50 items.
+        required: false
+        schema:
+          type: integer
+          format: int32
+          example: 10
+      - in: query
+        name: page
+        description: Page number. The default pagination is per 50 items.
+        required: false
+        schema:
+          type: integer
+          format: int32
+          example: 1
+  - target: $.paths['/v1/budgets/{id}/limits'].get.parameters
+    description: The server paginates this list.
+    update:
+      - in: query
+        name: limit
+        description: Number of items per page. The default pagination is per 50 items.
+        required: false
+        schema:
+          type: integer
+          format: int32
+          example: 10
+      - in: query
+        name: page
+        description: Page number. The default pagination is per 50 items.
+        required: false
+        schema:
+          type: integer
+          format: int32
+          example: 1
+  - target: $.paths['/v1/bills/{id}/rules'].get.parameters
+    description: The server paginates this list.
+    update:
+      - in: query
+        name: limit
+        description: Number of items per page. The default pagination is per 50 items.
+        required: false
+        schema:
+          type: integer
+          format: int32
+          example: 10
+      - in: query
+        name: page
+        description: Page number. The default pagination is per 50 items.
+        required: false
+        schema:
+          type: integer
+          format: int32
+          example: 1
+  - target: $.paths['/v1/subscriptions/{id}/rules'].get.parameters
+    description: The server paginates this list.
+    update:
+      - in: query
+        name: limit
+        description: Number of items per page. The default pagination is per 50 items.
+        required: false
+        schema:
+          type: integer
+          format: int32
+          example: 10
+      - in: query
+        name: page
+        description: Page number. The default pagination is per 50 items.
+        required: false
+        schema:
+          type: integer
+          format: int32
+          example: 1
+  - target: $.paths['/v1/webhooks/{id}/messages'].get.parameters
+    description: The server paginates this list.
+    update:
+      - in: query
+        name: limit
+        description: Number of items per page. The default pagination is per 50 items.
+        required: false
+        schema:
+          type: integer
+          format: int32
+          example: 10
+      - in: query
+        name: page
+        description: Page number. The default pagination is per 50 items.
+        required: false
+        schema:
+          type: integer
+          format: int32
+          example: 1
+  - target: $.components.schemas.BudgetLimitStore.properties.currency_id.format
+    description: The server needs an integer.
+    remove: true
+  - target: $.components.schemas.BudgetLimitStore.properties.currency_id
+    description: The server needs an integer.
+    update:
+      type: integer
+      example: 5
+  - target: $.components.schemas.PiggyBankAccountStore.properties
+    description: The server requires account_id.
+    update:
+      account_id:
+        type: string
+        example: '3'
+        description: The ID of the account.
+  - target: $.components.schemas.PiggyBankStore.properties
+    description: The server requires a currency.
+    update:
+      transaction_currency_id:
+        type: string
+        example: '1'
+        description: Use either this or the code.
+      transaction_currency_code:
+        type: string
+        example: EUR
+        description: Use either this or the id.
+  - target: $.components.schemas.AccountUpdate.properties
+    description: The server updates liability_direction.
+    update:
+      liability_direction:
+        $ref: '#/components/schemas/LiabilityDirectionProperty'
+  - target: $.components.schemas.TransactionStore.properties
+    description: Creates uncompleted journals for batch finish.
+    update:
+      batch_submission:
+        type: boolean
+        description: Store the journals as part of a batch.
+  - target: $.components.schemas.TransactionUpdate.properties
+    description: Creates uncompleted journals for batch finish.
+    update:
+      batch_submission:
+        type: boolean
+        description: Store the journals as part of a batch.
+  - target: $.components.schemas.AttachableType.enum
+    description: The server's valid_attachment_models.
+    update:
+      - Category
+      - Transaction
+      - Recurrence

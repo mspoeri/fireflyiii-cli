@@ -5,6 +5,10 @@ yaml-files:
   - '*.yml'
   - '.yamllint'
 
+# Upstream's file, vendored byte for byte
+ignore:
+  - api/firefly-iii/v1.yaml
+
 rules:
   anchors: enable
   braces: enable

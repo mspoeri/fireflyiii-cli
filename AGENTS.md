@@ -23,9 +23,10 @@
 
 ## Decisions
 
-- Dependencies: the standard library, `go.yaml.in/yaml/v3` and `testify`. Ask before
-  adding a module to the main `go.mod`. The template has no mocks yet; the mock setup in README "Adding Mocks" is
-  approved.
+- Dependencies: the standard library, `go.yaml.in/yaml/v3`, `testify` and `github.com/oapi-codegen/runtime` (for
+  `internal/adapter/firefly` only; it brings `google/uuid` and `apapsch/go-jsonmerge/v2` as indirect modules). Ask
+  before adding a module to the main `go.mod`. The template has no mocks yet; the mock setup in README "Adding Mocks"
+  is approved.
 - Domain imports are limited by the depguard rules `domain-allow` (production code: standard library and
   `internal` only) and `domain` (also denies `net/http`, `database/sql` and the other layers, in tests too);
   README "Layer Rules" lists them. A library the domain needs goes into the `allow` list of `domain-allow`, after

@@ -1,0 +1,35 @@
+---
+# Configuration of oapi-codegen for the models and the client, run from internal/adapter/firefly/client by go generate
+# (see generate.go); all paths below are relative to that directory.
+#
+# The spec, v1.yaml, is upstream's file and is never edited: dist/firefly-iii-v6.7.8-v1.yaml of
+# github.com/firefly-iii/api-docs at commit 599501f4eb55b4078f4670d27bd9eebd370b8f31. Fixes go into overlay.yaml.
+package: client
+output: api.gen.go
+generate:
+  models: true
+  client: true
+output-options:
+  # The server validates formats, and it accepts more than the spec says: a plain date in a date-time field, for
+  # example. Typed as strings, the values pass through unchanged.
+  type-mapping:
+    string:
+      formats:
+        date:
+          type: string
+        date-time:
+          type: string
+        uuid:
+          type: string
+        email:
+          type: string
+        binary:
+          type: string
+        json:
+          type: string
+  overlay:
+    path: ../../../../api/firefly-iii/overlay.yaml
+    # A target that selects nothing fails the generation, so a spec upgrade cannot drop a fix silently.
+    strict: true
+  user-templates:
+    client-with-responses.tmpl: ../../../../api/firefly-iii/no-client-with-responses.tmpl
