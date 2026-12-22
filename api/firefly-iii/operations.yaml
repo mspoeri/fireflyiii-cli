@@ -105,14 +105,6 @@ output-options:
     - listTransactionByLinkType
     - storeLinkType
     - updateLinkType
-    # recurrences
-    - deleteRecurrence
-    - getRecurrence
-    - listRecurrence
-    - listTransactionByRecurrence
-    - storeRecurrence
-    - triggerRecurrenceRecurrence
-    - updateRecurrence
     # release-notes
     - getReleaseNotes
     # rule-groups

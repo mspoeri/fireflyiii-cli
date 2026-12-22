@@ -102,6 +102,13 @@ preferences list	--limit --page	listPreference	GET /v1/preferences
 preferences store		storePreference	POST /v1/preferences	
 preferences update <name>		updatePreference	PUT /v1/preferences/{name}	
 preferences-list get <preferenceList>		getPreferenceList	GET /v1/preferences-list/{preferenceList}	overlay
+recurrences delete <id>		deleteRecurrence	DELETE /v1/recurrences/{id}	
+recurrences get <id>		getRecurrence	GET /v1/recurrences/{id}	
+recurrences list	--limit --page	listRecurrence	GET /v1/recurrences	
+recurrences list-transaction <id>	--limit --page --start --end --type	listTransactionByRecurrence	GET /v1/recurrences/{id}/transactions	
+recurrences store		storeRecurrence	POST /v1/recurrences	
+recurrences trigger <id>	--date	triggerRecurrenceRecurrence	POST /v1/recurrences/{id}/trigger	
+recurrences update <id>		updateRecurrence	PUT /v1/recurrences/{id}	
 subscriptions delete <id>		deleteSubscription	DELETE /v1/subscriptions/{id}	
 subscriptions get <id>	--start --end	getSubscription	GET /v1/subscriptions/{id}	
 subscriptions list	--limit --page --start --end	listSubscription	GET /v1/subscriptions	
