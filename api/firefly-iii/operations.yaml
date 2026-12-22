@@ -113,25 +113,6 @@ output-options:
     - getChartCategoryOverview
     # cron
     - getCron
-    # currencies
-    - deleteCurrency
-    - disableCurrency
-    - enableCurrency
-    - getCurrency
-    - getDefaultCurrency
-    - getPrimaryCurrency
-    - listAccountByCurrency
-    - listAvailableBudgetByCurrency
-    - listBillByCurrency
-    - listBudgetLimitByCurrency
-    - listCurrency
-    - listExchangeRatesByCurrency
-    - listRecurrenceByCurrency
-    - listRuleByCurrency
-    - listTransactionByCurrency
-    - primaryCurrency
-    - storeCurrency
-    - updateCurrency
     # data
     - bulkUpdateTransactions
     - destroyData

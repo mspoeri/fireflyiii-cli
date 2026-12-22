@@ -157,6 +157,426 @@ func Bindings() map[string]func() Binding {
 				},
 			}
 		},
+		"listCurrency": func() Binding {
+			var params ListCurrencyParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "listCurrency", Method: "GET", Path: "/v1/currencies",
+					Summary: "List all currencies.",
+					Args:    []ArgMeta{},
+					Query: []QueryMeta{
+						{Name: "limit", Explode: true, Required: false, Usage: "Number of items per page. The default pagination is per 50 items.", Enum: []string{}},
+						{Name: "page", Explode: true, Required: false, Usage: "Page number. The default pagination is per 50 items.", Enum: []string{}},
+					},
+					Body:      "",
+					Responses: []string{"application/vnd.api+json"},
+				},
+				Path:   []any{},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.ListCurrency(ctx, &params)
+				},
+			}
+		},
+		"storeCurrency": func() Binding {
+			var params StoreCurrencyParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "storeCurrency", Method: "POST", Path: "/v1/currencies",
+					Summary:   "Store a new currency",
+					Args:      []ArgMeta{},
+					Query:     []QueryMeta{},
+					Body:      "application/json",
+					Responses: []string{"application/vnd.api+json"},
+				},
+				Path:   []any{},
+				Params: &params,
+				Body:   new(CurrencyStore),
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.StoreCurrencyWithBody(ctx, &params, contentType, body)
+				},
+			}
+		},
+		"getDefaultCurrency": func() Binding {
+			var params GetDefaultCurrencyParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "getDefaultCurrency", Method: "GET", Path: "/v1/currencies/default",
+					Summary:   "Get the default (primary) currency of the current administration.",
+					Args:      []ArgMeta{},
+					Query:     []QueryMeta{},
+					Body:      "",
+					Responses: []string{"application/json"},
+				},
+				Path:   []any{},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.GetDefaultCurrency(ctx, &params)
+				},
+			}
+		},
+		"getPrimaryCurrency": func() Binding {
+			var params GetPrimaryCurrencyParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "getPrimaryCurrency", Method: "GET", Path: "/v1/currencies/primary",
+					Summary:   "Get the primary currency of the current administration.",
+					Args:      []ArgMeta{},
+					Query:     []QueryMeta{},
+					Body:      "",
+					Responses: []string{"application/json"},
+				},
+				Path:   []any{},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.GetPrimaryCurrency(ctx, &params)
+				},
+			}
+		},
+		"deleteCurrency": func() Binding {
+			var code string
+			var params DeleteCurrencyParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "deleteCurrency", Method: "DELETE", Path: "/v1/currencies/{code}",
+					Summary: "Delete a currency.",
+					Args: []ArgMeta{
+						{Name: "code", Usage: "The currency code."},
+					},
+					Query:     []QueryMeta{},
+					Body:      "",
+					Responses: []string{},
+				},
+				Path:   []any{&code},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.DeleteCurrency(ctx, code, &params)
+				},
+			}
+		},
+		"getCurrency": func() Binding {
+			var code string
+			var params GetCurrencyParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "getCurrency", Method: "GET", Path: "/v1/currencies/{code}",
+					Summary: "Get a single currency.",
+					Args: []ArgMeta{
+						{Name: "code", Usage: "The currency code."},
+					},
+					Query:     []QueryMeta{},
+					Body:      "",
+					Responses: []string{"application/vnd.api+json"},
+				},
+				Path:   []any{&code},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.GetCurrency(ctx, code, &params)
+				},
+			}
+		},
+		"updateCurrency": func() Binding {
+			var code string
+			var params UpdateCurrencyParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "updateCurrency", Method: "PUT", Path: "/v1/currencies/{code}",
+					Summary: "Update existing currency.",
+					Args: []ArgMeta{
+						{Name: "code", Usage: "The currency code."},
+					},
+					Query:     []QueryMeta{},
+					Body:      "application/vnd.api+json",
+					Responses: []string{"application/json"},
+				},
+				Path:   []any{&code},
+				Params: &params,
+				Body:   new(CurrencyUpdate),
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.UpdateCurrencyWithBody(ctx, code, &params, contentType, body)
+				},
+			}
+		},
+		"listAccountByCurrency": func() Binding {
+			var code string
+			var params ListAccountByCurrencyParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "listAccountByCurrency", Method: "GET", Path: "/v1/currencies/{code}/accounts",
+					Summary: "List all accounts with this currency.",
+					Args: []ArgMeta{
+						{Name: "code", Usage: "The currency code."},
+					},
+					Query: []QueryMeta{
+						{Name: "limit", Explode: true, Required: false, Usage: "Number of items per page. The default pagination is per 50 items.", Enum: []string{}},
+						{Name: "page", Explode: true, Required: false, Usage: "Page number. The default pagination is per 50 items.", Enum: []string{}},
+						{Name: "date", Explode: true, Required: false, Usage: "A date formatted YYYY-MM-DD. When added to the request, Firefly III will show the account's balance on that day.\n", Enum: []string{}},
+						{Name: "type", Explode: true, Required: false, Usage: "Optional filter on the account type(s) returned", Enum: []string{"all", "asset", "cash", "expense", "revenue", "special", "hidden", "liability", "liabilities", "Default account", "Cash account", "Asset account", "Expense account", "Revenue account", "Initial balance account", "Beneficiary account", "Import account", "Reconciliation account", "Loan", "Debt", "Mortgage"}},
+					},
+					Body:      "",
+					Responses: []string{"application/vnd.api+json"},
+				},
+				Path:   []any{&code},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.ListAccountByCurrency(ctx, code, &params)
+				},
+			}
+		},
+		"listAvailableBudgetByCurrency": func() Binding {
+			var code string
+			var params ListAvailableBudgetByCurrencyParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "listAvailableBudgetByCurrency", Method: "GET", Path: "/v1/currencies/{code}/available-budgets",
+					Summary: "List all available budgets with this currency.",
+					Args: []ArgMeta{
+						{Name: "code", Usage: "The currency code."},
+					},
+					Query: []QueryMeta{
+						{Name: "limit", Explode: true, Required: false, Usage: "Number of items per page. The default pagination is per 50 items.", Enum: []string{}},
+						{Name: "page", Explode: true, Required: false, Usage: "Page number. The default pagination is per 50 items.", Enum: []string{}},
+					},
+					Body:      "",
+					Responses: []string{"application/vnd.api+json"},
+				},
+				Path:   []any{&code},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.ListAvailableBudgetByCurrency(ctx, code, &params)
+				},
+			}
+		},
+		"listBillByCurrency": func() Binding {
+			var code string
+			var params ListBillByCurrencyParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "listBillByCurrency", Method: "GET", Path: "/v1/currencies/{code}/bills",
+					Summary: "List all bills with this currency.",
+					Args: []ArgMeta{
+						{Name: "code", Usage: "The currency code."},
+					},
+					Query: []QueryMeta{
+						{Name: "limit", Explode: true, Required: false, Usage: "Number of items per page. The default pagination is per 50 items.", Enum: []string{}},
+						{Name: "page", Explode: true, Required: false, Usage: "Page number. The default pagination is per 50 items.", Enum: []string{}},
+					},
+					Body:      "",
+					Responses: []string{"application/vnd.api+json"},
+				},
+				Path:   []any{&code},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.ListBillByCurrency(ctx, code, &params)
+				},
+			}
+		},
+		"listBudgetLimitByCurrency": func() Binding {
+			var code string
+			var params ListBudgetLimitByCurrencyParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "listBudgetLimitByCurrency", Method: "GET", Path: "/v1/currencies/{code}/budget-limits",
+					Summary: "List all budget limits with this currency",
+					Args: []ArgMeta{
+						{Name: "code", Usage: "The currency code."},
+					},
+					Query: []QueryMeta{
+						{Name: "limit", Explode: true, Required: false, Usage: "Number of items per page. The default pagination is per 50 items.", Enum: []string{}},
+						{Name: "page", Explode: true, Required: false, Usage: "Page number. The default pagination is per 50 items.", Enum: []string{}},
+						{Name: "start", Explode: true, Required: false, Usage: "Start date for the budget limit list.", Enum: []string{}},
+						{Name: "end", Explode: true, Required: false, Usage: "End date for the budget limit list.", Enum: []string{}},
+					},
+					Body:      "",
+					Responses: []string{"application/vnd.api+json"},
+				},
+				Path:   []any{&code},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.ListBudgetLimitByCurrency(ctx, code, &params)
+				},
+			}
+		},
+		"listExchangeRatesByCurrency": func() Binding {
+			var code string
+			var params ListExchangeRatesByCurrencyParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "listExchangeRatesByCurrency", Method: "GET", Path: "/v1/currencies/{code}/cer",
+					Summary: "List all exchange rates for this currency.",
+					Args: []ArgMeta{
+						{Name: "code", Usage: "The currency code."},
+					},
+					Query: []QueryMeta{
+						{Name: "limit", Explode: true, Required: false, Usage: "Number of items per page. The default pagination is per 50 items.", Enum: []string{}},
+						{Name: "page", Explode: true, Required: false, Usage: "Page number. The default pagination is per 50 items.", Enum: []string{}},
+					},
+					Body:      "",
+					Responses: []string{"application/vnd.api+json"},
+				},
+				Path:   []any{&code},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.ListExchangeRatesByCurrency(ctx, code, &params)
+				},
+			}
+		},
+		"disableCurrency": func() Binding {
+			var code string
+			var params DisableCurrencyParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "disableCurrency", Method: "POST", Path: "/v1/currencies/{code}/disable",
+					Summary: "Disable a currency.",
+					Args: []ArgMeta{
+						{Name: "code", Usage: "The currency code."},
+					},
+					Query:     []QueryMeta{},
+					Body:      "",
+					Responses: []string{"application/vnd.api+json"},
+				},
+				Path:   []any{&code},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.DisableCurrency(ctx, code, &params)
+				},
+			}
+		},
+		"enableCurrency": func() Binding {
+			var code string
+			var params EnableCurrencyParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "enableCurrency", Method: "POST", Path: "/v1/currencies/{code}/enable",
+					Summary: "Enable a single currency.",
+					Args: []ArgMeta{
+						{Name: "code", Usage: "The currency code."},
+					},
+					Query:     []QueryMeta{},
+					Body:      "",
+					Responses: []string{"application/vnd.api+json"},
+				},
+				Path:   []any{&code},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.EnableCurrency(ctx, code, &params)
+				},
+			}
+		},
+		"primaryCurrency": func() Binding {
+			var code string
+			var params PrimaryCurrencyParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "primaryCurrency", Method: "POST", Path: "/v1/currencies/{code}/primary",
+					Summary: "Make currency primary currency.",
+					Args: []ArgMeta{
+						{Name: "code", Usage: "The currency code."},
+					},
+					Query:     []QueryMeta{},
+					Body:      "",
+					Responses: []string{"application/vnd.api+json"},
+				},
+				Path:   []any{&code},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.PrimaryCurrency(ctx, code, &params)
+				},
+			}
+		},
+		"listRecurrenceByCurrency": func() Binding {
+			var code string
+			var params ListRecurrenceByCurrencyParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "listRecurrenceByCurrency", Method: "GET", Path: "/v1/currencies/{code}/recurrences",
+					Summary: "List all recurring transactions with this currency.",
+					Args: []ArgMeta{
+						{Name: "code", Usage: "The currency code."},
+					},
+					Query: []QueryMeta{
+						{Name: "limit", Explode: true, Required: false, Usage: "Number of items per page. The default pagination is per 50 items.", Enum: []string{}},
+						{Name: "page", Explode: true, Required: false, Usage: "Page number. The default pagination is per 50 items.", Enum: []string{}},
+					},
+					Body:      "",
+					Responses: []string{"application/vnd.api+json"},
+				},
+				Path:   []any{&code},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.ListRecurrenceByCurrency(ctx, code, &params)
+				},
+			}
+		},
+		"listRuleByCurrency": func() Binding {
+			var code string
+			var params ListRuleByCurrencyParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "listRuleByCurrency", Method: "GET", Path: "/v1/currencies/{code}/rules",
+					Summary: "List all rules with this currency.",
+					Args: []ArgMeta{
+						{Name: "code", Usage: "The currency code."},
+					},
+					Query: []QueryMeta{
+						{Name: "limit", Explode: true, Required: false, Usage: "Number of items per page. The default pagination is per 50 items.", Enum: []string{}},
+						{Name: "page", Explode: true, Required: false, Usage: "Page number. The default pagination is per 50 items.", Enum: []string{}},
+					},
+					Body:      "",
+					Responses: []string{"application/vnd.api+json"},
+				},
+				Path:   []any{&code},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.ListRuleByCurrency(ctx, code, &params)
+				},
+			}
+		},
+		"listTransactionByCurrency": func() Binding {
+			var code string
+			var params ListTransactionByCurrencyParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "listTransactionByCurrency", Method: "GET", Path: "/v1/currencies/{code}/transactions",
+					Summary: "List all transactions with this currency.",
+					Args: []ArgMeta{
+						{Name: "code", Usage: "The currency code."},
+					},
+					Query: []QueryMeta{
+						{Name: "limit", Explode: true, Required: false, Usage: "Number of items per page. The default pagination is per 50 items.", Enum: []string{}},
+						{Name: "page", Explode: true, Required: false, Usage: "Page number. The default pagination is per 50 items.", Enum: []string{}},
+						{Name: "start", Explode: true, Required: false, Usage: "A date formatted YYYY-MM-DD, to limit the list of transactions.\n", Enum: []string{}},
+						{Name: "end", Explode: true, Required: false, Usage: "A date formatted YYYY-MM-DD, to limit the list of transactions.\n", Enum: []string{}},
+						{Name: "type", Explode: true, Required: false, Usage: "Optional filter on the transaction type(s) returned", Enum: []string{"all", "withdrawal", "withdrawals", "expense", "deposit", "deposits", "income", "transfer", "transfers", "opening_balance", "reconciliation", "special", "specials", "default"}},
+					},
+					Body:      "",
+					Responses: []string{"application/vnd.api+json"},
+				},
+				Path:   []any{&code},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.ListTransactionByCurrency(ctx, code, &params)
+				},
+			}
+		},
 		"testNotification": func() Binding {
 			var channel string
 			var params TestNotificationParams
