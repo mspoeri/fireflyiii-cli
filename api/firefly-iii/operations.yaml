@@ -105,13 +105,6 @@ output-options:
     - listTransactionByLinkType
     - storeLinkType
     - updateLinkType
-    # object-groups
-    - deleteObjectGroup
-    - getObjectGroup
-    - listBillByObjectGroup
-    - listObjectGroups
-    - listPiggyBankByObjectGroup
-    - updateObjectGroup
     # recurrences
     - deleteRecurrence
     - getRecurrence
