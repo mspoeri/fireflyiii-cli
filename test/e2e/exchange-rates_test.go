@@ -5,14 +5,10 @@ package e2e_test
 import (
 	"encoding/json"
 	"maps"
-	"math/big"
 	"net/http"
 	"slices"
 	"strings"
 )
-
-// unknownRateID is an exchange rate id that no instance of a test run reaches.
-const unknownRateID = "999999999"
 
 // ExchangeRatesSuite covers the exchange-rates group. Every write runs on the shared instance between two currencies
 // the test created itself (its own pair), so no other test sees the rates; reads look only at rates of the own pair.
@@ -73,33 +69,6 @@ func (s *ExchangeRatesSuite) pairRates(f *firefly, from, to string) map[string]a
 	return rates
 }
 
-// equalRate asserts that the decimal string got has the value want. PostgreSQL returns a stored rate with the
-// scale of its column ("1.500000000000"), while a write answers with the value as sent ("1.5").
-func (s *ExchangeRatesSuite) equalRate(want, got string, msgAndArgs ...any) {
-	s.T().Helper()
-
-	wantRat, ok := new(big.Rat).SetString(want)
-	s.Require().True(ok, "want %q is not a decimal", want)
-	gotRat, ok := new(big.Rat).SetString(got)
-	s.Require().True(ok, "rate %q is not a decimal", got)
-	if len(msgAndArgs) == 0 {
-		msgAndArgs = []any{"rate %q, want %q", got, want}
-	}
-	s.Zero(wantRat.Cmp(gotRat), msgAndArgs...)
-}
-
-// ids returns the ids of the JSON:API objects in items.
-func (s *ExchangeRatesSuite) ids(items []any) []string {
-	s.T().Helper()
-
-	ids := make([]string, 0, len(items))
-	for _, item := range items {
-		ids = append(ids, s.str(item, "id"))
-	}
-
-	return ids
-}
-
 func (s *ExchangeRatesSuite) TestStore() {
 	shared := s.env.shared
 
@@ -111,7 +80,7 @@ func (s *ExchangeRatesSuite) TestStore() {
 
 		s.Equal(from, s.str(stored, "data", "attributes", "from_currency_code"))
 		s.Equal(to, s.str(stored, "data", "attributes", "to_currency_code"))
-		s.equalRate("1.5", s.str(stored, "data", "attributes", "rate"))
+		s.equalDecimal("1.5", s.str(stored, "data", "attributes", "rate"))
 		s.NotNil(s.rate(shared, s.str(stored, "data", "id")), "the rate must exist")
 	})
 
@@ -161,7 +130,7 @@ func (s *ExchangeRatesSuite) TestStoreByDate() {
 		rates := s.items(s.requireJSON(res), "data")
 		s.Require().Len(rates, 1)
 		s.Equal(to, s.str(rates[0], "attributes", "to_currency_code"))
-		s.equalRate("3.25", s.str(rates[0], "attributes", "rate"))
+		s.equalDecimal("3.25", s.str(rates[0], "attributes", "rate"))
 		s.True(strings.HasPrefix(s.str(rates[0], "attributes", "date"), "2026-05-01"))
 	})
 
@@ -192,8 +161,8 @@ func (s *ExchangeRatesSuite) TestStoreByPair() {
 			byDate[date] = s.str(rate, "attributes", "rate")
 		}
 		s.Require().Len(byDate, 2, "rates by date: %v", byDate)
-		s.equalRate("2.5", byDate["2026-04-01"])
-		s.equalRate("2.75", byDate["2026-04-02"])
+		s.equalDecimal("2.5", byDate["2026-04-01"])
+		s.equalDecimal("2.75", byDate["2026-04-02"])
 	})
 
 	s.Run("store-by-pair rejects a rate that is not a string with exit code 2 and sends nothing", func() {
@@ -227,11 +196,11 @@ func (s *ExchangeRatesSuite) TestGet() {
 		rate := s.requireJSON(s.run(shared, "exchange-rates", "get", id))
 
 		s.Equal(id, s.str(rate, "data", "id"))
-		s.equalRate("1.25", s.str(rate, "data", "attributes", "rate"))
+		s.equalDecimal("1.25", s.str(rate, "data", "attributes", "rate"))
 	})
 
 	s.Run("get of an unknown id is not found", func() {
-		s.requireFailure(s.run(shared, "exchange-rates", "get", unknownRateID), 1, `(?m)^error: firefly api: not found: `)
+		s.requireFailure(s.run(shared, "exchange-rates", "get", unknownID), 1, `(?m)^error: firefly api: not found: `)
 	})
 }
 
@@ -265,8 +234,8 @@ func (s *ExchangeRatesSuite) TestUpdate() {
 
 		res := s.runWith(shared, cliInput{stdin: `{"rate":"1.75"}`}, "exchange-rates", "update", id)
 
-		s.equalRate("1.75", s.str(s.requireJSON(res), "data", "attributes", "rate"))
-		s.equalRate("1.75", s.str(s.rate(shared, id), "rate"))
+		s.equalDecimal("1.75", s.str(s.requireJSON(res), "data", "attributes", "rate"))
+		s.equalDecimal("1.75", s.str(s.rate(shared, id), "rate"))
 	})
 
 	s.Run("update of a get response needs stripping to the update schema", func() {
@@ -283,11 +252,11 @@ func (s *ExchangeRatesSuite) TestUpdate() {
 			`from_currency_code, from_currency_decimal_places, from_currency_id, from_currency_name, from_currency_symbol, `+
 			`to_currency_code, to_currency_decimal_places, to_currency_id, to_currency_name, to_currency_symbol, `+
 			`updated_at$`)
-		s.equalRate("1.5", s.str(s.rate(shared, id), "rate"), "the rate must be unchanged")
+		s.equalDecimal("1.5", s.str(s.rate(shared, id), "rate"), "the rate must be unchanged")
 	})
 
 	s.Run("update of an unknown id is not found", func() {
-		res := s.runWith(shared, cliInput{stdin: `{"rate":"1"}`}, "exchange-rates", "update", unknownRateID)
+		res := s.runWith(shared, cliInput{stdin: `{"rate":"1"}`}, "exchange-rates", "update", unknownID)
 
 		s.requireFailure(res, 1, `(?m)^error: firefly api: not found: `)
 	})
@@ -308,7 +277,7 @@ func (s *ExchangeRatesSuite) TestDelete() {
 	})
 
 	s.Run("delete of an unknown id is not found", func() {
-		s.requireFailure(s.run(shared, "exchange-rates", "delete", unknownRateID), 1,
+		s.requireFailure(s.run(shared, "exchange-rates", "delete", unknownID), 1,
 			`(?m)^error: firefly api: not found: `)
 	})
 }
@@ -344,7 +313,7 @@ func (s *ExchangeRatesSuite) TestOnDate() {
 		s.Equal(from, s.str(rate, "data", "attributes", "from_currency_code"))
 		s.Equal(to, s.str(rate, "data", "attributes", "to_currency_code"))
 		s.True(strings.HasPrefix(s.str(rate, "data", "attributes", "date"), "2026-03-01"))
-		s.equalRate("1.5", s.str(rate, "data", "attributes", "rate"))
+		s.equalDecimal("1.5", s.str(rate, "data", "attributes", "rate"))
 	})
 
 	s.Run("get-on-date of a date without a rate is not found", func() {
@@ -365,8 +334,8 @@ func (s *ExchangeRatesSuite) TestOnDate() {
 
 		updated := s.requireJSON(res)
 		s.Equal(id, s.str(updated, "data", "id"))
-		s.equalRate("1.75", s.str(updated, "data", "attributes", "rate"))
-		s.equalRate("1.75", s.str(s.rate(shared, id), "rate"))
+		s.equalDecimal("1.75", s.str(updated, "data", "attributes", "rate"))
+		s.equalDecimal("1.75", s.str(s.rate(shared, id), "rate"))
 	})
 
 	s.Run("update-on-date rejects an unknown body field with exit code 2", func() {
@@ -377,7 +346,7 @@ func (s *ExchangeRatesSuite) TestOnDate() {
 			"update-on-date", from, to, "2026-03-01")
 
 		s.requireFailure(res, 2, `(?m)^error: usage error: -: invalid request: unknown fields: date$`)
-		s.equalRate("1.5", s.str(s.rate(shared, id), "rate"), "the rate must be unchanged")
+		s.equalDecimal("1.5", s.str(s.rate(shared, id), "rate"), "the rate must be unchanged")
 	})
 
 	s.Run("delete-on-date removes the rate of the pair on the date and prints nothing", func() {

@@ -8,9 +8,12 @@ import (
 	"errors"
 	"io"
 	"maps"
+	"math/big"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -22,6 +25,8 @@ const (
 	pageLimit = "100"
 	// inputDir is the directory in the CLI container where the files of [cliInput] are mounted, read-only.
 	inputDir = "/in"
+	// unknownID is an object id that no instance of a test run reaches.
+	unknownID = "999999999"
 )
 
 // cliInput is what one CLI run gets besides its arguments.
@@ -375,15 +380,16 @@ func (s *groupSuite) items(v any, path ...string) []any {
 	return value
 }
 
-// allPages runs the list command `firefly group verb --page N --limit pageLimit positional...` for every page and
-// returns the items of data of all pages, so that a test finds its own object wherever the server sorts it.
-func (s *groupSuite) allPages(f *firefly, group, verb string, positional ...string) []any {
+// allPages runs the list command `firefly group verb --page N --limit pageLimit args...` for every page and returns
+// the items of data of all pages, so that a test finds its own object wherever the server sorts it. args holds further
+// operation flags, then the path arguments.
+func (s *groupSuite) allPages(f *firefly, group, verb string, args ...string) []any {
 	s.T().Helper()
 
 	var all []any
 	for page := 1; ; page++ {
-		args := append([]string{group, verb, "--page", strconv.Itoa(page), "--limit", pageLimit}, positional...)
-		doc := s.requireJSON(s.run(f, args...))
+		cmd := append([]string{group, verb, "--page", strconv.Itoa(page), "--limit", pageLimit}, args...)
+		doc := s.requireJSON(s.run(f, cmd...))
 		all = append(all, s.items(doc, "data")...)
 		total, ok := s.field(doc, "meta", "pagination", "total_pages").(json.Number)
 		s.Require().True(ok, "total_pages is not a number: %v", doc)
@@ -393,6 +399,26 @@ func (s *groupSuite) allPages(f *firefly, group, verb string, positional ...stri
 			return all
 		}
 	}
+}
+
+// requireSecondPage requires that `firefly group list --limit 1 --page 2` prints the second object of the list and
+// nothing else. The API tells which one that is, so --page and --limit must both reach the server. The list must hold
+// at least two objects.
+func (s *groupSuite) requireSecondPage(f *firefly, group string) {
+	s.T().Helper()
+
+	status, doc := s.api(f, http.MethodGet, "/v1/"+group+"?limit=2&page=1", "")
+	s.Require().Equal(http.StatusOK, status, "list %s: %v", group, doc)
+	first := s.items(doc, "data")
+	s.Require().Len(first, 2, "a second page needs two objects")
+
+	page := s.requireJSON(s.run(f, group, "list", "--limit", "1", "--page", "2"))
+
+	items := s.items(page, "data")
+	s.Require().Len(items, 1, "items of page 2")
+	s.Equal(s.str(first[1], "id"), s.str(items[0], "id"), "the item of page 2 must be the second object")
+	s.Equal(json.Number("1"), s.field(page, "meta", "pagination", "per_page"))
+	s.Equal(json.Number("2"), s.field(page, "meta", "pagination", "current_page"))
 }
 
 // api sends method /api+path with the JSON body, empty for none, from the test process to f with the owner's token
@@ -418,4 +444,192 @@ func (s *groupSuite) api(f *firefly, method, path, body string) (int, any) {
 	}
 
 	return resp.StatusCode, s.decodeJSON(data)
+}
+
+// apiStore sends POST /api+path with the JSON body to f through the API, not the CLI, requires success and returns
+// the stored object, the data of the answer.
+func (s *groupSuite) apiStore(f *firefly, path, body string) any {
+	s.T().Helper()
+
+	status, res := s.api(f, http.MethodPost, path, body)
+	s.Require().Equal(http.StatusOK, status, "POST %s %s: %v", path, body, res)
+
+	return s.field(res, "data")
+}
+
+// apiData returns the data of GET /api+path on f, read through the API, or nil if the server answers 404.
+func (s *groupSuite) apiData(f *firefly, path string) any {
+	s.T().Helper()
+
+	status, res := s.api(f, http.MethodGet, path, "")
+	if status == http.StatusNotFound {
+		return nil
+	}
+	s.Require().Equal(http.StatusOK, status, "GET %s: %v", path, res)
+
+	return s.field(res, "data")
+}
+
+// apiAll returns the items of data of every page of the list GET /api+path?query on f, read through the API.
+func (s *groupSuite) apiAll(f *firefly, path string, query url.Values) []any {
+	s.T().Helper()
+
+	query = maps.Clone(query)
+	if query == nil {
+		query = url.Values{}
+	}
+	query.Set("limit", pageLimit)
+	var all []any
+	for page := 1; ; page++ {
+		query.Set("page", strconv.Itoa(page))
+		status, res := s.api(f, http.MethodGet, path+"?"+query.Encode(), "")
+		s.Require().Equal(http.StatusOK, status, "GET %s: %v", path, res)
+		all = append(all, s.items(res, "data")...)
+		total, ok := s.field(res, "meta", "pagination", "total_pages").(json.Number)
+		s.Require().True(ok, "total_pages is not a number: %v", res)
+		pages, err := total.Int64()
+		s.Require().NoError(err)
+		if int64(page) >= pages {
+			return all
+		}
+	}
+}
+
+// ids returns the ids of the JSON:API objects in items.
+func (s *groupSuite) ids(items []any) []string {
+	s.T().Helper()
+
+	ids := make([]string, 0, len(items))
+	for _, item := range items {
+		ids = append(ids, s.str(item, "id"))
+	}
+
+	return ids
+}
+
+// equalDecimal asserts that the decimal string got has the value want. PostgreSQL returns stored amounts and rates
+// with the scale of their column ("1.500000000000"), while a write answers with the value as sent ("1.5").
+func (s *groupSuite) equalDecimal(want, got string, msgAndArgs ...any) {
+	s.T().Helper()
+
+	wantRat, ok := new(big.Rat).SetString(want)
+	s.Require().True(ok, "want %q is not a decimal", want)
+	gotRat, ok := new(big.Rat).SetString(got)
+	s.Require().True(ok, "value %q is not a decimal", got)
+	if len(msgAndArgs) == 0 {
+		msgAndArgs = []any{"value %q, want %q", got, want}
+	}
+	s.Zero(wantRat.Cmp(gotRat), msgAndArgs...)
+}
+
+// jsonBody returns v encoded as JSON, for request bodies and CLI inputs built from maps.
+func (s *groupSuite) jsonBody(v any) string {
+	s.T().Helper()
+
+	data, err := json.Marshal(v)
+	s.Require().NoError(err)
+
+	return string(data)
+}
+
+// unknownFields returns the keys of the object v that are not in known, sorted and joined as in the message of the
+// strict body check ("a, b, c").
+func (s *groupSuite) unknownFields(v any, known []string) string {
+	s.T().Helper()
+
+	obj, ok := v.(map[string]any)
+	s.Require().True(ok, "not an object: %v", v)
+	var unknown []string
+	for _, key := range slices.Sorted(maps.Keys(obj)) {
+		if !slices.Contains(known, key) {
+			unknown = append(unknown, key)
+		}
+	}
+
+	return strings.Join(unknown, ", ")
+}
+
+// newAccountName returns a unique account name.
+func newAccountName() string {
+	return "e2e account " + randomSuffix()
+}
+
+// assetAccount returns the JSON body of an asset account named name, with the fields the server requires.
+func assetAccount(name string) string {
+	return `{"name":"` + name + `","type":"asset","account_role":"defaultAsset"}`
+}
+
+// storeAccount creates an asset account with a unique name on f through the API, not the CLI, and returns its id.
+func (s *groupSuite) storeAccount(f *firefly) string {
+	s.T().Helper()
+
+	return s.str(s.apiStore(f, "/v1/accounts", assetAccount(newAccountName())), "id")
+}
+
+// withoutNullValues returns v, a value decoded from JSON, without its null values at any depth, as
+// `jq 'del(..|nulls)'` does: null members of objects and null elements of arrays are dropped. 6.7.23 rejects an
+// explicit null in several fields that the spec marks nullable (section 7 of docs/architecture.md), so a
+// read-modify-write body drops them.
+func withoutNullValues(v any) any {
+	switch v := v.(type) {
+	case map[string]any:
+		out := make(map[string]any, len(v))
+		for key, value := range v {
+			if value != nil {
+				out[key] = withoutNullValues(value)
+			}
+		}
+
+		return out
+	case []any:
+		out := make([]any, 0, len(v))
+		for _, value := range v {
+			if value != nil {
+				out = append(out, withoutNullValues(value))
+			}
+		}
+
+		return out
+	default:
+		return v
+	}
+}
+
+// withdrawal returns the body of a transaction with one withdrawal split of amount on date (YYYY-MM-DD) from the
+// asset account sourceID to an expense account that the server creates, named after the unique description.
+func withdrawal(sourceID, description, date, amount string) map[string]any {
+	return map[string]any{"transactions": []any{map[string]any{
+		"type":             "withdrawal",
+		"description":      description,
+		"date":             date,
+		"amount":           amount,
+		"source_id":        sourceID,
+		"destination_name": description + " shop",
+	}}}
+}
+
+// storeTransaction creates the transaction body on f through the API, not the CLI, and returns the id of the
+// transaction group and the journal id of its first split.
+func (s *groupSuite) storeTransaction(f *firefly, body map[string]any) (string, string) {
+	s.T().Helper()
+
+	group := s.apiStore(f, "/v1/transactions", s.jsonBody(body))
+	splits := s.items(group, "attributes", "transactions")
+	s.Require().NotEmpty(splits, "no split in %v", group)
+
+	return s.str(group, "id"), s.str(splits[0], "transaction_journal_id")
+}
+
+// storeAttachment creates an attachment record without content for the object attachableType attachableID on f
+// through the API, not the CLI, and returns its id.
+func (s *groupSuite) storeAttachment(f *firefly, attachableType, attachableID string) string {
+	s.T().Helper()
+
+	body := s.jsonBody(map[string]string{
+		"filename":        "e2e-" + randomSuffix() + ".txt",
+		"attachable_type": attachableType,
+		"attachable_id":   attachableID,
+	})
+
+	return s.str(s.apiStore(f, "/v1/attachments", body), "id")
 }
