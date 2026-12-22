@@ -396,13 +396,7 @@ func (s *AccountsSuite) TestListPiggyBank() {
 
 	s.Run("list-piggy-bank contains the piggy bank of the own account", func() {
 		id := s.storeAccount(shared)
-		piggy := s.str(s.apiStore(shared, "/v1/piggy-banks", s.jsonBody(map[string]any{
-			"name":                      "e2e piggy bank " + randomSuffix(),
-			"accounts":                  []any{map[string]string{"account_id": id, "current_amount": "0"}},
-			"target_amount":             "100",
-			"start_date":                "2026-01-01",
-			"transaction_currency_code": seededPrimaryCurrency,
-		})), "id")
+		piggy := s.storePiggyBank(shared, id)
 
 		s.Contains(s.ids(s.allPages(shared, "accounts", "list-piggy-bank", id)), piggy)
 	})

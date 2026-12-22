@@ -1,0 +1,357 @@
+//go:build e2e
+
+package e2e_test
+
+import (
+	"regexp"
+	"strconv"
+	"strings"
+)
+
+// TransactionsSuite covers the transactions group. Transactions belong to the owner, whom all suites share, so every
+// test books on asset accounts it created itself, with a unique description, and lists are only searched for the own
+// transaction groups.
+type TransactionsSuite struct {
+	groupSuite
+}
+
+// transaction returns the attributes of the transaction group id on f, read through the API, or nil if it does not
+// exist.
+func (s *TransactionsSuite) transaction(f *firefly, id string) any {
+	s.T().Helper()
+
+	data := s.apiData(f, "/v1/transactions/"+id)
+	if data == nil {
+		return nil
+	}
+
+	return s.field(data, "attributes")
+}
+
+// accountDescriptions returns the descriptions of all splits booked on the account id on f, read through the API.
+func (s *TransactionsSuite) accountDescriptions(f *firefly, id string) []string {
+	s.T().Helper()
+
+	var descriptions []string
+	for _, group := range s.apiAll(f, "/v1/accounts/"+id+"/transactions", nil) {
+		for _, split := range s.items(group, "attributes", "transactions") {
+			descriptions = append(descriptions, s.str(split, "description"))
+		}
+	}
+
+	return descriptions
+}
+
+// firstSplit returns the first split of the transaction group document doc, a CLI or API answer.
+func (s *TransactionsSuite) firstSplit(doc any) any {
+	s.T().Helper()
+
+	splits := s.items(doc, "data", "attributes", "transactions")
+	s.Require().NotEmpty(splits, "no split in %v", doc)
+
+	return splits[0]
+}
+
+// bodySplit returns the first split of the transaction body, a request body built by [withdrawal], for changing it.
+func (s *TransactionsSuite) bodySplit(body map[string]any) map[string]any {
+	s.T().Helper()
+
+	splits, ok := body["transactions"].([]any)
+	s.Require().True(ok, "no splits in %v", body)
+	split, ok := splits[0].(map[string]any)
+	s.Require().True(ok, "split is not an object: %v", splits[0])
+
+	return split
+}
+
+func (s *TransactionsSuite) TestStore() {
+	shared := s.env.shared
+
+	s.Run("store takes the JSON body from stdin", func() {
+		account := s.storeAccount(shared)
+		description := "e2e store " + randomSuffix()
+		body := s.jsonBody(withdrawal(account, description, "2026-05-03", "12.34"))
+
+		stored := s.requireJSON(s.runWith(shared, cliInput{stdin: body}, "transactions", "store"))
+
+		s.Equal("transactions", s.str(stored, "data", "type"))
+		split := s.firstSplit(stored)
+		s.Equal(description, s.str(split, "description"))
+		s.Equal("withdrawal", s.str(split, "type"))
+		s.Equal(account, s.str(split, "source_id"))
+		s.equalDecimal("12.34", s.str(split, "amount"))
+		s.NotNil(s.transaction(shared, s.str(stored, "data", "id")), "the transaction must exist")
+	})
+
+	s.Run("store sends one request per input in order, files and - for stdin", func() {
+		account := s.storeAccount(shared)
+		descriptions := []string{"e2e first " + randomSuffix(), "e2e piped " + randomSuffix(), "e2e last " + randomSuffix()}
+		in := cliInput{
+			stdin: s.jsonBody(withdrawal(account, descriptions[1], "2026-05-03", "2")),
+			files: map[string]string{
+				"first.json": s.jsonBody(withdrawal(account, descriptions[0], "2026-05-03", "1")),
+				"last.json":  s.jsonBody(withdrawal(account, descriptions[2], "2026-05-03", "3")),
+			},
+		}
+
+		res := s.runWith(shared, in, "transactions", "store", inputPath("first.json"), "-", inputPath("last.json"))
+
+		stored := s.requireJSONStream(res)
+		s.Require().Len(stored, 3, res.stdout)
+		for i, description := range descriptions {
+			s.Equal(description, s.str(s.firstSplit(stored[i]), "description"))
+		}
+	})
+
+	s.Run("store rejects unknown fields at every level with exit code 2 and sends nothing", func() {
+		account := s.storeAccount(shared)
+		description := "e2e unknown " + randomSuffix()
+		body := withdrawal(account, description, "2026-05-03", "1")
+		body["bogus"] = 1
+		s.bodySplit(body)["foo"] = "bar"
+
+		res := s.runWith(shared, cliInput{stdin: s.jsonBody(body)}, "transactions", "store")
+
+		s.requireUsage(res, "error: usage error: -: invalid request: unknown fields: bogus, transactions[0].foo")
+		s.NotContains(s.accountDescriptions(shared, account), description, "the transaction must not exist")
+	})
+
+	s.Run("a split without description is rejected with the field message", func() {
+		account := s.storeAccount(shared)
+		body := withdrawal(account, "e2e rejected "+randomSuffix(), "2026-05-03", "1")
+		delete(s.bodySplit(body), "description")
+
+		res := s.runWith(shared, cliInput{stdin: s.jsonBody(body)}, "transactions", "store")
+
+		s.requireFailure(res, 1, `(?m)^error: firefly api: rejected: The description field is required\.\n`+
+			`  transactions\.0\.description: The description field is required\.$`)
+	})
+
+	s.Run("store --batch sends the valid lines and reports the invalid one", func() {
+		account := s.storeAccount(shared)
+		descriptions := []string{"e2e batch " + randomSuffix(), "e2e batch " + randomSuffix(), "e2e batch " + randomSuffix()}
+		var stdin strings.Builder
+		for i, description := range descriptions {
+			body := withdrawal(account, description, "2026-05-03", strconv.Itoa(i+1))
+			if i == 1 {
+				s.bodySplit(body)["bogus"] = true
+			}
+			stdin.WriteString(s.jsonBody(map[string]any{"body": body}) + "\n")
+		}
+
+		res := s.runWith(shared, cliInput{stdin: stdin.String()}, "transactions", "store", "--batch")
+
+		s.Equal(1, res.exitCode, "exit code; stderr:\n%s", res.stderr)
+		lines := s.batch(res)
+		s.Require().Len(lines, 3, res.stdout)
+		for _, i := range []int{0, 2} {
+			s.Equal("ok", lines[i].Result)
+			s.Equal("json", lines[i].Kind)
+			s.Equal(descriptions[i], s.str(s.firstSplit(s.decodeJSON(lines[i].Body)), "description"))
+		}
+		s.Equal("invalid", lines[1].Result)
+		s.Equal("invalid-request", lines[1].Kind)
+		s.Equal("unknown fields: transactions[0].bogus", lines[1].Error)
+		booked := s.accountDescriptions(shared, account)
+		s.Contains(booked, descriptions[0])
+		s.NotContains(booked, descriptions[1], "the transaction of the invalid line must not exist")
+		s.Contains(booked, descriptions[2])
+	})
+}
+
+func (s *TransactionsSuite) TestGet() {
+	shared := s.env.shared
+
+	s.Run("get prints the transaction group by id", func() {
+		description := "e2e get " + randomSuffix()
+		group, journal := s.storeTransaction(shared, withdrawal(s.storeAccount(shared), description, "2026-05-03", "4.5"))
+
+		got := s.requireJSON(s.run(shared, "transactions", "get", group))
+
+		s.Equal("transactions", s.str(got, "data", "type"))
+		s.Equal(group, s.str(got, "data", "id"))
+		split := s.firstSplit(got)
+		s.Equal(journal, s.str(split, "transaction_journal_id"))
+		s.Equal(description, s.str(split, "description"))
+		s.equalDecimal("4.5", s.str(split, "amount"))
+	})
+
+	s.Run("get of an unknown id is not found", func() {
+		s.requireFailure(s.run(shared, "transactions", "get", unknownID), 1, `(?m)^error: firefly api: not found: `)
+	})
+
+	s.Run("get without the id is a usage error", func() {
+		s.requireUsage(s.run(shared, "transactions", "get"),
+			"error: usage error: transactions get: missing argument <id>, see 'firefly help transactions get'")
+	})
+}
+
+func (s *TransactionsSuite) TestList() {
+	shared := s.env.shared
+	group, _ := s.storeTransaction(shared,
+		withdrawal(s.storeAccount(shared), "e2e list "+randomSuffix(), "2026-08-14", "1"))
+
+	s.Run("list contains the own transaction", func() {
+		s.Contains(s.ids(s.allPages(shared, "transactions", "list")), group)
+	})
+
+	s.Run("list filters by date range and type", func() {
+		in := s.allPages(shared, "transactions", "list", "--start", "2026-08-14", "--end", "2026-08-14", "--type",
+			"withdrawal")
+		s.Contains(s.ids(in), group)
+
+		out := s.allPages(shared, "transactions", "list", "--start", "2026-08-15", "--end", "2026-08-31")
+		s.NotContains(s.ids(out), group)
+
+		deposits := s.allPages(shared, "transactions", "list", "--start", "2026-08-14", "--end", "2026-08-14",
+			"--type", "deposit")
+		s.NotContains(s.ids(deposits), group)
+	})
+
+	s.Run("list --limit 1 --page 2 prints the second object", func() {
+		for range 2 {
+			s.storeTransaction(shared, withdrawal(s.storeAccount(shared), "e2e page "+randomSuffix(), "2026-08-15", "1"))
+		}
+
+		s.requireSecondPage(shared, "transactions")
+	})
+}
+
+func (s *TransactionsSuite) TestListAttachment() {
+	shared := s.env.shared
+
+	s.Run("list-attachment contains the attachment of the own transaction", func() {
+		group, journal := s.storeTransaction(shared,
+			withdrawal(s.storeAccount(shared), "e2e attachment "+randomSuffix(), "2026-05-03", "1"))
+		attachment := s.storeAttachment(shared, "TransactionJournal", journal)
+
+		s.Contains(s.ids(s.allPages(shared, "transactions", "list-attachment", group)), attachment)
+	})
+
+	s.Run("list-attachment of an unknown id is not found", func() {
+		s.requireFailure(s.run(shared, "transactions", "list-attachment", unknownID), 1,
+			`(?m)^error: firefly api: not found: `)
+	})
+}
+
+func (s *TransactionsSuite) TestListEvent() {
+	shared := s.env.shared
+
+	s.Run("list-event contains the piggy bank event of a transfer into the own piggy bank", func() {
+		saving, source := s.storeAccount(shared), s.storeAccount(shared)
+		piggy, err := strconv.Atoi(s.storePiggyBank(shared, saving))
+		s.Require().NoError(err)
+		group, journal := s.storeTransaction(shared, map[string]any{"transactions": []any{map[string]any{
+			"type":           "transfer",
+			"description":    "e2e piggy bank " + randomSuffix(),
+			"date":           "2026-05-03",
+			"amount":         "3",
+			"source_id":      source,
+			"destination_id": saving,
+			"piggy_bank_id":  piggy,
+		}}})
+
+		events := s.allPages(shared, "transactions", "list-event", group)
+
+		journals := make([]string, 0, len(events))
+		for _, event := range events {
+			journals = append(journals, s.str(event, "attributes", "transaction_journal_id"))
+		}
+		s.Contains(journals, journal)
+	})
+
+	s.Run("list-event of an unknown id is not found", func() {
+		s.requireFailure(s.run(shared, "transactions", "list-event", unknownID), 1,
+			`(?m)^error: firefly api: not found: `)
+	})
+}
+
+func (s *TransactionsSuite) TestUpdate() {
+	shared := s.env.shared
+
+	s.Run("update takes the JSON body from stdin and the change is visible", func() {
+		group, journal := s.storeTransaction(shared,
+			withdrawal(s.storeAccount(shared), "e2e update "+randomSuffix(), "2026-05-03", "1"))
+		description := "e2e updated " + randomSuffix()
+		body := s.jsonBody(map[string]any{"transactions": []any{
+			map[string]any{"transaction_journal_id": journal, "description": description},
+		}})
+
+		updated := s.requireJSON(s.runWith(shared, cliInput{stdin: body}, "transactions", "update", group))
+
+		s.Equal(description, s.str(s.firstSplit(updated), "description"))
+		s.Equal(description, s.str(s.items(s.transaction(shared, group), "transactions")[0], "description"))
+	})
+
+	s.Run("update of the unstripped attributes of a get response exits 2 and sends nothing", func() {
+		description := "e2e unstripped " + randomSuffix()
+		group, _ := s.storeTransaction(shared, withdrawal(s.storeAccount(shared), description, "2026-05-03", "1"))
+		got := s.requireJSON(s.run(shared, "transactions", "get", group))
+		attributes, ok := s.field(got, "data", "attributes").(map[string]any)
+		s.Require().True(ok)
+		attributes["group_title"] = "e2e renamed " + randomSuffix()
+
+		res := s.runWith(shared, cliInput{stdin: s.jsonBody(attributes)}, "transactions", "update", group)
+
+		s.requireFailure(res, 2, `(?m)^error: usage error: -: invalid request: unknown fields: `)
+		for _, field := range []string{"created_at", "transactions[0].source_balance_after", "transactions[0].user", "user"} {
+			s.Regexp(`(?m)^error: usage error: -: invalid request: unknown fields: (.*, )?`+regexp.QuoteMeta(field)+`(, |$)`,
+				res.stderr)
+		}
+		s.Nil(s.field(s.transaction(shared, group), "group_title"), "the transaction must be unchanged")
+	})
+
+	s.Run("help lists the path argument, the flags and the body fields that update accepts", func() {
+		s.requireOperationHelp(s.run(shared, "help", "transactions", "update"), operationHelp{
+			usage: "Usage: firefly [global flags] transactions update [flags] <id> [input...]",
+			args:  []string{"<id>"},
+			flags: []helpFlag{batchFlag()},
+			// The fields of TransactionUpdate and batch_submission, which the overlay adds, sorted by name.
+			body: []string{"apply_rules", "batch_submission", "fire_webhooks", "group_title", "transactions"},
+		})
+	})
+
+	s.Run("update of an unknown id is not found", func() {
+		body := `{"transactions":[{"description":"e2e ` + randomSuffix() + `"}]}`
+
+		s.requireFailure(s.runWith(shared, cliInput{stdin: body}, "transactions", "update", unknownID), 1,
+			`(?m)^error: firefly api: not found: `)
+	})
+}
+
+func (s *TransactionsSuite) TestDelete() {
+	shared := s.env.shared
+
+	s.Run("delete removes the own transaction and prints nothing", func() {
+		group, _ := s.storeTransaction(shared,
+			withdrawal(s.storeAccount(shared), "e2e delete "+randomSuffix(), "2026-05-03", "1"))
+
+		res := s.run(shared, "transactions", "delete", group)
+
+		s.Require().Zero(res.exitCode, res.stderr)
+		s.Empty(res.stdout)
+		s.Nil(s.transaction(shared, group), "the transaction must be deleted")
+	})
+
+	s.Run("delete of an unknown id is not found", func() {
+		s.requireFailure(s.run(shared, "transactions", "delete", unknownID), 1, `(?m)^error: firefly api: not found: `)
+	})
+}
+
+func (s *TransactionsSuite) TestHelp() {
+	shared := s.env.shared
+
+	s.Run("help transactions lists the verbs of the group", func() {
+		res := s.run(shared, "help", "transactions")
+
+		s.Require().Zero(res.exitCode, res.stderr)
+		for _, verb := range []string{"delete", "get", "list", "list-attachment", "list-event", "store", "update"} {
+			s.Contains(res.stdout, verb)
+		}
+	})
+
+	s.Run("an unknown verb is a usage error that points to the help of the group", func() {
+		s.requireUsage(s.run(shared, "transactions", "frob"),
+			`error: usage error: unknown command "transactions frob", see 'firefly help transactions'`)
+	})
+}
