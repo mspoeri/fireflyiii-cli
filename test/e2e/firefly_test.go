@@ -427,6 +427,9 @@ func TestFirefly(t *testing.T) {
 	t.Run("search", func(t *testing.T) {
 		suite.Run(t, &SearchSuite{env: env})
 	})
+	t.Run("autocomplete", func(t *testing.T) {
+		suite.Run(t, &AutocompleteSuite{env: env})
+	})
 	t.Run("webhooks", func(t *testing.T) {
 		suite.Run(t, &WebhooksSuite{env: env})
 	})
