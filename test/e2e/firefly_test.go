@@ -348,6 +348,18 @@ func TestFirefly(t *testing.T) {
 	t.Run("Setup", func(t *testing.T) {
 		suite.Run(t, &FireflySuite{env: env})
 	})
+	// The checks of the server against the contract are leaves of their own, which a run selects by name (section 12 of
+	// docs/architecture.md, "Drift Tests").
+	t.Run("spec-routes", func(t *testing.T) {
+		drift := &DriftSuite{env: env}
+		drift.SetT(t)
+		drift.specRoutes()
+	})
+	t.Run("spec-params", func(t *testing.T) {
+		drift := &DriftSuite{env: env}
+		drift.SetT(t)
+		drift.specParams()
+	})
 	// One subtest per command group, named exactly like the group (section 12 of docs/architecture.md).
 	t.Run("about", func(t *testing.T) {
 		suite.Run(t, &AboutSuite{env: env})
