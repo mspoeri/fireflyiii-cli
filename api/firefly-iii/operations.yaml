@@ -111,10 +111,6 @@ output-options:
     - getChartBudgetOverview
     - getChartBudgetOverviewWithLimits
     - getChartCategoryOverview
-    # configuration
-    - getConfiguration
-    - getSingleConfiguration
-    - setConfiguration
     # cron
     - getCron
     # currencies

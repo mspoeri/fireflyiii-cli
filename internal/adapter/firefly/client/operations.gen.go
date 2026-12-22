@@ -93,6 +93,70 @@ func Bindings() map[string]func() Binding {
 				},
 			}
 		},
+		"getConfiguration": func() Binding {
+			var params GetConfigurationParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "getConfiguration", Method: "GET", Path: "/v1/configuration",
+					Summary:   "Get Firefly III system configuration values.",
+					Args:      []ArgMeta{},
+					Query:     []QueryMeta{},
+					Body:      "",
+					Responses: []string{"application/json", "application/x-www-form-urlencoded"},
+				},
+				Path:   []any{},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.GetConfiguration(ctx, &params)
+				},
+			}
+		},
+		"getSingleConfiguration": func() Binding {
+			var name ConfigValueFilter
+			var params GetSingleConfigurationParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "getSingleConfiguration", Method: "GET", Path: "/v1/configuration/{name}",
+					Summary: "Get a single Firefly III system configuration value",
+					Args: []ArgMeta{
+						{Name: "name", Usage: "The name of the configuration value you want to know."},
+					},
+					Query:     []QueryMeta{},
+					Body:      "",
+					Responses: []string{"application/json"},
+				},
+				Path:   []any{&name},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.GetSingleConfiguration(ctx, name, &params)
+				},
+			}
+		},
+		"setConfiguration": func() Binding {
+			var name ConfigValueUpdateFilter
+			var params SetConfigurationParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "setConfiguration", Method: "PUT", Path: "/v1/configuration/{name}",
+					Summary: "Update configuration value",
+					Args: []ArgMeta{
+						{Name: "name", Usage: "The name of the configuration value you want to update."},
+					},
+					Query:     []QueryMeta{},
+					Body:      "application/json",
+					Responses: []string{"application/json"},
+				},
+				Path:   []any{&name},
+				Params: &params,
+				Body:   new(ConfigurationUpdate),
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.SetConfigurationWithBody(ctx, name, &params, contentType, body)
+				},
+			}
+		},
 	}
 }
 
