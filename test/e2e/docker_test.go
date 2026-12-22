@@ -102,6 +102,10 @@ type containerOptions struct {
 	stdin string
 	// entrypoint replaces the entrypoint of the image when not empty.
 	entrypoint string
+	// volumes are the bind mounts of the container, each "host path:container path[:options]".
+	volumes []string
+	// groupAdd is a supplementary group ID of the container user when not empty, for reading mounted files.
+	groupAdd string
 }
 
 // runContainer runs the image ref once with args, configured by opts, removes the container afterwards and returns
@@ -115,6 +119,12 @@ func runContainer(t *testing.T, ref string, opts containerOptions, args ...strin
 	}
 	if opts.entrypoint != "" {
 		runArgs = append(runArgs, "--entrypoint", opts.entrypoint)
+	}
+	for _, v := range opts.volumes {
+		runArgs = append(runArgs, "--volume", v)
+	}
+	if opts.groupAdd != "" {
+		runArgs = append(runArgs, "--group-add", opts.groupAdd)
 	}
 	for _, k := range slices.Sorted(maps.Keys(opts.env)) {
 		runArgs = append(runArgs, "--env", k+"="+opts.env[k])

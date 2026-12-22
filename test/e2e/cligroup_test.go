@@ -5,17 +5,24 @@ package e2e_test
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"io"
 	"maps"
 	"net/http"
+	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 
 	"github.com/stretchr/testify/suite"
 )
 
-// pageLimit is the page size of [groupSuite.allPages].
-const pageLimit = "100"
+const (
+	// pageLimit is the page size of [groupSuite.allPages].
+	pageLimit = "100"
+	// inputDir is the directory in the CLI container where the files of [cliInput] are mounted, read-only.
+	inputDir = "/in"
+)
 
 // cliInput is what one CLI run gets besides its arguments.
 type cliInput struct {
@@ -23,6 +30,14 @@ type cliInput struct {
 	stdin string
 	// env overrides or adds variables of the CLI environment of the instance, for example a wrong FIREFLY_TOKEN.
 	env map[string]string
+	// files maps file names to contents. They are written to a temporary directory mounted at inputDir; the CLI
+	// arguments name them by [inputPath].
+	files map[string]string
+}
+
+// inputPath returns the path in the CLI container of the file name of [cliInput.files].
+func inputPath(name string) string {
+	return inputDir + "/" + name
 }
 
 // batchLine is one line of the output of a `--batch` run (section 7 of docs/architecture.md). Unknown keys fail the
@@ -64,12 +79,34 @@ func (s *groupSuite) runWith(f *firefly, in cliInput, args ...string) dockerResu
 
 	env := f.cliEnv()
 	maps.Copy(env, in.env)
+	opts := containerOptions{network: s.env.network, env: env, stdin: in.stdin}
+	if len(in.files) > 0 {
+		opts.volumes = []string{s.writeInputs(in.files) + ":" + inputDir + ":ro"}
+		// The directory is not readable by others; the CLI user reads it through the group of the test process.
+		opts.groupAdd = strconv.Itoa(os.Getgid())
+	}
 
-	return runContainer(s.T(), image(s.T(), envCLIImage), containerOptions{
-		network: s.env.network,
-		env:     env,
-		stdin:   in.stdin,
-	}, args...)
+	return runContainer(s.T(), image(s.T(), envCLIImage), opts, args...)
+}
+
+// writeInputs writes files into a new directory of the test, readable by owner and group, and returns its path.
+func (s *groupSuite) writeInputs(files map[string]string) string {
+	s.T().Helper()
+
+	dir := filepath.Join(s.T().TempDir(), "in")
+	s.Require().NoError(os.Mkdir(dir, 0o750))
+	root, err := os.OpenRoot(dir)
+	s.Require().NoError(err)
+	for name, content := range files {
+		file, err := root.Create(name)
+		s.Require().NoError(err)
+		_, err = file.WriteString(content)
+		s.Require().NoError(err)
+		s.Require().NoError(file.Close())
+	}
+	s.Require().NoError(root.Close())
+
+	return dir
 }
 
 // requireJSON requires exit code 0 and exactly one JSON value on stdout, and returns it decoded.
@@ -79,6 +116,177 @@ func (s *groupSuite) requireJSON(res dockerResult) any {
 	s.Require().Zero(res.exitCode, "exit code; stderr:\n%s", res.stderr)
 
 	return s.decodeJSON([]byte(res.stdout))
+}
+
+// requireJSONStream requires exit code 0 and returns the JSON values on stdout in order, one per request of a run
+// with several inputs.
+func (s *groupSuite) requireJSONStream(res dockerResult) []any {
+	s.T().Helper()
+
+	s.Require().Zero(res.exitCode, "exit code; stderr:\n%s", res.stderr)
+	dec := json.NewDecoder(strings.NewReader(res.stdout))
+	dec.UseNumber()
+	var values []any
+	for {
+		var v any
+		err := dec.Decode(&v)
+		if errors.Is(err, io.EOF) {
+			return values
+		}
+		s.Require().NoError(err, "decode JSON: %s", res.stdout)
+		values = append(values, v)
+	}
+}
+
+// Section headers of an operation help (section 7 of docs/architecture.md, "Operation Help").
+const (
+	helpArguments  = "Arguments:"
+	helpFlags      = "Flags:"
+	helpBodyFields = "Body fields (JSON from stdin or files):"
+	helpRawBody    = "Body: raw bytes from stdin or one file"
+	// helpIndent is the indent of an entry line; descriptions and value lists are indented by two of them and more.
+	helpIndent = "  "
+	// helpDetail is the indent of the description line and of the value list of an entry.
+	helpDetail = "        "
+	// helpOneOf starts the value list of an enum flag, after helpDetail.
+	helpOneOf = "one of: "
+)
+
+// helpFlag is one entry of the Flags section of an operation help, without its description text, which tests do not
+// assert.
+type helpFlag struct {
+	// entry is the entry line without its indent: `--<flag>`, then the type word unless the flag is boolean, for
+	// example `--type string` or `--accounts integer (repeatable)`.
+	entry string
+	// oneOf is the value list of an enum flag as printed after `one of: `, in spec order; empty for other flags.
+	oneOf string
+	// required tells whether the description line ends with `(required)`.
+	required bool
+}
+
+// batchFlag returns the entry of `--batch`, the last flag of every operation that supports batch mode.
+func batchFlag() helpFlag {
+	return helpFlag{entry: "--batch"}
+}
+
+// operationHelp is the layout of `firefly help <group> <verb>` apart from the summary and the description texts.
+type operationHelp struct {
+	// usage is the whole usage line.
+	usage string
+	// args are the path arguments as `<name>`, in path order.
+	args []string
+	// flags are the entries of the Flags section in order.
+	flags []helpFlag
+	// body are the top-level body fields of a JSON body in spec order; nil for an operation without a JSON body.
+	body []string
+	// rawBody tells whether the operation takes a binary body.
+	rawBody bool
+}
+
+// requireOperationHelp requires exit code 0 and an operation help with the layout want on stdout: the usage line, a
+// blank line, a summary, a blank line, then exactly the sections of want, each ended by a blank line or the end.
+func (s *groupSuite) requireOperationHelp(res dockerResult, want operationHelp) {
+	s.T().Helper()
+
+	s.Require().Zero(res.exitCode, "exit code; stderr:\n%s", res.stderr)
+	lines := strings.Split(strings.TrimSuffix(res.stdout, "\n"), "\n")
+	s.Require().GreaterOrEqual(len(lines), 4, "help:\n%s", res.stdout)
+	s.Require().Equal(want.usage, lines[0], "usage line; help:\n%s", res.stdout)
+	s.Require().Empty(lines[1], "line after the usage line; help:\n%s", res.stdout)
+	s.Require().NotEmpty(lines[2], "summary; help:\n%s", res.stdout)
+	s.Require().Empty(lines[3], "line after the summary; help:\n%s", res.stdout)
+
+	headers, sections := s.helpSections(lines[4:])
+	var wantHeaders []string
+	if len(want.args) > 0 {
+		wantHeaders = append(wantHeaders, helpArguments)
+		s.Require().Equal(want.args, s.helpArgs(sections[helpArguments]), "arguments; help:\n%s", res.stdout)
+	}
+	if len(want.flags) > 0 {
+		wantHeaders = append(wantHeaders, helpFlags)
+		s.Require().Equal(want.flags, s.helpFlagEntries(sections[helpFlags]), "flags; help:\n%s", res.stdout)
+	}
+	if want.body != nil {
+		wantHeaders = append(wantHeaders, helpBodyFields)
+		fields := make([]string, 0, len(want.body))
+		for _, field := range want.body {
+			fields = append(fields, helpIndent+field)
+		}
+		s.Require().Equal(fields, sections[helpBodyFields], "body fields; help:\n%s", res.stdout)
+	}
+	if want.rawBody {
+		wantHeaders = append(wantHeaders, helpRawBody)
+		s.Require().Empty(sections[helpRawBody], "lines after %q; help:\n%s", helpRawBody, res.stdout)
+	}
+	s.Require().Equal(wantHeaders, headers, "sections; help:\n%s", res.stdout)
+}
+
+// helpSections splits the lines of an operation help after its summary into sections: a header line without indent,
+// then its lines up to a blank line or the end. It returns the headers in order and the lines of each.
+func (s *groupSuite) helpSections(lines []string) ([]string, map[string][]string) {
+	s.T().Helper()
+
+	var headers []string
+	sections := map[string][]string{}
+	for i := 0; i < len(lines); i++ {
+		header := lines[i]
+		s.Require().NotEmpty(header, "blank line %d instead of a section header in %q", i, lines)
+		s.Require().False(strings.HasPrefix(header, " "), "line %q instead of a section header", header)
+		s.Require().NotContains(sections, header, "section %q twice", header)
+		headers = append(headers, header)
+		sections[header] = []string{}
+		for i+1 < len(lines) && lines[i+1] != "" {
+			i++
+			sections[header] = append(sections[header], lines[i])
+		}
+		i++
+	}
+
+	return headers, sections
+}
+
+// helpArgs returns the entries of the Arguments section lines, each followed by exactly one description line.
+func (s *groupSuite) helpArgs(lines []string) []string {
+	s.T().Helper()
+
+	var args []string
+	for i := 0; i < len(lines); i += 2 {
+		s.Require().True(isHelpEntry(lines[i]), "argument entry %q", lines[i])
+		s.Require().Less(i+1, len(lines), "no description after argument %q", lines[i])
+		s.Require().True(strings.HasPrefix(lines[i+1], helpDetail), "description of argument %q: %q", lines[i],
+			lines[i+1])
+		args = append(args, strings.TrimPrefix(lines[i], helpIndent))
+	}
+
+	return args
+}
+
+// helpFlagEntries returns the entries of the Flags section lines: each entry line is followed by its description
+// line and, for an enum flag, by its `one of:` line.
+func (s *groupSuite) helpFlagEntries(lines []string) []helpFlag {
+	s.T().Helper()
+
+	var flags []helpFlag
+	for i := 0; i < len(lines); i++ {
+		s.Require().True(isHelpEntry(lines[i]), "flag entry %q", lines[i])
+		flag := helpFlag{entry: strings.TrimPrefix(lines[i], helpIndent)}
+		s.Require().Less(i+1, len(lines), "no description after flag %q", lines[i])
+		i++
+		s.Require().True(strings.HasPrefix(lines[i], helpDetail), "description of flag %q: %q", flag.entry, lines[i])
+		flag.required = strings.HasSuffix(lines[i], "(required)")
+		if i+1 < len(lines) && strings.HasPrefix(lines[i+1], helpDetail+helpOneOf) {
+			i++
+			flag.oneOf = strings.TrimPrefix(lines[i], helpDetail+helpOneOf)
+		}
+		flags = append(flags, flag)
+	}
+
+	return flags
+}
+
+// isHelpEntry tells whether line is an entry line of an operation help: indented by exactly [helpIndent].
+func isHelpEntry(line string) bool {
+	return strings.HasPrefix(line, helpIndent) && len(line) > len(helpIndent) && line[len(helpIndent)] != ' '
 }
 
 // decodeJSON requires that data holds exactly one JSON value and returns it, with numbers as [json.Number].
