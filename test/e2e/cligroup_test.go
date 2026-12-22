@@ -915,3 +915,129 @@ func (s *groupSuite) transactionPair(f *firefly, date string) ([]string, []strin
 
 	return groups, journals
 }
+
+// ownCurrency is a currency that one test created. The sums of insight, chart and summary are kept per currency, so
+// the rows of an own currency hold only the test's own transactions.
+type ownCurrency struct {
+	id   string
+	code string
+}
+
+// storeOwnCurrency creates a currency with a unique code on f through the API, not the CLI.
+func (s *groupSuite) storeOwnCurrency(f *firefly) ownCurrency {
+	s.T().Helper()
+
+	body, code := newCurrency()
+
+	return ownCurrency{id: s.str(s.apiStore(f, "/v1/currencies", body), "id"), code: code}
+}
+
+// storeCurrencyAccount creates an asset account with a unique name in the currency on f through the API, not the CLI,
+// and returns its id and name. It names the currency by id: 6.7.23 limits currency_code of an account to 3 characters.
+func (s *groupSuite) storeCurrencyAccount(f *firefly, currency ownCurrency) (string, string) {
+	s.T().Helper()
+
+	name := newAccountName()
+	body := s.jsonBody(map[string]string{
+		"name": name, "type": "asset", "account_role": "defaultAsset", "currency_id": currency.id,
+	})
+
+	return s.str(s.apiStore(f, "/v1/accounts", body), "id"), name
+}
+
+// storeRevenueAccount creates a revenue account with a unique name on f through the API, not the CLI, and returns its
+// id.
+func (s *groupSuite) storeRevenueAccount(f *firefly) string {
+	s.T().Helper()
+
+	body := `{"name":"e2e revenue account ` + randomSuffix() + `","type":"revenue"}`
+
+	return s.str(s.apiStore(f, "/v1/accounts", body), "id")
+}
+
+// booking is a transaction of one split between two existing accounts.
+type booking struct {
+	// kind is the transaction type: withdrawal, deposit or transfer.
+	kind string
+	// from and to are the ids of the source and the destination account.
+	from, to string
+	// date is the booking date (YYYY-MM-DD).
+	date   string
+	amount string
+	// fields are further fields of the split, such as category_id.
+	fields map[string]any
+}
+
+// book creates the transactions bookings on f through the API, not the CLI.
+func (s *groupSuite) book(f *firefly, bookings ...booking) {
+	s.T().Helper()
+
+	for _, b := range bookings {
+		split := map[string]any{
+			"type":           b.kind,
+			"description":    "e2e booking " + randomSuffix(),
+			"date":           b.date,
+			"amount":         b.amount,
+			"source_id":      b.from,
+			"destination_id": b.to,
+		}
+		maps.Copy(split, b.fields)
+		s.storeTransaction(f, map[string]any{"transactions": []any{split}})
+	}
+}
+
+// storeCurrencyLimit creates a limit of amount from start to end (YYYY-MM-DD) in the currency on the budget budgetID
+// on f through the API, not the CLI. It names the currency by code: 6.7.23 fails on a currency_id sent as a string.
+func (s *groupSuite) storeCurrencyLimit(f *firefly, budgetID, start, end, amount string, currency ownCurrency) {
+	s.T().Helper()
+
+	s.apiStore(f, "/v1/budgets/"+budgetID+"/limits", s.jsonBody(map[string]string{
+		"start": start, "end": end, "amount": amount, "currency_code": currency.code,
+	}))
+}
+
+// inCurrency returns the objects of items whose currency_code is that of the currency.
+func (s *groupSuite) inCurrency(items []any, currency ownCurrency) []any {
+	s.T().Helper()
+
+	var own []any
+	for _, item := range items {
+		if s.str(item, "currency_code") == currency.code {
+			own = append(own, item)
+		}
+	}
+
+	return own
+}
+
+// decimal returns the decimal string value without trailing zeros of its fraction, so that "-13.000000000000" and
+// "-13" compare equal in whole maps of amounts.
+func (s *groupSuite) decimal(value string) string {
+	s.T().Helper()
+
+	rat, ok := new(big.Rat).SetString(value)
+	s.Require().True(ok, "value %q is not a decimal", value)
+
+	return rat.RatString()
+}
+
+// decimals returns the object at path in v, whose values are decimal strings, with every value passed through
+// [groupSuite.decimal].
+func (s *groupSuite) decimals(v any, path ...string) map[string]string {
+	s.T().Helper()
+
+	obj, ok := s.field(v, path...).(map[string]any)
+	s.Require().True(ok, "%s is not an object in %v", strings.Join(path, "."), v)
+	out := make(map[string]string, len(obj))
+	for key := range obj {
+		out[key] = s.decimal(s.str(obj, key))
+	}
+
+	return out
+}
+
+// missingFlagsLine returns the usage error line of the command `group verb` for the missing required flags, such as
+// `flags --start, --end`.
+func missingFlagsLine(command, missing string) string {
+	return "error: usage error: " + command + ": missing " + missing + ", see 'firefly help " + command + "'"
+}
