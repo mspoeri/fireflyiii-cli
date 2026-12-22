@@ -442,6 +442,338 @@ func Bindings() map[string]func() Binding {
 				},
 			}
 		},
+		"getAccountsAC": func() Binding {
+			var params GetAccountsACParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "getAccountsAC", Method: "GET", Path: "/v1/autocomplete/accounts",
+					Summary: "Returns all accounts of the user returned in a basic auto-complete array.",
+					Args:    []ArgMeta{},
+					Query: []QueryMeta{
+						{Name: "query", Explode: true, Required: false, Usage: "The autocomplete search query.", Enum: []string{}},
+						{Name: "limit", Explode: true, Required: false, Usage: "The number of items returned.", Enum: []string{}},
+						{Name: "date", Explode: true, Required: false, Usage: "If the account is an asset account or a liability, the autocomplete will also return the balance of the account on this date in the AC title.", Enum: []string{}},
+						{Name: "types", Explode: false, Required: false, Usage: "Optional filter on the account type(s) used in the autocomplete.", Enum: []string{"all", "asset", "cash", "expense", "revenue", "special", "hidden", "liability", "liabilities", "Default account", "Cash account", "Asset account", "Expense account", "Revenue account", "Initial balance account", "Beneficiary account", "Import account", "Reconciliation account", "Loan", "Debt", "Mortgage"}},
+					},
+					Body:      "",
+					Responses: []string{"application/json"},
+				},
+				Path:   []any{},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.GetAccountsAC(ctx, &params)
+				},
+			}
+		},
+		"getBillsAC": func() Binding {
+			var params GetBillsACParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "getBillsAC", Method: "GET", Path: "/v1/autocomplete/bills",
+					Summary: "Returns all bills of the user returned in a basic auto-complete array.",
+					Args:    []ArgMeta{},
+					Query: []QueryMeta{
+						{Name: "query", Explode: true, Required: false, Usage: "The autocomplete search query.", Enum: []string{}},
+						{Name: "limit", Explode: true, Required: false, Usage: "The number of items returned.", Enum: []string{}},
+					},
+					Body:      "",
+					Responses: []string{"application/json"},
+				},
+				Path:   []any{},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.GetBillsAC(ctx, &params)
+				},
+			}
+		},
+		"getBudgetsAC": func() Binding {
+			var params GetBudgetsACParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "getBudgetsAC", Method: "GET", Path: "/v1/autocomplete/budgets",
+					Summary: "Returns all budgets of the user returned in a basic auto-complete array.",
+					Args:    []ArgMeta{},
+					Query: []QueryMeta{
+						{Name: "query", Explode: true, Required: false, Usage: "The autocomplete search query.", Enum: []string{}},
+						{Name: "limit", Explode: true, Required: false, Usage: "The number of items returned.", Enum: []string{}},
+					},
+					Body:      "",
+					Responses: []string{"application/json"},
+				},
+				Path:   []any{},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.GetBudgetsAC(ctx, &params)
+				},
+			}
+		},
+		"getCategoriesAC": func() Binding {
+			var params GetCategoriesACParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "getCategoriesAC", Method: "GET", Path: "/v1/autocomplete/categories",
+					Summary: "Returns all categories of the user returned in a basic auto-complete array.",
+					Args:    []ArgMeta{},
+					Query: []QueryMeta{
+						{Name: "query", Explode: true, Required: false, Usage: "The autocomplete search query.", Enum: []string{}},
+						{Name: "limit", Explode: true, Required: false, Usage: "The number of items returned.", Enum: []string{}},
+					},
+					Body:      "",
+					Responses: []string{"application/json"},
+				},
+				Path:   []any{},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.GetCategoriesAC(ctx, &params)
+				},
+			}
+		},
+		"getCurrenciesAC": func() Binding {
+			var params GetCurrenciesACParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "getCurrenciesAC", Method: "GET", Path: "/v1/autocomplete/currencies",
+					Summary: "Returns all currencies of the user returned in a basic auto-complete array.",
+					Args:    []ArgMeta{},
+					Query: []QueryMeta{
+						{Name: "query", Explode: true, Required: false, Usage: "The autocomplete search query.", Enum: []string{}},
+						{Name: "limit", Explode: true, Required: false, Usage: "The number of items returned.", Enum: []string{}},
+					},
+					Body:      "",
+					Responses: []string{"application/json"},
+				},
+				Path:   []any{},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.GetCurrenciesAC(ctx, &params)
+				},
+			}
+		},
+		"getObjectGroupsAC": func() Binding {
+			var params GetObjectGroupsACParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "getObjectGroupsAC", Method: "GET", Path: "/v1/autocomplete/object-groups",
+					Summary: "Returns all object groups of the user returned in a basic auto-complete array.",
+					Args:    []ArgMeta{},
+					Query: []QueryMeta{
+						{Name: "query", Explode: true, Required: false, Usage: "The autocomplete search query.", Enum: []string{}},
+						{Name: "limit", Explode: true, Required: false, Usage: "The number of items returned.", Enum: []string{}},
+					},
+					Body:      "",
+					Responses: []string{"application/json"},
+				},
+				Path:   []any{},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.GetObjectGroupsAC(ctx, &params)
+				},
+			}
+		},
+		"getPiggiesAC": func() Binding {
+			var params GetPiggiesACParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "getPiggiesAC", Method: "GET", Path: "/v1/autocomplete/piggy-banks",
+					Summary: "Returns all piggy banks of the user returned in a basic auto-complete array.",
+					Args:    []ArgMeta{},
+					Query: []QueryMeta{
+						{Name: "query", Explode: true, Required: false, Usage: "The autocomplete search query.", Enum: []string{}},
+						{Name: "limit", Explode: true, Required: false, Usage: "The number of items returned.", Enum: []string{}},
+					},
+					Body:      "",
+					Responses: []string{"application/json"},
+				},
+				Path:   []any{},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.GetPiggiesAC(ctx, &params)
+				},
+			}
+		},
+		"getRecurringAC": func() Binding {
+			var params GetRecurringACParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "getRecurringAC", Method: "GET", Path: "/v1/autocomplete/recurring",
+					Summary: "Returns all recurring transactions of the user returned in a basic auto-complete array.",
+					Args:    []ArgMeta{},
+					Query: []QueryMeta{
+						{Name: "query", Explode: true, Required: false, Usage: "The autocomplete search query.", Enum: []string{}},
+						{Name: "limit", Explode: true, Required: false, Usage: "The number of items returned.", Enum: []string{}},
+					},
+					Body:      "",
+					Responses: []string{"application/json"},
+				},
+				Path:   []any{},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.GetRecurringAC(ctx, &params)
+				},
+			}
+		},
+		"getRuleGroupsAC": func() Binding {
+			var params GetRuleGroupsACParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "getRuleGroupsAC", Method: "GET", Path: "/v1/autocomplete/rule-groups",
+					Summary: "Returns all rule groups of the user returned in a basic auto-complete array.",
+					Args:    []ArgMeta{},
+					Query: []QueryMeta{
+						{Name: "query", Explode: true, Required: false, Usage: "The autocomplete search query.", Enum: []string{}},
+						{Name: "limit", Explode: true, Required: false, Usage: "The number of items returned.", Enum: []string{}},
+					},
+					Body:      "",
+					Responses: []string{"application/json"},
+				},
+				Path:   []any{},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.GetRuleGroupsAC(ctx, &params)
+				},
+			}
+		},
+		"getRulesAC": func() Binding {
+			var params GetRulesACParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "getRulesAC", Method: "GET", Path: "/v1/autocomplete/rules",
+					Summary: "Returns all rules of the user returned in a basic auto-complete array.",
+					Args:    []ArgMeta{},
+					Query: []QueryMeta{
+						{Name: "query", Explode: true, Required: false, Usage: "The autocomplete search query.", Enum: []string{}},
+						{Name: "limit", Explode: true, Required: false, Usage: "The number of items returned.", Enum: []string{}},
+					},
+					Body:      "",
+					Responses: []string{"application/json"},
+				},
+				Path:   []any{},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.GetRulesAC(ctx, &params)
+				},
+			}
+		},
+		"getSubscriptionsAC": func() Binding {
+			var params GetSubscriptionsACParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "getSubscriptionsAC", Method: "GET", Path: "/v1/autocomplete/subscriptions",
+					Summary: "Returns all subscriptions of the user returned in a basic auto-complete array.",
+					Args:    []ArgMeta{},
+					Query: []QueryMeta{
+						{Name: "query", Explode: true, Required: false, Usage: "The autocomplete search query.", Enum: []string{}},
+						{Name: "limit", Explode: true, Required: false, Usage: "The number of items returned.", Enum: []string{}},
+					},
+					Body:      "",
+					Responses: []string{"application/json"},
+				},
+				Path:   []any{},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.GetSubscriptionsAC(ctx, &params)
+				},
+			}
+		},
+		"getTagAC": func() Binding {
+			var params GetTagACParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "getTagAC", Method: "GET", Path: "/v1/autocomplete/tags",
+					Summary: "Returns all tags of the user returned in a basic auto-complete array.",
+					Args:    []ArgMeta{},
+					Query: []QueryMeta{
+						{Name: "query", Explode: true, Required: false, Usage: "The autocomplete search query.", Enum: []string{}},
+						{Name: "limit", Explode: true, Required: false, Usage: "The number of items returned.", Enum: []string{}},
+					},
+					Body:      "",
+					Responses: []string{"application/json"},
+				},
+				Path:   []any{},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.GetTagAC(ctx, &params)
+				},
+			}
+		},
+		"getTransactionTypesAC": func() Binding {
+			var params GetTransactionTypesACParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "getTransactionTypesAC", Method: "GET", Path: "/v1/autocomplete/transaction-types",
+					Summary: "Returns all transaction types returned in a basic auto-complete array. English only.",
+					Args:    []ArgMeta{},
+					Query: []QueryMeta{
+						{Name: "query", Explode: true, Required: false, Usage: "The autocomplete search query.", Enum: []string{}},
+						{Name: "limit", Explode: true, Required: false, Usage: "The number of items returned.", Enum: []string{}},
+					},
+					Body:      "",
+					Responses: []string{"application/json"},
+				},
+				Path:   []any{},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.GetTransactionTypesAC(ctx, &params)
+				},
+			}
+		},
+		"getTransactionsAC": func() Binding {
+			var params GetTransactionsACParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "getTransactionsAC", Method: "GET", Path: "/v1/autocomplete/transactions",
+					Summary: "Returns all transaction descriptions of the user returned in a basic auto-complete array.",
+					Args:    []ArgMeta{},
+					Query: []QueryMeta{
+						{Name: "query", Explode: true, Required: false, Usage: "The autocomplete search query.", Enum: []string{}},
+						{Name: "limit", Explode: true, Required: false, Usage: "The number of items returned.", Enum: []string{}},
+					},
+					Body:      "",
+					Responses: []string{"application/json"},
+				},
+				Path:   []any{},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.GetTransactionsAC(ctx, &params)
+				},
+			}
+		},
+		"getTransactionsWithMeta": func() Binding {
+			var params GetTransactionsWithMetaParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "getTransactionsWithMeta", Method: "GET", Path: "/v1/autocomplete/transactions-with-meta",
+					Summary: "Returns all transactions, complemented with meta information.",
+					Args:    []ArgMeta{},
+					Query: []QueryMeta{
+						{Name: "query", Explode: true, Required: false, Usage: "The autocomplete search query.", Enum: []string{}},
+						{Name: "limit", Explode: true, Required: false, Usage: "The number of items returned.", Enum: []string{}},
+					},
+					Body:      "",
+					Responses: []string{"application/json"},
+				},
+				Path:   []any{},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.GetTransactionsWithMeta(ctx, &params)
+				},
+			}
+		},
 		"listAvailableBudgets": func() Binding {
 			var params ListAvailableBudgetsParams
 

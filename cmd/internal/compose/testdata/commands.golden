@@ -16,6 +16,21 @@ attachments list	--limit --page	listAttachment	GET /v1/attachments
 attachments store		storeAttachment	POST /v1/attachments	
 attachments update <id>		updateAttachment	PUT /v1/attachments/{id}	
 attachments upload <id>		uploadAttachment	POST /v1/attachments/{id}/upload	
+autocomplete get-accounts	--query --limit --date --types	getAccountsAC	GET /v1/autocomplete/accounts	
+autocomplete get-bills	--query --limit	getBillsAC	GET /v1/autocomplete/bills	
+autocomplete get-budgets	--query --limit	getBudgetsAC	GET /v1/autocomplete/budgets	
+autocomplete get-categories	--query --limit	getCategoriesAC	GET /v1/autocomplete/categories	
+autocomplete get-currencies	--query --limit	getCurrenciesAC	GET /v1/autocomplete/currencies	
+autocomplete get-object-groups	--query --limit	getObjectGroupsAC	GET /v1/autocomplete/object-groups	
+autocomplete get-piggies	--query --limit	getPiggiesAC	GET /v1/autocomplete/piggy-banks	
+autocomplete get-recurring	--query --limit	getRecurringAC	GET /v1/autocomplete/recurring	
+autocomplete get-rule-groups	--query --limit	getRuleGroupsAC	GET /v1/autocomplete/rule-groups	
+autocomplete get-rules	--query --limit	getRulesAC	GET /v1/autocomplete/rules	
+autocomplete get-subscriptions	--query --limit	getSubscriptionsAC	GET /v1/autocomplete/subscriptions	
+autocomplete get-tag	--query --limit	getTagAC	GET /v1/autocomplete/tags	
+autocomplete get-transaction-types	--query --limit	getTransactionTypesAC	GET /v1/autocomplete/transaction-types	
+autocomplete get-transactions	--query --limit	getTransactionsAC	GET /v1/autocomplete/transactions	
+autocomplete get-transactions-with-meta	--query --limit	getTransactionsWithMeta	GET /v1/autocomplete/transactions-with-meta	
 available-budgets get <id>		getAvailableBudget	GET /v1/available-budgets/{id}	
 available-budgets list	--limit --page --start --end	listAvailableBudgets	GET /v1/available-budgets	
 batch finish	--apply-rules	finishBatch	POST /v1/batch/finish	
