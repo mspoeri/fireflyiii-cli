@@ -4,3 +4,7 @@ about get-current-user		getCurrentUser	GET /v1/about/user
 configuration get		getConfiguration	GET /v1/configuration	
 configuration get-single <name>		getSingleConfiguration	GET /v1/configuration/{name}	
 configuration set <name>		setConfiguration	PUT /v1/configuration/{name}	
+preferences get <name>		getPreference	GET /v1/preferences/{name}	
+preferences list	--limit --page	listPreference	GET /v1/preferences	
+preferences store		storePreference	POST /v1/preferences	
+preferences update <name>		updatePreference	PUT /v1/preferences/{name}	

@@ -211,11 +211,6 @@ output-options:
     - listPiggyBank
     - storePiggyBank
     - updatePiggyBank
-    # preferences
-    - getPreference
-    - listPreference
-    - storePreference
-    - updatePreference
     # preferences-list
     - getPreferenceList
     # recurrences
