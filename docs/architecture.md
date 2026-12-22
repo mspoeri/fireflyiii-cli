@@ -1,0 +1,2375 @@
+# firefly CLI Architecture
+
+> Version: 1.4.14
+> Status: 1.4.0 approved in architecture review round 5; amendments 1.4.1 to 1.4.14 approved in amendment
+> reviews
+> Last Updated: 2026-12-22
+
+Revision history:
+
+- 1.4.14 documents two details of the final step 4 code: the adapter decides the `check FIREFLY_TOKEN` hint before
+  redaction and passes it as `ResponseError.Unauthenticated`; secrets are replaced longest first.
+- 1.4.13 records the user's decision on E7 (no proxy support) and corrects 1.4.12 after its review round 1:
+  - path-value wording;
+  - errors of downloads and exports, which now come as JSON;
+  - exact body keys;
+  - the place of query flags with `--batch` in the reporting order;
+  - redaction of parsed answers;
+  - `--batch` given twice;
+  - request-building errors.
+- 1.4.12 records the findings of the last test batch and the deviations of the implemented step 4:
+  - the user's decision on the upstream spec (section 17);
+  - `Accept` puts JSON first for binary operations;
+  - cron token secrecy;
+  - repeated scalar flags are an error;
+  - the 401 hint only for `Unauthenticated.`;
+  - the generated code moves into `internal/adapter/firefly/client`;
+  - a proxy setting is open (E7);
+  - server facts.
+- 1.4.11 answers amendment review round 3: `spec-params` covers enabled operations only, so its stale rule
+  depends on the pending list; plus four precisions on the drift tests.
+- 1.4.10 answers amendment review round 2:
+  - the route comparison and parameter tests are e2e tests and move into step 2, with their own subtests;
+  - an exact specification of both drift tests and the golden line format;
+  - the reading phase gets its own step in the reporting order;
+  - wildcards at the path and method level fail the overlay classifier.
+- 1.4.9 answers amendment review round 1:
+  - B1: the port gets `Validate`, so every request is checked before the first one is sent;
+  - B2: the Overlay Reading Rule follows the real merge semantics of oapi-codegen v2.9.0. The complete overlay with
+    every planned fix was generated and checked (section 14);
+  - the parameter check becomes a repository e2e test;
+  - string currency ids are checked on the update schemas;
+  - smaller corrections.
+- 1.4.8 closes the findings of test batch 6 (tags, chart, insight, summary), checked against 6.7.23 on PostgreSQL:
+  - a mechanical check of every spec query parameter against what the server reads;
+  - overlay fixes for parameter names, for a missing chart filter, for a dead enum value and for an id type;
+  - the batch reason for missing required query values;
+  - server facts.
+- 1.4.7 closes one design defect and three contract points found by test batch 5 (webhooks, search,
+  autocomplete), checked against 6.7.23 on PostgreSQL:
+  - repeated query values of non-exploded parameters are joined, so `--types a --types b` filters by both;
+  - list-of-enum flags get a `one of:` line and a check per element;
+  - root-level map paths;
+  - the `unused` overlay fix;
+  - webhook and search drift.
+- 1.4.6 closes contract gaps found while writing the batch-4 e2e tests (server facts checked by the test author
+  against 6.7.23 on PostgreSQL):
+  - the empty-input reason;
+  - the path form for map values and array items;
+  - body fields sorted in help;
+  - the flag order of the pagination fixes;
+  - the order in which usage errors are reported;
+  - the recurrence rules;
+  - more server facts;
+  - a correction of the Overlay Reading Rule: deeper `$.paths` targets now modify existing operations instead of
+    failing.
+- 1.4.5 closes contract gaps found while writing the batch-3 e2e tests, each checked against 6.7.23 on PostgreSQL:
+  - no local date-format check;
+  - enum value order and query enum wording;
+  - rejection line order;
+  - the exact help layout of an operation;
+  - explicit `null` in read-modify-write pipes;
+  - `page` and `limit` overlay entries for 5 paginated lists;
+  - four server facts.
+- 1.4.4 closes drift and contract gaps found while writing the batch-2 e2e tests, each checked with curl against
+  6.7.23 on PostgreSQL:
+  - four new overlay fixes;
+  - enum values checked in bodies;
+  - the `Accept` rule stated for binary operations;
+  - error lines without a server message;
+  - usage wordings for `--batch`, a second upload input and flags after arguments;
+  - the reason text for wrong JSON types.
+- 1.4.3 fixes three stale spots: the unknown-verb wording, the PostgreSQL start-up time, and the name of
+  `E2E_POSTGRES_IMAGE`.
+- 1.4.2 closes contract gaps found while writing the e2e tests (checked with curl against 6.7.23 on PostgreSQL):
+  - the e2e harness uses PostgreSQL instead of SQLite (user decision);
+  - a `Content-Type` header on every POST and PUT;
+  - the server's 204 for `notifications test`, its 200 for `currencies set-primary`, and its 500 for
+    `currencies list-exchange-rates`;
+  - one stderr format for all usage-class errors, with exact wordings;
+  - batch `invalid` text without the input prefix;
+  - no local enum check on path arguments.
+- 1.4.1 closes the five documentation gaps of the round-5 approval: the body deadline and context lifetime,
+  unit cases for streaming, oversized successful bodies, deeper `$.paths` targets, and a wrong "below".
+- 1.4.0 answers review round 4 (R4-1 to R4-9).
+  - One overlay reading rule for the route and completeness tests.
+  - Transport errors get their own stderr prefix.
+  - Binary results are streamed through the port.
+  - Batch lines carry `kind` for `ok` too, and the `error` text is specified.
+- 1.3.0 records the user's final decisions and answers review round 3 (R3-1 to R3-9). No escalation is open.
+  - Batch mode checks strictly per line.
+  - The port carries a domain outcome instead of HTTP status and content type (E3 point 4 rejected, redesigned).
+  - E3 points 1 to 3 and E4 a are approved.
+  - The six suspicious request schemas were checked against a live 6.7.23 instance; one overlay fix is needed.
+  - The naming rules are written out exactly, and flag names are in the golden file.
+  - The e2e contract gains suite naming, object-creation rules and exchange-rate isolation.
+- 1.2.0 recorded the naming, strict-body and server-route decisions (review round 2).
+- 1.1.0 answered review round 1.
+- 1.0.0 was the first draft.
+
+`firefly` is a command-line client for the complete Firefly III API v1. It is built on the go-template and keeps its
+layers, its configuration mechanism, its lint configuration and its I/O conventions. This document describes the end
+state after the template adoption: module `github.com/mspoeri/fireflyiii-cli`, binary `firefly` in `cmd/firefly`,
+environment prefix `FIREFLY_`, no server binary.
+
+## 1. Requirements Summary
+
+### Must Have
+
+- R1: every operation the server 6.7.23 serves is a command. That is the 244 operations of the vendored spec plus
+  the 4 server-only routes added through the overlay (section 14), 248 commands in 37 groups.
+- R2: command shape `firefly <group> <verb> [params] [input...]`; names by the rules of section 7.
+- R3: typed client generated with oapi-codegen from the vendored spec.
+- R4: request bodies are JSON from stdin or file arguments (`cat` convention), checked strictly against the
+  generated request type before sending: known fields are type-checked and unknown fields are rejected.
+  - A single run with a failing input exits 2 and sends nothing.
+  - In batch mode, the check applies per line: a failing line is not sent and is reported `invalid`, the other
+    lines are sent, and the process exits 1 (section 7).
+  - Attachment upload sends raw bytes.
+- R5: `--batch` reads NDJSON, one request per line, one JSON result line per request on stdout; streaming, no batch
+  size limit.
+- R6: stdout carries results only; logs and diagnostics go to stderr; exit codes 0, 1, 2 via `internal/apperror`
+  (template behaviour).
+- R7: settings `url`, `token`, `timeout` (default 30s) through the template configuration mechanism.
+- R8: e2e tests against `fireflyiii/core:version-6.7.23`, reproducible in CI. Commit order, decided by the user:
+  harness, then all e2e test commits (one per group, failing), then the generated client, then the CLI plumbing,
+  then one `feat` commit per group (section 13).
+- R9: one pull request for the whole feature set.
+
+### Constraints
+
+- C1: `.golangci.yaml` unchanged apart from the approved module path and main path adoption edits; no `nolint`.
+- C2: the template's layer rules (depguard) and principles are binding. The approved deviations are listed in
+  section 17.
+- C3: main `go.mod` holds the standard library, `go.yaml.in/yaml/v3`, `testify` and `oapi-codegen/runtime` v1.10.0.
+  The runtime module is approved by the user's choice of a typed oapi-codegen client. It brings the indirect modules
+  `github.com/google/uuid`, `github.com/apapsch/go-jsonmerge/v2` and `github.com/oapi-codegen/nullable`. AGENTS.md
+  "Decisions" lists the standard library, `go.yaml.in/yaml/v3` and `testify`; the generated-client commit adds
+  `oapi-codegen/runtime` there (section 13).
+- C4: contract is the Firefly III OpenAPI spec v6.7.8 (newest published) plus our overlay; the test server is 6.7.23.
+- C5: authentication with a Bearer personal access token.
+- C6: no HTTP vocabulary crosses the port: no status number, no content-type string, no `Location` (user decision,
+  section 17).
+
+### Non-Requirements
+
+Automatic pagination, retries, concurrency in batch mode, output formatting (tables, YAML), OAuth flows, interactive
+prompts, shell completion, the HTTP server of the template.
+
+### Unknowns
+
+- U1: field-level differences between spec 6.7.8 and server 6.7.23 beyond the ones checked (section 14). Because
+  bodies are checked strictly, a field the server needs but the spec lacks is rejected by the CLI until an overlay
+  entry adds it; e2e tests and users find these.
+
+## 2. System Context
+
+```mermaid
+graph LR
+    User[User or shell pipeline] -->|args, stdin, files| CLI[firefly]
+    CLI -->|stdout: response JSON or bytes| User
+    CLI -->|stderr: logs, errors| User
+    CLI -->|HTTPS, Bearer token| FF[Firefly III API v1]
+    Env[FIREFLY_* env, YAML config file] --> CLI
+```
+
+| Interface | Description | Technology |
+| --- | --- | --- |
+| Command line | `firefly [global flags] <group> <verb> [flags] [args]` | `flag`, in `cmd` only |
+| stdin, files | one JSON document per input, NDJSON in batch mode, bytes for upload | `cli.ForEachInput` |
+| stdout | response body as received, batch result lines | injected `io.Writer` |
+| stderr | slog output and the final `error: ...` line of the main | `log/slog` |
+| Firefly III | `<url>/api/v1/...` with Bearer token and an `Accept` header per operation | generated client |
+
+## 3. Package Layout
+
+```text
+api/firefly-iii/
+  v1.yaml                        vendored spec v6.7.8, byte-identical to upstream
+  overlay.yaml                   our additions and fixes (section 14)
+  client.yaml                    oapi-codegen config: models and client -> api.gen.go
+  operations.yaml                oapi-codegen config: binding table -> operations.gen.go; pending list
+  operations.tmpl                user template that renders the binding table
+  no-client-with-responses.tmpl  one-line override that drops the unused ClientWithResponses
+cmd/firefly/main.go              reads the process, calls compose.RunCLI, maps the error to the exit code
+cmd/internal/compose/            factories and RunCLI; testdata/commands.golden
+cmd/internal/compose/config/     settings; LoadOperation for the flag-only operation parameters
+cmd/internal/exitcode/           unchanged
+internal/apperror/               unchanged
+internal/cli/                    dispatcher, IO, version; changed: help for verbs; new: operation.go
+internal/port/firefly.go         FireflyAPI, request, result, operation descriptor, domain errors
+internal/adapter/firefly/        binding.go, body.go, outcome.go, meta.go, api.go (hand-written)
+internal/adapter/firefly/client/ generate.go, api.gen.go, operations.gen.go, generated_test.go, overlay_test.go
+internal/domain/firefly.go       Firefly service (pass-through)
+internal/handler/                firefly_names.go, firefly_cli.go, firefly_single.go, firefly_batch.go,
+                                 firefly_errors.go
+test/e2e/                        harness (firefly.sh, personal-access.php, routes.php, firefly_test.go),
+                                 one suite file per group
+```
+
+Changes to the template's `internal/cli`:
+
+- `Dispatcher.runHelp` accepts `help <command>` and `help <group> <verb>`; today it allows one name only.
+- `cli.Usage` becomes `func(w io.Writer, command, verb string)`; `verb` is empty except for operation help.
+- New `operation.go` with data types only (section 6).
+- A group command's `Run(ctx, args)` receives the raw arguments after the group name, as every command does today.
+  It ignores them apart from the verb and uses the `cli.Invocation` it got through its constructor, which `config`
+  parsed from the same arguments.
+
+```mermaid
+graph TD
+    main[cmd/firefly main] --> compose[cmd/internal/compose]
+    main --> exitcode[cmd/internal/exitcode]
+    compose --> config[compose/config]
+    compose --> handler[internal/handler]
+    compose --> domain[internal/domain]
+    compose --> adapter[internal/adapter/firefly]
+    compose --> cli[internal/cli]
+    config --> cli
+    config --> apperror[internal/apperror]
+    handler --> domain
+    handler --> port[internal/port]
+    handler --> cli
+    handler --> apperror
+    domain --> port
+    adapter --> port
+    adapter --> runtime[oapi-codegen/runtime]
+    cli --> apperror
+```
+
+Every arrow is an import. No arrow points into `handler` from `cli`, `domain` or `adapter`, and the only arrow
+leaving `domain` goes to `port`. There is no import cycle: `config` imports `cli` and `apperror`, neither imports
+`config` or `handler`.
+
+### Dependency Directions Mapped to depguard
+
+| Package | Imports | depguard rules that apply |
+| --- | --- | --- |
+| `internal/domain` | stdlib, `internal/port` | `domain-allow`, `domain`, `central-config`, `central-config-yaml` |
+| `internal/port` | stdlib (`context`, `errors`, `io`) | `port`, `central-config`, `central-config-yaml` |
+| `internal/adapter/firefly` | stdlib, `internal/port`, `oapi-codegen/runtime` | `adapter`, `central-config` |
+| `internal/handler` | `domain`, `port`, `cli`, `apperror` | `handler`, `central-config`, `central-config-yaml` |
+| `internal/cli` | stdlib, `internal/apperror` | `infrastructure`, `central-config`, `central-config-yaml` |
+| `cmd/internal/compose/config` | `flag`, YAML, `internal/cli`, `internal/apperror` | none; `flag` is used here only |
+| `cmd/internal/compose` | everything it wires | none; the compiler limits importers to `cmd/` |
+
+- `domain-allow` is strict: `$gostd` and `.../internal/port` only. `domain` denies `net/http`, adapter, handler, cli,
+  apperror and logging, also in tests.
+- The port uses `map[string][]string` for query values, not `net/url`, and has no HTTP terms (C6).
+
+The generated models never reach the domain: they live in the adapter package next to the client, and the port uses
+only hand-written, generic types. Whether `domain-allow` admits `oapi-codegen/runtime` types such as
+`openapi_types.Date` therefore does not arise. The type mapping (section 5) removes `openapi_types` from the models.
+
+### Generated Code Boundary (E4, Accepted)
+
+`linters.exclusions.generated: strict` exempts `*.gen.go` from every linter, and the Makefile removes `*.gen.go`
+from the coverage profile. The user accepted this for `operations.gen.go` under these rules:
+
+- Package (1.4.12, as implemented): the generated files live in their own package `internal/adapter/firefly/client`,
+  with `generate.go` and the tests of the generated code (`generated_test.go`, `overlay_test.go`). The hand-written
+  adapter `internal/adapter/firefly` imports it.
+  - Reason: `cyclop` checks the package average (`package-average: 5`), which was 6.76 with generated and
+    hand-written code in one package. `.golangci.yaml` is unchanged.
+  - Fit: the new package is under `internal/adapter/**`, so the `adapter` depguard rule covers it, and it imports no
+    `internal` package. The edge from the adapter to its own generated client stays inside the adapter.
+  - Consequence: the binding table is exported, `client.Bindings()` with the types `client.Binding`,
+    `client.OperationMeta`, `client.ArgMeta` and `client.QueryMeta`. The adapter wraps the descriptor in its own
+    `operationMeta` (`meta.go`).
+- `api.gen.go` is plain oapi-codegen output (models and client), like the template's former `api.gen.go`.
+- `operations.gen.go` comes from our template. It may contain only declarations and one typed call per operation:
+  no `if`, `for`, `switch`, `select`, `go`, `defer`, no error handling, no string building, no literal other than the
+  operation's descriptor data. Prototype (245 entries): 0 control-flow statements, about 16 lines per operation.
+  Its descriptor type is adapter-internal (`operationMeta`), so the generated file imports no `internal` package.
+- Everything that decides something is hand-written and linted, and its unit tests count towards coverage:
+  - `binding.go`: path and query binding by reflection over the typed values;
+  - `body.go`: the strict body check;
+  - `outcome.go`: HTTP status and content type to domain result and error;
+  - `api.go`: transport, headers, error wrapping, `operationMeta` to `port.FireflyOperation`;
+  - `handler/firefly_names.go`: the naming rules and overrides.
+- `generated_test.go` (unit) parses both `*.gen.go` files with `go/parser`.
+  - It fails on an import outside the allow list: `bytes`, `context`, `encoding/json`, `errors`, `fmt`, `io`,
+    `net/http`, `net/url`, `strings`, `time`, `github.com/oapi-codegen/runtime`.
+  - For `operations.gen.go`, it also fails on any statement other than declarations, assignments and the single
+    `return` of each `call` function.
+
+## 4. Template Principles and How They Are Kept
+
+- Settings are resolved only in `cmd/internal/compose/config`, and only the main reads the environment: `url`,
+  `token` and `timeout` are ordinary settings; operation parameters are parsed there too (section 6).
+- `flag` is forbidden in `internal/*` and no flag parser is rebuilt there: all flag parsing uses `flag.FlagSet` in
+  `config`; `internal/cli` gets plain data types only.
+- Compose factories return concrete types (`ireturn`): `FireflyAdapter` returns `*firefly.API`, `FireflyDomain`
+  returns `*domain.Firefly`, `FireflyCommands` returns `[]cli.Command`.
+- Driving adapters live in `internal/handler`; adapters implement ports and import neither domain nor handler;
+  the domain imports the standard library and `port` only.
+- Ports are defined by the domain's needs: the port speaks in results and domain errors (section 8), not in HTTP
+  terms.
+- Checking before sending (1.4.9): the port has `Validate` next to `Call`, so the handler checks every request
+  through the domain before it sends the first one (section 10). Validation stays in the adapter, where the typed
+  values are.
+- Handlers call the domain: the command catalogue comes from `domain.Firefly.Operations()`, which delegates to the
+  port. Handlers receive plain structs (`cli.Invocation`), never flags or env.
+- `RunCLI` builds every adapter and domain service eagerly. The adapter's constructor cannot fail, so `version` and
+  `help` work without `FIREFLY_URL`.
+- Errors are sentinels or wrapped with `%w`; external errors are wrapped in the adapter; the handler adds the
+  `apperror` class.
+
+Approved deviations (section 17): flag-only operation parameters, flag names derived in the handler, a second
+configuration call after the services exist, and the generated table outside lint and coverage.
+
+## 5. Code Generation
+
+Two oapi-codegen runs read `api/firefly-iii/v1.yaml` with `overlay.yaml` applied.
+`internal/adapter/firefly/client/generate.go` drives them (build tag `generate`, the pattern of the template's former
+`internal/handler/api/generate.go`). `make generate` runs them, the output is committed, and CI fails if
+regenerating changes anything (existing check).
+
+| Output | Config | Content | Size, measured |
+| --- | --- | --- | --- |
+| `api.gen.go` | `client.yaml` | models, `Params` structs, `Client` with one method per operation | 37,200 lines |
+| `operations.gen.go` | `operations.yaml` | one binding constructor per enabled operation | 16 lines each |
+
+Options:
+
+- `output-options.type-mapping` (both): the `string` formats `date`, `date-time`, `uuid`, `email`, `binary` and
+  `json` map to `string`.
+  - Strict date parsing would reject `"date": "2026-01-01"` in transaction bodies (`format: date-time`), which
+    Firefly accepts; the server validates formats. The same holds for `BillStore.date` and `BudgetLimitUpdate`
+    `start`/`end` (`format: date-time`), where 6.7.23 accepts a plain `2028-01-05` (checked by the test author).
+  - Consequence: the strict check never validates date, date-time, UUID or e-mail formats locally. It checks only
+    that such a field is a JSON string.
+  - `json` is used once, by the `query` parameter of `bulkUpdateTransactions`. Mapped to `string`, it takes the
+    JSON text as given (verified: the field becomes `Query string`).
+- `output-options.user-templates` (both): `client-with-responses.tmpl` is replaced by a template containing one Go
+  comment; the response-parsing client (27,000 lines) is not used. A body of only `{{/* */}}` does not replace the
+  built-in template (text/template keeps the existing definition), so the override contains real text.
+- `output-options.overlay.path` (both): `api/firefly-iii/overlay.yaml`.
+- `operations.yaml` only: `client.tmpl` replaced by `operations.tmpl`; `exclude-operation-ids` as the pending list
+  (section 13).
+
+Verified with oapi-codegen v2.9.0 (the version in `tools/go.mod`) in a scratch module, all outputs written outside
+the repository:
+
+- Both files generate for all 244 operations without changes to the vendored spec. They pass `go build` and `go vet`
+  together, including:
+  - integer path parameters (8) and `$ref` path parameters (`configuration`);
+  - array query parameters (`accounts[]`, 38 of type `[]int64`);
+  - the `vnd.api+json` body of `updateCurrency` and the octet-stream upload;
+  - the 46 JSON bodies.
+- `output-options.overlay` works: an overlay action that adds `GET /v1/notifications/test/{channel}` produces a 245th
+  client method and table entry, and the result compiles.
+- Operations without a parameter object need the template's `RequiresParamObject` branch; the prototype handles it.
+- The template emits each operation's 2xx content types: 143 `application/vnd.api+json`, 56 `application/json`,
+  11 `application/octet-stream` (download, exports), 1 `application/json` plus `x-www-form-urlencoded`
+  (`getConfiguration`), and 34 operations whose 2xx response has no body. They stay in the adapter: `api.go` uses
+  them for `Accept` and maps them to result kinds for the port descriptor.
+- Query binding by reflection, prototyped against the generated types with `runtime.BindQueryParameter`:
+
+| Case | Result |
+| --- | --- |
+| `accounts[]=1&accounts[]=2` into `*[]int64` (explode) | `[1 2]` |
+| `*bool` `active=false`, `*int32` `page=2` | bound |
+| `page=abc` | error from `strconv.ParseInt` |
+| required `end` missing | `query parameter 'end' is required` (runtime text; `binding.go` checks first, below) |
+| unknown key `bogus` | our error (no `form` tag matches) |
+| `$ref` enum `objects=budgets` (`DataDestroyObject`) | bound |
+| `objects=nonsense` | bound by the runtime; rejected by our `Valid()` check (below) |
+| `bulkUpdateTransactions` `query` with JSON text | bound as `string` |
+| tag with `,omitempty` suffix | name taken before the comma |
+
+The runtime does not check enum values. The generated enum types have a `Valid() bool` method (verified for
+`DataDestroyObject`), so `binding.go` rejects a query value whose field type has `Valid()` and reports false.
+
+Path arguments are not checked against enums (1.4.2). A path argument names an object on the server, and the server
+serves names the spec's enum lacks: `configuration get-single configuration.enable_exchange_rates` answers 200 on
+6.7.23, although `ConfigValueFilter` does not list it. Checking locally would block valid requests, and the server
+already answers an unknown name with kind `not-found`. So `binding.go` binds path values into their typed variables
+without calling `Valid()`. Query enums stay checked; if one turns out to be stale, an overlay entry extends it.
+
+Rejected layout: models in `internal/port/fireflyapi` and the client in the adapter. oapi-codegen cannot map
+references inside one document to another package (`import-mapping` takes only external `$ref` files); a dot import
+of the models package compiles (verified) but puts 10,000 lines of external-API types into the port.
+
+### The Binding Table
+
+`operations.tmpl` renders one constructor per operation (prototype output, abbreviated):
+
+```go
+"getBudgetLimit": func() binding {
+    var id string
+    var limitId int
+    var params GetBudgetLimitParams
+    return binding{
+        meta: operationMeta{ID: "getBudgetLimit", Method: "GET",
+            Path: "/v1/budgets/{id}/limits/{limitId}", Summary: "Get single budget limit.",
+            PathParams: []string{"id", "limitId"}, Query: []queryMeta{}, Body: "",
+            Responses: []string{"application/vnd.api+json"}},
+        path:   []any{&id, &limitId},
+        params: &params,
+        call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+            return c.GetBudgetLimit(ctx, id, limitId, &params)
+        },
+    }
+},
+```
+
+Operations with a JSON body also set `body: new(<BodyType>)`; operations with a body call `c.<Operation>WithBody`.
+
+The hand-written adapter code does the same for every operation:
+
+1. Path (`binding.go`): `runtime.BindStyledParameterWithOptions("simple", name, value, path[i], ...)` per path value.
+   An empty value, `.` and `..` are rejected before binding, because they would address another resource
+   (`budgets/3/limits/..` is the budget itself). The message names the command and the argument, like every
+   other path value error (section 7): `error: usage error: budgets get-limit: <limitId>: invalid value ".."`, and in
+   a batch line `path limitId: invalid value ".."` (corrected in 1.4.13).
+2. Query (`binding.go`): walks the `Params` struct by reflection. For each field with a `form` tag (the name is the
+   part before the comma), it binds each value with `runtime.BindStringToObject` into the field's element type,
+   then runs the `Valid()` check for enums (1.4.12, as implemented: `BindQueryParameter` is deprecated and fails
+   lint). Values are bound one by one, so an error names the value. `explode` is the parameter's own setting from
+   the spec, which the template emits into the descriptor; the generated client serializes with the same setting.
+   For a list of enums, `Valid()` runs on every element. A query key without a field is an error. Header fields
+   (`X-Trace-Id`) have no `form` tag and stay unset.
+   - Repeated values (1.4.7, design defect fixed): for a parameter with `explode: false`, `binding.go` joins the
+     values of a repeated flag with `,` before binding, and the runtime splits them again. So
+     `--types asset --types expense` and `--types asset,expense` give the same list, each element is
+     enum-checked, and the client sends `types=asset,expense`. The fix is in the hand-written binding, not in the
+     overlay: the spec already declares the right encoding, and only our binding ignored it.
+   - Exploded parameters are bound as given: one value per flag occurrence.
+   - Array query parameters of the spec and the encoding the server needs (checked live, 1.4.7):
+
+     | Parameter | Operations | Spec encoding | Server needs |
+     | --- | --- | --- | --- |
+     | `accounts[]` | 29 (chart, insight, ...) | form, explode | `accounts[]=1&accounts[]=2` |
+     | `bills[]`, `budgets[]` | 1 each (insight) | form, explode | as `accounts[]` |
+     | `categories[]`, `tags[]` | 3 each (insight) | form, explode | as `accounts[]` |
+     | `types` | `autocomplete get-accounts` | form, no explode | `types=asset,expense` |
+     | `unused` | `data destroy` | form, explode, int64 array | `unused=true` (overlay fix) |
+
+     - `accounts[]=1,2` gives only account `1`; `types=asset&types=expense` keeps only the last value.
+     - Checked live: the five bracket parameters `accounts[]`, `bills[]`, `budgets[]`, `categories[]` and `tags[]`
+       work as `x[]=1&x[]=2` (`accounts[]` by the architect, the other four by the test author in 1.4.8). Without
+       the brackets, insight ignores the filter silently. `types` and `unused` were checked live by the architect
+       as described in the table.
+     - `chart get-account-overview` gains `accounts[]` by overlay (section 14, 1.4.8).
+     - With the bracket names, `--accounts 1,2` fails locally: `--accounts: invalid value "1,2", expected
+       integer`.
+     - `unused` is a boolean on the server (`DestroyController` reads `$request->boolean('unused')`; `unused=1`
+       gives 422 `The selected unused is invalid.`, `unused=true` gives 204). An overlay entry turns its schema
+       into an optional `boolean`, so the flag becomes `--unused` without a value. It is in the generated-client
+       commit. Generated with the overlay: `Unused *bool` (section 14, proof).
+3. Body (`body.go`), strict:
+   - The input must be exactly one JSON value; it is decoded into `map[string]json.RawMessage` level by level and
+     compared with the `json` tags of the generated type, recursively through nested structs, slices and maps.
+     Keys match exactly, case included (1.4.13): `Name` is an unknown field where the type has `name`, although
+     `json.Unmarshal` alone would accept it case-insensitively.
+   - Every unknown field is collected with its path (`created_at`, `transactions[0].foo`), sorted, and reported in
+     one error. `DisallowUnknownFields` would stop at the first one.
+   - Then a typed `json.Unmarshal` into the generated type checks the known fields' JSON types. Type errors are only
+     checked once no unknown field was found; the first one is reported (`json.Unmarshal` returns the first).
+   - Then every enum-typed field of the decoded value (found by reflection, nested included) must report `Valid()`;
+     an invalid value fails like an unknown field (1.4.4).
+   - Reason texts (1.4.4), used after `invalid request:` and in batch lines:
+     - unknown fields: `unknown fields: <path>, <path>, ...`, sorted;
+     - wrong JSON type: `<path>: expected <type>, got <type>`, with the JSON type names `string`, `number`,
+       `boolean`, `object`, `array` and `null`; for example `active: expected boolean, got string` or
+       `transactions[0].amount: expected string, got number`;
+     - path form (1.4.6): fields joined with `.`, array items as `[<index>]`, and map values as `.<key>` with the
+       bare key, for example `rates.2026-04-01: expected string, got number`. `encoding/json` reports the path as
+       `transactions.0.amount` and `rates.2026-04-01` (checked with Go 1.27). `body.go` converts it by walking the
+       Go type along the path: a segment below a slice becomes `[n]`, a segment below a map stays `.key`. Unknown-
+       field paths use the same form. A value of a body that is itself a map (`exchange-rates store-by-pair`, a
+       date-to-rate map) has no parent, so its path is the bare key without a leading dot:
+       `2026-04-01: expected string, got number` (1.4.7);
+     - invalid enum value in a body: `<path>: invalid value "<value>"`, without a value list. The generated code
+       has `Valid()` but no list of values, and the template can reach only parameters, not body schemas (checked
+       in 1.4.5). Listing body values would need an override of `constants.tmpl` that adds generated code to
+       `api.gen.go`, which goes beyond the accepted E4 scope and is therefore not planned;
+     - more than one JSON value: `more than one JSON value`;
+     - a number that does not fit an integer field (a fraction or an overflow): `<path>: expected integer, got number
+       1.5` (1.4.12, as implemented; the body check walks the JSON itself instead of converting `json.Unmarshal`
+       errors, and a top-level `null` is a wrong type);
+     - no JSON value at all (an empty input, or only whitespace): `no JSON value` (1.4.6);
+     - not JSON: `invalid JSON: <decoder error>`.
+   - `required` lists of the spec are not enforced; the server enforces them. Several are stale in spec 6.7.8
+     (section 14), so enforcing them would reject valid requests.
+   - Fields of `oneOf` types (`json.RawMessage` unions in the generated models) are type-checked by their generated
+     `UnmarshalJSON` only; unknown-field detection stops there.
+   - The original bytes are then passed to `call`, so explicit `null` values reach the server; re-encoding the typed
+     struct with `omitempty` would drop them.
+4. Response (`outcome.go`): maps the HTTP response to a `port.FireflyResult` or a domain error (section 8).
+5. Every local failure is wrapped with `port.ErrInvalidRequest`.
+
+The descriptor also gets the top-level body field names (from the `json` tags, filled at run time by `body.go`,
+sorted by name in byte order, because oapi-codegen emits struct fields sorted and not in spec order), so
+`firefly help <group> <verb>` lists the fields an update accepts. Read-modify-write pipes need that list to strip a
+`get` response down to the update schema.
+
+## 6. Per-Invocation Parameters: The Key Decision
+
+Problem: 248 operations take path ids and query parameters (`page`, `limit`, `start`, `end`, `type`, `accounts[]`,
+...). `flag` may be used only under `cmd/`, handlers must receive plain structs, and no flag parser may be rebuilt in
+`internal/*`.
+
+| Option | Summary | Principle bent | Verdict |
+| --- | --- | --- | --- |
+| a | `config` parses the selected operation's flags | config's "every setting has env and YAML" | **approved** |
+| a' | every parameter becomes a full setting | none formally | rejected |
+| b | positional ids, query only in a JSON envelope on stdin | none | rejected |
+| b' | `name=value` arguments parsed in the handler | "no flag parser in `internal/*`" | rejected |
+| c | compose injects a `flag`-based parse function into handlers | "handlers never read flags" | rejected |
+
+- a': about 1,100 names like `FIREFLY_ACCOUNTS_LIST_PAGE`; a forgotten exported variable would silently change
+  requests.
+- b: `firefly transactions list --start ...` becomes impossible and every filtered GET needs a pipe. It contradicts
+  `[params]` in the decided command shape. Batch mode uses this envelope.
+- b': a hand-written parser of named arguments in `internal/*`, which the constraint forbids in substance.
+- c: the handler triggers flag parsing at run time, which bends more than a.
+
+### How Option a Works: Two-Phase Loading
+
+```mermaid
+sequenceDiagram
+    participant R as compose.RunCLI
+    participant C as config
+    participant A as adapter
+    participant S as domain.Firefly
+    participant H as handler
+    participant D as cli.Dispatcher
+    R->>C: LoadCLI(args, sources)
+    C-->>R: CLIConfig (logging, Firefly settings, Command, raw Args)
+    R->>A: FireflyAdapter(cfg.Firefly)
+    R->>S: FireflyDomain(api)
+    R->>H: FireflySpecs(svc.Operations())
+    R->>C: LoadOperation(cfg.Command, cfg.Args, specs)
+    C-->>R: cli.Invocation, or help request, or usage error
+    R->>H: NewFireflyCommands(streams, logger, svc, specs, invocation)
+    R->>D: Run(cfg.Command, cfg.Args)
+```
+
+- `LoadCLI` keeps its signature. A group command has no settings, so `LoadCLI` hands it its raw arguments, like
+  any command without settings today; `<group> -h` already becomes `help <group>` there.
+- The logger exists before the specs are built. `FireflySpecs` is a pure function that cannot fail; unique names
+  are guaranteed by the golden-list test (section 12).
+- `LoadOperation(command, args, specs)` returns `(cli.Invocation, error)`. It does nothing for commands that are not
+  groups. Otherwise:
+  - `args[0]` is the verb; a missing or unknown verb is `apperror.ErrUsage`, worded as in "Usage-Class Errors on
+    stderr" (section 7), without a verb list; `firefly help <group>` lists the verbs.
+  - `-h`/`--help` after the verb returns an error wrapping `flag.ErrHelp`; compose then runs `help <group> <verb>`.
+  - The flag set is built from the spec: `flag.Func` per string parameter (last value wins), an appending
+    `flag.Func` per list parameter, `flag.BoolFunc` per bool parameter, and `--batch`. Values go into a
+    `map[string][]string` under the API parameter name (`accounts[]`).
+  - Without `--batch`, the first `len(spec.Args)` positional arguments are path values (too few is a usage error)
+    and the rest are inputs. With `--batch`, any path argument or query flag is a usage error and all positional
+    arguments are inputs.
+- No environment variable or config file key is consulted for parameters. They never pass through `Register*`,
+  `Set` or `File`, so `settings_test.go` keeps its universe and stays complete; `operation_test.go` in `config`
+  covers parameter parsing.
+- `CLIConfig` carries no per-request data; the `cli.Invocation` is a separate value.
+- `internal/cli/operation.go` holds data only, no `flag`:
+  - `ParamSpec{Flag, Name, Usage, Kind, Required}` with the kinds string, bool and list;
+  - `OperationSpec{Group, Verb, OperationID, Summary, Args, Params, Body, BodyFields, Results}`, with the body kinds
+    none, JSON and binary and the result kinds JSON, binary and empty;
+  - `Invocation{Group, Verb, Args, Query map[string][]string, Inputs, Batch}`.
+- Help: `config.CLIUsage(specs)` returns the `cli.Usage` function. It lists the verbs of a group, and the flags,
+  path arguments and body fields of a verb, in the exact layout of section 7 "Operation Help".
+- Required query parameters: `LoadOperation` fails when a flag marked required in the spec is missing (wording in
+  section 7). Their values are checked by the adapter.
+- Typing: `config` checks syntax only. `binding.go` binds each value into the typed `Params` field (section 5).
+  These failures are `port.ErrInvalidRequest`, exit code 2, and nothing is sent.
+
+## 7. CLI Contract (for the e2e Test Authors)
+
+### Naming (Decided)
+
+The user decided: names are derived mechanically from the `operationId`, "with a little understanding". Rules,
+applied in this order by `handler/firefly_names.go` (R3-2: written out exactly as the reference script
+implements them):
+
+1. Group: the operation's resource, which is the first path segment after `/v1/`. `/v1/exchange-rates/{from}/{to}`
+   is in `exchange-rates`.
+2. Words: the `operationId` is split into lower-case words at lower-to-upper boundaries. A run of two or more
+   capitals is one word (`getAccountsAC` gives `get accounts ac`).
+3. Singular of a word, first matching case wins:
+   - ends in `ies`: replace with `y` (`currencies` gives `currency`);
+   - ends in `ches`, `shes` or `xes`: drop the final `es`;
+   - ends in `ss`: unchanged;
+   - ends in `s`: drop the `s` (`accounts` gives `account`);
+   - otherwise unchanged.
+4. Plural of a word, first matching case wins:
+   - ends in `y`: replace with `ies`;
+   - ends in `s`: unchanged;
+   - otherwise append `s` (`batch` gives `batchs`; no operation ID contains such a form, so the output is
+     unaffected).
+5. Group noun forms: every word of the group segment singularised (singular form), and the same with the last word
+   pluralised (plural form). `piggy-banks` gives `piggy bank` and `piggy banks`.
+6. Group noun aliases, for forms the operation IDs use (data in `firefly_names.go`):
+
+   | Group | Alias forms |
+   | --- | --- |
+   | `autocomplete` | `ac` |
+   | `exchange-rates` | `currency exchange rate`, `currency exchange rates` |
+   | `transaction-journals` | `journal` |
+   | `rule-groups` | `group` |
+
+7. Scan the words from left to right. At each position, try the group noun forms longest first:
+   - a match directly after `without` is kept (`listTransactionWithoutBudget` gives
+     `list-transaction-without-budget`);
+   - any other match is dropped, together with a `by` directly in front of it (`listTransactionByAccount` gives
+     `list-transaction`, `triggerRecurrenceRecurrence` gives `trigger`, `insightExpenseAsset` gives
+     `expense-asset`).
+8. If nothing would remain, the words stay as they are (does not occur today). The words are joined with `-`.
+9. Overrides: for the operations below, the verb is set by hand instead.
+
+| Operation ID | Rule result | Override | Reason |
+| --- | --- | --- | --- |
+| `listSpecificCurrencyExchangeRate` | `list-specific` | `get` | single rate by id; collision |
+| `deleteSpecificCurrencyExchangeRate` | `delete-specific` | `delete` | collision with the pair variant |
+| `listSpecificCurrencyExchangeRates` | `list-specific` | `list-pair` | rates of `{from}/{to}`; collision |
+| `deleteSpecificCurrencyExchangeRates` | `delete-specific` | `delete-pair` | collision |
+| `listSpecificCurrencyExchangeRateOnDate` | `list-specific-on-date` | `get-on-date` | one rate, like `get` |
+| `deleteSpecificCurrencyExchangeRateOnDate` | `delete-specific-on-date` | `delete-on-date` | like `delete-pair` |
+| `updateCurrencyExchangeRateByDate` | `update-by-date` | `update-on-date` | same path as `get-on-date` |
+| `listTransactionByBudgetLimit` | `list-transaction-limit` | `list-limit-transaction` | path `limits/{id}/...` |
+| `insightTransfers` | `transfers` | `transfer-asset` | path `transfer/asset`, like `expense-asset` |
+| `primaryCurrency` | `primary` | `set-primary` | POST sets it; `get-primary` reads it |
+
+Result, checked over all 248 operations, and reproduced independently by the reviewer from this text: 0
+collisions, 10 overrides. Without the overrides there would be 2 collisions (the `list-specific` and
+`delete-specific` pairs).
+
+Upstream inconsistencies that the rules keep, deliberately (none collides or is ambiguous; an override is the fix
+if wanted later): `autocomplete get-tag` (singular) next to `get-accounts`; `transaction-journals list-links` and
+`currencies list-exchange-rates` (plural) next to `list-<singular>`; `configuration get-single <name>`;
+`webhooks get-messages` and `get-single-message`; `currencies get-default` (deprecated upstream).
+
+Path arguments are positional, in the order of the path template (`budgets get-limit 3 7` sets `{id}` and
+`{limitId}`). Flags are the query parameter name without `[]`, with `_` replaced by `-` (`accounts[]` becomes
+`--accounts`). Checked: no operation has two query parameters with the same flag name or one named `batch`, `h` or
+`help`.
+
+Appendix A lists every command with its path arguments. The golden file `cmd/internal/compose/testdata/
+commands.golden` holds each command with its path arguments, its flags, its operation ID, its method and its
+path, so a rename of a command or a flag on a spec upgrade shows up as a reviewed diff (R3-7). Until it is
+committed, the same content is in `/private/tmp/claude-501/s/155706425029/scratchpad/naming/commands.golden.tsv`.
+Test authors take flags from that file or derive them from `v1.yaml` and `overlay.yaml` by the flag rule.
+
+The 37 groups: `about`, `accounts`, `attachments`, `autocomplete`, `available-budgets`, `batch`, `bills`,
+`budget-limits`, `budgets`, `categories`, `chart`, `configuration`, `cron`, `currencies`, `data`, `exchange-rates`,
+`insight`, `link-types`, `notifications`, `object-groups`, `piggy-banks`, `preferences`, `preferences-list`,
+`recurrences`, `release-notes`, `rule-groups`, `rules`, `search`, `subscriptions`, `summary`, `tags`,
+`transaction-journals`, `transaction-links`, `transactions`, `user-groups`, `users`, `webhooks`.
+
+### Syntax
+
+```text
+firefly [global flags] <group> <verb> [flags] [path args...] [inputs...]
+```
+
+Global flags (`--url`, `--token`, `--timeout`, `--config`, `--log-level`, `--log-format`) come before the group.
+Operation flags come after the verb and before the first positional argument. Go's `flag` package stops at the first
+positional argument, so a flag after it counts as a positional argument, which is a usage error for operations
+without a body.
+
+```sh
+# environment of every example
+export FIREFLY_URL=http://firefly:8080       # base URL as in the browser; the CLI appends /api
+export FIREFLY_TOKEN=<personal access token>
+
+# list, with query parameters
+firefly accounts list
+firefly accounts list --type asset --page 2 --limit 10
+firefly transactions list --start 2026-01-01 --end 2026-01-31 --type withdrawal
+firefly insight expense-asset --start 2026-01-01 --end 2026-01-31 --accounts 1 --accounts 2
+firefly accounts list --active                # bool: --active, --active=false
+
+# get
+firefly accounts get 42
+firefly budgets get-limit 3 7
+firefly accounts list-transaction 42 --limit 5
+
+# create (store): JSON body from stdin or files
+echo '{"name":"Checking","type":"asset","account_role":"defaultAsset"}' | firefly accounts store
+firefly accounts store checking.json savings.json      # one request per file, in order
+firefly accounts store checking.json - savings.json    # "-" is stdin
+
+# update
+echo '{"name":"Main checking"}' | firefly accounts update 42
+
+# read-modify-write: strip the get response to the update schema (field list: firefly help accounts update)
+firefly accounts get 42 \
+  | jq '.data.attributes | {name, iban, notes, active} | del(..|nulls) | .name = "Main"' \
+  | firefly accounts update 42
+# without stripping: exit 2, nothing sent, stderr names every unknown field
+firefly accounts get 42 | jq '.data.attributes' | firefly accounts update 42
+
+# delete
+firefly accounts delete 42
+
+# a JSON-valued query parameter
+firefly data bulk-update-transactions --query '{"where":{"account_id":1},"update":{"account_id":2}}'
+
+# batch: NDJSON envelopes, one request per line
+jq -c '{body: .}' accounts.ndjson | firefly accounts store --batch
+printf '%s\n' '{"path":{"id":"42"}}' '{"path":{"id":"43"}}' | firefly accounts delete --batch
+printf '%s\n' '{"query":{"type":"asset","page":1}}' | firefly accounts list --batch
+
+# attachments: create the record, upload raw bytes, download raw bytes
+echo '{"filename":"r.pdf","attachable_type":"TransactionJournal","attachable_id":"5"}' \
+  | firefly attachments store
+firefly attachments upload 7 < r.pdf
+firefly attachments download 7 > copy.pdf
+
+# all pages of a list: loop until meta.pagination.total_pages
+page=1
+while :; do
+  out=$(firefly transactions list --page "$page")
+  echo "$out" | jq -c '.data[]'
+  [ "$page" -ge "$(echo "$out" | jq '.meta.pagination.total_pages')" ] && break
+  page=$((page + 1))
+done
+
+# help (stdout, exit 0)
+firefly help
+firefly help accounts
+firefly help accounts update
+firefly accounts update -h
+```
+
+The read-modify-write strip is verified against 6.7.23: `PUT /v1/accounts/{id}` with `name`, `iban`, `notes` and
+`active` answers 200, without `type` (section 14).
+
+### Operation Help (1.4.5)
+
+`firefly help <group> <verb>` and `firefly <group> <verb> -h` print to stdout and exit 0, in this layout:
+
+```text
+Usage: firefly [global flags] insight expense-asset [flags]
+
+Insight into expenses, grouped by asset account.
+
+Flags:
+  --start string
+        A date formatted YYYY-MM-DD. (required)
+  --end string
+        A date formatted YYYY-MM-DD. (required)
+  --accounts integer (repeatable)
+        The accounts to be included in the results. ...
+  --batch
+        read NDJSON request envelopes from the inputs, one request per line
+```
+
+```text
+Usage: firefly [global flags] accounts update [flags] <id> [input...]
+
+Update existing account.
+
+Arguments:
+  <id>
+        The ID of the account.
+
+Flags:
+  --batch
+        read NDJSON request envelopes from the inputs, one request per line
+
+Body fields (JSON from stdin or files):
+  account_number
+  account_role
+  active
+  ...
+```
+
+Rules:
+
+- Usage line: `Usage: firefly [global flags] <group> <verb> [flags]`, then the path arguments as `<name>` in path
+  order, then `[input...]` for a JSON body or `[input]` for a binary body. Then a blank line, the summary, and a
+  blank line.
+- `Arguments:` only when the operation has path arguments: one entry per argument: two spaces and `<name>`, then its
+  description on the next line, indented by eight spaces.
+- `Flags:` when the operation has at least one flag: one entry per query parameter in spec order, then `--batch`
+  last if batch mode is supported.
+  - Entry line: two spaces, then `--<flag> <type>`. The type words are `string`, `integer`, `number`, or `<element type>
+    (repeatable)` for lists. A boolean flag has no type word.
+  - Next line, indented by eight spaces: the spec's description on one line, followed for a required parameter
+    by a space and `(required)`.
+  - For an enum parameter, another eight-space line: `one of: <v1>, <v2>, ...`, all values in spec order on one
+    line. A repeatable list of enums (`--types string (repeatable)`) gets the same line with the element enum's
+    values (1.4.7; checked: the template reads them from the array's items, in spec order).
+- `Body fields (JSON from stdin or files):` only for JSON bodies: the top-level fields of the body type, one per
+  line, indented by two spaces, sorted by name in byte order (1.4.6). oapi-codegen sorts the struct fields of
+  every generated type alphabetically (checked: `AccountUpdate`, `RecurrenceUpdate`, `BillStore`), and `body.go`
+  takes the names from those `json` tags, so sorted is the order that exists at run time. Fields added by the
+  overlay (`liability_direction`, `batch_submission`) sort in like any other. A binary body prints
+  `Body: raw bytes from stdin or one file`
+  instead.
+- Descriptions are printed as the spec has them, trimmed, with inner newlines replaced by spaces; lines are not
+  wrapped. Test authors assert on the entry lines (for example `--type string` and `one of: all, asset, ...`),
+  which are stable, not on description text.
+
+### Input Rules (Single Run)
+
+| Operation kind | Inputs | Without inputs |
+| --- | --- | --- |
+| no body | none allowed; an extra positional argument is a usage error | stdin is not read |
+| JSON body | files and `-`; each is one JSON document and one request | stdin |
+| binary body (upload) | exactly one, streamed, no size limit | stdin |
+
+- JSON inputs: all inputs are read and checked strictly (section 5) before the first request is sent. Each input is
+  limited to 10 MiB (`cli.WithMaxBytes`). A failing check is a usage error (exit 2) and nothing is sent. The message
+  names the input and every unknown field:
+  `error: usage error: -: invalid request: unknown fields: balance_difference, created_at, ...` (format below).
+- Dates are not checked locally (section 5): a plain `2028-01-05` in a `date-time` field is sent unchanged, and the
+  server decides.
+- Explicit `null` passes the strict check and is sent unchanged; the CLI never drops it. But 6.7.23 rejects `null`
+  in several fields the spec marks nullable (checked by the test author):
+  - `budgets update` with `"auto_budget_type": null` answers 422 `The selected auto budget type is invalid.`;
+  - `bills` with `"end_date": null` answer 422;
+  - `piggy-banks` with `"object_group_id": null` answer 422.
+  Read-modify-write pipes therefore drop nulls as well as unknown fields: `jq '... | del(..|nulls)'` (example in
+  the syntax section above). A field that must be cleared is sent with the value the server documents for clearing
+  it, not with `null`.
+- Stdin as an interactive terminal is a usage error.
+- How "before the first request" works (1.4.9): the handler reads every JSON input into memory (at most 10 MiB
+  each), then calls `svc.Validate` once per input with a reader over its bytes, and only then calls `svc.Call` per
+  input with a new reader over the same bytes.
+  - Stdin is read once, into memory, like any other input.
+  - Memory grows with the number of inputs. Many or large inputs belong in batch mode, which validates and sends one
+    line at a time.
+  - An upload is not read in advance: `Validate` gets the path and query values with no body, and `Call` streams
+    the raw bytes from stdin or the file exactly once.
+- Requests are then sent in input order; the first failing request stops the run with exit code 1, and the results
+  of earlier requests are already on stdout.
+
+### Output Rules
+
+| Result kind (from the port) | stdout |
+| --- | --- |
+| JSON | the body as received, plus a newline if missing |
+| binary (download, `data export-*`, any non-JSON body) | the body bytes unchanged |
+| empty | nothing |
+| any error | nothing |
+
+A JSON body over 64 MiB after a successful response (reservation 3): stdout gets nothing, stderr gets
+`error: response too large: JSON body over 64 MiB, not shown (the request was applied)`, and the exit code is 1,
+not 2, because the request was sent and applied.
+
+Error messages on stderr. All API errors exit 1; the kind word comes from the domain error, never from a status
+number:
+
+| Domain error | stderr |
+| --- | --- |
+| `ErrUnauthorized` | `error: firefly api: unauthorized: <message>`, plus `; check FIREFLY_TOKEN` (below) |
+| `ErrForbidden` | `error: firefly api: forbidden: <message>` |
+| `ErrNotFound` | `error: firefly api: not found: <message>` |
+| `ErrRejected` | `error: firefly api: rejected: <message>`, then one line per field (below) |
+| `ErrRedirected` | `error: firefly api: redirected; check FIREFLY_URL (for example http against https)` |
+| `ErrServer` | `error: firefly api: server error: <message>` |
+| `ErrUnexpected` | `error: firefly api: unexpected response: <message>` |
+| `ErrTransport` | `error: transport: <wrapped transport error>` (no `firefly api:` prefix) |
+
+- `<message>` is the server's `message` text when the body has one: a JSON body with a non-empty string field
+  `message`. A message is never taken from HTML or other bodies.
+- Without a usable message (1.4.4), the line ends after the kind word, with no trailing `: <message>`:
+  `error: firefly api: not found`, `error: firefly api: server error`, `error: firefly api: rejected`, and so on.
+  Seen on 6.7.23: an upload the server rejects by content sniffing (an empty file, some byte prefixes such as
+  image/x-tga) answers 422 with the body `[]`.
+- Downloads and exports send `Accept` with JSON first (section 10), so their errors carry a message (rechecked in
+  1.4.13):
+  - `attachments download` with an unknown id: `error: firefly api: not found: Resource not found`;
+  - a record without an uploaded file: `error: firefly api: server error: Internal Firefly III Exception: 200000:
+    File has not been uploaded (yet).`;
+  - `data export-piggies` once a piggy bank exists: `error: firefly api: server error: Internal Firefly III
+    Exception: [b] Piggy bank repetitions are EOL.`.
+- A rejection without an `errors` object prints no field lines. The 422 `[]` case gives exactly
+  `error: firefly api: rejected`, exit 1. In batch lines, `error` is the kind word and `fields` is absent.
+- The field lines of a rejection are indented by two spaces, one per field and message:
+  `name: The name has already been taken.` Order (1.4.5): fields sorted by name in byte order; the messages of one
+  field in the server's order. So two messages on `transaction_currency_id` give two consecutive lines in the order
+  the server sent them. The batch `fields` object keeps each field's messages in the same server order.
+- The adapter logs method, path template, status and duration at debug level, never headers (section 9). None of
+  it crosses the port (C6).
+- The `check FIREFLY_TOKEN` hint (1.4.12) is added only when the server's message is exactly `Unauthenticated.`,
+  Laravel's text for a failed authentication. That text covers a wrong token, and also a wrong cron token and an
+  unknown webhook id (section 14), which the CLI cannot tell apart. Other 401 messages such as
+  `This action is unauthorized.` get no hint.
+- Where the hint is decided (1.4.14, as implemented): the adapter compares the server's original message, before
+  redaction, and sets `port.ResponseError.Unauthenticated` for `ErrUnauthorized` when it is `Unauthenticated.`.
+  The handler reads that field, never the message text.
+  - Reason: redaction could change the message. A very short token, for example `e`, would turn `Unauthenticated.`
+    into `Unauth[token]nticat[token]d.` and lose the hint exactly when the token is wrong.
+  - The field fits the port's domain terms (C6): it says that the credentials were not accepted, not which HTTP
+    status or header said so.
+- Bulk update example (1.4.12): 6.7.23 accepts only `account_id` in both `where` and `update`, as numbers; other
+  keys give 422.
+
+### Usage-Class Errors on stderr (1.4.2)
+
+One format for every error that exits 2. The main prints `error: <err>`, as the template does, and the message of
+`err` starts with the text of the most specific `apperror` sentinel it wraps:
+
+- Build: `fmt.Errorf("%w: <detail>", apperror.ErrUsage)`, or `fmt.Errorf("%w: %w", apperror.ErrConfig, cause)`
+  when a port error is the cause. Never wrap the sentinel behind other text, so that `errors.Is(err, sentinel)`
+  holds and the text starts with the sentinel's message.
+- Sentinel texts (from `internal/apperror`): `usage error`, `invalid flag`, `invalid configuration`,
+  `invalid value`.
+- `LoadCLI` errors keep the template's `load configuration:` prefix (global flags, settings, config file).
+  `LoadOperation` errors and handler errors are returned without a prefix, like the dispatcher's errors today.
+- Port causes have fixed texts: `port.ErrNotConfigured` is `firefly not configured`; `port.InvalidRequestError`
+  prints `invalid request: <reason>` and matches `port.ErrInvalidRequest`. Its `Reason` is what batch lines report.
+
+Exact wordings (stderr, one line, exit 2). `<group> <verb>` is the command as typed:
+
+Built in `LoadOperation`: missing and extra positional argument, unknown operation flag, unknown and missing verb.
+Built in `LoadCLI`: unknown global flag. Built from an adapter error by the handler: empty token or URL, invalid
+JSON input, invalid parameter value. The wordings (the order below is not a precedence; that is the reporting
+order further down):
+
+```text
+error: usage error: configuration get-single: missing argument <name>, see 'firefly help configuration get-single'
+error: usage error: configuration get-single: unexpected argument "x", see 'firefly help configuration get-single'
+error: invalid flag: flag provided but not defined: -bogus
+error: usage error: unknown command "accounts frob", see 'firefly help accounts'
+error: usage error: no command given, see 'firefly help accounts'
+error: load configuration: invalid flag: flag provided but not defined: -bogus
+error: invalid configuration: firefly not configured: token is empty; set FIREFLY_TOKEN or --token
+error: invalid configuration: firefly not configured: url is empty; set FIREFLY_URL or --url
+error: usage error: <input>: invalid request: <reason>
+error: usage error: accounts list: --type: invalid value "bogus", expected one of all, asset, cash, expense, ...
+error: usage error: autocomplete get-accounts: --types: invalid value "bogus", expected one of all, asset, ...
+error: usage error: accounts list: --page: invalid value "abc", expected integer
+error: usage error: insight expense-asset: missing flag --end, see 'firefly help insight expense-asset'
+error: usage error: insight expense-asset: missing flags --start, --end, see 'firefly help insight expense-asset'
+error: usage error: <input>: invalid request: no JSON value
+```
+
+More usage wordings (1.4.4), also built in `LoadOperation`, which knows the operation's body and result kinds:
+
+```text
+error: usage error: attachments upload: --batch not supported, see 'firefly help attachments upload'
+error: usage error: attachments upload: unexpected argument "b.bin", see 'firefly help attachments upload'
+error: usage error: accounts get: unexpected argument "--date", see 'firefly help accounts get'
+error: usage error: accounts list: --type not supported with --batch, see 'firefly help accounts list'
+error: usage error: accounts list: --type given more than once, see 'firefly help accounts list'
+```
+
+- `--batch` given twice is accepted (1.4.13, as implemented): it is our own boolean flag, not a scalar parameter of
+  the spec, and repeating it cannot change what is sent. The repeated-flag rule below applies to spec parameters
+  only.
+- A query flag together with `--batch` (1.4.12, as implemented): all given query flags are named, in spec order,
+  separated by a comma and a space: `--type, --page not supported with --batch`.
+- Repeated scalar flag (1.4.12): a flag that takes one value (string, integer, number or boolean in the spec) may be
+  given once. Given more than once, `LoadOperation` fails with the line above (for
+  `data export-transactions --accounts 1 --accounts 2`: `data export-transactions: --accounts given more than once`),
+  before any request; list flags
+  (`(repeatable)` in help) are not affected. Reason: `data export-transactions --accounts` is a scalar string
+  (`"1,2,3"`), and keeping only the last value would silently export the wrong data. In batch mode, an array for a
+  scalar parameter fails the line with `query accounts: expected one value, got 2`.
+
+- `--batch` is not supported for operations with a binary body (upload) or with binary results only (download, the
+  10 exports). The check happens before any input is read.
+- Upload takes at most one input; a second one is an unexpected argument, with the same wording as any other extra
+  positional argument.
+- A flag after a positional argument: Go's `flag` package stops at the first non-flag argument, so `--date` stays
+  positional. `LoadOperation` rejects every positional argument that starts with `-` (except `-` itself, which is
+  stdin) as an unexpected argument, also for operations with a body. Without that, `accounts update 42 --x` would
+  try to open a file named `--x`. A file whose name starts with `-` is passed as `./-name`.
+- After `--` (1.4.9), every argument is positional and taken literally, even one that starts with `-`: Go's
+  `flag` package stops at `--` and drops it. `LoadOperation` sees whether flag parsing ended at `--` and then skips
+  the leading-dash rule. So `firefly tags get -- -x` reads the tag named `-x`.
+- Boolean flags (1.4.9): `--unused` sends `unused=true`, `--unused=false` sends `unused=false`, and leaving the flag
+  out sends nothing. The same holds for `--apply-rules`, `--active` and every other boolean query flag. The server
+  then decides: `batch finish` applies rules only for the value `true`.
+- Query and path value errors (1.4.5) are found by `binding.go`. The adapter returns them as
+  `port.InvalidRequestError{Param, Reason}`, with the API parameter name in `Param`, and the handler prints the flag
+  name. The value list of a query enum comes from the descriptor, in spec order, written out in full on one line.
+  Type words: `integer`, `number`, `boolean`. In batch lines the reason names the API parameter instead:
+  `query type: invalid value "bogus", expected one of ...`.
+- Missing required query values in batch lines (1.4.8): in batch mode the query comes from the envelope, not from
+  flags, so `LoadOperation` cannot check it. `binding.go` checks every required query parameter for presence before
+  it binds any value. The reason names all missing ones in spec order: `missing query parameter end`, or
+  `missing query parameters start, end`. So the runtime's own text (`query parameter 'end' is required`) never
+  reaches the user. In a single run the flags were already checked by `LoadOperation`, so this case cannot occur
+  there.
+- A path argument whose value fails its type (an integer path parameter) reads
+  `error: usage error: budgets get-limit: <limitId>: invalid value "x", expected integer`. Path enums are not
+  checked (section 5).
+- Reporting order (1.4.6): one usage error per run, the first that applies, in this check order:
+  1. unknown or missing verb;
+  2. flag syntax (an unknown flag, a missing flag value, a scalar flag given more than once);
+  3. `--batch` not supported, then a query flag or path argument given together with `--batch`
+     (`--type not supported with --batch`; 1.4.13, as implemented);
+  4. positional arguments: a missing path argument, then an unexpected argument (including one starting with `-`);
+  5. missing required flags, all of them in one message, in spec order (`missing flag --end` for one,
+     `missing flags --start, --end` for several);
+  6. settings: `svc.Check()` (`firefly not configured: token is empty`, exit 2), before any input is read (1.4.9);
+  7. reading (1.4.10): all inputs of a single run are read into memory, in input order, before any `Validate`. The
+     first input that cannot be opened or is larger than 10 MiB stops the run with exit 1, even when an earlier
+     input would fail its check. Operations without a JSON body skip this step;
+  8. value checks through `svc.Validate`: path arguments in path order, then query values in spec order, the first
+     failing one;
+  9. JSON inputs in input order, the first failing input, with all its unknown fields.
+  So an extra positional argument together with a missing flag reports the unexpected argument.
+- `-bogus` is how Go's `flag` package names the flag, whatever the number of dashes typed.
+- The unknown-verb and missing-verb wordings mirror the dispatcher's `unknown command "nope", see 'firefly help'`
+  and `no command given, see 'firefly help'`.
+- Test patterns: assert the full line for the fixed cases, and the prefix up to `invalid request:` plus the field
+  names for the JSON cases.
+
+### Batch Mode
+
+- Preflight, before reading any input:
+  - `svc.Check()`: missing or invalid `url` or `token` is a configuration error, exit 2, no output.
+  - `--batch` for an operation with a binary body, or whose results include binary but not JSON (download, the 10
+    exports), is a usage error, exit 2.
+- Input: every non-empty line of every input (stdin by default, files and `-`) is one envelope
+  `{"path": {...}, "query": {...}, "body": <JSON>}`; all three keys are optional.
+  - `path` and `query` use the API parameter names (`id`, `accounts[]`). Values are strings, numbers or booleans;
+    `query` values may also be arrays of them. Numbers keep their literal text (`1.0` stays `1.0`, `1e3` stays
+    `1e3`, decoded with `json.Decoder.UseNumber`); booleans become `true` or `false`.
+  - Inputs are streamed through `cli.ForEachInput` without `WithMaxBytes`; there is no batch size limit. A single
+    line is limited to 10 MiB; a longer line fails, and reading continues after its newline.
+- Strict check per line (decided, R3-1): each line is checked when it is read, with the same rules as a single run
+  (envelope keys, parameter names, binding, strict body): the handler calls `svc.Validate` for the line, and
+  `svc.Call` only if that passes.
+  - A failing line is not sent and is reported `invalid`.
+  - The other lines are still sent.
+  - The process exits 1 if any line is not `ok`.
+  - Lines before a failing one may already have been sent; the batch is not validated as a whole.
+- Processing: one request at a time, in input order.
+- Output: one compact JSON line per processed input line:
+
+```json
+{"input":"-","line":1,"result":"ok","kind":"json","body":{"data":{"type":"accounts","id":"42"}}}
+{"input":"-","line":2,"result":"ok","kind":"empty","body":null}
+{"input":"-","line":3,"result":"failed","kind":"rejected","error":"...","fields":{"name":["...taken."]}}
+{"input":"-","line":4,"result":"failed","kind":"not-found","error":"Resource not found."}
+{"input":"-","line":5,"result":"invalid","kind":"invalid-request","error":"unknown fields: nmae"}
+{"input":"-","line":6,"result":"unknown","kind":"transport","error":"post ...: context deadline exceeded"}
+```
+
+| `result` | Meaning | Sent? |
+| --- | --- | --- |
+| `ok` | the server accepted it | yes |
+| `failed` | the server answered with an error | yes; see below for whether it was applied |
+| `invalid` | the line failed locally | no |
+| `unknown` | transport error, timeout or cancellation after sending started | maybe; check before resending |
+
+- `kind`, present on every line:
+  - `ok`: the result kind, `json`, `binary` or `empty` (R4-5);
+  - `failed`: `unauthorized`, `forbidden`, `not-found`, `rejected`, `redirected`, `server`, `unexpected`;
+  - `invalid`: `invalid-request`;
+  - `unknown`: `transport`.
+- Whether a `failed` request was applied (R4-3): for `rejected`, `unauthorized`, `forbidden`, `not-found` and
+  `redirected` it was not. For `server` and `unexpected` (a 5xx after a partial write, a 409 or 429) it may have
+  been applied, so check before resending.
+- `error`, absent for `ok` (R4-6):
+  - `failed`: the server's `message` text, or, when the answer has none, the stderr form of the kind
+    (`unauthorized`, `forbidden`, `not found`, `rejected`, `redirected`, `server error`, `unexpected response`;
+    1.4.12, as implemented), while `kind` keeps the hyphenated form (`not-found`);
+  - `invalid`: the `Reason` of the invalid request, without the `invalid request:` prefix and without an input
+    name, because the line already carries `input` and `line` (for example `unknown fields: nmae`);
+  - `unknown`: the wrapped transport error, the same text a single run prints after `error: transport:`.
+- `fields` appears for `rejected` only: the field errors of the server's answer.
+- `body` appears for `ok` only. It holds parsed JSON for kind `json`, a JSON string of the raw bytes for kind
+  `binary` (for example the form-encoded answer of `getConfiguration`; read fully, at most 10 MiB), and `null` for
+  kind `empty`.
+- Oversized successful body (reservation 3): the request was applied, so the line is not `invalid` and the cause is
+  not a usage error. A JSON body over 64 MiB or a binary body over 10 MiB gives `result: "ok"` with its `kind`,
+  `body: null` and `error: "response body larger than <limit>, not shown"`. Such a line counts as failed for the
+  exit code (exit 1), because the output is incomplete.
+- No HTTP status appears in a batch line (C6).
+- Error policy: after a failed line, continue with the next one; exit 1 if any line is not `ok` or carries an
+  `error`.
+- Cancellation (SIGINT): the context aborts the request in flight; its line is reported as `unknown` (or `invalid`
+  if it was not sent yet). The remaining lines are not read and produce no output. Exit 1.
+- Waiting for stdin (1.4.12, accepted as implemented): a read of stdin that blocks is not interrupted by the first
+  Ctrl-C, because a blocked `os.Stdin` read cannot be canceled. Stdin is never an interactive terminal here (the
+  terminal guard rejects that), so this only happens with a slow pipe. The template's second Ctrl-C terminates the
+  process, because the main restores the default signal handling after the first.
+
+## 8. Errors and Exit Codes
+
+Rules:
+
+- Exit code 2 guarantees that no request was sent.
+- Exit code 1 does not imply that a request was sent: an input file that cannot be opened or is too large fails
+  before the first request with exit 1, as the template defines for file errors. Scripts that need to know use batch
+  mode, whose `result` field says it per line.
+
+```mermaid
+graph LR
+    A[adapter: outcome.go] -->|FireflyResult: JSON, binary, empty| H[handler]
+    A -->|ErrInvalidRequest, ErrNotConfigured| H
+    A -->|"*ResponseError: ErrUnauthorized ... ErrUnexpected"| H
+    A -->|ErrTransport| H
+    H -->|"wrapped: apperror.ErrUsage, ErrConfig"| M[main: exitcode.Of]
+    H -->|other errors unchanged| M
+```
+
+How the adapter maps an HTTP response (`outcome.go`, hand-written and unit-tested):
+
+| HTTP response | Port outcome |
+| --- | --- |
+| 2xx with `application/json` or a `+json` content type and a body | `FireflyResult{Kind: JSON}` |
+| 2xx with another content type and a body | `FireflyResult{Kind: Binary}` |
+| 204, or 2xx without a body | `FireflyResult{Kind: Empty}` |
+| 3xx (redirects are not followed) | `ErrRedirected` |
+| 400 or 422 | `ErrRejected`, with `Message` and `Fields` |
+| 401 | `ErrUnauthorized` |
+| 403 | `ErrForbidden` |
+| 404 | `ErrNotFound` |
+| 5xx | `ErrServer` |
+| any other status (405, 409, 429, ...) | `ErrUnexpected` |
+| no response (dial, TLS, timeout, reset, cancel) | `ErrTransport` |
+| the generated client fails to build the request | `ErrTransport` |
+
+A request-building error of the generated client (1.4.13) counts as `ErrTransport`, so a batch line reports
+`unknown` ("maybe sent") although nothing was sent. This is conservative: such errors cannot occur after the
+binding has passed, and treating an unknown case as possibly sent is the safe side.
+
+API errors are values of type `*port.ResponseError`, with the fields `Kind error`, `Message string`,
+`Fields map[string][]string` and `Unauthenticated bool`. They match their sentinel with `errors.Is`; `Fields` is set
+for rejections only, `Unauthenticated` only for `ErrUnauthorized` (1.4.14).
+
+| Condition | Detected in | Error class | Exit |
+| --- | --- | --- | --- |
+| success; batch with all lines `ok` | | nil | 0 |
+| unknown group or verb, unknown flag, missing path argument | config, dispatcher | `ErrUsage`, `ErrInvalidFlag` | 2 |
+| extra arguments, stdin is a terminal, unsupported `--batch` | handler, `cli` | `ErrUsage` | 2 |
+| invalid `FIREFLY_TIMEOUT`, unreadable config file | config | `ErrConfig` and below | 2 |
+| `url` or `token` empty, `url` not http or https | adapter: `port.ErrNotConfigured` | `ErrConfig` | 2 |
+| a parameter or JSON input fails its check, single run | `Validate`: `port.ErrInvalidRequest` | `ErrUsage` | 2 |
+| input file cannot be opened, input too large | `cli.ForEachInput` | none | 1 |
+| any API error of the table above | adapter: `*port.ResponseError` | none | 1 |
+| transport error, timeout, cancellation | adapter: `port.ErrTransport` | none | 1 |
+| successful response with a JSON body over 64 MiB | handler | none | 1 |
+| batch with at least one line not `ok` (including `invalid` lines) | handler: `errBatchFailed` | none | 1 |
+
+`handler/firefly_errors.go` maps the domain errors to the stderr message and the batch `kind`, and adds the
+`apperror` class with `%w`. `internal/apperror` and `cmd/internal/exitcode` need no change.
+
+## 9. Settings
+
+| Flag | Environment variable | YAML key | Default | Description |
+| --- | --- | --- | --- | --- |
+| `--config` | `FIREFLY_CONFIG` | | none | path of the YAML config file |
+| `--log-level` | `FIREFLY_LOG_LEVEL` | `log-level` | `info` | `debug`, `info`, `warn`, `error` |
+| `--log-format` | `FIREFLY_LOG_FORMAT` | `log-format` | `text` | `json` or `text` |
+| `--url` | `FIREFLY_URL` | `url` | none | base URL; requests go to `<url>/api/v1/...` |
+| `--token` | `FIREFLY_TOKEN` | `token` | none | personal access token (Bearer) |
+| `--timeout` | `FIREFLY_TIMEOUT` | `timeout` | `30s` | connect, TLS, response-header and idle-read limit |
+| `--short` (`version`) | `FIREFLY_VERSION_SHORT` | `version.short` | `false` | print the version only |
+
+- `url`, `token` and `timeout` are global settings of the binary. They follow README "Adding a Setting" (eight
+  places, `FIREFLY_<FLAG>` naming checked by `settings_test.go`); compose maps them onto `firefly.Options`.
+- Timeout semantics: `--timeout` applies separately to each of:
+  - connecting (`net.Dialer.Timeout`);
+  - the TLS handshake (`http.Transport.TLSHandshakeTimeout`);
+  - the wait for response headers after the request is written (`http.Transport.ResponseHeaderTimeout`);
+  - every pause while reading a response body: an idle-read deadline in `api.go`, reset on each successful read.
+    It applies to JSON and binary responses alike, so a download that keeps moving is not limited, and a stalled
+    one fails.
+  - Sending a request body (upload) has no deadline, because `net/http` offers no idle limit for writes; a stalled
+    upload needs SIGINT.
+- Token handling: the template requires a flag for every setting; `--token` is visible in the process list and the
+  shell history, so the README recommends `FIREFLY_TOKEN` or the config file.
+  - No log line contains the `Authorization` header or the token, at any level; debug logs carry method, path,
+    status and duration only.
+  - A unit test in the adapter runs a request with debug logging and asserts that the token never appears.
+
+## 10. Component Inventory
+
+| Component | Purpose | Requirement | Cost |
+| --- | --- | --- | --- |
+| `api/firefly-iii/v1.yaml`, `overlay.yaml` | the contract, vendored, plus our additions | R1, R3, C4 | Low |
+| `operations.tmpl`, `operations.yaml` | typed binding table, pending list | R1, C1 | Low |
+| `adapter/firefly/api.gen.go` | typed models and client | R3 | Low |
+| `adapter/firefly/binding.go` | path and query binding for all operations | R3 | Medium |
+| `adapter/firefly/body.go` | strict body check, body field names | R4 | Medium |
+| `adapter/firefly/outcome.go` | HTTP response to result kind or domain error | C6 | Low |
+| `adapter/firefly/api.go` | `New`, `Operations`, `Check`, `Validate`, `Call` | R6, R7, C5 | Low |
+| `port/firefly.go` | port types, interface, domain errors | C2, C6 | Low |
+| `domain/firefly.go` | `Operations`, `Check`, `Validate`, `Call`, delegating to the port | C2 | Low |
+| `handler/firefly_names.go` | naming rules, aliases, overrides, flag names | R1, R2 | Low |
+| `handler/firefly_errors.go` | domain error to stderr message, batch kind, exit class | R6 | Low |
+| `handler/firefly_*.go` (3 run files) | group commands, single and batch runs | R2, R4, R5, R6 | Medium |
+| `cli/operation.go`, help for verbs | data types; `runHelp` and `Usage` change | C2 | Low |
+| `config` `LoadOperation`, `CLIUsage` | flag-only parameters, help text | section 6 | Medium |
+| e2e harness (committed) | shared instance plus `fresh` instances | R8 | Medium |
+
+- `api.go` (about 170 lines) holds:
+  - the HTTP client with the timeouts of section 9, and no redirect following;
+  - the `Authorization` and `Accept` headers, and `Content-Type: application/json` on every POST and PUT, with or
+    without a body (an upload sends `application/octet-stream`). Without it, 6.7.23 answers a body-less POST
+    such as `currencies enable` with 415 "Content-Type header cannot be empty" (checked). One request editor
+    registered at client construction sets the headers;
+  - the lookup of the binding by operation ID, and response reading;
+  - the conversion of `operationMeta` to `port.FireflyOperation` (content types to kinds, path to resource).
+  - `Accept` lists the operation's 2xx content types, then `application/json` (for error bodies). A JSON type comes
+    first where the operation has one, because Laravel answers unauthenticated requests without a JSON `Accept`
+    with a redirect to the login page.
+  - For binary operations (download, the 10 exports), `Accept` is exactly `application/json,
+    application/octet-stream` (1.4.12, JSON first). Checked on 6.7.23:
+    - success: export and download still answer 200 `application/octet-stream` with the bytes;
+    - errors: a bad export parameter answers 422 JSON, a wrong token 401 JSON, and an unknown attachment 404 JSON;
+    - with octet-stream first (the order until 1.4.11), the same errors gave a 302 to an HTML page or HTML 404;
+    - with `application/octet-stream` alone, 406 (1.4.4).
+- Secrets in requests (1.4.12): the access token travels only in the `Authorization` header, and the cron token
+  is a path argument (`cron get <cliToken>`). No other operation carries a secret in its path or query (checked in
+  the spec: `cliToken` is the only such parameter).
+  - Neither token appears in logs, transport errors or messages. Logs and transport errors use the path template
+    (`/v1/cron/{cliToken}`), never the real URL. A transport error is built from the cause inside `*url.Error`,
+    whose own text holds the full URL: `error: transport: get /v1/cron/{cliToken}: dial tcp ...`.
+  - Error answers are redacted, in case a server or proxy echoes the request: the access token becomes `[token]`,
+    and the value of a `cliToken` argument becomes `[cron token]`, also in its URL-escaped form. The redaction runs
+    on the decoded texts of the parsed answer (message and field messages), not on the raw bytes, so every
+    JSON-escaped way of writing a token is covered (corrected in 1.4.13, as implemented).
+  - Longer secrets are replaced first (1.4.14, as implemented), so a cron token that starts with the access token
+    becomes `[cron token]` as a whole, instead of `[token]` followed by the rest of the cron token. An empty secret
+    never occurs: `Check` rejects an empty token, and the path rule rejects an empty cron token.
+  - A token with a line break or another character invalid in a header is a configuration error:
+    `error: invalid configuration: firefly not configured: token contains a line break or another invalid
+    character`.
+- `port/firefly.go` holds:
+  - `FireflyAPI{Operations, Check, Validate, Call}` (1.4.9), four methods, within `interfacebloat`'s limit of 5:
+    - `Operations() []FireflyOperation`;
+    - `Check() error`, which reports missing settings;
+    - `Validate(FireflyRequest) error`, which binds the path and query values and checks the body as `Call` would,
+      but sends nothing; for a binary body it checks path and query only;
+    - `Call(context.Context, FireflyRequest) (FireflyResult, error)`, which validates again (the same hand-written
+      `prepare` function in the adapter) and sends.
+    - Rejected: a `Prepare`/`Send` pair. It would need an opaque prepared value in the port, either `any` or a
+      struct the adapter fills, and it saves only the repeated binding of one request, which is cheap.
+      `Validate` adds no type and no HTTP term to the port.
+  - `FireflyRequest{OperationID, Args, Query map[string][]string, Body io.Reader}`;
+  - `FireflyResult{Kind ResultKind, Body io.ReadCloser}` with `ResultJSON`, `ResultBinary`, `ResultEmpty`. The
+    body is streamed (R4-4): the handler copies a binary body to stdout as it arrives and closes it, and reports a
+    close error. A JSON body is read fully by the handler, at most 64 MiB, because it adds a trailing newline and
+    embeds it in batch lines. An empty result has an empty body that is safe to close.
+  - The adapter returns the body wrapped in the idle-read deadline reader of section 9, and keeps the request
+    alive until the handler closes the body: the context of the call is not canceled when `Call` returns, only
+    when the body is closed or the caller's context ends (reservation 1). So the idle-read deadline and SIGINT
+    cancellation keep applying while the handler reads.
+  - Error bodies are read by the adapter itself, at most 1 MiB, to fill `ResponseError`. A longer error body is
+    truncated, not an error: the message comes from the first 1 MiB if that parses, otherwise the kind word is
+    used;
+  - `FireflyOperation{ID, Resource, Summary, Args, Params, Body BodyKind, BodyFields, Results []ResultKind}` and
+    `FireflyParam{Name, Kind, Required, Usage}`;
+  - sentinels `ErrInvalidRequest`, `ErrNotConfigured`, `ErrUnknownOperation`, `ErrTransport`, `ErrUnauthorized`,
+    `ErrForbidden`, `ErrNotFound`, `ErrRejected`, `ErrRedirected`, `ErrServer`, `ErrUnexpected`;
+  - `ResponseError{Kind, Message, Fields, Unauthenticated}`, which wraps one of the response sentinels;
+    `Unauthenticated` is set only for `ErrUnauthorized` (1.4.14).
+  - No field holds a status number, a content-type string, a method, a URL path or a header.
+- `domain/firefly.go` (about 30 lines) has no business logic. It exists because the template's flow is handler to
+  domain to port, and the template is binding (C2): ceremony by design.
+
+## 11. Technology Choices
+
+| Choice | Simpler alternative rejected | Why rejected |
+| --- | --- | --- |
+| oapi-codegen client, raw `*http.Response` | generic `firefly call GET /v1/...` | not typed; decided against |
+| binding table from a user template | hand-written Go per operation | fails `dupl` and `funlen`, measured |
+| | reflection over the client plus embedded spec | needs a merge tool; run-time errors |
+| | custom generator program | more code than one template |
+| `exclude-operation-ids` as pending list | generate all 248 at once | no feature commits |
+| rule-based names plus 10 overrides | pure kebab `operationId`; 248 curated names | decided by the user |
+| strict check, then send the original bytes | re-encode the typed struct | drops `null` and zero values |
+| domain result and errors at the port | HTTP status and content type at the port | decided by the user (C6) |
+| sequential batch, continue on error | parallel; stop on first error | YAGNI; resume needed |
+| PostgreSQL container per Firefly instance | SQLite inside the container | breaks 3 operations (user decision) |
+
+- Lint measurement: two group tables of identical shape give 2 `dupl` findings; one function with 14 entries of 8
+  lines gives `funlen` 114 > 60. `gochecknoglobals` rules out a package-level table. Exclusions are forbidden (C1).
+- Reflection with an embedded spec (D'), measured on an Apple M2 Pro:
+  - Parsing the spec takes 7 to 12 ms per invocation as JSON (625 KB) and 29 to 39 ms as YAML (820 KB).
+  - The JSON variant would need a tool that applies the overlay and converts YAML to JSON at `make generate`. No
+    existing tool does both, so it would be a custom generator.
+  - Type errors would move from compile time to run time.
+  - Rejected for these reasons, not for the start-up time, which would be acceptable as JSON.
+
+## 12. Testing
+
+| Level | Subject | Package |
+| --- | --- | --- |
+| unit | `LoadOperation`: kinds, positional split, `--batch`, help, unknown flags, ignored env | `compose/config` |
+| unit | naming rules, overrides, golden list with flags, completeness | `cmd/internal/compose` |
+| unit | `binding.go`, `body.go`, `outcome.go`, `api.go` via a fake transport; generated files | `adapter/firefly` |
+| unit | single and batch runs, `Validate` before `Call`, error mapping, against a fake port | `internal/handler` |
+| integration | `RunCLI` with real flags and env against an `httptest.Server` | `cmd/internal/compose` |
+| e2e | CLI image against `fireflyiii/core:version-6.7.23` | `test/e2e` |
+
+- Compose unit tests use the adapter's descriptors, because handler tests may not import the adapter.
+  - Golden list: `testdata/commands.golden` holds every command with path arguments, flags, operation ID, method
+    and path (Appendix A); `-update` rewrites it. The test also fails on any duplicate `group verb`.
+  - Completeness: every `operationId` of `v1.yaml` and of the overlay actions that add operations (the reading
+    rule of section 14) is either in the binding table or in the pending list (`exclude-operation-ids` in
+    `operations.yaml`), never in both. The last `feat` commit adds the
+    assertion that the pending list is empty; from then on a missing operation fails the build.
+- Naming unit tests in the handler: one case per rule of section 7 (including `ss`, `ies` and the plural cases) and
+  one per override.
+- Adapter tests run every binding entry through a fake transport. They cover:
+  - the method, the path with substituted values, and the query encoding of lists;
+  - `Authorization` and `Accept`;
+  - the strict body check: every unknown field reported, nested paths, a wrong JSON type, two JSON values in one
+    input, `required` not enforced;
+  - `outcome.go`: one case per row of the mapping table in section 8, including a 422 with a Laravel `errors`
+    object, a 422 without one, an empty 200, a form-encoded 200 and an HTML 500;
+  - the upload body forwarded unchanged, the idle-read timeout, the token redaction, and `generated_test.go`;
+  - streaming (reservation 2): the returned body is wrapped by the idle-read deadline and stalls fail; the request
+    context stays alive until `Close`; an error body over 1 MiB is truncated and still yields its kind.
+- Validate before send (1.4.9):
+  - The fake port records the order of `Validate` and `Call` and fails the test if any `Call` comes before the last
+    `Validate` of a single run.
+  - `accounts store valid.json invalid.json` gives exit 2 with no `Call`.
+  - A batch with valid, invalid, valid gives `Validate` for each line and `Call` for the two valid ones.
+  - An upload calls `Validate` without reading the body, and the body is read once, by `Call`.
+  - Adapter tests check that `Validate` and `Call` give the same result for the same request.
+- Handler tests: the input convention, the terminal guard, "check all inputs before sending" in single runs, "check
+  per line" in batch runs, the output rules, the batch line format (`result`, `kind`, `fields`, no status), the
+  preflight, cancellation, every domain error's stderr message (including the `check FIREFLY_TOKEN` hint for
+  `ErrUnauthorized`), and the exit classes.
+- Handler streaming cases (reservation 2): a binary body is copied to stdout and closed; a close error is reported;
+  a JSON body over 64 MiB in a single run prints nothing on stdout, reports the oversized body on stderr and exits
+  1; a batch binary body over 10 MiB gives the oversized-body line of section 7 and exit 1.
+- Generated code: compiled, checked by the regenerate diff in CI, structure-checked by `generated_test.go`, and
+  exercised by the adapter tests; `*.gen.go` stays out of the coverage figure (E4, accepted).
+
+### e2e Contract
+
+Source of truth: the committed harness, commit "test(e2e): run against a firefly iii container" (with its fixups
+squashed in) and commit "fix: stop e2e-test from rebuilding the images". Files: `test/e2e/firefly/firefly.sh`,
+`personal-access.php`, `routes.php`, `test/e2e/firefly_test.go`, and `E2E_FIREFLY_IMAGE` in the Makefile.
+
+What the harness provides:
+
+- Image `fireflyiii/core:version-6.7.23` pinned by digest, `APP_ENV=testing` (no result cache), mail to the log, a
+  test network with the cleanup label.
+- Database (user decision, 1.4.2): one PostgreSQL container per Firefly instance, shared and `fresh` alike, named
+  `<name>-db` after its instance and removed with it.
+  - Image: `E2E_POSTGRES_IMAGE`, `postgres:18.7-alpine` pinned by digest. Like `E2E_FIREFLY_IMAGE`, it is defined
+    once in the Makefile, exported by `make e2e-test` and passed on by `make firefly-up`.
+  - It runs on a tmpfs with `fsync` off; the data lives only as long as the test instance.
+  - Reason: on SQLite, Firefly 6.7.23 stores exchange-rate dates as `Y-m-d H:i:s` and looks them up as `Y-m-d`,
+    so `exchange-rates get-on-date`, `update-on-date` and `delete-on-date` fail with 404 or 500.
+  - On PostgreSQL all three answer as specified (checked: 200, 200, 204).
+  - The harness has this change; the image variable and the `<name>-db` container are described above.
+- One user, the owner `e2e@example.com`, with a personal access token, created through `docker exec` without
+  interaction:
+  - `php artisan system:create-first-user <email>`;
+  - `php artisan passport:client --personal`;
+  - `personal-access.php` piped into `php` (`$user->createToken(...)`);
+  - a check against `/api/v1/about`.
+  The owner's token is the only credential of an instance.
+- `STATIC_CRON_TOKEN` on every instance. The `firefly` struct holds it as `cronToken`, and `firefly.sh up` prints
+  `export FIREFLY_CRON_TOKEN=...`. `GET /v1/cron/<token>` answers 200 on a fresh instance.
+- `firefly.sh routes [--name]` (`routes.php`) prints the 248 sorted `METHOD /v1/path` lines; the Go helper is
+  `(f *firefly) routes(t)`, and `TestRoutes` is a smoke check.
+- `env.shared`: one instance shared by all suites of a run.
+- `env.fresh(t)`: a new instance for the calling test, removed when the test ends.
+- The CLI image runs on the test network with `FIREFLY_URL` and `FIREFLY_TOKEN` from `cliEnv()`; stdin goes through
+  `docker run -i`, and stdout, stderr and the exit code are read separately.
+
+The full route comparison against spec plus overlay is the drift test `TestFirefly/spec-routes`, committed in
+step 2 and passing from the generated-client commit on (section 12 "Drift Tests").
+
+Suite naming convention (R3-5):
+
+- One file per group: `test/e2e/<group>_test.go`, with a testify suite `<Group>Suite`.
+- `TestFirefly` runs it as the subtest `TestFirefly/<group>`, where `<group>` is the exact group name of section 7
+  (`accounts`, `budget-limits`), next to the existing `TestFirefly/Setup`.
+- Per-commit runs select groups with an anchored regex per level, so `budgets` does not also match `budget-limits`:
+  `go test -tags e2e -count=1 -run '^TestFirefly$/^(Setup|accounts|budgets)$' ./test/e2e/`.
+
+Isolation rules for test authors:
+
+- Every object a test creates has a unique name (`randomSuffix()`). A test asserts only on objects it created: look
+  them up by the returned id, filter lists and check that the created id is contained. Never assert list sizes,
+  totals, sums or "the first element".
+- Insight, chart and summary tests query only the test's own accounts (`--accounts`) and a date range no other
+  test uses, or assert the JSON shape and the exit code only.
+- `chart get-account-overview` on the shared instance is always called with `--preselected` or `--accounts`
+  (1.4.9). With neither, the server uses the preference `frontpageAccounts` and creates it on the first call, which
+  changes the shared instance for every later test. Checked live: the preference does not exist before the calls,
+  is still absent after a call with `accounts[]` only, and exists after a call with neither filter. The behaviour
+  is known for `get-account-overview` only.
+- Tests do not depend on each other or on their order.
+- `recurrences trigger` runs on the shared instance against the test's own recurrence (1.4.6). It creates a
+  transaction dated today on the recurrence's own accounts. That is acceptable: insight, chart and summary tests
+  query only their own accounts, and no test asserts totals.
+- The owner (the token's user) is never updated, disabled or deleted by any test. `users` tests create a second
+  user with `users store`, then get, update and delete that user; this is safe on the shared instance.
+- Operations on seeded or shared objects run on the shared instance only against objects the test created itself:
+  - its own currency code (`currencies store` with a random code) for `currencies enable`, `disable`, `update` and
+    `delete`;
+  - its own link type for `link-types update` and `delete`;
+  - its own currency pair (two own currencies) for every `exchange-rates` write: `store`, `store-by-date`,
+    `store-by-pair`, `update`, `update-on-date`, `delete`, `delete-pair` and `delete-on-date` (R3-4).
+  Tests that need a seeded object (for example disabling `EUR`) use `fresh`.
+- Operations that change global state use `env.fresh(t)`, one instance per test function:
+  - `currencies set-primary`;
+  - `configuration set`;
+  - `preferences store` and `preferences update`;
+  - `user-groups update`;
+  - `cron get`;
+  - `rules fire` and `rule-groups fire`;
+  - `batch finish`;
+  - `data bulk-update-transactions`;
+  - `data destroy` and `data purge`.
+  Subtests inside one such test share its instance in written order. Because the owner is never touched, any order
+  works, and `data destroy` and `data purge` can run at the end of their own test without affecting anyone.
+- Bodies are written the way the server needs them, not the way the spec types them. Section 14 lists the known
+  differences; for `piggy-banks store` the overlay fix is needed before the feature works.
+
+How objects without a direct `store` come into existence (R3-6):
+
+- `available-budgets get` and `list`: there is no API to create one. `list` is covered by a JSON list, possibly
+  empty; `get` by an id from the list, otherwise by kind `not-found`.
+- `object-groups get`, `update`, `delete`, `list-bill`, `list-piggy-bank`: the group comes from
+  `object_group_title` on `piggy-banks store` or `bills store`, and is found by its unique title in
+  `object-groups list`.
+- `transaction-journals get-transaction`, `list-links`, `delete`: the journal comes from `transactions store`
+  (`transaction_journal_id` of the first split).
+- `piggy-banks list-event`: an event comes from changing `current_amount` through `piggy-banks update`. Covered by
+  a JSON list with the own event, or an empty list.
+- `transactions list-event`: from a transaction stored with `piggy_bank_id` of an own piggy bank. Covered by a JSON
+  list, possibly empty.
+- `budget-limits list`: from `budgets store-limit` on an own budget; the own limit is contained.
+- `webhooks get-messages`, `get-message-attempts` and the single message and attempt operations: lists are
+  covered by a JSON list, possibly empty; single operations by an id from the list, otherwise by the documented
+  kind (section 14).
+- Webhook delivery does happen in the harness (corrected in 1.4.7): synchronously after the triggering response, and
+  an active webhook reached `example.com`. Tests therefore create inactive webhooks (`"active": false`), or point
+  them at a refused local URL; every delivery attempt then adds a failed attempt to the messages.
+
+What "covered" means, per operation, at minimum: the command exits as documented and prints a JSON body (or the
+documented bytes), and the test checks at least one field it can predict. Error cases are asserted on the kind
+word and message on stderr (`firefly api: not found`), or on `result` and `kind` in batch lines, never on HTTP
+status numbers.
+
+Required for the strict body decision:
+
+- `accounts get 42 | jq '.data.attributes' | accounts update 42` exits 2, sends nothing (the account is unchanged
+  afterwards), and stderr names the unknown fields (at least `created_at`).
+- `accounts get 42 | jq '.data.attributes | {name, iban, notes, active} | del(..|nulls)' | accounts update 42`
+  exits 0, and the change is visible in a following `get`. Verified with curl against 6.7.23 (section 14).
+- In batch mode, a file with one valid line, one line with an unknown field and one valid line sends the first and
+  third, reports the second as `invalid` with kind `invalid-request`, and exits 1.
+
+Special cases:
+
+- `cron get <token>`: the token comes from `cronToken`. Covered: exit 0 with a JSON body, on `fresh`.
+- `release-notes get`: may need internet. Covered: exit 0 with JSON, or exit 1 with one of the API kind words
+  (`error: firefly api: <kind>:`), which shows the request reached the server. An `error: transport:` line fails
+  the test (R4-2).
+- `webhooks submit` and `webhooks trigger-transaction`: exit 0 on the test's own webhook.
+- `notifications test <channel>`: exit 0 and nothing on stdout for the `email` channel (the server answers 204,
+  kind `empty`); mail goes to the log.
+- `currencies list-exchange-rates <code>`: the server fails with an upstream bug (section 14). Covered: exit 1 with
+  `error: firefly api: server error:`, which shows the request reached the route. If a later image fixes the bug,
+  the test fails and is changed to the normal rule.
+- The overlay operations are covered like any other; their e2e tests are the only check that our hand-written
+  definitions match the server.
+
+### Drift Tests (Specification for the Test Author, 1.4.10)
+
+Two e2e tests compare the server with the contract. They are committed in step 2 of section 13, with the other e2e
+tests, and fail until their inputs exist, like every other e2e test before its feature.
+
+Where they live:
+
+- File: `test/e2e/drift_test.go`, a testify suite `DriftSuite`.
+- `TestFirefly` runs it as two subtests of its own, `TestFirefly/spec-routes` and `TestFirefly/spec-params`. They
+  are not nested under `Setup`, because the per-commit check selects `^(Setup|<groups>)$`. `spec-routes` joins the
+  per-commit check from the generated-client commit on (step 3), and `spec-params` from the plumbing commit on
+  (step 4). The prefix `spec-` cannot clash with a group name.
+- Both run on the shared instance and change nothing on it.
+
+Inputs:
+
+- The tests run on the host with `go test ./test/e2e/`, not in the CLI container, so they read repository files
+  directly, by paths relative to the package directory `test/e2e`:
+  - `../../api/firefly-iii/v1.yaml`: the vendored spec;
+  - `../../api/firefly-iii/overlay.yaml`: the overlay;
+  - `../../cmd/internal/compose/testdata/commands.golden`: the golden command list.
+  They parse YAML with `go.yaml.in/yaml/v3`; no depguard rule covers `test/e2e`.
+- Server routes: `(f *firefly) routes(t)` (`firefly.sh routes`), one `METHOD /v1/path` per line with the server's
+  placeholder names, as today.
+- Server parameter keys: a new helper `(f *firefly) params(t)` runs `firefly.sh params --name <instance>`, which
+  prints one JSON object per line:
+  `{"method":"GET","path":"/v1/accounts/{account}/transactions","action":"<Controller>@<method>","keys":["limit",...]}`.
+  `path` has no `/api` prefix and keeps the server's placeholder names; `keys` holds the keys the action and its
+  request classes read (section 14, method). Keys are plain parameter names: `params.php` reduces a validation key
+  such as `accounts.*` or `accounts.0` to the part before the first `.` (`accounts`), and lists each key once. A
+  route whose action method does not exist (`currencies list-exchange-rates`) has no line.
+- The PHP script `test/e2e/firefly/params.php` and the `params` subcommand of `firefly.sh` go into the harness
+  commit as a `fixup!`, like `routes.php`.
+- When an input file is missing, the test fails with one line naming the file and the commit that adds it:
+  `api/firefly-iii/v1.yaml not found; it is added in the generated-client commit`, the same for
+  `api/firefly-iii/overlay.yaml` (both arrive in step 3), and `cmd/internal/compose/testdata/commands.golden not
+  found; it is added in the CLI plumbing commit` and `api/firefly-iii/operations.yaml not found; it is added in the
+  CLI plumbing commit` (both step 4).
+
+Golden line format (`commands.golden`): the header line first, then one command per line, sorted by column 1 in
+byte order, columns separated by one tab. This is what the `-update` writer produces:
+
+```text
+# command<TAB>flags<TAB>operation id<TAB>method and path<TAB>note
+accounts get <id><TAB>--start --end --date<TAB>getAccount<TAB>GET /v1/accounts/{id}<TAB>
+currencies set-primary <code><TAB><TAB>primaryCurrency<TAB>POST /v1/currencies/{code}/primary<TAB>override
+summary get-basic<TAB>--start --end --code<TAB>getBasicSummary<TAB>GET /v1/summary/basic<TAB>
+```
+
+Scope (1.4.11): `commands.golden` is written from the adapter's binding table, which leaves out the operations of
+the pending list (`exclude-operation-ids` in `api/firefly-iii/operations.yaml`). So the golden file and
+`spec-params` cover enabled operations only. At the plumbing commit (step 4) the file holds only the header; it
+grows with each `feat` commit and holds all 248 commands after the last one. Appendix A lists all 248 from the
+start.
+
+- Column 1: `<group> <verb>` and the path arguments as `<name>` in path order.
+- Column 2: the query flags in help order, separated by one space, without `--batch`; empty for none.
+- Column 3: the operation ID.
+- Column 4: method and spec path (after the overlay), with the spec's placeholder names, without `/api`.
+- Column 5: `override`, `overlay`, `override,overlay` or empty. Trailing empty columns keep their tab.
+- The first line is the header comment above; there are no other comment lines.
+
+Matching a golden line or a spec operation to a server route: both sides are normalised as in the route
+comparison. Every `{...}` placeholder becomes `{}`, a leading `/api` is dropped, and method and path are compared as
+`METHOD path`. `GET /v1/accounts/{id}/transactions` and `GET /v1/accounts/{account}/transactions` both become
+`GET /v1/accounts/{}/transactions`.
+
+`spec-routes`:
+
+- Expected set: every method and path of `v1.yaml`, plus the methods of every path entry that an overlay action
+  with target exactly `$.paths` adds. Only the five method keys `get`, `put`, `post`, `delete` and `patch` of a path
+  item count; other keys such as `parameters`, `summary` or `servers` are skipped. The exclusion list in the test is
+  subtracted (empty today; see "Policy for Later Drift" in section 14). The overlay is read by the Overlay Reading
+  Rule of section 14.
+- Classifier failures: an action at the path-item or operation level, an `update` at exactly `$.paths` whose value
+  is not a path map, and any wildcard or filter in the path or method segment (`$.paths[*]...`,
+  `$.paths['/x'][*]...`, `$.paths[?...]...`). The only accepted forms there are `$.paths['<path>']` for the path
+  and `.get`, `.put`, `.post`, `.delete` or `.patch` for the method.
+- A failure reports three sorted lists, each line one route or action: `served, not in spec or overlay: GET
+  /v1/x/{}`, `in spec or overlay, not served: ...`, and `overlay action <n> (<target>): <rule broken>`.
+
+`spec-params`:
+
+- For each golden line: find the server line by the normalised method and path. Convert the server keys by the
+  flag rule (`[]` dropped, `_` to `-`), and check that every flag of column 2, without its `--`, is among them.
+- A flag the server does not read fails the test, unless it is in the known-ignored table below. The table lives
+  in the test as data, each entry with its reason.
+- A golden line without a server line fails, unless the operation is `listExchangeRatesByCurrency` (no server
+  method, section 14).
+- Empty golden file: when `commands.golden` holds no command line (step 4, before the first `feat` commit), the
+  test calls `t.Skipf("commands.golden lists no enabled operation yet")`. It passes in `go test` but shows as
+  skipped, so it does not look like a real check.
+- Stale known-ignored entries (final rule, 1.4.11):
+  - an entry whose command is in `commands.golden` is stale when that command no longer has the flag, or when the
+    server now reads the flag;
+  - an entry whose command is absent from `commands.golden` is stale only when the pending list is empty. The test
+    reads `exclude-operation-ids` from `../../api/firefly-iii/operations.yaml`. While that list is not empty, an
+    absent command is assumed to be pending, and the entry is skipped with a `t.Log` line. Once the last `feat`
+    commit empties the list, an absent command means it was removed or renamed, and the entry fails as stale;
+  - so the table cannot go stale, and it does not fail while operations are still pending.
+- A failure reports one sorted line per finding: `<group> <verb>: --<flag> is not read by <action>`, `<group>
+  <verb>: no server route for <METHOD path>`, or `known-ignored entry <group> <verb> --<flag> is stale`.
+- The reverse direction (server keys without a flag) is not asserted (section 14).
+
+Known-ignored parameters (copy into the test):
+
+| Command | Flags | Reason |
+| --- | --- | --- |
+| `exchange-rates get` | `--limit`, `--page` | single object; nothing to page |
+| `exchange-rates get-on-date` | `--limit`, `--page` | single object; nothing to page |
+| `tags get` | `--limit`, `--page` | single object; nothing to page |
+| `search accounts` | `--limit`, `--page` | the server ignores them (section 14, 1.4.7) |
+| `rule-groups test` | `--limit` | the server ignores it: one page with `per_page` 31337 (1.4.6) |
+| `rule-groups test` | `--search-limit`, `--triggered-limit` | not read by the action (static check, 1.4.8) |
+
+## 13. Commit Plan and Adding Operations
+
+Order, decided by the user:
+
+1. Harness commit "test(e2e): run against a firefly iii container", done, including the cron token and the routes
+   subcommand. A `fixup!` adds `test/e2e/firefly/params.php`, the `firefly.sh params` subcommand and the
+   `(f *firefly) params(t)` helper (1.4.10).
+2. All e2e test commits, one per group (`test(e2e): add <group> tests`), written against Appendix A, the golden file
+   and sections 7, 8 and 12. They fail with exit code 2 (unknown command) until their feature exists; that is
+   expected. Step 2 also holds `test(e2e): add drift tests` (section 12 "Drift Tests"). It fails until
+   `overlay.yaml` (step 3) and `commands.golden` (step 4) exist.
+3. Generated client: `v1.yaml`, `overlay.yaml`, `client.yaml`, `api.gen.go`, `generate.go`, the
+   `oapi-codegen/runtime` requirement, and the AGENTS.md "Decisions" update for the new modules. From this commit on,
+   `TestFirefly/spec-routes` passes and joins the per-commit check. Drift fixes known before the first feature go
+   into this commit (R4-7): the 4 added operations
+   and every fix of section 14 "Request Schemas", "Responses" and "Server Features Missing from the Spec": the
+   `piggy-banks store` fix, the `currencies set-primary` response, `liability_direction` on `AccountUpdate`,
+   `batch_submission` on `TransactionStore` and `TransactionUpdate`, the `apply_rules` query parameter of
+   `batch finish`, the three values added to `AttachableType`, `page` and `limit` on the 5 paginated lists of
+   section 14, the boolean `unused` of `data destroy` (section 5), and the 1.4.8 fixes of section 14 "Query
+   Parameter Check" (`code`, `types`, the chart's `accounts[]`, `preselected` without `empty`, and an integer
+   `currency_id` in `BudgetLimitStore`). Fixes found later go into the feature commit (step 5).
+4. CLI plumbing (`feat: ...`): settings, `LoadOperation`, the `internal/cli` changes, port, domain, `binding.go`,
+   `body.go`, `outcome.go`, `api.go`, handler, `operations.tmpl` and `operations.yaml` with every operation in the
+   pending list (empty table), unit and integration tests, `commands.golden` (format in section 12 "Drift Tests").
+   From this commit on, `TestFirefly/spec-params` passes and joins the per-commit check.
+5. One `feat(<group>): ...` commit per group: remove the group's IDs from the pending list, `make generate`, fix
+   drift through `overlay.yaml` if an e2e test shows it, run the checks, and commit with the generated files. The
+   last one adds the empty-pending assertion. Example: `PiggyBankUpdate` may need the same
+   `transaction_currency_id`/`transaction_currency_code` fields as `PiggyBankStore` (not verified); if the
+   `piggy-banks update` e2e test shows it, the fix goes into `feat(piggy-banks)`.
+
+Checks per commit:
+
+- Every commit passes `make generate fmt lint unit-test integration-test vuln build`.
+- `make docker e2e-test` runs all suites, so it fails on every commit before the last. Intermediate commits are
+  checked with `make docker` and
+  `go test -tags e2e -count=1 -run '^TestFirefly$/^(Setup|<enabled groups>)$' ./test/e2e/`, restricted to the groups
+  enabled so far, plus `spec-routes` from step 3 on and `spec-params` from step 4 on, for example
+  `^(Setup|spec-routes|spec-params|accounts)$`.
+- CI gates only the head commit of the pull request, where `make e2e-test` runs everything.
+- An overlay fix that changes already enabled operations is a `fix:` commit of its own. No Go code is written per
+  operation.
+
+Later spec upgrades: replace `v1.yaml`, run `make generate`, review the diffs of the generated files and of
+`commands.golden`, rerun the route comparison (section 14), run all tests.
+
+## 14. Spec and Server Drift
+
+### Operations
+
+Checked on 2026-12-22 against `fireflyiii/core:version-6.7.23` (the pinned digest).
+
+- `php artisan route:list` fails on this image (a controller constructor throws `NotFoundHttpException`).
+- The routes were therefore read from Laravel's route collection with a PHP script piped into `php`, without
+  instantiating controllers; the harness now has it as `routes.php`.
+- After normalising parameter names, the server serves 248 `api/v1` routes.
+  - All 244 spec operations are served (none removed).
+  - 4 routes are server-only:
+
+| Route (`GET /v1/...`) | Server action | Operation ID (ours) | Command |
+| --- | --- | --- | --- |
+| `insight/expense/subscription` | as `expense/bill` | `insightExpenseSubscription` | `insight expense-subscription` |
+| `insight/expense/no-subscription` | as no-bill | `insightExpenseNoSubscription` | `insight expense-no-subscription` |
+| `notifications/test/{channel}` | test notification | `testNotification` | `notifications test` |
+| `preferences-list/{preferenceList}` | several preferences | `getPreferenceList` | `preferences-list get` |
+
+Decided by the user: all 4 are added through hand-written actions in `overlay.yaml`.
+
+- Their operation IDs, parameters and schemas are ours, not upstream's. They are not in upstream's `develop` spec
+  either, so a spec upgrade will not bring them.
+- The two aliases copy the parameters and the response schema of `insightExpenseBill` and `insightExpenseNoBill`.
+- `testNotification` takes the path parameter `channel` and has a 204 response without content (result kind
+  `empty`); 6.7.23 answers `GET /v1/notifications/test/email` with 204 and an empty body (checked).
+- `getPreferenceList` takes `preferenceList` (comma-separated names) and an object response.
+
+### Request Schemas (R3-3)
+
+Six request schemas list `required` fields they do not define. Each was checked with curl against a live 6.7.23
+instance (`firefly.sh up --name arch-r3`, removed afterwards), sending only defined fields:
+
+| Schema | Undefined `required` | Live result | Overlay entry |
+| --- | --- | --- | --- |
+| `AccountUpdate` | `type` | 200 without `type`; sending `type` adds a server rule (`account_role` required) | none |
+| `CurrencyExchangeRateStore` | `rates` | 200 with the defined `rate`; `rates` alone gives 422 | none |
+| `CurrencyExchangeRateStoreByDate` | `date` | 200 without `date`; it is the path parameter | none |
+| `PiggyBankStore` | `account_id` | 422 without currency, see below | **yes** |
+| `PiggyBankAccountUpdate` | `id` | the server requires the defined `account_id`; `id` alone gives 422 | none |
+| `WebhookStore` | `delivery`, `response`, `trigger` | 200 with the defined plurals; singular fields give 422 | none |
+
+`piggy-banks store` needs two overlay fixes, both confirmed live:
+
+- `PiggyBankAccountStore` (the items of `accounts`) defines `id`, `name` and `current_amount`, but the server
+  requires `accounts.0.account_id`. Add property `account_id` (string).
+- `PiggyBankStore` lacks `transaction_currency_id` and `transaction_currency_code`, and the server requires one of
+  them. Add both properties (string).
+- With both, `{"name":...,"accounts":[{"account_id":"1","current_amount":"0"}],"target_amount":"100",
+  "start_date":"2026-01-01","transaction_currency_code":"EUR"}` answers 200.
+
+The stale `required` lists do no harm, because the strict check does not enforce `required` (section 5).
+
+### Responses (1.4.2)
+
+Checked with curl against 6.7.23 on PostgreSQL:
+
+- `currencies set-primary` (`POST /v1/currencies/{code}/primary`): the spec declares 204, but the server answers 200
+  with an `application/vnd.api+json` currency document. `outcome.go` maps the actual response, so the command
+  works without a fix. The declared result kinds feed the help text and the batch preflight, so an overlay action
+  replaces the 204 response with a 200 response holding the currency single schema. It is part of the
+  generated-client commit, like the `piggy-banks store` fix.
+- `currencies list-exchange-rates` (`GET /v1/currencies/{code}/cer`): the server answers 500 with
+  `Method FireflyIII\Api\V1\Controllers\Models\TransactionCurrency\ListController::cer does not exist`
+  (`BadMethodCallException`), on SQLite and on PostgreSQL alike. This is an upstream server bug: the route points
+  to a method that does not exist. No overlay can fix it. The command stays (the route exists), and the e2e test
+  asserts kind `server` (section 12).
+
+### Server Features Missing from the Spec (1.4.4)
+
+The user requires all API functionality and strict bodies. Where the strict check would block a server feature, an
+overlay entry adds what the spec lacks; the check is not loosened. Checked with curl against 6.7.23 on PostgreSQL,
+and by reading the server code in the container:
+
+| Spec gap | Live result | Overlay entry |
+| --- | --- | --- |
+| `AccountUpdate` lacks `liability_direction` | PUT with `debit` on a `credit` loan: 200, changed | add the property |
+| `TransactionStore` lacks `batch_submission` | POST with `true`: 200, journal not completed | add the property |
+| `TransactionUpdate` lacks `batch_submission` | the server's update request reads it | add the property |
+| `finishBatch` has no `apply_rules` | query `apply_rules=true` works; a JSON body field does not | add query param |
+| `AttachableType` lacks 3 values | `Category` and `Transaction`: 200 | add 3 enum values |
+
+- `liability_direction` uses the existing `LiabilityDirectionProperty` (`credit`, `debit`, `null`), as in
+  `AccountStore`.
+- `batch_submission` (boolean) is the only way to create the uncompleted journals that `batch finish` processes.
+  The code: `TransactionJournalFactory` stores `completed` as `!batch_submission`. `UpdateRequest` also reads it;
+  that was checked by code only.
+- `apply_rules`: `BatchController::finishBatch` reads `$request->input('apply_rules')` and compares it with the
+  string `'true'`. A JSON boolean in the body is therefore ignored (checked: the rule did not run), while the query
+  value `true` works (checked: the rule renamed the journal). The overlay adds an optional boolean query parameter
+  `apply_rules`, so the command is `batch finish --apply-rules`. `batch finish` answers 204, and 415 without a
+  `Content-Type`, which the `Content-Type` rule of section 10 covers.
+- `AttachableType` gets `Category`, `Transaction` and `Recurrence`, matching the server's `valid_attachment_models`.
+  `Recurrence` passes the type check but the server's `IsValidAttachmentModel` has no branch for it, so every
+  `Recurrence` id is rejected (422 `The given ID seems invalid for this model.` on `attachable_id`). That is an
+  upstream bug. Its e2e coverage is kind `rejected` with the field line `attachable_id: ...`.
+- Body enums are checked locally (section 5), so without these entries the CLI would reject `Category`,
+  `Transaction`, `Recurrence` and `liability_direction` before sending.
+
+Pagination (1.4.5). Of the 68 list operations whose 200 response carries `meta.pagination`, 6 lack `page` and
+`limit` in the spec. Each was checked with 3 objects and `?limit=1&page=2`:
+
+| Operation | Live result | Overlay entry |
+| --- | --- | --- |
+| `budget-limits list` (`/v1/budget-limits`) | `per_page` 1, `current_page` 2, `total_pages` 3 | add `page`, `limit` |
+| `budgets list-limit` (`GET /v1/budgets/{id}/limits`) | same | add `page`, `limit` |
+| `bills list-rule` (`GET /v1/bills/{id}/rules`) | same | add `page`, `limit` |
+| `subscriptions list-rule` (`GET /v1/subscriptions/{id}/rules`) | same | add `page`, `limit` |
+| `webhooks get-messages` (`.../{id}/messages`) | `per_page` 1 and `current_page` 2 echoed | add `page`, `limit` |
+| `rules test` (`GET /v1/rules/{id}/test`) | `limit` ignored: all results on one page (`per_page` 31337) | none |
+
+- Without a `limit`, the server pages by 50 (`budget-limits list`: `per_page` 50).
+- `webhooks get-messages` had no messages to show a second page; the echoed `per_page` and `current_page` show
+  that the server reads both parameters.
+- Both parameters are added like the spec's own: `limit` and `page`, `integer` (`int32`), optional, appended after
+  the operation's existing query parameters in the spec's usual order, `limit` first. So the flags read
+  `--limit`, then `--page` (in help and in `commands.golden`; for `budget-limits list` after `--start` and
+  `--end`).
+- These fixes, the `apply_rules` parameter and the `set-primary` response are `update` actions on targets below an
+  existing operation (for example `$.paths['/v1/budget-limits'].get.parameters`); the Overlay Reading Rule covers
+  them.
+
+### Query Parameter Check (1.4.8)
+
+A filter the server silently ignores is the worst drift for a CLI: the command succeeds and the result is wrong.
+So every query parameter of the spec was compared mechanically with what the server reads.
+
+- Method: a PHP script, piped into `php` in the 6.7.23 container like `routes.php`, walks Laravel's route
+  collection. For each `api/v1` route it takes, by reflection, the source of the controller action and of every
+  request class the action takes, with their traits, parents and (for `AggregateFormRequest`) every sub-request of
+  `getRequests()`. It collects the keys read through request accessors (`get`, `query`, `input`, `has`, `boolean`,
+  `convert*`, `parameters->get`, ...) and the keys of validation rules. A Python script then compares those keys
+  with the spec's query parameters (names without `[]`).
+- Coverage: 243 of the 244 spec operations (`currencies list-exchange-rates` has no server method, section 14),
+  364 query parameters.
+- Direction "spec parameter not read by the server": reliable. 15 hits, each checked live or by reading the code:
+  - `summary get-basic` `currency_code`: the server reads `code` (`CurrencyCodeRequest`). Live: `code=NOPE` gives
+    422, `currency_code=NOPE` gives 200 unfiltered. Overlay: rename the parameter to `code`; the flag becomes
+    `--code` by the mechanical rule.
+  - `accounts list-transaction`, `bills list-transaction`, `subscriptions list-transaction` `type`: the server
+    reads `types` (`ObjectTypeApiRequest` through `PaginationDateRangeRequest`). Live on the account list:
+    `type=deposit` is ignored, `types=withdrawal` filters, `types=bogus` gives 422. The bill and subscription
+    lists use the same request (checked by code). Overlay: rename the parameter to `types` (same scalar enum);
+    the flag becomes `--types`.
+  - `page` and `limit` on single-object reads (`exchange-rates get`, `get-on-date`, `tags get`): meaningless there;
+    left as they are.
+  - `search accounts` `limit`/`page` and `rule-groups test` `limit`, `search_limit`, `triggered_limit`: known ignored
+    parameters (section 14); left as they are, documented.
+- Direction "server reads a key the spec lacks": not reliable statically. The rule-key pattern also matches output
+  arrays and type maps, giving hundreds of false hits. Only findings confirmed live are acted on:
+  - `chart get-account-overview` filters by `accounts[]` (live: `accounts[]=<A>` returns only account A). Overlay:
+    add it as on `chart get-balance` (array of `int64`, exploded); the flag is `--accounts`.
+  - The other autocomplete routes and `available-budgets list` pass through the same generic `types` request; an
+    effect there was not checked, and nothing is added.
+- Further 1.4.8 fixes from live findings:
+  - `--preselected empty` (`chart get-account-overview` and `chart get-balance`, two inline parameters): in the spec
+    enum, but 6.7.23 answers 422 `The selected preselected is invalid.` on both (checked live on both). Overlay:
+    remove `empty` from both enums, so the local enum check rejects it with exit 2. A value the server never accepts
+    is no API functionality.
+  - `BudgetLimitStore.currency_id`: the spec says string; the server answers 500 for `"currency_id":"1"` and 200
+    for `1`. Overlay: type `integer`, so the strict check accepts the only form that works.
+    `currency_code` keeps working.
+  - Read-modify-write of a limit (1.4.9): `budgets get-limit` returns `currency_id` as a string ("1"), which the
+    strict check of `store-limit` rejects (`currency_id: expected number, got string`). Pipes drop it, or convert it
+    with `jq '.data.attributes | {start, end, amount, currency_id: (.currency_id | tonumber)}'`, or send
+    `currency_code` instead. Updating a limit takes a string (`BudgetLimitUpdate` was checked with a string).
+  - Checked with a string `currency_id`, all answering 200: `AccountStore`, `BillStore`,
+    `BudgetStore.auto_budget_currency_id`, `TransactionSplitStore`, `PiggyBankStore.transaction_currency_id`,
+    `BudgetLimitUpdate`.
+  - Checked in 1.4.9, one request per schema, all answering 200 with a string currency id: `AccountUpdate`,
+    `BillUpdate`, `BudgetUpdate.auto_budget_currency_id`, `PiggyBankUpdate` (200 with a string and with an
+    integer), `RecurrenceTransactionStore` and `RecurrenceTransactionUpdate` (in `recurrences store` and
+    `update`), and `UserGroupUpdate.primary_currency_id` (200 with a string and with an integer). All of them keep
+    `string`, because read-modify-write pipes get strings from the server. `BudgetLimitStore` stays the only
+    integer.
+- The check moves into the repository (1.4.9), like the route comparison:
+  - `test/e2e/firefly/params.php` (the reflection script) and a subcommand `firefly.sh params [--name]`, which
+    prints one JSON line per `api/v1` route: method, path and the keys the action reads.
+  - The Go e2e test `TestFirefly/spec-params` runs it on the shared instance. It compares the keys with the flags of
+    `cmd/internal/compose/testdata/commands.golden`, which holds the spec after the overlay, so the test needs no
+    JSONPath and no overlay logic of its own. Full specification, golden line format and the known-ignored table:
+    section 12 "Drift Tests".
+  - The reverse direction (server keys the spec lacks) is not asserted, because the static extraction is too noisy
+    there (above).
+  - No Python in the repository. The check is static and can miss keys read in other ways; a missed key shows up as
+    a failure, and either the script or the known list then gets a reasoned change.
+  - Commits (1.4.10): `params.php` and `firefly.sh params` go into the harness commit as a `fixup!`; the test goes
+    into step 2 with the other e2e tests. It passes from the plumbing commit on, where `commands.golden` first
+    exists.
+
+### Server Facts for Test Authors (1.4.5 to 1.4.8)
+
+Checked against 6.7.23 on PostgreSQL; none of these is a CLI fix:
+
+- Users (1.4.12, checked live on a second user, never on the owner):
+  - `users update` without `role` removes the user's role; a `role` in the body is ignored (the role stays empty
+    even after sending `owner`), so the API cannot give a role back.
+  - `users update` without `blocked` resets `blocked` to `false`.
+  - So `users update` on the owner removes the owner role and locks the owner out of every admin operation. The
+    README of `feat(users)` warns about it, as for tags. The CLI sends what the user wrote; it does not block the
+    request, because refusing a valid API call is not the CLI's job. The e2e tests run it only on a user they
+    created.
+- Data, export and destroy (1.4.12):
+  - `data export-piggies` answers 500 as soon as a piggy bank exists, with the message `Internal Firefly III
+    Exception: [b] Piggy bank repetitions are EOL.` (JSON with the `Accept` of 1.4.12). Covered: kind `server`.
+  - `data export-transactions` rejects a one-day range (start equal to end), and returns unfiltered data for an
+    unknown account id in `--accounts`.
+  - The CSV exports have quirks: rows shorter than the header, shifted rule columns, and a `'` in front of negative
+    amounts. The CLI passes the bytes unchanged.
+  - `data destroy --unused` affects only account kinds; `data destroy --objects rules` also removes the rule
+    groups.
+- `currencies list-available-budget`, `list-recurrence` and `list-rule` also answer 500, like `list-exchange-rates`.
+  Covered: kind `server`.
+- `piggy-banks store` answers with type `piggy_banks`, while get and list answer `piggy-banks`. Output is passed
+  through unchanged.
+- `release-notes get` needs no internet; an unknown version answers 200 with null notes.
+- `cron get` accepts `--force` (sends `force=true`), but the server rejects `force=1` with 422.
+- Tags (1.4.8):
+  - The path value of `tags get`, `update` and `delete` is matched as a tag name first, then as an id. So
+    `tags delete 1` deletes a tag named `1` if one exists, not the tag with id 1. The README of the feature commit
+    `feat(tags)` warns about it. The help text is not changed, because it comes from the spec and per-operation help
+    notes would be hand-written per operation.
+  - A tag whose name contains `/` is reachable only by its id.
+- Chart, insight and summary (1.4.8):
+  - `chart get-account-overview` without `--preselected` shows the accounts of the preference `frontpageAccounts`,
+    and the GET creates that preference when it is missing.
+  - Insight operations ignore unknown ids in their filters and return unfiltered sums with 200; `chart get-balance`
+    answers 422 for them.
+  - `--accounts` on transfer insights: `transfer-total`, `transfer-tag` and `transfer-no-tag` match only the
+    destination account; `transfer-asset`, `transfer-category` and `transfer-no-category` match either side.
+  - An end before the start gives the untranslated message `validation.after_or_equal`.
+  - `monetary_value` in the summary is a string; the spec says number. Output is passed through unchanged, so this
+    affects no CLI check.
+
+- Webhooks (1.4.7):
+  - An unknown webhook id answers 401 `Unauthenticated.` (`AuthenticationException`) with a valid token, for get,
+    update, delete, submit and the messages. The body is the same as for a real authentication failure (checked:
+    an unknown account id answers 404). The adapter cannot tell the two apart, so the CLI prints
+    `error: firefly api: unauthorized: Unauthenticated.; check FIREFLY_TOKEN`. The misleading hint is accepted:
+    the CLI must not guess from the path, and the line is still true about what the server said. Upstream bug;
+    tests assert this line.
+  - `webhooks update` needs `triggers`, `responses` and `deliveries` (422 without them), although
+    `WebhookUpdate` requires nothing. Read-modify-write strips keep the three fields.
+  - A message that belongs to another webhook answers 500 (kind `server`), not 404.
+  - `webhooks store` accepts `http://` URLs, and stores `active: false` when `active` is not sent.
+- Search and autocomplete (1.4.7):
+  - `search accounts` ignores `limit` and `page`.
+  - `autocomplete get-transaction-types` ignores `limit` when no `--query` is given.
+  - `search count-transactions` matches `--description` exactly, not as a substring.
+
+- `recurrences list-transaction` and `link-types list-transaction` do not filter by the parent object (upstream
+  bugs); the date and type filters work. Covered: the list contains the test's own transaction.
+- `recurrences trigger <id> --date <date>`: the spec already marks `date` as required, so `LoadOperation` reports
+  `missing flag --date` (exit 2) and the CLI never sends it without one. Sent without `date`, the server would fail
+  with 500 `Call to a member function format() on null`. `--date bogus` gives 422; no `Content-Type` gives 415,
+  which the `Content-Type` rule of section 10 covers.
+- `rule-groups test` ignores `limit` like `rules test` (`per_page` 31337), although the spec lists `limit` and
+  `page`. Covered: the own transaction is contained.
+- `rules validate-expression --expression <x>` answered `{"valid":true}` for every expression tried; without
+  `--expression` (required in the spec) `LoadOperation` reports the missing flag, and the server would answer 422.
+- A rule stored without triggers is rejected with its error on the field `title`, not on `triggers`.
+- Deleting a rule group deletes its rules. Deleting a link type leaves its transaction links in place.
+- Link types: `name`, `inward` and `outward` must each be unique.
+- Transaction links: an unknown `outward_id` gives two messages on one field; they print in the server's order
+  (section 7).
+- Recurrence store: `destination_name` is not in the spec (strict: exit 2) and is ignored by the server anyway. A
+  destination is given as `destination_id` of an expense account.
+- Recurrence update: `PUT /v1/recurrences/{id}` needs `transactions` (422 `Need at least one transaction.`),
+  although `RecurrenceUpdate` requires nothing. The read-modify-write strip keeps the transaction ids:
+  `jq '.data.attributes | {title, transactions: [.transactions[] | {id}]} | del(..|nulls)'`. No overlay entry: the
+  strict check does not enforce `required` (section 5), so marking it required would change nothing locally.
+
+- `budgets get-limit <id> <limitId>` with a limit of another budget answers 500, not 404, with the message
+  `Internal Firefly III Exception: 20028: The budget limit does not belong to the budget.` Covered: kind `server`
+  with that message.
+- A bill stored without `active` comes back with `active: false`. Tests that need an active bill send
+  `"active": true`.
+- Budget limit dates must be before 2038-01-17. A start or end on or after that date gives 422 on both fields
+  (`The start must be a date before 2038-01-17.`). `2038-01-16` is accepted.
+- `attachable_type: Transaction` takes the id of an internal `transactions` row, which the API never shows: a
+  split carries `transaction_journal_id`, but no row id (checked in the transaction response). The server converts
+  the row id to its journal (`AttachmentFactory`) and stores the attachment on the journal. A CLI user attaches to
+  a split with `attachable_type: TransactionJournal` and the split's `transaction_journal_id`, which has the same
+  result. The value `Transaction` stays in the overlay, because the server accepts it. Its e2e coverage is kind
+  `rejected` with `attachable_id: ...` for an id the test does not own.
+
+### Overlay Reading Rule (R4-1, rewritten in 1.4.9)
+
+How oapi-codegen v2.9.0 applies an overlay (`internal/overlay/apply.go`), and so what each planned fix must use:
+
+- `update` merges into every node its target selects: mappings merge key by key, recursively; sequences get the
+  update's items appended; scalars are replaced. An update never removes anything.
+- `remove` deletes every node its target selects from its parent.
+- Targets are RFC 9535 JSONPath, including filters such as `parameters[?@.name=='currency_code']`.
+- Actions apply in file order, so a `remove` before an `update` on the same node replaces it: `unused` removes its
+  array schema, then sets `{type: boolean}`.
+- `output-options.overlay.strict: true` makes generation fail when a target selects nothing. Both configs set it,
+  so a spec upgrade that drops a patched parameter fails `make generate` instead of silently skipping a fix.
+
+Consequences for the planned fixes: a rename is an `update` of the scalar `name` on the parameter selected by a
+name filter. An enum value is dropped with a `remove` on `enum[?@=='empty']`. A response is replaced by an
+`update` that adds `200` and a `remove` of `responses['204']`. An index target such as `parameters[3]` is never
+used, because after a spec upgrade it would silently hit another parameter.
+
+The route comparison test and the completeness test read `overlay.yaml` by one rule:
+
+- Actions whose target is exactly `$.paths`: only `update` is accepted; its value is a path map, and every method
+  of every path in it counts as an added operation.
+- Actions whose target is `$.paths['<path>']` or `$.paths['<path>'].<method>`, the path-item and operation levels:
+  forbidden, `update` and `remove` alike, because they could add or delete an operation unseen. The test fails on
+  them. An added operation is always a whole path entry under `$.paths`.
+- Actions strictly below an operation (`$.paths['<path>'].<method>.parameters...`, `.responses...`, filters
+  included): `update` and `remove` are accepted. They modify an operation that exists and add or delete none.
+- Actions on `$.components...` are ignored by these two tests.
+- Every other target fails the test (1.4.12), because it could change paths in a form the classifier does not
+  understand: `$`, `$['paths']`, `$..x`, `$.*`, `$[*]`, and any root other than `$.paths` and `$.components`.
+- A wildcard or filter in the path or method segment (`$.paths[*]...`, `$.paths['/x'][*]...`, `$.paths[?...]`)
+  fails the test (1.4.10), because the test cannot tell which operations it reaches. Filters are allowed only
+  strictly below an operation.
+- Exactness: strict mode guarantees at least one match per target. "Exactly one" for renames and removals is
+  asserted on the outcome, not on the node count. A unit test in the adapter checks the effect of every fix in the
+  generated descriptors and types: the parameter names `code` and `types`, the `preselected` values without
+  `empty`, `Unused *bool`, the `set-primary` result kinds, `CurrencyId *int` in `BudgetLimitStore`, the added
+  properties and parameters, and the 4 added operations. A fix that hit nothing or the wrong node fails it.
+
+Proof (1.4.9): the complete overlay with all 26 planned actions is in the scratchpad at
+`/private/tmp/claude-501/s/155706425029/scratchpad/overlay/overlay.yaml`,
+built from the vendored spec by `build.py` next to it. Generated with oapi-codegen v2.9.0 in strict mode, both runs
+succeed, the result passes `go vet`, and the table has 248 entries. Effects checked in the generated code:
+
+| Fix | Generated result |
+| --- | --- |
+| `summary get-basic` rename | `GetBasicSummaryParams.Code` with `form:"code"`; no `currency_code` |
+| `types` renames (3 lists) | `form:"types"` in all three `Params` |
+| `preselected` without `empty` (2 charts) | enum constants and descriptor values `all`, `assets`, `liabilities` |
+| `accounts[]` on `chart get-account-overview` | `Accounts *[]int64` with `form:"accounts[]"` |
+| `unused` | `Unused *bool` with `form:"unused"` |
+| `set-primary` 200 | descriptor result `application/vnd.api+json` (kind JSON) |
+| `apply_rules` | `FinishBatchParams.ApplyRules *bool` |
+| `limit`, `page` on 5 lists | one `Limit *int32` and one `Page *int32` in each `Params` |
+| `BudgetLimitStore.currency_id` | `CurrencyId *int` |
+| piggy-bank fixes | `PiggyBankAccountStore.AccountId`; `PiggyBankStore.TransactionCurrencyId` and `...Code` |
+| `liability_direction` | `AccountUpdate.LiabilityDirection *LiabilityDirectionProperty` |
+| `batch_submission` | `BatchSubmission *bool` in `TransactionStore` and `TransactionUpdate` |
+| `AttachableType` | 9 values, `Category`, `Recurrence` and `Transaction` added |
+| 4 added operations | 4 entries; `testNotification` without result body, `getPreferenceList` JSON |
+
+The overlay is written as JSON-compatible YAML from `build.py`; the implementation commit may reformat it by hand,
+but must keep the action list and order.
+
+### Policy for Later Drift
+
+- A server-only route becomes a command only through an overlay action that adds its operation.
+- A spec operation the server no longer serves is moved to a documented exclusion list in the completeness test,
+  with the reason and the server version; its e2e test asserts the kind `not-found` or `unexpected`.
+- The route comparison is the e2e test `TestFirefly/spec-routes` (section 12 "Drift Tests"). It is committed in
+  step 2 and passes from the generated-client commit on. A new image digest shows drift at once.
+
+## 15. What This Does Not Do
+
+- No automatic pagination: list commands return one page, selected with `--page` and `--limit`; scripts loop on
+  `meta.pagination.total_pages` (example in section 7).
+- No retries, no rate limiting, no parallel batch requests.
+- No output formats other than the API's; `jq` does the shaping.
+- No client-side validation of date or UUID formats; the server validates them. Enum values are checked locally.
+- No enforcement of the spec's `required` lists; the server enforces them.
+- No form-urlencoded bodies; JSON covers every body.
+- No `X-Trace-Id` header parameter.
+- No merging of command-line parameters into batch lines; no whole-batch pre-validation.
+- No relaxed body mode: unknown fields are always rejected (decided).
+- No spec linting and no `vacuum` gate (user decision, 1.4.12): the vendored spec stays byte-identical to the pinned
+  upstream file, for maximum comparability, so that an upstream change is easy to spot. It is never fixed or
+  altered for lint or style; yamllint ignores exactly `api/firefly-iii/v1.yaml` (one ignore entry, approved by the
+  user).
+- No `lines` example command; it goes with the other template examples.
+
+## 16. Risks and Trade-offs
+
+| Risk | Probability | Impact | Mitigation |
+| --- | --- | --- | --- |
+| server needs fields the spec lacks; strict check rejects them | High | Medium | overlay entries (section 14) |
+| oapi-codegen template data changes on upgrade | Medium | Medium | regenerate check, adapter tests |
+| generated table outside lint and coverage | Certain | Low | structure and import test (E4) |
+| our overlay operations disagree with the server | Medium | Low | their e2e tests |
+| server gains or loses routes with a new image | Medium | Medium | route comparison in e2e (section 14) |
+| an upstream `operationId` rename changes a command name | Medium | Medium | golden list diff in review |
+| a batch partly applied before a failing line | Certain | Low | per-line `result`, documented |
+| a timed-out batch request was applied | Low | Medium | `unknown` result, documented |
+| domain errors hide a status a user needs | Low | Low | status logged at debug level |
+| `--token` leaks through the process list | Medium | Medium | README recommends env or config file |
+| a stalled upload hangs | Low | Low | SIGINT, documented |
+
+- The oapi-codegen template data (`OperationDefinition`) is not a stable API. The template is small, and
+  `make generate`, the structure test and the adapter tests catch a break on a Dependabot update.
+- Strict checking makes the CLI stricter than the server. That is the user's decision. Users who hit a missing
+  field get a message that names it; an overlay entry fixes it for everyone.
+
+Observations (R4-8, R4-9):
+
+- `ErrTransport` covers dial, TLS, timeout, reset and cancellation alike, so batch reports dial and TLS failures as
+  `unknown` although nothing was sent. This is conservative and safe. If a precise `invalid` is wanted later,
+  `httptrace.ClientTrace.WroteRequest` in the adapter can tell the cases apart.
+- The destructive rules start about eleven `fresh` instances per run besides the shared one, each with its own
+  PostgreSQL container, migrations and token bootstrap. Measured locally with the images already pulled: 8.2 to
+  8.4 seconds per instance, PostgreSQL ready after about 2 seconds. Measure the CI e2e job time once the destructive
+  suites exist. If it becomes a problem, group global-state operations that do not interfere into fewer test
+  functions.
+
+Migration paths:
+
+- A rename on upgrade can be kept stable with an override entry, so old command names survive.
+- A new domain error kind is a new sentinel plus a row in `outcome.go` and `firefly_errors.go`.
+- Parallel batch: a change inside the handler's batch run. Pagination: a handler loop over `meta`.
+
+## 17. Decisions
+
+All decisions are taken by the user; no escalation is open.
+
+### E7: Proxy Support (Decided, 1.4.13)
+
+The user decided: no proxy support.
+
+- The CLI ignores `HTTPS_PROXY`, `HTTP_PROXY`, `NO_PROXY` and similar variables, unlike Go's default transport
+  (`http.ProxyFromEnvironment`). A Firefly III server that is reachable only through a proxy cannot be used.
+- Reason: the template principle "only the main reads the process environment"; reading the variables in the
+  adapter would bend it in substance, and a proxy setting was not wanted.
+- The README says so in its settings section.
+- Code: none to change; the implemented transport sets no `Proxy`.
+
+### Decided
+
+| Item | Decision |
+| --- | --- |
+| E1, E2: names and "hand-written per operation" | option A plus the naming rules and the 10 overrides of section 7 |
+| E3 1: operation parameters are flag-only | approved |
+| E3 2: flag names derived in the handler | approved |
+| E3 3: second configuration call `LoadOperation` after the services exist | approved |
+| E3 4: port result with HTTP status and content type | rejected; redesigned as a domain outcome (C6) |
+| E4: generated declarations and typed calls outside lint and coverage | option a accepted, with the structure test |
+| E5: server-only routes | all 4 added through hand-written overlay entries (section 14) |
+| E6: JSON bodies | strict: known fields type-checked, unknown fields rejected; single run exit 2, nothing sent |
+| R3-1: strict check in batch mode | per line: invalid lines not sent, reported `invalid`, others sent, exit 1 |
+| commit order | harness, all e2e tests, client, plumbing, one `feat` per group |
+| upstream spec (1.4.12) | never fixed or altered for lint or style; byte-identical to a pinned commit |
+| overlay scope (1.4.12) | only what the CLI needs to work; no `vacuum` gate; one yamllint ignore for `v1.yaml` |
+| E7: proxy support (1.4.13) | none; `HTTPS_PROXY` and similar variables are ignored, and the README says so |
+
+What E1 option A means:
+
+- Per operation, the hand-written parts are its line in the pending list (removed by its feature commit) and, where
+  needed, an override or an overlay entry.
+- The template stays free of logic (section 3).
+- The names come from the rules in `handler/firefly_names.go`, which is hand-written and linted, and are fixed by
+  `commands.golden`.
+
+What the E3 point 4 redesign means:
+
+- The port returns `FireflyResult{Kind, Body}` with the kinds JSON, binary and empty, or a typed domain error
+  (section 8).
+- `outcome.go` in the adapter maps status and content type; nothing of HTTP reaches the domain or the handler.
+- The handler maps the error types to the exit code, the stderr message (the `check FIREFLY_TOKEN` hint keys off
+  `ErrUnauthorized`) and the batch `kind`. Batch lines carry `result` and `kind`, no status.
+- The user did not choose the variant that keeps the status as an informational detail.
+
+## 18. Recommendation
+
+Build the architecture above:
+
+- generated models, client and a logic-free binding table in `internal/adapter/firefly`;
+- hand-written, linted binding, strict body checks, outcome mapping, transport and error handling;
+- a port in domain terms, and a pass-through domain that also provides the command catalogue;
+- one handler for all groups, with names from the rules and overrides of section 7;
+- flag-only operation parameters parsed in `config` in a second phase;
+- features enabled group by group by shrinking the pending list, after all e2e tests are committed.
+
+Confidence:
+
+- **High** for the layering and the generation (verified for 244 operations plus an overlay-added one), the
+  reflection binding (prototyped), the names (applied to all 248 operations, 0 collisions, reproduced by the
+  reviewer) and the operation-level drift (checked against the running server).
+- **High** for the request schemas checked live (section 14): the six with undefined required fields, the server
+  features missing from the spec, and the currency id types. The overlay with every fix was generated and checked.
+- **Medium** for further field-level drift: with strict checking, every field the spec lacks needs an overlay entry,
+  and only e2e tests and use will show how many more there are.
+
+## Appendix A: All Commands
+
+248 commands with their path arguments. `override` marks a name set by hand (section 7, rule 9); `overlay` marks one
+of our 4 operations (section 14). Flags are in the golden file (section 7).
+
+```text
+about get                                                         getAbout
+about get-current-user                                            getCurrentUser
+accounts delete <id>                                              deleteAccount
+accounts get <id>                                                 getAccount
+accounts list                                                     listAccount
+accounts list-attachment <id>                                     listAttachmentByAccount
+accounts list-piggy-bank <id>                                     listPiggyBankByAccount
+accounts list-transaction <id>                                    listTransactionByAccount
+accounts store                                                    storeAccount
+accounts update <id>                                              updateAccount
+attachments delete <id>                                           deleteAttachment
+attachments download <id>                                         downloadAttachment
+attachments get <id>                                              getAttachment
+attachments list                                                  listAttachment
+attachments store                                                 storeAttachment
+attachments update <id>                                           updateAttachment
+attachments upload <id>                                           uploadAttachment
+autocomplete get-accounts                                         getAccountsAC
+autocomplete get-bills                                            getBillsAC
+autocomplete get-budgets                                          getBudgetsAC
+autocomplete get-categories                                       getCategoriesAC
+autocomplete get-currencies                                       getCurrenciesAC
+autocomplete get-object-groups                                    getObjectGroupsAC
+autocomplete get-piggies                                          getPiggiesAC
+autocomplete get-recurring                                        getRecurringAC
+autocomplete get-rule-groups                                      getRuleGroupsAC
+autocomplete get-rules                                            getRulesAC
+autocomplete get-subscriptions                                    getSubscriptionsAC
+autocomplete get-tag                                              getTagAC
+autocomplete get-transaction-types                                getTransactionTypesAC
+autocomplete get-transactions                                     getTransactionsAC
+autocomplete get-transactions-with-meta                           getTransactionsWithMeta
+available-budgets get <id>                                        getAvailableBudget
+available-budgets list                                            listAvailableBudgets
+batch finish                                                      finishBatch
+bills delete <id>                                                 deleteBill
+bills get <id>                                                    getBill
+bills list                                                        listBill
+bills list-attachment <id>                                        listAttachmentByBill
+bills list-rule <id>                                              listRuleByBill
+bills list-transaction <id>                                       listTransactionByBill
+bills store                                                       storeBill
+bills update <id>                                                 updateBill
+budget-limits list                                                listBudgetLimit
+budgets delete <id>                                               deleteBudget
+budgets delete-limit <id> <limitId>                               deleteBudgetLimit
+budgets get <id>                                                  getBudget
+budgets get-limit <id> <limitId>                                  getBudgetLimit
+budgets list                                                      listBudget
+budgets list-attachment <id>                                      listAttachmentByBudget
+budgets list-limit <id>                                           listBudgetLimitByBudget
+budgets list-limit-transaction <id> <limitId>                     listTransactionByBudgetLimit              override
+budgets list-transaction <id>                                     listTransactionByBudget
+budgets list-transaction-without-budget                           listTransactionWithoutBudget
+budgets store                                                     storeBudget
+budgets store-limit <id>                                          storeBudgetLimit
+budgets update <id>                                               updateBudget
+budgets update-limit <id> <limitId>                               updateBudgetLimit
+categories delete <id>                                            deleteCategory
+categories get <id>                                               getCategory
+categories list                                                   listCategory
+categories list-attachment <id>                                   listAttachmentByCategory
+categories list-transaction <id>                                  listTransactionByCategory
+categories store                                                  storeCategory
+categories update <id>                                            updateCategory
+chart get-account-overview                                        getChartAccountOverview
+chart get-balance                                                 getChartBalance
+chart get-budget-overview                                         getChartBudgetOverview
+chart get-budget-overview-with-limits                             getChartBudgetOverviewWithLimits
+chart get-category-overview                                       getChartCategoryOverview
+configuration get                                                 getConfiguration
+configuration get-single <name>                                   getSingleConfiguration
+configuration set <name>                                          setConfiguration
+cron get <cliToken>                                               getCron
+currencies delete <code>                                          deleteCurrency
+currencies disable <code>                                         disableCurrency
+currencies enable <code>                                          enableCurrency
+currencies get <code>                                             getCurrency
+currencies get-default                                            getDefaultCurrency
+currencies get-primary                                            getPrimaryCurrency
+currencies list                                                   listCurrency
+currencies list-account <code>                                    listAccountByCurrency
+currencies list-available-budget <code>                           listAvailableBudgetByCurrency
+currencies list-bill <code>                                       listBillByCurrency
+currencies list-budget-limit <code>                               listBudgetLimitByCurrency
+currencies list-exchange-rates <code>                             listExchangeRatesByCurrency
+currencies list-recurrence <code>                                 listRecurrenceByCurrency
+currencies list-rule <code>                                       listRuleByCurrency
+currencies list-transaction <code>                                listTransactionByCurrency
+currencies set-primary <code>                                     primaryCurrency                           override
+currencies store                                                  storeCurrency
+currencies update <code>                                          updateCurrency
+data bulk-update-transactions                                     bulkUpdateTransactions
+data destroy                                                      destroyData
+data export-accounts                                              exportAccounts
+data export-bills                                                 exportBills
+data export-budgets                                               exportBudgets
+data export-categories                                            exportCategories
+data export-piggies                                               exportPiggies
+data export-recurring                                             exportRecurring
+data export-rules                                                 exportRules
+data export-subscriptions                                         exportSubscriptions
+data export-tags                                                  exportTags
+data export-transactions                                          exportTransactions
+data purge                                                        purgeData
+exchange-rates delete <id>                                        deleteSpecificCurrencyExchangeRate        override
+exchange-rates delete-on-date <from> <to> <date>                  deleteSpecificCurrencyExchangeRateOnDate  override
+exchange-rates delete-pair <from> <to>                            deleteSpecificCurrencyExchangeRates       override
+exchange-rates get <id>                                           listSpecificCurrencyExchangeRate          override
+exchange-rates get-on-date <from> <to> <date>                     listSpecificCurrencyExchangeRateOnDate    override
+exchange-rates list                                               listCurrencyExchangeRates
+exchange-rates list-pair <from> <to>                              listSpecificCurrencyExchangeRates         override
+exchange-rates store                                              storeCurrencyExchangeRate
+exchange-rates store-by-date <date>                               storeCurrencyExchangeRatesByDate
+exchange-rates store-by-pair <from> <to>                          storeCurrencyExchangeRatesByPair
+exchange-rates update <id>                                        updateCurrencyExchangeRate
+exchange-rates update-on-date <from> <to> <date>                  updateCurrencyExchangeRateByDate          override
+insight expense-asset                                             insightExpenseAsset
+insight expense-bill                                              insightExpenseBill
+insight expense-budget                                            insightExpenseBudget
+insight expense-category                                          insightExpenseCategory
+insight expense-expense                                           insightExpenseExpense
+insight expense-no-bill                                           insightExpenseNoBill
+insight expense-no-budget                                         insightExpenseNoBudget
+insight expense-no-category                                       insightExpenseNoCategory
+insight expense-no-subscription                                   insightExpenseNoSubscription              overlay
+insight expense-no-tag                                            insightExpenseNoTag
+insight expense-subscription                                      insightExpenseSubscription                overlay
+insight expense-tag                                               insightExpenseTag
+insight expense-total                                             insightExpenseTotal
+insight income-asset                                              insightIncomeAsset
+insight income-category                                           insightIncomeCategory
+insight income-no-category                                        insightIncomeNoCategory
+insight income-no-tag                                             insightIncomeNoTag
+insight income-revenue                                            insightIncomeRevenue
+insight income-tag                                                insightIncomeTag
+insight income-total                                              insightIncomeTotal
+insight transfer-asset                                            insightTransfers                          override
+insight transfer-category                                         insightTransferCategory
+insight transfer-no-category                                      insightTransferNoCategory
+insight transfer-no-tag                                           insightTransferNoTag
+insight transfer-tag                                              insightTransferTag
+insight transfer-total                                            insightTransferTotal
+link-types delete <id>                                            deleteLinkType
+link-types get <id>                                               getLinkType
+link-types list                                                   listLinkType
+link-types list-transaction <id>                                  listTransactionByLinkType
+link-types store                                                  storeLinkType
+link-types update <id>                                            updateLinkType
+notifications test <channel>                                      testNotification                          overlay
+object-groups delete <id>                                         deleteObjectGroup
+object-groups get <id>                                            getObjectGroup
+object-groups list                                                listObjectGroups
+object-groups list-bill <id>                                      listBillByObjectGroup
+object-groups list-piggy-bank <id>                                listPiggyBankByObjectGroup
+object-groups update <id>                                         updateObjectGroup
+piggy-banks delete <id>                                           deletePiggyBank
+piggy-banks get <id>                                              getPiggyBank
+piggy-banks list                                                  listPiggyBank
+piggy-banks list-account <id>                                     listAccountByPiggyBank
+piggy-banks list-attachment <id>                                  listAttachmentByPiggyBank
+piggy-banks list-event <id>                                       listEventByPiggyBank
+piggy-banks store                                                 storePiggyBank
+piggy-banks update <id>                                           updatePiggyBank
+preferences get <name>                                            getPreference
+preferences list                                                  listPreference
+preferences store                                                 storePreference
+preferences update <name>                                         updatePreference
+preferences-list get <preferenceList>                             getPreferenceList                         overlay
+recurrences delete <id>                                           deleteRecurrence
+recurrences get <id>                                              getRecurrence
+recurrences list                                                  listRecurrence
+recurrences list-transaction <id>                                 listTransactionByRecurrence
+recurrences store                                                 storeRecurrence
+recurrences trigger <id>                                          triggerRecurrenceRecurrence
+recurrences update <id>                                           updateRecurrence
+release-notes get <version>                                       getReleaseNotes
+rule-groups delete <id>                                           deleteRuleGroup
+rule-groups fire <id>                                             fireRuleGroup
+rule-groups get <id>                                              getRuleGroup
+rule-groups list                                                  listRuleGroup
+rule-groups list-rule <id>                                        listRuleByGroup
+rule-groups store                                                 storeRuleGroup
+rule-groups test <id>                                             testRuleGroup
+rule-groups update <id>                                           updateRuleGroup
+rules delete <id>                                                 deleteRule
+rules fire <id>                                                   fireRule
+rules get <id>                                                    getRule
+rules list                                                        listRule
+rules store                                                       storeRule
+rules test <id>                                                   testRule
+rules update <id>                                                 updateRule
+rules validate-action-expression                                  validateActionExpression
+search accounts                                                   searchAccounts
+search count-transactions                                         countTransactions
+search transactions                                               searchTransactions
+subscriptions delete <id>                                         deleteSubscription
+subscriptions get <id>                                            getSubscription
+subscriptions list                                                listSubscription
+subscriptions list-attachment <id>                                listAttachmentBySubscription
+subscriptions list-rule <id>                                      listRuleBySubscription
+subscriptions list-transaction <id>                               listTransactionBySubscription
+subscriptions store                                               storeSubscription
+subscriptions update <id>                                         updateSubscription
+summary get-basic                                                 getBasicSummary
+tags delete <tag>                                                 deleteTag
+tags get <tag>                                                    getTag
+tags list                                                         listTag
+tags list-attachment <tag>                                        listAttachmentByTag
+tags list-transaction <tag>                                       listTransactionByTag
+tags store                                                        storeTag
+tags update <tag>                                                 updateTag
+transaction-journals delete <id>                                  deleteTransactionJournal
+transaction-journals get-transaction <id>                         getTransactionByJournal
+transaction-journals list-links <id>                              listLinksByJournal
+transaction-links delete <id>                                     deleteTransactionLink
+transaction-links get <id>                                        getTransactionLink
+transaction-links list                                            listTransactionLink
+transaction-links store                                           storeTransactionLink
+transaction-links update <id>                                     updateTransactionLink
+transactions delete <id>                                          deleteTransaction
+transactions get <id>                                             getTransaction
+transactions list                                                 listTransaction
+transactions list-attachment <id>                                 listAttachmentByTransaction
+transactions list-event <id>                                      listEventByTransaction
+transactions store                                                storeTransaction
+transactions update <id>                                          updateTransaction
+user-groups get <id>                                              getUserGroup
+user-groups list                                                  listUserGroups
+user-groups update <id>                                           updateUserGroup
+users delete <id>                                                 deleteUser
+users get <id>                                                    getUser
+users list                                                        listUser
+users store                                                       storeUser
+users update <id>                                                 updateUser
+webhooks delete <id>                                              deleteWebhook
+webhooks delete-message <id> <messageId>                          deleteWebhookMessage
+webhooks delete-message-attempt <id> <messageId> <attemptId>      deleteWebhookMessageAttempt
+webhooks get <id>                                                 getWebhook
+webhooks get-message-attempts <id> <messageId>                    getWebhookMessageAttempts
+webhooks get-messages <id>                                        getWebhookMessages
+webhooks get-single-message <id> <messageId>                      getSingleWebhookMessage
+webhooks get-single-message-attempt <id> <messageId> <attemptId>  getSingleWebhookMessageAttempt
+webhooks list                                                     listWebhook
+webhooks store                                                    storeWebhook
+webhooks submit <id>                                              submitWebhook
+webhooks trigger-transaction <id> <transactionId>                 triggerTransactionWebhook
+webhooks update <id>                                              updateWebhook
+```
