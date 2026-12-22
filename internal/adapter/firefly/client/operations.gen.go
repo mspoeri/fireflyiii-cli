@@ -4981,6 +4981,73 @@ func Bindings() map[string]func() Binding {
 				},
 			}
 		},
+		"listUserGroups": func() Binding {
+			var params ListUserGroupsParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "listUserGroups", Method: "GET", Path: "/v1/user-groups",
+					Summary: "List all the user groups available to this user.\n",
+					Args:    []ArgMeta{},
+					Query: []QueryMeta{
+						{Name: "limit", Explode: true, Required: false, Usage: "Number of items per page. The default pagination is per 50 items.", Enum: []string{}},
+						{Name: "page", Explode: true, Required: false, Usage: "Page number. The default pagination is per 50 items.", Enum: []string{}},
+					},
+					Body:      "",
+					Responses: []string{"application/vnd.api+json"},
+				},
+				Path:   []any{},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.ListUserGroups(ctx, &params)
+				},
+			}
+		},
+		"getUserGroup": func() Binding {
+			var id string
+			var params GetUserGroupParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "getUserGroup", Method: "GET", Path: "/v1/user-groups/{id}",
+					Summary: "Get a single user group.",
+					Args: []ArgMeta{
+						{Name: "id", Usage: "The ID of the user group."},
+					},
+					Query:     []QueryMeta{},
+					Body:      "",
+					Responses: []string{"application/vnd.api+json"},
+				},
+				Path:   []any{&id},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.GetUserGroup(ctx, id, &params)
+				},
+			}
+		},
+		"updateUserGroup": func() Binding {
+			var id string
+			var params UpdateUserGroupParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "updateUserGroup", Method: "PUT", Path: "/v1/user-groups/{id}",
+					Summary: "Update an existing user group.",
+					Args: []ArgMeta{
+						{Name: "id", Usage: "The ID of the account."},
+					},
+					Query:     []QueryMeta{},
+					Body:      "application/json",
+					Responses: []string{"application/vnd.api+json"},
+				},
+				Path:   []any{&id},
+				Params: &params,
+				Body:   new(UserGroupUpdate),
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.UpdateUserGroupWithBody(ctx, id, &params, contentType, body)
+				},
+			}
+		},
 		"listWebhook": func() Binding {
 			var params ListWebhookParams
 

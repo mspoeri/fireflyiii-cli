@@ -51,10 +51,6 @@ output-options:
     - purgeData
     # release-notes
     - getReleaseNotes
-    # user-groups
-    - getUserGroup
-    - listUserGroups
-    - updateUserGroup
     # users
     - deleteUser
     - getUser
