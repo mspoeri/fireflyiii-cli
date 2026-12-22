@@ -21,17 +21,7 @@ func (s *CLISuite) SetupSuite() {
 func (s *CLISuite) run(env map[string]string, args ...string) dockerResult {
 	s.T().Helper()
 
-	runArgs := make([]string, 0, 5+2*len(env)+len(args))
-	runArgs = append(runArgs, "run", "--rm", "--label", e2eLabel)
-	for k, v := range env {
-		runArgs = append(runArgs, "-e", k+"="+v)
-	}
-	runArgs = append(runArgs, image(s.T(), envCLIImage))
-	runArgs = append(runArgs, args...)
-	res, err := docker(s.T().Context(), runArgs...)
-	s.Require().NoError(err)
-
-	return res
+	return runContainer(s.T(), image(s.T(), envCLIImage), containerOptions{env: env}, args...)
 }
 
 func (s *CLISuite) TestCommands() {
