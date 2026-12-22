@@ -83,6 +83,12 @@ exchange-rates store-by-pair <from> <to>		storeCurrencyExchangeRatesByPair	POST 
 exchange-rates update <id>		updateCurrencyExchangeRate	PUT /v1/exchange-rates/{id}	
 exchange-rates update-on-date <from> <to> <date>		updateCurrencyExchangeRateByDate	PUT /v1/exchange-rates/{from}/{to}/{date}	override
 notifications test <channel>		testNotification	GET /v1/notifications/test/{channel}	overlay
+object-groups delete <id>		deleteObjectGroup	DELETE /v1/object-groups/{id}	
+object-groups get <id>		getObjectGroup	GET /v1/object-groups/{id}	
+object-groups list	--limit --page	listObjectGroups	GET /v1/object-groups	
+object-groups list-bill <id>	--limit --page	listBillByObjectGroup	GET /v1/object-groups/{id}/bills	
+object-groups list-piggy-bank <id>	--limit --page	listPiggyBankByObjectGroup	GET /v1/object-groups/{id}/piggy-banks	
+object-groups update <id>		updateObjectGroup	PUT /v1/object-groups/{id}	
 piggy-banks delete <id>		deletePiggyBank	DELETE /v1/piggy-banks/{id}	
 piggy-banks get <id>		getPiggyBank	GET /v1/piggy-banks/{id}	
 piggy-banks list	--limit --page	listPiggyBank	GET /v1/piggy-banks	

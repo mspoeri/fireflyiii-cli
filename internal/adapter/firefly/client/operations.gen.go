@@ -2031,6 +2031,145 @@ func Bindings() map[string]func() Binding {
 				},
 			}
 		},
+		"listObjectGroups": func() Binding {
+			var params ListObjectGroupsParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "listObjectGroups", Method: "GET", Path: "/v1/object-groups",
+					Summary: "List all object groups.",
+					Args:    []ArgMeta{},
+					Query: []QueryMeta{
+						{Name: "limit", Explode: true, Required: false, Usage: "Number of items per page. The default pagination is per 50 items.", Enum: []string{}},
+						{Name: "page", Explode: true, Required: false, Usage: "Page number. The default pagination is per 50 items.", Enum: []string{}},
+					},
+					Body:      "",
+					Responses: []string{"application/vnd.api+json"},
+				},
+				Path:   []any{},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.ListObjectGroups(ctx, &params)
+				},
+			}
+		},
+		"deleteObjectGroup": func() Binding {
+			var id string
+			var params DeleteObjectGroupParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "deleteObjectGroup", Method: "DELETE", Path: "/v1/object-groups/{id}",
+					Summary: "Delete a object group.",
+					Args: []ArgMeta{
+						{Name: "id", Usage: "The ID of the object group."},
+					},
+					Query:     []QueryMeta{},
+					Body:      "",
+					Responses: []string{},
+				},
+				Path:   []any{&id},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.DeleteObjectGroup(ctx, id, &params)
+				},
+			}
+		},
+		"getObjectGroup": func() Binding {
+			var id string
+			var params GetObjectGroupParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "getObjectGroup", Method: "GET", Path: "/v1/object-groups/{id}",
+					Summary: "Get a single object group.",
+					Args: []ArgMeta{
+						{Name: "id", Usage: "The ID of the object group."},
+					},
+					Query:     []QueryMeta{},
+					Body:      "",
+					Responses: []string{"application/vnd.api+json"},
+				},
+				Path:   []any{&id},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.GetObjectGroup(ctx, id, &params)
+				},
+			}
+		},
+		"updateObjectGroup": func() Binding {
+			var id string
+			var params UpdateObjectGroupParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "updateObjectGroup", Method: "PUT", Path: "/v1/object-groups/{id}",
+					Summary: "Update existing object group.",
+					Args: []ArgMeta{
+						{Name: "id", Usage: "The ID of the object group"},
+					},
+					Query:     []QueryMeta{},
+					Body:      "application/json",
+					Responses: []string{"application/vnd.api+json"},
+				},
+				Path:   []any{&id},
+				Params: &params,
+				Body:   new(ObjectGroupUpdate),
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.UpdateObjectGroupWithBody(ctx, id, &params, contentType, body)
+				},
+			}
+		},
+		"listBillByObjectGroup": func() Binding {
+			var id string
+			var params ListBillByObjectGroupParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "listBillByObjectGroup", Method: "GET", Path: "/v1/object-groups/{id}/bills",
+					Summary: "List all bills with this object group.",
+					Args: []ArgMeta{
+						{Name: "id", Usage: "The ID of the account."},
+					},
+					Query: []QueryMeta{
+						{Name: "limit", Explode: true, Required: false, Usage: "Number of items per page. The default pagination is per 50 items.", Enum: []string{}},
+						{Name: "page", Explode: true, Required: false, Usage: "Page number. The default pagination is per 50 items.", Enum: []string{}},
+					},
+					Body:      "",
+					Responses: []string{"application/vnd.api+json"},
+				},
+				Path:   []any{&id},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.ListBillByObjectGroup(ctx, id, &params)
+				},
+			}
+		},
+		"listPiggyBankByObjectGroup": func() Binding {
+			var id string
+			var params ListPiggyBankByObjectGroupParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "listPiggyBankByObjectGroup", Method: "GET", Path: "/v1/object-groups/{id}/piggy-banks",
+					Summary: "List all piggy banks related to the object group.",
+					Args: []ArgMeta{
+						{Name: "id", Usage: "The ID of the account."},
+					},
+					Query: []QueryMeta{
+						{Name: "limit", Explode: true, Required: false, Usage: "Number of items per page. The default pagination is per 50 items.", Enum: []string{}},
+						{Name: "page", Explode: true, Required: false, Usage: "Page number. The default pagination is per 50 items.", Enum: []string{}},
+					},
+					Body:      "",
+					Responses: []string{"application/vnd.api+json"},
+				},
+				Path:   []any{&id},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.ListPiggyBankByObjectGroup(ctx, id, &params)
+				},
+			}
+		},
 		"listPiggyBank": func() Binding {
 			var params ListPiggyBankParams
 
