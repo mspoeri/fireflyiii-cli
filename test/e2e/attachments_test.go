@@ -126,26 +126,6 @@ func (s *AttachmentsSuite) download(f *firefly, id string) []byte {
 	return content
 }
 
-// storeRecurrence creates a monthly recurring withdrawal with a unique title from an own asset account on f through
-// the API, not the CLI, and returns its id.
-func (s *AttachmentsSuite) storeRecurrence(f *firefly) string {
-	s.T().Helper()
-
-	body := s.jsonBody(map[string]any{
-		"type":         "withdrawal",
-		"title":        "e2e recurrence " + randomSuffix(),
-		"first_date":   "2030-01-01",
-		"repeat_until": "2030-12-31",
-		"repetitions":  []any{map[string]string{"type": "monthly", "moment": "1"}},
-		"transactions": []any{map[string]string{
-			"description": "e2e recurring " + randomSuffix(), "amount": "1", "source_id": s.storeAccount(f),
-			"destination_name": "e2e recurring shop",
-		}},
-	})
-
-	return s.str(s.apiStore(f, "/v1/recurrences", body), "id")
-}
-
 // requireRoundTrip uploads content to the attachment id through the CLI and requires that a CLI download prints it
 // unchanged.
 func (s *AttachmentsSuite) requireRoundTrip(f *firefly, id string, content []byte) {
@@ -469,10 +449,11 @@ func (s *AttachmentsSuite) TestAttachableTypes() {
 	})
 
 	s.Run("an attachment of the own recurrence is rejected with the field message", func() {
+		recurrenceID, _ := s.storeRecurrence(shared)
 		body := s.jsonBody(map[string]string{
 			"filename":        "e2e-" + randomSuffix() + ".bin",
 			"attachable_type": "Recurrence",
-			"attachable_id":   s.storeRecurrence(shared),
+			"attachable_id":   recurrenceID,
 		})
 
 		res := s.runWith(shared, cliInput{stdin: body}, "attachments", "store")

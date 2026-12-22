@@ -409,4 +409,7 @@ func TestFirefly(t *testing.T) {
 	t.Run("object-groups", func(t *testing.T) {
 		suite.Run(t, &ObjectGroupsSuite{env: env})
 	})
+	t.Run("recurrences", func(t *testing.T) {
+		suite.Run(t, &RecurrencesSuite{env: env})
+	})
 }
