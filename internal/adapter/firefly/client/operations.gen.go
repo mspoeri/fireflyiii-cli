@@ -2457,6 +2457,613 @@ func Bindings() map[string]func() Binding {
 				},
 			}
 		},
+		"insightExpenseAsset": func() Binding {
+			var params InsightExpenseAssetParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "insightExpenseAsset", Method: "GET", Path: "/v1/insight/expense/asset",
+					Summary: "Insight into expenses, grouped by asset account.",
+					Args:    []ArgMeta{},
+					Query: []QueryMeta{
+						{Name: "start", Explode: true, Required: true, Usage: "A date formatted YYYY-MM-DD.\n", Enum: []string{}},
+						{Name: "end", Explode: true, Required: true, Usage: "A date formatted YYYY-MM-DD.\n", Enum: []string{}},
+						{Name: "accounts[]", Explode: true, Required: false, Usage: "The accounts to be included in the results. If you include ID's of asset accounts or liabilities, only withdrawals from those\nasset accounts / liabilities will be included. Other account ID's will be ignored.\n", Enum: []string{}},
+					},
+					Body:      "",
+					Responses: []string{"application/json"},
+				},
+				Path:   []any{},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.InsightExpenseAsset(ctx, &params)
+				},
+			}
+		},
+		"insightExpenseBill": func() Binding {
+			var params InsightExpenseBillParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "insightExpenseBill", Method: "GET", Path: "/v1/insight/expense/bill",
+					Summary: "Insight into expenses, grouped by bill.",
+					Args:    []ArgMeta{},
+					Query: []QueryMeta{
+						{Name: "start", Explode: true, Required: true, Usage: "A date formatted YYYY-MM-DD.\n", Enum: []string{}},
+						{Name: "end", Explode: true, Required: true, Usage: "A date formatted YYYY-MM-DD.\n", Enum: []string{}},
+						{Name: "bills[]", Explode: true, Required: false, Usage: "The bills to be included in the results.\n", Enum: []string{}},
+						{Name: "accounts[]", Explode: true, Required: false, Usage: "The accounts to be included in the results. If you include ID's of asset accounts or liabilities, only withdrawals from those\nasset accounts / liabilities will be included. Other account ID's will be ignored.\n", Enum: []string{}},
+					},
+					Body:      "",
+					Responses: []string{"application/json"},
+				},
+				Path:   []any{},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.InsightExpenseBill(ctx, &params)
+				},
+			}
+		},
+		"insightExpenseBudget": func() Binding {
+			var params InsightExpenseBudgetParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "insightExpenseBudget", Method: "GET", Path: "/v1/insight/expense/budget",
+					Summary: "Insight into expenses, grouped by budget.",
+					Args:    []ArgMeta{},
+					Query: []QueryMeta{
+						{Name: "start", Explode: true, Required: true, Usage: "A date formatted YYYY-MM-DD.\n", Enum: []string{}},
+						{Name: "end", Explode: true, Required: true, Usage: "A date formatted YYYY-MM-DD.\n", Enum: []string{}},
+						{Name: "budgets[]", Explode: true, Required: false, Usage: "The budgets to be included in the results.\n", Enum: []string{}},
+						{Name: "accounts[]", Explode: true, Required: false, Usage: "The accounts to be included in the results. If you include ID's of asset accounts or liabilities, only withdrawals from those\nasset accounts / liabilities will be included. Other account ID's will be ignored.\n", Enum: []string{}},
+					},
+					Body:      "",
+					Responses: []string{"application/json"},
+				},
+				Path:   []any{},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.InsightExpenseBudget(ctx, &params)
+				},
+			}
+		},
+		"insightExpenseCategory": func() Binding {
+			var params InsightExpenseCategoryParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "insightExpenseCategory", Method: "GET", Path: "/v1/insight/expense/category",
+					Summary: "Insight into expenses, grouped by category.",
+					Args:    []ArgMeta{},
+					Query: []QueryMeta{
+						{Name: "start", Explode: true, Required: true, Usage: "A date formatted YYYY-MM-DD.\n", Enum: []string{}},
+						{Name: "end", Explode: true, Required: true, Usage: "A date formatted YYYY-MM-DD.\n", Enum: []string{}},
+						{Name: "categories[]", Explode: true, Required: false, Usage: "The categories to be included in the results.\n", Enum: []string{}},
+						{Name: "accounts[]", Explode: true, Required: false, Usage: "The accounts to be included in the results. If you include ID's of asset accounts or liabilities, only withdrawals from those\nasset accounts / liabilities will be included. Other account ID's will be ignored.\n", Enum: []string{}},
+					},
+					Body:      "",
+					Responses: []string{"application/json"},
+				},
+				Path:   []any{},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.InsightExpenseCategory(ctx, &params)
+				},
+			}
+		},
+		"insightExpenseExpense": func() Binding {
+			var params InsightExpenseExpenseParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "insightExpenseExpense", Method: "GET", Path: "/v1/insight/expense/expense",
+					Summary: "Insight into expenses, grouped by expense account.",
+					Args:    []ArgMeta{},
+					Query: []QueryMeta{
+						{Name: "start", Explode: true, Required: true, Usage: "A date formatted YYYY-MM-DD.\n", Enum: []string{}},
+						{Name: "end", Explode: true, Required: true, Usage: "A date formatted YYYY-MM-DD.\n", Enum: []string{}},
+						{Name: "accounts[]", Explode: true, Required: false, Usage: "The accounts to be included in the results. If you add the accounts ID's of expense accounts, only those accounts\nare included in the results. If you include ID's of asset accounts or liabilities, only withdrawals from those\nasset accounts / liabilities will be included. You can combine both asset / liability and expense account ID's.\nOther account ID's will be ignored.\n", Enum: []string{}},
+					},
+					Body:      "",
+					Responses: []string{"application/json"},
+				},
+				Path:   []any{},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.InsightExpenseExpense(ctx, &params)
+				},
+			}
+		},
+		"insightExpenseNoBill": func() Binding {
+			var params InsightExpenseNoBillParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "insightExpenseNoBill", Method: "GET", Path: "/v1/insight/expense/no-bill",
+					Summary: "Insight into expenses, without bill.",
+					Args:    []ArgMeta{},
+					Query: []QueryMeta{
+						{Name: "start", Explode: true, Required: true, Usage: "A date formatted YYYY-MM-DD.\n", Enum: []string{}},
+						{Name: "end", Explode: true, Required: true, Usage: "A date formatted YYYY-MM-DD.\n", Enum: []string{}},
+						{Name: "accounts[]", Explode: true, Required: false, Usage: "The accounts to be included in the results. If you include ID's of asset accounts or liabilities, only withdrawals from those\nasset accounts / liabilities will be included. Other account ID's will be ignored.\n", Enum: []string{}},
+					},
+					Body:      "",
+					Responses: []string{"application/json"},
+				},
+				Path:   []any{},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.InsightExpenseNoBill(ctx, &params)
+				},
+			}
+		},
+		"insightExpenseNoBudget": func() Binding {
+			var params InsightExpenseNoBudgetParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "insightExpenseNoBudget", Method: "GET", Path: "/v1/insight/expense/no-budget",
+					Summary: "Insight into expenses, without budget.",
+					Args:    []ArgMeta{},
+					Query: []QueryMeta{
+						{Name: "start", Explode: true, Required: true, Usage: "A date formatted YYYY-MM-DD.\n", Enum: []string{}},
+						{Name: "end", Explode: true, Required: true, Usage: "A date formatted YYYY-MM-DD.\n", Enum: []string{}},
+						{Name: "accounts[]", Explode: true, Required: false, Usage: "The accounts to be included in the results. If you include ID's of asset accounts or liabilities, only withdrawals from those\nasset accounts / liabilities will be included. Other account ID's will be ignored.\n", Enum: []string{}},
+					},
+					Body:      "",
+					Responses: []string{"application/json"},
+				},
+				Path:   []any{},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.InsightExpenseNoBudget(ctx, &params)
+				},
+			}
+		},
+		"insightExpenseNoCategory": func() Binding {
+			var params InsightExpenseNoCategoryParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "insightExpenseNoCategory", Method: "GET", Path: "/v1/insight/expense/no-category",
+					Summary: "Insight into expenses, without category.",
+					Args:    []ArgMeta{},
+					Query: []QueryMeta{
+						{Name: "start", Explode: true, Required: true, Usage: "A date formatted YYYY-MM-DD.\n", Enum: []string{}},
+						{Name: "end", Explode: true, Required: true, Usage: "A date formatted YYYY-MM-DD.\n", Enum: []string{}},
+						{Name: "accounts[]", Explode: true, Required: false, Usage: "The accounts to be included in the results. If you include ID's of asset accounts or liabilities, only withdrawals from those\nasset accounts / liabilities will be included. Other account ID's will be ignored.\n", Enum: []string{}},
+					},
+					Body:      "",
+					Responses: []string{"application/json"},
+				},
+				Path:   []any{},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.InsightExpenseNoCategory(ctx, &params)
+				},
+			}
+		},
+		"insightExpenseNoSubscription": func() Binding {
+			var params InsightExpenseNoSubscriptionParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "insightExpenseNoSubscription", Method: "GET", Path: "/v1/insight/expense/no-subscription",
+					Summary: "Insight into expenses, without subscription (alias of the bill variant).",
+					Args:    []ArgMeta{},
+					Query: []QueryMeta{
+						{Name: "start", Explode: true, Required: true, Usage: "A date formatted YYYY-MM-DD.\n", Enum: []string{}},
+						{Name: "end", Explode: true, Required: true, Usage: "A date formatted YYYY-MM-DD.\n", Enum: []string{}},
+						{Name: "accounts[]", Explode: true, Required: false, Usage: "The accounts to be included in the results. If you include ID's of asset accounts or liabilities, only withdrawals from those\nasset accounts / liabilities will be included. Other account ID's will be ignored.\n", Enum: []string{}},
+					},
+					Body:      "",
+					Responses: []string{"application/json"},
+				},
+				Path:   []any{},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.InsightExpenseNoSubscription(ctx, &params)
+				},
+			}
+		},
+		"insightExpenseNoTag": func() Binding {
+			var params InsightExpenseNoTagParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "insightExpenseNoTag", Method: "GET", Path: "/v1/insight/expense/no-tag",
+					Summary: "Insight into expenses, without tag.",
+					Args:    []ArgMeta{},
+					Query: []QueryMeta{
+						{Name: "start", Explode: true, Required: true, Usage: "A date formatted YYYY-MM-DD.\n", Enum: []string{}},
+						{Name: "end", Explode: true, Required: true, Usage: "A date formatted YYYY-MM-DD.\n", Enum: []string{}},
+						{Name: "accounts[]", Explode: true, Required: false, Usage: "The accounts to be included in the results. If you include ID's of asset accounts or liabilities, only withdrawals from those\nasset accounts / liabilities will be included. Other account ID's will be ignored.\n", Enum: []string{}},
+					},
+					Body:      "",
+					Responses: []string{"application/json"},
+				},
+				Path:   []any{},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.InsightExpenseNoTag(ctx, &params)
+				},
+			}
+		},
+		"insightExpenseSubscription": func() Binding {
+			var params InsightExpenseSubscriptionParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "insightExpenseSubscription", Method: "GET", Path: "/v1/insight/expense/subscription",
+					Summary: "Insight into expenses, grouped by subscription (alias of the bill variant).",
+					Args:    []ArgMeta{},
+					Query: []QueryMeta{
+						{Name: "start", Explode: true, Required: true, Usage: "A date formatted YYYY-MM-DD.\n", Enum: []string{}},
+						{Name: "end", Explode: true, Required: true, Usage: "A date formatted YYYY-MM-DD.\n", Enum: []string{}},
+						{Name: "bills[]", Explode: true, Required: false, Usage: "The bills to be included in the results.\n", Enum: []string{}},
+						{Name: "accounts[]", Explode: true, Required: false, Usage: "The accounts to be included in the results. If you include ID's of asset accounts or liabilities, only withdrawals from those\nasset accounts / liabilities will be included. Other account ID's will be ignored.\n", Enum: []string{}},
+					},
+					Body:      "",
+					Responses: []string{"application/json"},
+				},
+				Path:   []any{},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.InsightExpenseSubscription(ctx, &params)
+				},
+			}
+		},
+		"insightExpenseTag": func() Binding {
+			var params InsightExpenseTagParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "insightExpenseTag", Method: "GET", Path: "/v1/insight/expense/tag",
+					Summary: "Insight into expenses, grouped by tag.",
+					Args:    []ArgMeta{},
+					Query: []QueryMeta{
+						{Name: "start", Explode: true, Required: true, Usage: "A date formatted YYYY-MM-DD.\n", Enum: []string{}},
+						{Name: "end", Explode: true, Required: true, Usage: "A date formatted YYYY-MM-DD.\n", Enum: []string{}},
+						{Name: "tags[]", Explode: true, Required: false, Usage: "The tags to be included in the results.\n", Enum: []string{}},
+						{Name: "accounts[]", Explode: true, Required: false, Usage: "The accounts to be included in the results. If you include ID's of asset accounts or liabilities, only withdrawals from those\nasset accounts / liabilities will be included. Other account ID's will be ignored.\n", Enum: []string{}},
+					},
+					Body:      "",
+					Responses: []string{"application/json"},
+				},
+				Path:   []any{},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.InsightExpenseTag(ctx, &params)
+				},
+			}
+		},
+		"insightExpenseTotal": func() Binding {
+			var params InsightExpenseTotalParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "insightExpenseTotal", Method: "GET", Path: "/v1/insight/expense/total",
+					Summary: "Insight into total expenses.",
+					Args:    []ArgMeta{},
+					Query: []QueryMeta{
+						{Name: "start", Explode: true, Required: true, Usage: "A date formatted YYYY-MM-DD.\n", Enum: []string{}},
+						{Name: "end", Explode: true, Required: true, Usage: "A date formatted YYYY-MM-DD.\n", Enum: []string{}},
+						{Name: "accounts[]", Explode: true, Required: false, Usage: "The accounts to be included in the results. If you include ID's of asset accounts or liabilities, only withdrawals from those\nasset accounts / liabilities will be included. Other account ID's will be ignored.\n", Enum: []string{}},
+					},
+					Body:      "",
+					Responses: []string{"application/json"},
+				},
+				Path:   []any{},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.InsightExpenseTotal(ctx, &params)
+				},
+			}
+		},
+		"insightIncomeAsset": func() Binding {
+			var params InsightIncomeAssetParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "insightIncomeAsset", Method: "GET", Path: "/v1/insight/income/asset",
+					Summary: "Insight into income, grouped by asset account.",
+					Args:    []ArgMeta{},
+					Query: []QueryMeta{
+						{Name: "start", Explode: true, Required: true, Usage: "A date formatted YYYY-MM-DD.\n", Enum: []string{}},
+						{Name: "end", Explode: true, Required: true, Usage: "A date formatted YYYY-MM-DD.\n", Enum: []string{}},
+						{Name: "accounts[]", Explode: true, Required: false, Usage: "The accounts to be included in the results. If you include ID's of asset accounts or liabilities, only deposits to those\nasset accounts / liabilities will be included. Other account ID's will be ignored.\n", Enum: []string{}},
+					},
+					Body:      "",
+					Responses: []string{"application/json"},
+				},
+				Path:   []any{},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.InsightIncomeAsset(ctx, &params)
+				},
+			}
+		},
+		"insightIncomeCategory": func() Binding {
+			var params InsightIncomeCategoryParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "insightIncomeCategory", Method: "GET", Path: "/v1/insight/income/category",
+					Summary: "Insight into income, grouped by category.",
+					Args:    []ArgMeta{},
+					Query: []QueryMeta{
+						{Name: "start", Explode: true, Required: true, Usage: "A date formatted YYYY-MM-DD.\n", Enum: []string{}},
+						{Name: "end", Explode: true, Required: true, Usage: "A date formatted YYYY-MM-DD.\n", Enum: []string{}},
+						{Name: "categories[]", Explode: true, Required: false, Usage: "The categories to be included in the results.\n", Enum: []string{}},
+						{Name: "accounts[]", Explode: true, Required: false, Usage: "The accounts to be included in the results. If you include ID's of asset accounts or liabilities, only deposits to those\nasset accounts / liabilities will be included. Other account ID's will be ignored.\n", Enum: []string{}},
+					},
+					Body:      "",
+					Responses: []string{"application/json"},
+				},
+				Path:   []any{},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.InsightIncomeCategory(ctx, &params)
+				},
+			}
+		},
+		"insightIncomeNoCategory": func() Binding {
+			var params InsightIncomeNoCategoryParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "insightIncomeNoCategory", Method: "GET", Path: "/v1/insight/income/no-category",
+					Summary: "Insight into income, without category.",
+					Args:    []ArgMeta{},
+					Query: []QueryMeta{
+						{Name: "start", Explode: true, Required: true, Usage: "A date formatted YYYY-MM-DD.\n", Enum: []string{}},
+						{Name: "end", Explode: true, Required: true, Usage: "A date formatted YYYY-MM-DD.\n", Enum: []string{}},
+						{Name: "accounts[]", Explode: true, Required: false, Usage: "The accounts to be included in the results. If you include ID's of asset accounts or liabilities, only deposits to those\nasset accounts / liabilities will be included. Other account ID's will be ignored.\n", Enum: []string{}},
+					},
+					Body:      "",
+					Responses: []string{"application/json"},
+				},
+				Path:   []any{},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.InsightIncomeNoCategory(ctx, &params)
+				},
+			}
+		},
+		"insightIncomeNoTag": func() Binding {
+			var params InsightIncomeNoTagParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "insightIncomeNoTag", Method: "GET", Path: "/v1/insight/income/no-tag",
+					Summary: "Insight into income, without tag.",
+					Args:    []ArgMeta{},
+					Query: []QueryMeta{
+						{Name: "start", Explode: true, Required: true, Usage: "A date formatted YYYY-MM-DD.\n", Enum: []string{}},
+						{Name: "end", Explode: true, Required: true, Usage: "A date formatted YYYY-MM-DD.\n", Enum: []string{}},
+						{Name: "accounts[]", Explode: true, Required: false, Usage: "The accounts to be included in the results. If you include ID's of asset accounts or liabilities, only deposits to those\nasset accounts / liabilities will be included. Other account ID's will be ignored.\n", Enum: []string{}},
+					},
+					Body:      "",
+					Responses: []string{"application/json"},
+				},
+				Path:   []any{},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.InsightIncomeNoTag(ctx, &params)
+				},
+			}
+		},
+		"insightIncomeRevenue": func() Binding {
+			var params InsightIncomeRevenueParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "insightIncomeRevenue", Method: "GET", Path: "/v1/insight/income/revenue",
+					Summary: "Insight into income, grouped by revenue account.",
+					Args:    []ArgMeta{},
+					Query: []QueryMeta{
+						{Name: "start", Explode: true, Required: true, Usage: "A date formatted YYYY-MM-DD.\n", Enum: []string{}},
+						{Name: "end", Explode: true, Required: true, Usage: "A date formatted YYYY-MM-DD.\n", Enum: []string{}},
+						{Name: "accounts[]", Explode: true, Required: false, Usage: "The accounts to be included in the results. If you add the accounts ID's of revenue accounts, only those accounts\nare included in the results. If you include ID's of asset accounts or liabilities, only deposits to those\nasset accounts / liabilities will be included. You can combine both asset / liability and deposit account ID's.\nOther account ID's will be ignored.\n", Enum: []string{}},
+					},
+					Body:      "",
+					Responses: []string{"application/json"},
+				},
+				Path:   []any{},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.InsightIncomeRevenue(ctx, &params)
+				},
+			}
+		},
+		"insightIncomeTag": func() Binding {
+			var params InsightIncomeTagParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "insightIncomeTag", Method: "GET", Path: "/v1/insight/income/tag",
+					Summary: "Insight into income, grouped by tag.",
+					Args:    []ArgMeta{},
+					Query: []QueryMeta{
+						{Name: "start", Explode: true, Required: true, Usage: "A date formatted YYYY-MM-DD.\n", Enum: []string{}},
+						{Name: "end", Explode: true, Required: true, Usage: "A date formatted YYYY-MM-DD.\n", Enum: []string{}},
+						{Name: "tags[]", Explode: true, Required: false, Usage: "The tags to be included in the results.\n", Enum: []string{}},
+						{Name: "accounts[]", Explode: true, Required: false, Usage: "The accounts to be included in the results. If you include ID's of asset accounts or liabilities, only deposits to those\nasset accounts / liabilities will be included. Other account ID's will be ignored.\n", Enum: []string{}},
+					},
+					Body:      "",
+					Responses: []string{"application/json"},
+				},
+				Path:   []any{},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.InsightIncomeTag(ctx, &params)
+				},
+			}
+		},
+		"insightIncomeTotal": func() Binding {
+			var params InsightIncomeTotalParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "insightIncomeTotal", Method: "GET", Path: "/v1/insight/income/total",
+					Summary: "Insight into total income.",
+					Args:    []ArgMeta{},
+					Query: []QueryMeta{
+						{Name: "start", Explode: true, Required: true, Usage: "A date formatted YYYY-MM-DD.\n", Enum: []string{}},
+						{Name: "end", Explode: true, Required: true, Usage: "A date formatted YYYY-MM-DD.\n", Enum: []string{}},
+						{Name: "accounts[]", Explode: true, Required: false, Usage: "The accounts to be included in the results. If you include ID's of asset accounts or liabilities, only deposits to those\nasset accounts / liabilities will be included. Other account ID's will be ignored.\n", Enum: []string{}},
+					},
+					Body:      "",
+					Responses: []string{"application/json"},
+				},
+				Path:   []any{},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.InsightIncomeTotal(ctx, &params)
+				},
+			}
+		},
+		"insightTransfers": func() Binding {
+			var params InsightTransfersParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "insightTransfers", Method: "GET", Path: "/v1/insight/transfer/asset",
+					Summary: "Insight into transfers, grouped by account.",
+					Args:    []ArgMeta{},
+					Query: []QueryMeta{
+						{Name: "start", Explode: true, Required: true, Usage: "A date formatted YYYY-MM-DD.\n", Enum: []string{}},
+						{Name: "end", Explode: true, Required: true, Usage: "A date formatted YYYY-MM-DD.\n", Enum: []string{}},
+						{Name: "accounts[]", Explode: true, Required: false, Usage: "The accounts to be included in the results. If you include ID's of asset accounts or liabilities, only transfers between those\nasset accounts / liabilities will be included. Other account ID's will be ignored.\n", Enum: []string{}},
+					},
+					Body:      "",
+					Responses: []string{"application/json"},
+				},
+				Path:   []any{},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.InsightTransfers(ctx, &params)
+				},
+			}
+		},
+		"insightTransferCategory": func() Binding {
+			var params InsightTransferCategoryParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "insightTransferCategory", Method: "GET", Path: "/v1/insight/transfer/category",
+					Summary: "Insight into transfers, grouped by category.",
+					Args:    []ArgMeta{},
+					Query: []QueryMeta{
+						{Name: "start", Explode: true, Required: true, Usage: "A date formatted YYYY-MM-DD.\n", Enum: []string{}},
+						{Name: "end", Explode: true, Required: true, Usage: "A date formatted YYYY-MM-DD.\n", Enum: []string{}},
+						{Name: "categories[]", Explode: true, Required: false, Usage: "The categories to be included in the results.\n", Enum: []string{}},
+						{Name: "accounts[]", Explode: true, Required: false, Usage: "The accounts to be included in the results. If you include ID's of asset accounts or liabilities, only transfers between those\nasset accounts / liabilities will be included. Other account ID's will be ignored.\n", Enum: []string{}},
+					},
+					Body:      "",
+					Responses: []string{"application/json"},
+				},
+				Path:   []any{},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.InsightTransferCategory(ctx, &params)
+				},
+			}
+		},
+		"insightTransferNoCategory": func() Binding {
+			var params InsightTransferNoCategoryParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "insightTransferNoCategory", Method: "GET", Path: "/v1/insight/transfer/no-category",
+					Summary: "Insight into transfers, without category.",
+					Args:    []ArgMeta{},
+					Query: []QueryMeta{
+						{Name: "start", Explode: true, Required: true, Usage: "A date formatted YYYY-MM-DD.\n", Enum: []string{}},
+						{Name: "end", Explode: true, Required: true, Usage: "A date formatted YYYY-MM-DD.\n", Enum: []string{}},
+						{Name: "accounts[]", Explode: true, Required: false, Usage: "The accounts to be included in the results. If you include ID's of asset accounts or liabilities, only transfers between those\nasset accounts / liabilities will be included. Other account ID's will be ignored.\n", Enum: []string{}},
+					},
+					Body:      "",
+					Responses: []string{"application/json"},
+				},
+				Path:   []any{},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.InsightTransferNoCategory(ctx, &params)
+				},
+			}
+		},
+		"insightTransferNoTag": func() Binding {
+			var params InsightTransferNoTagParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "insightTransferNoTag", Method: "GET", Path: "/v1/insight/transfer/no-tag",
+					Summary: "Insight into expenses, without tag.",
+					Args:    []ArgMeta{},
+					Query: []QueryMeta{
+						{Name: "start", Explode: true, Required: true, Usage: "A date formatted YYYY-MM-DD.\n", Enum: []string{}},
+						{Name: "end", Explode: true, Required: true, Usage: "A date formatted YYYY-MM-DD.\n", Enum: []string{}},
+						{Name: "accounts[]", Explode: true, Required: false, Usage: "The accounts to be included in the results. If you include ID's of asset accounts or liabilities, only transfers from those\nasset accounts / liabilities will be included. Other account ID's will be ignored.\n", Enum: []string{}},
+					},
+					Body:      "",
+					Responses: []string{"application/json"},
+				},
+				Path:   []any{},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.InsightTransferNoTag(ctx, &params)
+				},
+			}
+		},
+		"insightTransferTag": func() Binding {
+			var params InsightTransferTagParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "insightTransferTag", Method: "GET", Path: "/v1/insight/transfer/tag",
+					Summary: "Insight into transfers, grouped by tag.",
+					Args:    []ArgMeta{},
+					Query: []QueryMeta{
+						{Name: "start", Explode: true, Required: true, Usage: "A date formatted YYYY-MM-DD.\n", Enum: []string{}},
+						{Name: "end", Explode: true, Required: true, Usage: "A date formatted YYYY-MM-DD.\n", Enum: []string{}},
+						{Name: "tags[]", Explode: true, Required: false, Usage: "The tags to be included in the results.\n", Enum: []string{}},
+						{Name: "accounts[]", Explode: true, Required: false, Usage: "The accounts to be included in the results. If you include ID's of asset accounts or liabilities, only transfers between those\nasset accounts / liabilities will be included. Other account ID's will be ignored.\n", Enum: []string{}},
+					},
+					Body:      "",
+					Responses: []string{"application/json"},
+				},
+				Path:   []any{},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.InsightTransferTag(ctx, &params)
+				},
+			}
+		},
+		"insightTransferTotal": func() Binding {
+			var params InsightTransferTotalParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "insightTransferTotal", Method: "GET", Path: "/v1/insight/transfer/total",
+					Summary: "Insight into total transfers.",
+					Args:    []ArgMeta{},
+					Query: []QueryMeta{
+						{Name: "start", Explode: true, Required: true, Usage: "A date formatted YYYY-MM-DD.\n", Enum: []string{}},
+						{Name: "end", Explode: true, Required: true, Usage: "A date formatted YYYY-MM-DD.\n", Enum: []string{}},
+						{Name: "accounts[]", Explode: true, Required: false, Usage: "The accounts to be included in the results. If you include ID's of asset accounts or liabilities, only transfers between those\nasset accounts / liabilities will be included. Other account ID's will be ignored.\n", Enum: []string{}},
+					},
+					Body:      "",
+					Responses: []string{"application/json"},
+				},
+				Path:   []any{},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.InsightTransferTotal(ctx, &params)
+				},
+			}
+		},
 		"listLinkType": func() Binding {
 			var params ListLinkTypeParams
 
