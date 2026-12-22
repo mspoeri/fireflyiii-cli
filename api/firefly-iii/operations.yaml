@@ -33,12 +33,6 @@ output-options:
   # The pending list: operations of the spec that are no command yet, by command group. To enable a group, remove its
   # entries; the unit tests of cmd/internal/compose fail for an operation that is neither here nor in the table.
   exclude-operation-ids:
-    # chart
-    - getChartAccountOverview
-    - getChartBalance
-    - getChartBudgetOverview
-    - getChartBudgetOverviewWithLimits
-    - getChartCategoryOverview
     # cron
     - getCron
     # data

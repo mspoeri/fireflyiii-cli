@@ -1564,6 +1564,122 @@ func Bindings() map[string]func() Binding {
 				},
 			}
 		},
+		"getChartAccountOverview": func() Binding {
+			var params GetChartAccountOverviewParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "getChartAccountOverview", Method: "GET", Path: "/v1/chart/account/overview",
+					Summary: "Dashboard chart with asset account balance information.",
+					Args:    []ArgMeta{},
+					Query: []QueryMeta{
+						{Name: "start", Explode: true, Required: true, Usage: "A date formatted YYYY-MM-DD.\n", Enum: []string{}},
+						{Name: "end", Explode: true, Required: true, Usage: "A date formatted YYYY-MM-DD.\n", Enum: []string{}},
+						{Name: "period", Explode: true, Required: false, Usage: "Optional period to group the data by. If not provided, it will default to '1M' or whatever is deemed relevant for the range provided.\n\nIf you want to know which periods are available, see the enums or get the configuration value: `GET /api/v1/configuration/firefly.valid_view_ranges`\n", Enum: []string{"1D", "1W", "1M", "3M", "6M", "1Y"}},
+						{Name: "preselected", Explode: true, Required: false, Usage: "Optional set of preselected accounts to limit the chart to. This may be easier than submitting all asset accounts manually, for example.\nIf you want to know which selection are available, see the enums here or get the configuration value: `GET /api/v1/configuration/firefly.preselected_accounts`\n\n- `empty`: do not do a pre-selection\n- `all`: select all asset and all liability accounts\n- `assets`: select all asset accounts\n- `liabilities`: select all liability accounts\n\nIf no accounts are found, the user's \"frontpage accounts\" preference will be used. If that is empty, all asset accounts will be used.\n", Enum: []string{"all", "assets", "liabilities"}},
+						{Name: "accounts[]", Explode: true, Required: false, Usage: "Limit the chart to these asset accounts or liabilities. Only asset accounts and liabilities will be accepted. Other types will be silently dropped.\n\nThis list of accounts will be OVERRULED by the `preselected` parameter.\n", Enum: []string{}},
+					},
+					Body:      "",
+					Responses: []string{"application/json"},
+				},
+				Path:   []any{},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.GetChartAccountOverview(ctx, &params)
+				},
+			}
+		},
+		"getChartBalance": func() Binding {
+			var params GetChartBalanceParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "getChartBalance", Method: "GET", Path: "/v1/chart/balance/balance",
+					Summary: "Dashboard chart with balance information.",
+					Args:    []ArgMeta{},
+					Query: []QueryMeta{
+						{Name: "start", Explode: true, Required: true, Usage: "A date formatted YYYY-MM-DD.\n", Enum: []string{}},
+						{Name: "end", Explode: true, Required: true, Usage: "A date formatted YYYY-MM-DD.\n", Enum: []string{}},
+						{Name: "period", Explode: true, Required: false, Usage: "Optional period to group the data by. If not provided, it will default to '1M' or whatever is deemed relevant for the range provided.\n\nIf you want to know which periods are available, see the enums or get the configuration value: `GET /api/v1/configuration/firefly.valid_view_ranges`\n", Enum: []string{"1D", "1W", "1M", "3M", "6M", "1Y"}},
+						{Name: "preselected", Explode: true, Required: false, Usage: "Optional set of preselected accounts to limit the chart to. This may be easier than submitting all asset accounts manually, for example.\nIf you want to know which selection are available, see the enums here or get the configuration value: `GET /api/v1/configuration/firefly.preselected_accounts`\n\n- `empty`: do not do a pre-selection\n- `all`: select all asset and all liability accounts\n- `assets`: select all asset accounts\n- `liabilities`: select all liability accounts\n\nIf no accounts are found, the user's \"frontpage accounts\" preference will be used. If that is empty, all asset accounts will be used.\n", Enum: []string{"all", "assets", "liabilities"}},
+						{Name: "accounts[]", Explode: true, Required: false, Usage: "Limit the chart to these asset accounts or liabilities. Only asset accounts and liabilities will be accepted. Other types will be silently dropped.\n\nThis list of accounts will be OVERRULED by the `preselected` parameter.\n", Enum: []string{}},
+					},
+					Body:      "",
+					Responses: []string{"application/json"},
+				},
+				Path:   []any{},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.GetChartBalance(ctx, &params)
+				},
+			}
+		},
+		"getChartBudgetOverview": func() Binding {
+			var params GetChartBudgetOverviewParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "getChartBudgetOverview", Method: "GET", Path: "/v1/chart/budget/overview",
+					Summary: "Dashboard chart with budget information.",
+					Args:    []ArgMeta{},
+					Query: []QueryMeta{
+						{Name: "start", Explode: true, Required: true, Usage: "A date formatted YYYY-MM-DD.\n", Enum: []string{}},
+						{Name: "end", Explode: true, Required: true, Usage: "A date formatted YYYY-MM-DD.\n", Enum: []string{}},
+					},
+					Body:      "",
+					Responses: []string{"application/json"},
+				},
+				Path:   []any{},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.GetChartBudgetOverview(ctx, &params)
+				},
+			}
+		},
+		"getChartBudgetOverviewWithLimits": func() Binding {
+			var params GetChartBudgetOverviewWithLimitsParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "getChartBudgetOverviewWithLimits", Method: "GET", Path: "/v1/chart/budget/overview-with-limits",
+					Summary: "Dashboard chart with budget and budget limit information.",
+					Args:    []ArgMeta{},
+					Query: []QueryMeta{
+						{Name: "start", Explode: true, Required: true, Usage: "A date formatted YYYY-MM-DD.\n", Enum: []string{}},
+						{Name: "end", Explode: true, Required: true, Usage: "A date formatted YYYY-MM-DD.\n", Enum: []string{}},
+					},
+					Body:      "",
+					Responses: []string{"application/json"},
+				},
+				Path:   []any{},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.GetChartBudgetOverviewWithLimits(ctx, &params)
+				},
+			}
+		},
+		"getChartCategoryOverview": func() Binding {
+			var params GetChartCategoryOverviewParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "getChartCategoryOverview", Method: "GET", Path: "/v1/chart/category/overview",
+					Summary: "Dashboard chart with category information.",
+					Args:    []ArgMeta{},
+					Query: []QueryMeta{
+						{Name: "start", Explode: true, Required: true, Usage: "A date formatted YYYY-MM-DD.\n", Enum: []string{}},
+						{Name: "end", Explode: true, Required: true, Usage: "A date formatted YYYY-MM-DD.\n", Enum: []string{}},
+					},
+					Body:      "",
+					Responses: []string{"application/json"},
+				},
+				Path:   []any{},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.GetChartCategoryOverview(ctx, &params)
+				},
+			}
+		},
 		"getConfiguration": func() Binding {
 			var params GetConfigurationParams
 

@@ -64,6 +64,11 @@ categories list-attachment <id>	--limit --page	listAttachmentByCategory	GET /v1/
 categories list-transaction <id>	--limit --page --start --end --type	listTransactionByCategory	GET /v1/categories/{id}/transactions	
 categories store		storeCategory	POST /v1/categories	
 categories update <id>		updateCategory	PUT /v1/categories/{id}	
+chart get-account-overview	--start --end --period --preselected --accounts	getChartAccountOverview	GET /v1/chart/account/overview	
+chart get-balance	--start --end --period --preselected --accounts	getChartBalance	GET /v1/chart/balance/balance	
+chart get-budget-overview	--start --end	getChartBudgetOverview	GET /v1/chart/budget/overview	
+chart get-budget-overview-with-limits	--start --end	getChartBudgetOverviewWithLimits	GET /v1/chart/budget/overview-with-limits	
+chart get-category-overview	--start --end	getChartCategoryOverview	GET /v1/chart/category/overview	
 configuration get		getConfiguration	GET /v1/configuration	
 configuration get-single <name>		getSingleConfiguration	GET /v1/configuration/{name}	
 configuration set <name>		setConfiguration	PUT /v1/configuration/{name}	
