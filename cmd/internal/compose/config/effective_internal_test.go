@@ -9,8 +9,7 @@ import (
 	"github.com/stretchr/testify/suite"
 )
 
-// ParseEnvSuite covers the setting types that no current setting uses, so that adding such a setting needs no
-// change in parseEnv.
+// ParseEnvSuite covers the errors of parseEnv.
 type ParseEnvSuite struct {
 	suite.Suite
 }

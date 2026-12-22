@@ -8,6 +8,7 @@ import (
 	"io/fs"
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/suite"
 
@@ -63,6 +64,7 @@ func (s *CLISuite) TestDefaults() {
 	s.Require().NoError(err)
 	s.Equal(config.CLIConfig{
 		Logging: config.Logging{Level: "info", Format: "text"},
+		Firefly: config.Firefly{Timeout: 30 * time.Second},
 		Command: "version",
 		Args:    []string{},
 		Version: config.Version{Short: false},
@@ -295,6 +297,9 @@ func (s *CLISuite) TestEverySettingThroughEverySource() {
 	global := map[string]cliCase{
 		"log-level":  {"log-level", "debug", func(c config.CLIConfig) any { return c.Logging.Level }, "debug"},
 		"log-format": {"log-format", "json", func(c config.CLIConfig) any { return c.Logging.Format }, "json"},
+		"url":        {"url", "http://f.test", func(c config.CLIConfig) any { return c.Firefly.URL }, "http://f.test"},
+		"token":      {"token", "secret", func(c config.CLIConfig) any { return c.Firefly.Token }, "secret"},
+		"timeout":    {"timeout", "5s", func(c config.CLIConfig) any { return c.Firefly.Timeout }, 5 * time.Second},
 	}
 	command := map[string]cliCase{
 		"short": {"version:\n  short", "true", func(c config.CLIConfig) any { return c.Version.Short }, true},
@@ -483,7 +488,7 @@ func (s *UsageSuite) TestCLIUsage() {
 	s.Run("global flags", func() {
 		var out bytes.Buffer
 
-		config.WriteCLIUsage(&out, "")
+		config.CLIUsage(nil)(&out, "", "")
 
 		s.Contains(out.String(), "Global flags:")
 		s.Contains(out.String(), "--config string\n        path to the YAML config file [env FIREFLY_CONFIG]\n")
@@ -494,7 +499,7 @@ func (s *UsageSuite) TestCLIUsage() {
 	s.Run("command flags", func() {
 		var out bytes.Buffer
 
-		config.WriteCLIUsage(&out, "version")
+		config.CLIUsage(nil)(&out, "version", "")
 
 		s.Contains(out.String(), "Flags:")
 		s.Contains(out.String(),
@@ -504,7 +509,7 @@ func (s *UsageSuite) TestCLIUsage() {
 	s.Run("command without flags prints nothing", func() {
 		var out bytes.Buffer
 
-		config.WriteCLIUsage(&out, "help")
+		config.CLIUsage(nil)(&out, "help", "")
 
 		s.Empty(out.String())
 	})

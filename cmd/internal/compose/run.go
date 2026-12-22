@@ -2,12 +2,15 @@ package compose
 
 import (
 	"context"
+	"errors"
+	"flag"
 	"fmt"
 	"io"
 	"log/slog"
 
 	"github.com/mspoeri/fireflyiii-cli/cmd/internal/compose/config"
 	"github.com/mspoeri/fireflyiii-cli/internal/cli"
+	"github.com/mspoeri/fireflyiii-cli/internal/handler"
 )
 
 // CLIProcess holds the process-level inputs of RunCLI. cmd/firefly fills it from the real process; tests fill it with
@@ -25,7 +28,8 @@ type CLIProcess struct {
 	Stderr          io.Writer
 }
 
-// RunCLI loads the configuration once, creates the commands and runs the one named on the command line.
+// RunCLI loads the configuration once, creates the adapter, the service and the commands, and runs the
+// command named on the command line.
 func RunCLI(ctx context.Context, p CLIProcess) error {
 	cfg, err := config.LoadCLI(p.Args, config.Sources{LookupEnv: p.LookupEnv, ReadFile: p.ReadFile})
 	if err != nil {
@@ -38,8 +42,20 @@ func RunCLI(ctx context.Context, p CLIProcess) error {
 
 	logger.DebugContext(ctx, "run command", slog.String("command", cfg.Command))
 
-	streams := cli.IO{In: p.Stdin, Out: p.Stdout, Err: p.Stderr, InIsTerminal: p.StdinIsTerminal, Open: p.OpenFile}
-	dispatcher := cli.New(p.Stdout, config.WriteCLIUsage, CLICommands(streams, cfg)...)
+	svc := FireflyDomain(FireflyAdapter(logger, cfg.Firefly))
+	specs := handler.FireflySpecs(svc.Operations())
+	// The flags of an operation are known only now, because they come from the operations of the service.
+	inv, err := config.LoadOperation(cfg.Command, cfg.Args, specs)
+	switch {
+	case errors.Is(err, flag.ErrHelp):
+		cfg.Command, cfg.Args = cli.HelpCommand, []string{inv.Group, inv.Verb}
+	case err != nil:
+		return err
+	default: // run the command
+	}
 
-	return dispatcher.Run(ctx, cfg.Command, cfg.Args)
+	streams := cli.IO{In: p.Stdin, Out: p.Stdout, Err: p.Stderr, InIsTerminal: p.StdinIsTerminal, Open: p.OpenFile}
+	commands := CLICommands(streams, cfg, FireflyCommands(streams, logger, svc, specs, inv))
+
+	return cli.New(p.Stdout, config.CLIUsage(specs), commands...).Run(ctx, cfg.Command, cfg.Args)
 }

@@ -1,14 +1,122 @@
 package config
 
-import "io"
+import (
+	"fmt"
+	"io"
+	"strings"
 
-// WriteCLIUsage writes the flags of a CLI command to w, or the global flags of the CLI for an empty command.
-func WriteCLIUsage(w io.Writer, command string) {
-	switch command {
-	case "":
-		cliSet().WriteUsage(w, "Global flags")
-	case commandVersion:
-		versionSet().WriteUsage(w, "Flags")
-	default: // the command has no flags
+	"github.com/mspoeri/fireflyiii-cli/internal/cli"
+)
+
+// detailIndent precedes the description of an argument or a flag.
+const detailIndent = "        "
+
+// CLIUsage returns the function that writes the details of the help: the global flags of the CLI for an empty command,
+// the flags of a command, the verbs of a command group of specs, or the whole help of one verb.
+func CLIUsage(specs []cli.OperationSpec) cli.Usage {
+	return func(w io.Writer, command, verb string) {
+		switch {
+		case command == "":
+			cliSet().WriteUsage(w, "Global flags")
+		case command == commandVersion:
+			versionSet().WriteUsage(w, "Flags")
+		case verb == "":
+			writeVerbs(w, command, specs)
+		default:
+			for i := range specs {
+				if specs[i].Group == command && specs[i].Verb == verb {
+					writeOperation(w, &specs[i])
+				}
+			}
+		}
+	}
+}
+
+// writeVerbs lists the verbs of a command group; it writes nothing for another command.
+func writeVerbs(w io.Writer, group string, specs []cli.OperationSpec) {
+	width := 0
+	for i := range specs {
+		if specs[i].Group == group {
+			width = max(width, len(specs[i].Verb))
+		}
+	}
+	if width == 0 {
+		return
+	}
+	fmt.Fprint(w, "\nVerbs:\n")
+	for i := range specs {
+		if specs[i].Group == group {
+			fmt.Fprintf(w, "  %-*s %s\n", width, specs[i].Verb, specs[i].Summary)
+		}
+	}
+}
+
+func writeOperation(w io.Writer, spec *cli.OperationSpec) {
+	fmt.Fprintf(w, "%s\n\n%s\n", synopsis(spec), spec.Summary)
+	if len(spec.Args) > 0 {
+		fmt.Fprint(w, "\nArguments:\n")
+	}
+	for _, arg := range spec.Args {
+		fmt.Fprintf(w, "  <%s>\n%s%s\n", arg.Name, detailIndent, arg.Usage)
+	}
+	writeOperationFlags(w, spec)
+	switch spec.Body {
+	case cli.BodyJSON:
+		fmt.Fprint(w, "\nBody fields (JSON from stdin or files):\n")
+		for _, field := range spec.BodyFields {
+			fmt.Fprintf(w, "  %s\n", field)
+		}
+	case cli.BodyBinary:
+		fmt.Fprint(w, "\nBody: raw bytes from stdin or one file\n")
+	default: // no body
+	}
+}
+
+func synopsis(spec *cli.OperationSpec) string {
+	var b strings.Builder
+	fmt.Fprintf(&b, "Usage: %s [global flags] %s %s [flags]", programCLI, spec.Group, spec.Verb)
+	for _, arg := range spec.Args {
+		fmt.Fprintf(&b, " <%s>", arg.Name)
+	}
+	switch spec.Body {
+	case cli.BodyJSON:
+		b.WriteString(" [input...]")
+	case cli.BodyBinary:
+		b.WriteString(" [input]")
+	default: // no input
+	}
+
+	return b.String()
+}
+
+func writeOperationFlags(w io.Writer, spec *cli.OperationSpec) {
+	if len(spec.Params) == 0 && !spec.Batch() {
+		return
+	}
+	fmt.Fprint(w, "\nFlags:\n")
+	for i := range spec.Params {
+		writeParam(w, &spec.Params[i])
+	}
+	if spec.Batch() {
+		fmt.Fprintf(w, "  --%s\n%sread NDJSON request envelopes from the inputs, one request per line\n", batchFlag,
+			detailIndent)
+	}
+}
+
+func writeParam(w io.Writer, param *cli.ParamSpec) {
+	entry, usage := "--"+param.Flag, param.Usage
+	switch param.Kind {
+	case cli.ParamBool:
+	case cli.ParamList:
+		entry += " " + param.Type + " (repeatable)"
+	default:
+		entry += " " + param.Type
+	}
+	if param.Required {
+		usage = strings.TrimSpace(usage + " (required)")
+	}
+	fmt.Fprintf(w, "  %s\n%s%s\n", entry, detailIndent, usage)
+	if len(param.Enum) > 0 {
+		fmt.Fprintf(w, "%sone of: %s\n", detailIndent, strings.Join(param.Enum, ", "))
 	}
 }

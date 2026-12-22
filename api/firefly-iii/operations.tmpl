@@ -1,0 +1,99 @@
+// Binding holds the typed values of one call of an operation and the client method that sends them.
+type Binding struct {
+	Meta OperationMeta
+	// Path holds a pointer to the variable of each path argument, in the order of Meta.Args.
+	Path []any
+	// Params is a pointer to the Params struct of the operation, nil without parameters.
+	Params any
+	// Body is a pointer to a value of the type of the JSON body, nil without a JSON body.
+	Body any
+	// Call sends the values behind Path and Params, and the body as it is.
+	Call func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error)
+}
+
+// OperationMeta is the part of the spec entry of an operation that is needed at run time.
+type OperationMeta struct {
+	ID      string
+	Method  string
+	Path    string
+	Summary string
+	Args    []ArgMeta
+	Query   []QueryMeta
+	// Body is the content type of the request body, empty without one.
+	Body string
+	// Responses are the content types of the 2xx responses.
+	Responses []string
+}
+
+// ArgMeta describes a path argument.
+type ArgMeta struct {
+	Name  string
+	Usage string
+}
+
+// QueryMeta describes a query parameter.
+type QueryMeta struct {
+	Name     string
+	Explode  bool
+	Required bool
+	Usage    string
+	Enum     []string
+}
+
+// Bindings returns, per operation ID, a constructor of the values of one call. The entries hold no logic; package
+// firefly fills the values, checks the body and calls Call.
+func Bindings() map[string]func() Binding {
+	return map[string]func() Binding{
+{{- range .}}
+{{- $body := "" -}}
+{{- range .Bodies}}{{if and (eq $body "") (hasSuffix .ContentType "json")}}{{$body = .ContentType}}{{end}}{{end -}}
+{{- if and (eq $body "") .HasBody}}{{$body = (index .Bodies 0).ContentType}}{{end}}
+		{{printf "%q" .SpecOperationId}}: func() Binding {
+{{- range .PathParams}}
+			var {{.GoVariableName}} {{.TypeDef}}
+{{- end}}
+{{- if .RequiresParamObject}}
+			var params {{.OperationId}}Params
+{{- end}}
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: {{printf "%q" .SpecOperationId}}, Method: {{printf "%q" .Method}}, Path: {{printf "%q" .Path}},
+					Summary: {{printf "%q" .Summary}},
+					Args: []ArgMeta{
+{{- range .PathParams}}
+						{Name: {{printf "%q" .ParamName}}, Usage: {{printf "%q" .Spec.Description}}},
+{{- end}}
+					},
+					Query: []QueryMeta{
+{{- range .QueryParams}}
+						{Name: {{printf "%q" .ParamName}}, Explode: {{.Explode}}, Required: {{.Required}}, Usage: {{printf "%q" .Spec.Description}}, Enum: []string{
+{{- with .Spec.Schema.Value}}
+{{- if .Items}}{{range .Items.Value.Enum}}{{printf "%q" (printf "%v" .)}}, {{end}}{{end}}
+{{- range .Enum}}{{printf "%q" (printf "%v" .)}}, {{end}}
+{{- end}}}},
+{{- end}}
+					},
+					Body: {{printf "%q" $body}},
+					Responses: []string{
+{{- range .Responses}}{{if hasPrefix .StatusCode "2"}}{{range .Contents}}{{printf "%q" .ContentType}}, {{end}}{{end}}{{end -}}
+					},
+				},
+				Path: []any{ {{- range .PathParams}}&{{.GoVariableName}}, {{end -}} },
+{{- if .RequiresParamObject}}
+				Params: &params,
+{{- end}}
+{{- range .Bodies}}{{if and (eq .ContentType $body) (hasSuffix .ContentType "json")}}
+				Body: new({{.Schema.TypeDecl}}),
+{{- end}}{{end}}
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.{{.OperationId}}{{if .HasBody}}WithBody{{end}}(ctx
+{{- range .PathParams}}, {{.GoVariableName}}{{end}}
+{{- if .RequiresParamObject}}, &params{{end}}
+{{- if .HasBody}}, contentType, body{{end}})
+				},
+			}
+		},
+{{- end}}
+	}
+}

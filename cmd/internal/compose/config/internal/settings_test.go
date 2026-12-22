@@ -153,9 +153,6 @@ func (s *SettingsSuite) TestDefine() {
 		set := internal.NewSet("t")
 		internal.RegisterCLI(set)
 		internal.RegisterVersion(set)
-		internal.Define(set, internal.Setting[time.Duration]{
-			Flag: "timeout", Env: "FIREFLY_TIMEOUT", Usage: "time allowed", Default: time.Second,
-		})
 
 		s.Require().NoError(set.FS.Parse([]string{"--timeout=3s", "--short", "--log-level=debug"}))
 
@@ -168,7 +165,12 @@ func (s *SettingsSuite) TestDefine() {
 		s.Equal(3*time.Second, value("timeout"))
 		s.Equal(true, value("short"))
 		s.Equal("debug", value("log-level"))
-		s.Equal("duration", set.Docs()[len(set.Docs())-1].Type)
+		types := map[string]string{}
+		for _, d := range set.Docs() {
+			types[d.Flag] = d.Type
+		}
+		s.Equal("duration", types["timeout"])
+		s.Empty(types["short"], "a bool flag has no type word")
 	})
 }
 

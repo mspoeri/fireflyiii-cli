@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/suite"
@@ -28,8 +29,8 @@ type CLISuite struct {
 }
 
 // fakeUsage stands in for the flag documentation that compose provides.
-func fakeUsage(w io.Writer, command string) {
-	fmt.Fprintf(w, "\n[usage of %q]\n", command)
+func fakeUsage(w io.Writer, command, verb string) {
+	fmt.Fprintf(w, "\n[usage of %q]\n", strings.TrimSpace(command+" "+verb))
 }
 
 type fixture struct {
@@ -149,11 +150,75 @@ func (s *CLISuite) TestHelp() {
 		s.Require().ErrorIs(err, apperror.ErrUsage)
 	})
 
-	s.Run("takes at most one argument", func() {
+	s.Run("a command without verbs takes no second argument", func() {
 		err := newFixture(versionCmd).dispatcher.Run(s.T().Context(), cmdHelp, []string{cmdVersion, "extra"})
 
 		s.Require().ErrorIs(err, apperror.ErrUsage)
 	})
+}
+
+func (s *CLISuite) TestGroupHelp() {
+	group := cli.Command{Name: "accounts", Summary: "all about accounts", Verbs: []string{"get", "list"}}
+	help := func(args ...string) (string, error) {
+		s.T().Helper()
+		f := newFixture(group)
+		err := f.dispatcher.Run(s.T().Context(), cmdHelp, args)
+
+		return f.stdout.String(), err
+	}
+
+	s.Run("the overview aligns the summaries", func() {
+		out, err := help()
+
+		s.Require().NoError(err)
+		s.Contains(out, "\n  accounts all about accounts\n  help     Show help")
+	})
+
+	s.Run("a group shows its usage", func() {
+		out, err := help("accounts")
+
+		s.Require().NoError(err)
+		s.Equal("Usage: firefly [global flags] accounts <verb> [flags] [args]\n\nall about accounts\n"+
+			"\n[usage of \"accounts\"]\n\nRun 'firefly help accounts <verb>' for the flags of a verb.\n", out)
+	})
+
+	s.Run("a verb shows the text of the usage function only", func() {
+		out, err := help("accounts", "get")
+
+		s.Require().NoError(err)
+		s.Equal("\n[usage of \"accounts get\"]\n", out)
+	})
+
+	s.Run("an unknown verb is a usage error", func() {
+		_, err := help("accounts", "frob")
+
+		s.Require().ErrorIs(err, apperror.ErrUsage)
+		s.Require().EqualError(err, `usage error: unknown command "accounts frob", see 'firefly help accounts'`)
+	})
+
+	s.Run("a third argument is a usage error", func() {
+		_, err := help("accounts", "get", "extra")
+
+		s.Require().ErrorIs(err, apperror.ErrUsage)
+	})
+}
+
+func (s *CLISuite) TestOperationSpec() {
+	for name, in := range map[string]struct {
+		body    cli.BodyKind
+		results []cli.ResultKind
+		want    bool
+	}{
+		"JSON in and out":   {cli.BodyJSON, []cli.ResultKind{cli.ResultJSON}, true},
+		"nothing":           {cli.BodyNone, []cli.ResultKind{cli.ResultEmpty}, true},
+		"upload":            {cli.BodyBinary, []cli.ResultKind{cli.ResultEmpty}, false},
+		"download":          {cli.BodyNone, []cli.ResultKind{cli.ResultBinary}, false},
+		"JSON or form text": {cli.BodyNone, []cli.ResultKind{cli.ResultBinary, cli.ResultJSON}, true},
+	} {
+		s.Run("batch mode: "+name, func() {
+			s.Equal(in.want, (&cli.OperationSpec{Body: in.body, Results: in.results}).Batch())
+		})
+	}
 }
 
 func TestCLI(t *testing.T) {

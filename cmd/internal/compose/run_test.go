@@ -5,6 +5,7 @@ package compose_test
 import (
 	"bytes"
 	"io"
+	"log/slog"
 	"os"
 	"strings"
 	"testing"
@@ -12,8 +13,10 @@ import (
 	"github.com/stretchr/testify/suite"
 
 	"github.com/mspoeri/fireflyiii-cli/cmd/internal/compose"
+	"github.com/mspoeri/fireflyiii-cli/cmd/internal/compose/config"
 	"github.com/mspoeri/fireflyiii-cli/cmd/internal/exitcode"
 	"github.com/mspoeri/fireflyiii-cli/internal/apperror"
+	"github.com/mspoeri/fireflyiii-cli/internal/handler"
 )
 
 const cfgPath = "/a.yaml"
@@ -157,6 +160,35 @@ func (s *RunCLISuite) TestRunCLI() {
 
 		s.Require().ErrorIs(err, apperror.ErrInvalidValue)
 	})
+}
+
+// TestOperations covers what every enabled operation of the Firefly III API has in common.
+func (s *RunCLISuite) TestOperations() {
+	operations := compose.FireflyAdapter(slog.New(slog.DiscardHandler), config.Firefly{}).Operations()
+	if len(operations) == 0 {
+		s.T().Skip("no operation is enabled in api/firefly-iii/operations.yaml yet")
+	}
+	specs := handler.FireflySpecs(operations)
+	for i := range specs {
+		spec := &specs[i]
+		s.Run(spec.Group+" "+spec.Verb, func() {
+			help, err := s.run([]string{"help", spec.Group, spec.Verb}, nil, nil)
+			s.Require().NoError(err)
+			s.Contains(help, "Usage: firefly [global flags] "+spec.Group+" "+spec.Verb+" [flags]")
+			s.Contains(help, "\n\n"+spec.Summary+"\n")
+
+			viaFlag, err := s.run([]string{spec.Group, spec.Verb, "-h"}, nil, nil)
+			s.Require().NoError(err)
+			s.Equal(help, viaFlag)
+
+			group, err := s.run([]string{"help", spec.Group}, nil, nil)
+			s.Require().NoError(err)
+			s.Contains(group, "\n  "+spec.Verb+" ")
+
+			_, err = s.run([]string{spec.Group, spec.Verb, "--no-such-flag"}, nil, nil)
+			s.Require().ErrorIs(err, apperror.ErrInvalidFlag)
+		})
+	}
 }
 
 func TestRun(t *testing.T) {

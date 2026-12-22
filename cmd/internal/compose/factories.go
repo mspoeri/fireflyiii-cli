@@ -6,8 +6,12 @@ import (
 	"log/slog"
 
 	"github.com/mspoeri/fireflyiii-cli/cmd/internal/compose/config"
+	"github.com/mspoeri/fireflyiii-cli/internal/adapter/firefly"
 	"github.com/mspoeri/fireflyiii-cli/internal/cli"
+	"github.com/mspoeri/fireflyiii-cli/internal/domain"
+	"github.com/mspoeri/fireflyiii-cli/internal/handler"
 	"github.com/mspoeri/fireflyiii-cli/internal/logging"
+	"github.com/mspoeri/fireflyiii-cli/internal/port"
 )
 
 // Logger creates the process logger writing to w.
@@ -20,9 +24,29 @@ func Logger(w io.Writer, cfg config.Logging) (*slog.Logger, error) {
 	return logger, nil
 }
 
-// CLICommands creates the command set of the CLI from the effective configuration. Add new commands here.
-func CLICommands(streams cli.IO, cfg config.CLIConfig) []cli.Command {
-	return []cli.Command{
+// FireflyAdapter creates the client of the Firefly III API. It cannot fail: unusable settings are reported when a
+// command needs them.
+func FireflyAdapter(logger *slog.Logger, cfg config.Firefly) *firefly.API {
+	return firefly.New(logger, firefly.Options{URL: cfg.URL, Token: cfg.Token, Timeout: cfg.Timeout})
+}
+
+// FireflyDomain creates the service on top of the Firefly III API.
+func FireflyDomain(api port.FireflyAPI) *domain.Firefly {
+	return domain.NewFirefly(api)
+}
+
+// FireflyCommands creates the command groups of the Firefly III API. inv is the parsed command line of the group to
+// run, empty if the command is no group.
+func FireflyCommands(
+	streams cli.IO, logger *slog.Logger, svc *domain.Firefly, specs []cli.OperationSpec, inv cli.Invocation,
+) []cli.Command {
+	return handler.NewFireflyCommands(streams, logger, svc, specs, inv)
+}
+
+// CLICommands creates the command set of the CLI: the commands without a domain component, set up from the effective
+// configuration, and the given command groups. Add new commands here.
+func CLICommands(streams cli.IO, cfg config.CLIConfig, groups []cli.Command) []cli.Command {
+	return append([]cli.Command{
 		cli.NewVersionCommand(streams, cli.VersionOptions{Short: cfg.Version.Short}),
-	}
+	}, groups...)
 }
