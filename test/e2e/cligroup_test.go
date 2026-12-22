@@ -7,10 +7,15 @@ import (
 	"encoding/json"
 	"io"
 	"maps"
+	"net/http"
+	"strconv"
 	"strings"
 
 	"github.com/stretchr/testify/suite"
 )
+
+// pageLimit is the page size of [groupSuite.allPages].
+const pageLimit = "100"
 
 // cliInput is what one CLI run gets besides its arguments.
 type cliInput struct {
@@ -37,11 +42,13 @@ type batchLine struct {
 type groupSuite struct {
 	suite.Suite
 
-	env *fireflyEnv
+	env    *fireflyEnv
+	client *http.Client
 }
 
 func (s *groupSuite) SetupSuite() {
 	requireImage(s.T(), envCLIImage)
+	s.client = &http.Client{Timeout: httpTimeout}
 }
 
 // run runs `firefly args...` against f with empty standard input and returns the output and exit code.
@@ -158,4 +165,49 @@ func (s *groupSuite) items(v any, path ...string) []any {
 	s.Require().True(ok, "%s is not an array in %v", strings.Join(path, "."), v)
 
 	return value
+}
+
+// allPages runs the list command `firefly group verb --page N --limit pageLimit positional...` for every page and
+// returns the items of data of all pages, so that a test finds its own object wherever the server sorts it.
+func (s *groupSuite) allPages(f *firefly, group, verb string, positional ...string) []any {
+	s.T().Helper()
+
+	var all []any
+	for page := 1; ; page++ {
+		args := append([]string{group, verb, "--page", strconv.Itoa(page), "--limit", pageLimit}, positional...)
+		doc := s.requireJSON(s.run(f, args...))
+		all = append(all, s.items(doc, "data")...)
+		total, ok := s.field(doc, "meta", "pagination", "total_pages").(json.Number)
+		s.Require().True(ok, "total_pages is not a number: %v", doc)
+		pages, err := total.Int64()
+		s.Require().NoError(err)
+		if int64(page) >= pages {
+			return all
+		}
+	}
+}
+
+// api sends method /api+path with the JSON body, empty for none, from the test process to f with the owner's token
+// and returns the status code and the decoded body, nil for an empty one. Tests use it for fixtures and for checks
+// that must not depend on the CLI under test.
+func (s *groupSuite) api(f *firefly, method, path, body string) (int, any) {
+	s.T().Helper()
+
+	req, err := http.NewRequestWithContext(s.T().Context(), method, f.hostURL+"/api"+path, strings.NewReader(body))
+	s.Require().NoError(err)
+	req.Header.Set("Accept", fireflyMediaType)
+	req.Header.Set("Authorization", "Bearer "+f.token)
+	if body != "" {
+		req.Header.Set("Content-Type", "application/json")
+	}
+	resp, err := s.client.Do(req)
+	s.Require().NoError(err)
+	data, err := io.ReadAll(resp.Body)
+	s.Require().NoError(err)
+	s.Require().NoError(resp.Body.Close())
+	if len(data) == 0 {
+		return resp.StatusCode, nil
+	}
+
+	return resp.StatusCode, s.decodeJSON(data)
 }

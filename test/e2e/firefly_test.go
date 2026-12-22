@@ -355,4 +355,7 @@ func TestFirefly(t *testing.T) {
 	t.Run("configuration", func(t *testing.T) {
 		suite.Run(t, &ConfigurationSuite{env: env})
 	})
+	t.Run("preferences", func(t *testing.T) {
+		suite.Run(t, &PreferencesSuite{env: env})
+	})
 }
