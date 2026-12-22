@@ -3841,6 +3841,28 @@ func Bindings() map[string]func() Binding {
 				},
 			}
 		},
+		"getReleaseNotes": func() Binding {
+			var version string
+			var params GetReleaseNotesParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "getReleaseNotes", Method: "GET", Path: "/v1/release-notes/{version}",
+					Summary: "Release notes endpoint.",
+					Args: []ArgMeta{
+						{Name: "version", Usage: "The version of the release notes to retrieve. Also possible is \"v6.7.8\" or \"develop-2026-10-12\". Notice the dash instead of the forward slash."},
+					},
+					Query:     []QueryMeta{},
+					Body:      "",
+					Responses: []string{"application/json"},
+				},
+				Path:   []any{&version},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.GetReleaseNotes(ctx, version, &params)
+				},
+			}
+		},
 		"listRuleGroup": func() Binding {
 			var params ListRuleGroupParams
 

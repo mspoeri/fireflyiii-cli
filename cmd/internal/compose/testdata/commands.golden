@@ -162,6 +162,7 @@ recurrences list-transaction <id>	--limit --page --start --end --type	listTransa
 recurrences store		storeRecurrence	POST /v1/recurrences	
 recurrences trigger <id>	--date	triggerRecurrenceRecurrence	POST /v1/recurrences/{id}/trigger	
 recurrences update <id>		updateRecurrence	PUT /v1/recurrences/{id}	
+release-notes get <version>		getReleaseNotes	GET /v1/release-notes/{version}	
 rule-groups delete <id>		deleteRuleGroup	DELETE /v1/rule-groups/{id}	
 rule-groups fire <id>	--start --end --accounts	fireRuleGroup	POST /v1/rule-groups/{id}/trigger	
 rule-groups get <id>		getRuleGroup	GET /v1/rule-groups/{id}	
