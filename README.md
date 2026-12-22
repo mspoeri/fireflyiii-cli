@@ -20,7 +20,7 @@ Command-line tool `firefly`, built on the standard library and two direct depend
 | Path | Content |
 | --- | --- |
 | `cmd/firefly` | Entry point: signal context, run function, exit code |
-| `cmd/internal/compose` | Composition root: one factory per component; importable from `cmd` only |
+| `cmd/internal/compose` | Composition root: one factory per component; importable from below `cmd/` only |
 | `cmd/internal/compose/config` | All settings: flags, environment variables, YAML keys and defaults, loaded once |
 | `internal/apperror` | Error classes the program maps to exit codes |
 | `cmd/internal/exitcode` | Mapping of errors to exit codes, called by the main only |
@@ -40,16 +40,16 @@ extending the project are in this README.
 
 `depguard` (run by `make lint`) enforces the import directions:
 
-- `domain` may import the standard library and `port`, nothing else: the production files of `internal` are
+- `domain` may import the standard library and `port`, nothing else: the production files of `internal/domain` are
   checked against an allow list (the `domain-allow` rule). Test files may use test libraries. In addition, no domain
-  file may import `adapter`, `cmd/internal/compose`, `internal/handler`, `internal/cli`, `internal/apperror`,
+  file may import `internal/adapter`, `cmd/internal/compose`, `internal/handler`, `internal/cli`, `internal/apperror`,
   `internal/logging`, `net/http` or `database/sql`. To allow a library in the domain, add its
   import path to the `allow` list of the `domain-allow` rule in `.golangci.yaml`.
-- `port` must not import `domain`, `adapter`, `internal`, `internal/cli`, `internal/apperror` or
+- `port` must not import `internal/domain`, `internal/adapter`, `internal/handler`, `internal/cli`, `internal/apperror` or
   `internal/logging`.
-- `adapter` implements ports and must not import `domain` or `handler`.
-- `handler` translates CLI invocations into domain calls. It may import `domain`, `port` and `internal/cli` (for
-  the `Command` type), and it must not import `adapter`. CLI handlers return `cli.Command` values for `CLICommands`.
+- `adapter` implements ports and must not import `internal/domain` or `internal/handler`.
+- `handler` translates CLI invocations into domain calls. It may import `internal/domain`, `internal/port` and `internal/cli`
+  (for the `Command` type), and it must not import `internal/adapter`. CLI handlers return `cli.Command` values for `CLICommands`.
   Options reach a handler as plain structs, never as flags or environment variables.
 - `internal/cli` is infrastructure and must not import `internal/handler`.
 - `internal/logging`, `internal/cli`, `internal/domain`, `internal/adapter`, `internal/handler` and
@@ -59,7 +59,8 @@ extending the project are in this README.
   environment variables and the config file are handled in `cmd/internal/compose/config`; only the main reads the
   process environment and passes it on.
 
-`cmd` can only be imported from below `cmd/`; the Go compiler enforces this. Further forbidden imports
+`cmd/internal/compose` and the other packages under `cmd/internal` can only be imported from below `cmd/`; the Go
+compiler enforces this. Further forbidden imports
 are added as `deny` entries in the `depguard` rules of `.golangci.yaml`.
 
 ## Adopting the Template
@@ -81,12 +82,12 @@ are added as `deny` entries in the `depguard` rules of `.golangci.yaml`.
 
    Use `sed -i` without `''` on GNU systems.
 3. Delete what is not needed:
-   - No hexagonal layers: remove `internal`, `internal/domain`, `internal/adapter`, `internal/handler` and the
+   - No hexagonal layers: remove `internal/port`, `internal/domain`, `internal/adapter`, `internal/handler` and the
      `depguard` rules in `.golangci.yaml`.
 
    The `ARG APP=firefly` default in the `Dockerfile` names the app.
 4. Change the environment variable prefix (default `FIREFLY_`) in every place it is written out: the names in
-   `cmd`, the naming-convention test in
+   `cmd/internal/compose/config/internal/env.go`, the naming-convention test in
    `cmd/internal/compose/config/internal/settings_test.go`, the other tests, comments, this README and `AGENTS.md`
    (`grep -rn --exclude-dir=.git --exclude-dir=build FIREFLY_ .`). Also change the program name: the
    `program` constant in `internal/cli/cli.go` and the constant `programCLI` in
@@ -109,20 +110,20 @@ are added as `deny` entries in the `depguard` rules of `.golangci.yaml`.
 | `lint-fix` | golangci-lint with `--fix` |
 | `lint-files` | All file linters below, as in CI |
 | `lint-actions`, `lint-yaml`, `lint-markdown`, `lint-shell` | actionlint, yamllint, markdownlint-cli2 and shellcheck; the last three need `yamllint`, `npm` and `shellcheck` installed |
-| `unit-test` | Unit tests with race detector; `build`, `build/reports/unit-coverage.out` |
+| `unit-test` | Unit tests with race detector; `build/reports/unit-tests.xml`, `build/reports/unit-coverage.out` |
 | `coverage` | Per-function coverage of the last `unit-test` run |
-| `integration-test` | Integration tests with race detector; `build` |
-| `e2e-test` | End-to-end tests against the container image; `build`, see [End-to-End Tests](#end-to-end-tests) |
+| `integration-test` | Integration tests with race detector; `build/reports/integration-tests.xml` |
+| `e2e-test` | End-to-end tests against the container image; `build/reports/e2e-tests.xml`, see [End-to-End Tests](#end-to-end-tests) |
 | `vuln` | govulncheck |
-| `build` | Host binaries in `build` |
+| `build` | Host binaries in `build/bin` |
 | `dist` | linux and darwin on amd64 and arm64 in `build/dist/<app>_<os>_<arch>` |
-| `images` | Container image from the existing linux binaries in `build`, see [Container Images](#container-images) |
+| `images` | Container image from the existing linux binaries in `build/dist`, see [Container Images](#container-images) |
 | `docker` | `dist` for the requested platform, then `images` |
 | `run-firefly` | `go run` with `ARGS="..."` |
 | `clean` | Remove `build` |
 
 `VERSION` (default `git describe --tags --always --dirty`) and `COMMIT` (default short SHA) can be overridden:
-`make build VERSION=v1.2.3`. They are linked into `internal`.
+`make build VERSION=v1.2.3`. They are linked into `internal/version`.
 
 Unit tests carry the build tag `unit`, integration tests the tag `integration` and end-to-end tests the tag `e2e`.
 Only unit tests count towards coverage; integration and e2e tests never feed a coverage report or gate.
@@ -136,7 +137,7 @@ and also tags it as `<prefix>/firefly:local`, and `make e2e-test` does not build
 by default, whatever image it currently points to, so a run of `make e2e-test` alone can test a stale image. Set
 `E2E_CLI_IMAGE` to test another image. CI runs `make images e2e-test` against
 the binaries of the pull request build that gets released. The JUnit report is written to
-`build`.
+`build/reports/e2e-tests.xml`.
 
 Every test container carries the label `e2e=fireflyiii-cli`. Leftovers of a killed test run are removed with `docker rm -f
 $(docker ps -aq --filter label=e2e=fireflyiii-cli)`.
@@ -153,7 +154,7 @@ defaults to the last element of the module path and can be changed with `IMAGE_P
 For both architectures, a multi-platform build cannot be loaded and has to be pushed:
 `make docker PLATFORM=linux/amd64,linux/arm64 DOCKER_FLAGS=--push IMAGE_PREFIX=ghcr.io/<owner>/<repo>`.
 Without make, run `make dist` and then `docker build .` (`APP` defaults to `firefly`); the image takes the binary for the
-host platform from `build`.
+host platform from `build/dist`.
 
 ## Linting
 
@@ -162,7 +163,7 @@ rule that applies to tests only goes into `linters.exclusions.rules`. The produc
 `//nolint:gochecknoglobals` directives on `Version` and `Commit` in `internal/version`, which the linker sets. A
 linter added by a golangci-lint upgrade is active immediately.
 
-The tests under `test` have two exclusions: `forbidigo` for `os.LookupEnv`, because they read the image name
+The tests under `test/e2e` have two exclusions: `forbidigo` for `os.LookupEnv`, because they read the image name
 from `E2E_CLI_IMAGE`, and `gosec` G204, because they pass test-defined arguments to the docker
 CLI.
 
@@ -178,9 +179,10 @@ Values are resolved in this order, highest first:
 3. YAML config file
 4. defaults
 
-`cmd` declares all settings and loads them once at start-up: `internal/const.go` holds the
-defaults, `internal/env.go` the environment variable names, `internal/flags.go` one descriptor per setting with its flag
-name and usage text, and `internal/file.go` the YAML keys. The YAML key of a setting is its flag name. Settings of a CLI command are nested
+`cmd/internal/compose/config` declares all settings and loads them once at start-up:
+`cmd/internal/compose/config/internal/const.go` holds the defaults, `cmd/internal/compose/config/internal/env.go` the environment
+variable names, `cmd/internal/compose/config/internal/flags.go` one descriptor per setting with its flag name and
+usage text, and `cmd/internal/compose/config/internal/file.go` the YAML keys. The YAML key of a setting is its flag name. Settings of a CLI command are nested
 under the command name. Empty environment variables count as unset.
 
 The config file path comes from `--config` or `FIREFLY_CONFIG`. Without a path no file is read; a path that cannot be read
@@ -237,53 +239,54 @@ diagnostics go to standard error, where the logger writes them (`--log-level`, `
 
 #### Adding a Command That Reads Input
 
-1. Write the constructor in `internal` (or in `internal/handler`, if the command calls a domain service) with the
+1. Write the constructor in `internal/cli` (or in `internal/handler`, if the command calls a domain service) with the
    signature `NewXxxCommand(streams cli.IO, logger *slog.Logger, ...)`. `cli.IO` holds `In`, `Out`, `Err`, whether `In`
    is a terminal and the function that opens files.
 2. Read the inputs with `cli.ForEachInput(streams, args, func(name string, r io.Reader) error { ... })`. It applies the
    convention above, closes the files and guards the terminal case. A command that holds a whole input in memory adds
    `cli.WithMaxBytes(n)`; an input that is larger fails with `cli.ErrInputTooLarge` (exit code 1).
 3. Write results to `streams.Out` only, and log through the logger the constructor receives, which writes to stderr.
-4. Append the command to `CLICommands` in `cmd/internal/compose`, which passes the streams. The first command that
+4. Append the command to `CLICommands` in `cmd/internal/compose/factories.go`, which passes the streams. The first command that
    logs adds a `logger *slog.Logger` parameter to `CLICommands`; `RunCLI` already creates the logger.
 5. Test it with fake streams: standard input, file arguments, `-`, the terminal guard, a missing file and the output
    separation, as in `internal/cli/io_test.go`.
 
 ### Adding a Setting
 
-1. `internal/const.go`: the default.
-2. `internal/env.go`: the environment variable name.
-3. `internal/flags.go`: a descriptor function (`Setting[T]` with flag name, usage, the env constant and the default
+1. `cmd/internal/compose/config/internal/const.go`: the default.
+2. `cmd/internal/compose/config/internal/env.go`: the environment variable name.
+3. `cmd/internal/compose/config/internal/flags.go`: a descriptor function (`Setting[T]` with flag name, usage, the env constant and the default
    constant) and a `Define` line in the `Register*` function of the binary or command.
-4. `internal/file.go`: a field with the `yaml` tag equal to the flag name.
-5. `model.go`: the field of the effective config.
-6. `effective.go`: one `get(l, &dst, file.Field, internal.Descriptor())` call.
-7. `cmd`: map the field onto the component's options struct.
-8. `effective_test.go`: a case in the wiring table of the binary or command.
+4. `cmd/internal/compose/config/internal/file.go`: a field with the `yaml` tag equal to the flag name.
+5. `cmd/internal/compose/config/model.go`: the field of the effective config.
+6. `cmd/internal/compose/config/effective.go`: one `get(l, &dst, file.Field, internal.Descriptor())` call.
+7. `cmd/internal/compose/factories.go`: map the field onto the component's options struct.
+8. `cmd/internal/compose/config/effective_test.go`: a case in the wiring table of the binary or command.
 
 The unit tests fail until every setting of the CLI and its commands is wired through flag, environment
 variable and file, and until flag, env name and YAML key follow the naming convention.
 
 ### Adding a CLI Command with Settings
 
-A command without settings needs only its constructor in `internal` (or `internal/handler`) and an entry in
+A command without settings needs only its constructor in `internal/cli` (or `internal/handler`) and an entry in
 `CLICommands`; `LoadCLI` hands it the raw arguments. A command with settings of its own, using `version` as the
 example, needs these steps in `cmd/internal/compose/config`:
 
-1. `internal/const.go`, `internal/env.go`, `internal/flags.go`: the default, the env name (`FIREFLY_VERSION_SHORT`) and a
+1. `cmd/internal/compose/config/internal/const.go`, `cmd/internal/compose/config/internal/env.go`,
+   `cmd/internal/compose/config/internal/flags.go`: the default, the env name (`FIREFLY_VERSION_SHORT`) and a
    descriptor (`VersionShort()`) for each setting, as in [Adding a Setting](#adding-a-setting).
-2. `internal/flags.go`: a `RegisterVersion(s *Set)` function that calls `Define` for each descriptor of the command.
-3. `internal/file.go`: a section struct (`FileVersion`) and a field of that type in `File`, tagged with the command name
+2. `cmd/internal/compose/config/internal/flags.go`: a `RegisterVersion(s *Set)` function that calls `Define` for each descriptor of the command.
+3. `cmd/internal/compose/config/internal/file.go`: a section struct (`FileVersion`) and a field of that type in `File`, tagged with the command name
    (`yaml:"version"`).
-4. `model.go`: a struct for the effective settings (`Version`) and a field for it in `CLIConfig`.
-5. `effective.go`: a command name constant (`commandVersion`), a set helper (`versionSet()`), a `loadVersion` function
+4. `cmd/internal/compose/config/model.go`: a struct for the effective settings (`Version`) and a field for it in `CLIConfig`.
+5. `cmd/internal/compose/config/effective.go`: a command name constant (`commandVersion`), a set helper (`versionSet()`), a `loadVersion` function
    that parses the command flags and calls `get`, and a branch for it in `LoadCLI`. Parsing `-h` in `loadVersion`
    turns the call into `help <command>`.
-6. `usage.go`: a case for the command name in `WriteCLIUsage`.
-7. `cmd`: pass the effective settings to the command constructor in `CLICommands`, for
+6. `cmd/internal/compose/config/usage.go`: a case for the command name in `WriteCLIUsage`.
+7. `cmd/internal/compose/factories.go`: pass the effective settings to the command constructor in `CLICommands`, for
    example `cli.NewVersionCommand(streams, cli.VersionOptions{Short: cfg.Version.Short})`.
-8. Tests: in `internal/settings_test.go`, add the command and its register function to `commands()`; the completeness,
-   env naming and YAML key tests then cover it. In `effective_test.go`, add a `check` call for its register function in
+8. Tests: in `cmd/internal/compose/config/internal/settings_test.go`, add the command and its register function to `commands()`; the completeness,
+   env naming and YAML key tests then cover it. In `cmd/internal/compose/config/effective_test.go`, add a `check` call for its register function in
    `TestEverySettingThroughEverySource` of `CLISuite` with a case for each of its settings.
 
 ### Adding Mocks
