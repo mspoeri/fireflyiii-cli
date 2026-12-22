@@ -142,6 +142,11 @@ subscriptions update <id>		updateSubscription	PUT /v1/subscriptions/{id}
 transaction-journals delete <id>		deleteTransactionJournal	DELETE /v1/transaction-journals/{id}	
 transaction-journals get-transaction <id>		getTransactionByJournal	GET /v1/transaction-journals/{id}	
 transaction-journals list-links <id>	--limit --page	listLinksByJournal	GET /v1/transaction-journals/{id}/links	
+transaction-links delete <id>		deleteTransactionLink	DELETE /v1/transaction-links/{id}	
+transaction-links get <id>		getTransactionLink	GET /v1/transaction-links/{id}	
+transaction-links list	--limit --page	listTransactionLink	GET /v1/transaction-links	
+transaction-links store		storeTransactionLink	POST /v1/transaction-links	
+transaction-links update <id>		updateTransactionLink	PUT /v1/transaction-links/{id}	
 transactions delete <id>		deleteTransaction	DELETE /v1/transactions/{id}	
 transactions get <id>		getTransaction	GET /v1/transactions/{id}	
 transactions list	--limit --page --start --end --type	listTransaction	GET /v1/transactions	

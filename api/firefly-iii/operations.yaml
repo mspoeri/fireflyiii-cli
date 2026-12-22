@@ -114,12 +114,6 @@ output-options:
     - listTransactionByTag
     - storeTag
     - updateTag
-    # transaction-links
-    - deleteTransactionLink
-    - getTransactionLink
-    - listTransactionLink
-    - storeTransactionLink
-    - updateTransactionLink
     # user-groups
     - getUserGroup
     - listUserGroups
