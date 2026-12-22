@@ -382,4 +382,7 @@ func TestFirefly(t *testing.T) {
 	t.Run("batch", func(t *testing.T) {
 		suite.Run(t, &BatchSuite{env: env})
 	})
+	t.Run("attachments", func(t *testing.T) {
+		suite.Run(t, &AttachmentsSuite{env: env})
+	})
 }
