@@ -394,4 +394,7 @@ func TestFirefly(t *testing.T) {
 	t.Run("budget-limits", func(t *testing.T) {
 		suite.Run(t, &BudgetLimitsSuite{env: env})
 	})
+	t.Run("available-budgets", func(t *testing.T) {
+		suite.Run(t, &AvailableBudgetsSuite{env: env})
+	})
 }
