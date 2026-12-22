@@ -107,15 +107,6 @@ output-options:
     - updateLinkType
     # release-notes
     - getReleaseNotes
-    # rule-groups
-    - deleteRuleGroup
-    - fireRuleGroup
-    - getRuleGroup
-    - listRuleByGroup
-    - listRuleGroup
-    - storeRuleGroup
-    - testRuleGroup
-    - updateRuleGroup
     # search
     - countTransactions
     - searchAccounts
