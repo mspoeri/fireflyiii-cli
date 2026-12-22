@@ -82,7 +82,9 @@ jobs:
     needs: [dist]
     if: ${{ github.event.pull_request.state == 'open' }}
     runs-on: ubuntu-26.04
-    timeout-minutes: 20
+    # E2E_TIMEOUT (20m, Makefile) plus about one minute of setup and image packaging, with headroom: the test
+    # binary must time out first, a cancelled job does not upload the reports.
+    timeout-minutes: 25
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

@@ -113,7 +113,7 @@ are added as `deny` entries in the `depguard` rules of `.golangci.yaml`.
 | `unit-test` | Unit tests with race detector; `build/reports/unit-tests.xml`, `build/reports/unit-coverage.out` |
 | `coverage` | Per-function coverage of the last `unit-test` run |
 | `integration-test` | Integration tests with race detector; `build/reports/integration-tests.xml` |
-| `e2e-test` | End-to-end tests against the existing `<prefix>/firefly:local` image, without building it; `build/reports/e2e-tests.xml`, see [End-to-End Tests](#end-to-end-tests) |
+| `e2e-test` | End-to-end tests against the existing `<prefix>/firefly:local` image, without building it, `go test -timeout` from `E2E_TIMEOUT` (default `20m`); `build/reports/e2e-tests.xml`, see [End-to-End Tests](#end-to-end-tests) |
 | `firefly-up`, `firefly-down` | Start the e2e Firefly III with its PostgreSQL on `FIREFLY_PORT` (default 8080) and print `FIREFLY_URL`, `FIREFLY_TOKEN` and `FIREFLY_CRON_TOKEN` exports; remove both containers and their network |
 | `vuln` | govulncheck |
 | `build` | Host binaries in `build/bin` |
@@ -139,6 +139,14 @@ by default, whatever image it currently points to, so a run of `make e2e-test` a
 `E2E_CLI_IMAGE` to test another image. CI runs `make images e2e-test` against
 the binaries of the pull request build that gets released. The JUnit report is written to
 `build/reports/e2e-tests.xml`, the test events with the log of every test to `build/reports/e2e-tests.json`.
+
+`E2E_TIMEOUT` (default `20m`) is the `go test -timeout` of the run, which runs the suites one after another; Go's
+default of 10 minutes is too short. On CI a fresh instance starts in about 15 seconds, the first one in about
+36, and a CLI container takes about 0.3 seconds: every command group with its fresh instances is expected to take
+13 to 18 minutes. When the timeout fires, the test binary panics with a goroutine dump; the reports are still written,
+but the cleanups do not run, so remove the leftovers as shown below. The e2e job in
+`.github/workflows/pull-request.yaml` has a `timeout-minutes` of 25, above `E2E_TIMEOUT` plus the setup, because a
+cancelled job uploads no reports; raise both together.
 
 The API tests run against a real Firefly III on PostgreSQL. `E2E_FIREFLY_IMAGE` and `E2E_POSTGRES_IMAGE` in the
 `Makefile` pin the images by digest (`fireflyiii/core:version-6.7.23`, `postgres:18.7-alpine`); CI and local runs use
