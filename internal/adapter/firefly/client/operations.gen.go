@@ -463,6 +463,348 @@ func Bindings() map[string]func() Binding {
 				},
 			}
 		},
+		"listBudget": func() Binding {
+			var params ListBudgetParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "listBudget", Method: "GET", Path: "/v1/budgets",
+					Summary: "List all budgets.",
+					Args:    []ArgMeta{},
+					Query: []QueryMeta{
+						{Name: "limit", Explode: true, Required: false, Usage: "Number of items per page. The default pagination is per 50 items.", Enum: []string{}},
+						{Name: "page", Explode: true, Required: false, Usage: "Page number. The default pagination is per 50 items.", Enum: []string{}},
+						{Name: "start", Explode: true, Required: false, Usage: "A date formatted YYYY-MM-DD, to get info on how much the user has spent. You must submit both start and end.\n", Enum: []string{}},
+						{Name: "end", Explode: true, Required: false, Usage: "A date formatted YYYY-MM-DD, to get info on how much the user has spent. You must submit both start and end.\n", Enum: []string{}},
+					},
+					Body:      "",
+					Responses: []string{"application/vnd.api+json"},
+				},
+				Path:   []any{},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.ListBudget(ctx, &params)
+				},
+			}
+		},
+		"storeBudget": func() Binding {
+			var params StoreBudgetParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "storeBudget", Method: "POST", Path: "/v1/budgets",
+					Summary:   "Store a new budget",
+					Args:      []ArgMeta{},
+					Query:     []QueryMeta{},
+					Body:      "application/json",
+					Responses: []string{"application/vnd.api+json"},
+				},
+				Path:   []any{},
+				Params: &params,
+				Body:   new(BudgetStore),
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.StoreBudgetWithBody(ctx, &params, contentType, body)
+				},
+			}
+		},
+		"listTransactionWithoutBudget": func() Binding {
+			var params ListTransactionWithoutBudgetParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "listTransactionWithoutBudget", Method: "GET", Path: "/v1/budgets/transactions-without-budget",
+					Summary: "All transactions without a budget.",
+					Args:    []ArgMeta{},
+					Query: []QueryMeta{
+						{Name: "limit", Explode: true, Required: false, Usage: "Number of items per page. The default pagination is per 50 items.", Enum: []string{}},
+						{Name: "page", Explode: true, Required: false, Usage: "Page number. The default pagination is per 50 items.", Enum: []string{}},
+						{Name: "start", Explode: true, Required: false, Usage: "A date formatted YYYY-MM-DD.\n", Enum: []string{}},
+						{Name: "end", Explode: true, Required: false, Usage: "A date formatted YYYY-MM-DD.\n", Enum: []string{}},
+					},
+					Body:      "",
+					Responses: []string{"application/vnd.api+json"},
+				},
+				Path:   []any{},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.ListTransactionWithoutBudget(ctx, &params)
+				},
+			}
+		},
+		"deleteBudget": func() Binding {
+			var id string
+			var params DeleteBudgetParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "deleteBudget", Method: "DELETE", Path: "/v1/budgets/{id}",
+					Summary: "Delete a budget.",
+					Args: []ArgMeta{
+						{Name: "id", Usage: "The ID of the budget."},
+					},
+					Query:     []QueryMeta{},
+					Body:      "",
+					Responses: []string{},
+				},
+				Path:   []any{&id},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.DeleteBudget(ctx, id, &params)
+				},
+			}
+		},
+		"getBudget": func() Binding {
+			var id string
+			var params GetBudgetParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "getBudget", Method: "GET", Path: "/v1/budgets/{id}",
+					Summary: "Get a single budget.",
+					Args: []ArgMeta{
+						{Name: "id", Usage: "The ID of the requested budget."},
+					},
+					Query: []QueryMeta{
+						{Name: "start", Explode: true, Required: false, Usage: "A date formatted YYYY-MM-DD, to get info on how much the user has spent.\n", Enum: []string{}},
+						{Name: "end", Explode: true, Required: false, Usage: "A date formatted YYYY-MM-DD, to get info on how much the user has spent.\n", Enum: []string{}},
+					},
+					Body:      "",
+					Responses: []string{"application/vnd.api+json"},
+				},
+				Path:   []any{&id},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.GetBudget(ctx, id, &params)
+				},
+			}
+		},
+		"updateBudget": func() Binding {
+			var id string
+			var params UpdateBudgetParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "updateBudget", Method: "PUT", Path: "/v1/budgets/{id}",
+					Summary: "Update existing budget.",
+					Args: []ArgMeta{
+						{Name: "id", Usage: "The ID of the budget."},
+					},
+					Query:     []QueryMeta{},
+					Body:      "application/json",
+					Responses: []string{"application/vnd.api+json"},
+				},
+				Path:   []any{&id},
+				Params: &params,
+				Body:   new(BudgetUpdate),
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.UpdateBudgetWithBody(ctx, id, &params, contentType, body)
+				},
+			}
+		},
+		"listAttachmentByBudget": func() Binding {
+			var id string
+			var params ListAttachmentByBudgetParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "listAttachmentByBudget", Method: "GET", Path: "/v1/budgets/{id}/attachments",
+					Summary: "Lists all attachments of a budget.",
+					Args: []ArgMeta{
+						{Name: "id", Usage: "The ID of the budget."},
+					},
+					Query: []QueryMeta{
+						{Name: "limit", Explode: true, Required: false, Usage: "Number of items per page. The default pagination is per 50 items.", Enum: []string{}},
+						{Name: "page", Explode: true, Required: false, Usage: "Page number. The default pagination is per 50 items.", Enum: []string{}},
+					},
+					Body:      "",
+					Responses: []string{"application/vnd.api+json"},
+				},
+				Path:   []any{&id},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.ListAttachmentByBudget(ctx, id, &params)
+				},
+			}
+		},
+		"listBudgetLimitByBudget": func() Binding {
+			var id string
+			var params ListBudgetLimitByBudgetParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "listBudgetLimitByBudget", Method: "GET", Path: "/v1/budgets/{id}/limits",
+					Summary: "Get all limits for a budget.",
+					Args: []ArgMeta{
+						{Name: "id", Usage: "The ID of the requested budget."},
+					},
+					Query: []QueryMeta{
+						{Name: "start", Explode: true, Required: false, Usage: "A date formatted YYYY-MM-DD.\n", Enum: []string{}},
+						{Name: "end", Explode: true, Required: false, Usage: "A date formatted YYYY-MM-DD.\n", Enum: []string{}},
+						{Name: "limit", Explode: true, Required: false, Usage: "Number of items per page. The default pagination is per 50 items.", Enum: []string{}},
+						{Name: "page", Explode: true, Required: false, Usage: "Page number. The default pagination is per 50 items.", Enum: []string{}},
+					},
+					Body:      "",
+					Responses: []string{"application/vnd.api+json"},
+				},
+				Path:   []any{&id},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.ListBudgetLimitByBudget(ctx, id, &params)
+				},
+			}
+		},
+		"storeBudgetLimit": func() Binding {
+			var id string
+			var params StoreBudgetLimitParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "storeBudgetLimit", Method: "POST", Path: "/v1/budgets/{id}/limits",
+					Summary: "Store new budget limit.",
+					Args: []ArgMeta{
+						{Name: "id", Usage: "The ID of the budget."},
+					},
+					Query:     []QueryMeta{},
+					Body:      "application/json",
+					Responses: []string{"application/vnd.api+json"},
+				},
+				Path:   []any{&id},
+				Params: &params,
+				Body:   new(BudgetLimitStore),
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.StoreBudgetLimitWithBody(ctx, id, &params, contentType, body)
+				},
+			}
+		},
+		"deleteBudgetLimit": func() Binding {
+			var id string
+			var limitId string
+			var params DeleteBudgetLimitParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "deleteBudgetLimit", Method: "DELETE", Path: "/v1/budgets/{id}/limits/{limitId}",
+					Summary: "Delete a budget limit.",
+					Args: []ArgMeta{
+						{Name: "id", Usage: "The ID of the budget. The budget limit MUST be associated to the budget ID."},
+						{Name: "limitId", Usage: "The ID of the budget limit. The budget limit MUST be associated to the budget ID."},
+					},
+					Query:     []QueryMeta{},
+					Body:      "",
+					Responses: []string{},
+				},
+				Path:   []any{&id, &limitId},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.DeleteBudgetLimit(ctx, id, limitId, &params)
+				},
+			}
+		},
+		"getBudgetLimit": func() Binding {
+			var id string
+			var limitId int
+			var params GetBudgetLimitParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "getBudgetLimit", Method: "GET", Path: "/v1/budgets/{id}/limits/{limitId}",
+					Summary: "Get single budget limit.",
+					Args: []ArgMeta{
+						{Name: "id", Usage: "The ID of the budget. The budget limit MUST be associated to the budget ID."},
+						{Name: "limitId", Usage: "The ID of the budget limit. The budget limit MUST be associated to the budget ID."},
+					},
+					Query:     []QueryMeta{},
+					Body:      "",
+					Responses: []string{"application/vnd.api+json"},
+				},
+				Path:   []any{&id, &limitId},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.GetBudgetLimit(ctx, id, limitId, &params)
+				},
+			}
+		},
+		"updateBudgetLimit": func() Binding {
+			var id string
+			var limitId string
+			var params UpdateBudgetLimitParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "updateBudgetLimit", Method: "PUT", Path: "/v1/budgets/{id}/limits/{limitId}",
+					Summary: "Update existing budget limit.",
+					Args: []ArgMeta{
+						{Name: "id", Usage: "The ID of the budget. The budget limit MUST be associated to the budget ID."},
+						{Name: "limitId", Usage: "The ID of the budget limit. The budget limit MUST be associated to the budget ID."},
+					},
+					Query:     []QueryMeta{},
+					Body:      "application/json",
+					Responses: []string{"application/vnd.api+json"},
+				},
+				Path:   []any{&id, &limitId},
+				Params: &params,
+				Body:   new(BudgetLimitUpdate),
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.UpdateBudgetLimitWithBody(ctx, id, limitId, &params, contentType, body)
+				},
+			}
+		},
+		"listTransactionByBudgetLimit": func() Binding {
+			var id string
+			var limitId string
+			var params ListTransactionByBudgetLimitParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "listTransactionByBudgetLimit", Method: "GET", Path: "/v1/budgets/{id}/limits/{limitId}/transactions",
+					Summary: "List all transactions by a budget limit ID.",
+					Args: []ArgMeta{
+						{Name: "id", Usage: "The ID of the budget. The budget limit MUST be associated to the budget ID."},
+						{Name: "limitId", Usage: "The ID of the budget limit. The budget limit MUST be associated to the budget ID."},
+					},
+					Query: []QueryMeta{
+						{Name: "limit", Explode: true, Required: false, Usage: "Number of items per page. The default pagination is per 50 items.", Enum: []string{}},
+						{Name: "page", Explode: true, Required: false, Usage: "Page number. The default pagination is per 50 items.", Enum: []string{}},
+						{Name: "type", Explode: true, Required: false, Usage: "Optional filter on the transaction type(s) returned", Enum: []string{"all", "withdrawal", "withdrawals", "expense", "deposit", "deposits", "income", "transfer", "transfers", "opening_balance", "reconciliation", "special", "specials", "default"}},
+					},
+					Body:      "",
+					Responses: []string{"application/vnd.api+json"},
+				},
+				Path:   []any{&id, &limitId},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.ListTransactionByBudgetLimit(ctx, id, limitId, &params)
+				},
+			}
+		},
+		"listTransactionByBudget": func() Binding {
+			var id string
+			var params ListTransactionByBudgetParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "listTransactionByBudget", Method: "GET", Path: "/v1/budgets/{id}/transactions",
+					Summary: "All transactions to a budget.",
+					Args: []ArgMeta{
+						{Name: "id", Usage: "The ID of the budget."},
+					},
+					Query: []QueryMeta{
+						{Name: "limit", Explode: true, Required: false, Usage: "Number of items per page. The default pagination is per 50 items.", Enum: []string{}},
+						{Name: "page", Explode: true, Required: false, Usage: "Page number. The default pagination is per 50 items.", Enum: []string{}},
+						{Name: "start", Explode: true, Required: false, Usage: "A date formatted YYYY-MM-DD.\n", Enum: []string{}},
+						{Name: "end", Explode: true, Required: false, Usage: "A date formatted YYYY-MM-DD.\n", Enum: []string{}},
+						{Name: "type", Explode: true, Required: false, Usage: "Optional filter on the transaction type(s) returned", Enum: []string{"all", "withdrawal", "withdrawals", "expense", "deposit", "deposits", "income", "transfer", "transfers", "opening_balance", "reconciliation", "special", "specials", "default"}},
+					},
+					Body:      "",
+					Responses: []string{"application/vnd.api+json"},
+				},
+				Path:   []any{&id},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.ListTransactionByBudget(ctx, id, &params)
+				},
+			}
+		},
 		"listCategory": func() Binding {
 			var params ListCategoryParams
 

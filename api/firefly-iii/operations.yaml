@@ -63,21 +63,6 @@ output-options:
     - updateBill
     # budget-limits
     - listBudgetLimit
-    # budgets
-    - deleteBudget
-    - deleteBudgetLimit
-    - getBudget
-    - getBudgetLimit
-    - listAttachmentByBudget
-    - listBudget
-    - listBudgetLimitByBudget
-    - listTransactionByBudget
-    - listTransactionByBudgetLimit
-    - listTransactionWithoutBudget
-    - storeBudget
-    - storeBudgetLimit
-    - updateBudget
-    - updateBudgetLimit
     # chart
     - getChartAccountOverview
     - getChartBalance
