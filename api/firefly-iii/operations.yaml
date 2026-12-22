@@ -193,8 +193,6 @@ output-options:
     - listTransactionByLinkType
     - storeLinkType
     - updateLinkType
-    # notifications
-    - testNotification
     # object-groups
     - deleteObjectGroup
     - getObjectGroup
