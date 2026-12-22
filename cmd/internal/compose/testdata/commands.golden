@@ -131,6 +131,9 @@ rules store		storeRule	POST /v1/rules
 rules test <id>	--start --end --accounts	testRule	GET /v1/rules/{id}/test	
 rules update <id>		updateRule	PUT /v1/rules/{id}	
 rules validate-action-expression	--expression	validateActionExpression	GET /v1/rules/validate-expression	
+search accounts	--limit --page --query --type --field	searchAccounts	GET /v1/search/accounts	
+search count-transactions	--external-identifier --internal-reference --notes --description --include-deleted	countTransactions	GET /v1/search/transactions/count	
+search transactions	--limit --page --query	searchTransactions	GET /v1/search/transactions	
 subscriptions delete <id>		deleteSubscription	DELETE /v1/subscriptions/{id}	
 subscriptions get <id>	--start --end	getSubscription	GET /v1/subscriptions/{id}	
 subscriptions list	--limit --page --start --end	listSubscription	GET /v1/subscriptions	

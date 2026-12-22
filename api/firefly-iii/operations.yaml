@@ -100,10 +100,6 @@ output-options:
     - insightTransfers
     # release-notes
     - getReleaseNotes
-    # search
-    - countTransactions
-    - searchAccounts
-    - searchTransactions
     # summary
     - getBasicSummary
     # tags
