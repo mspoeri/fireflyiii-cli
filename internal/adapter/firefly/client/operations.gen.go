@@ -442,6 +442,52 @@ func Bindings() map[string]func() Binding {
 				},
 			}
 		},
+		"listAvailableBudgets": func() Binding {
+			var params ListAvailableBudgetsParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "listAvailableBudgets", Method: "GET", Path: "/v1/available-budgets",
+					Summary: "List all available budget amounts.",
+					Args:    []ArgMeta{},
+					Query: []QueryMeta{
+						{Name: "limit", Explode: true, Required: false, Usage: "Number of items per page. The default pagination is per 50 items.", Enum: []string{}},
+						{Name: "page", Explode: true, Required: false, Usage: "Page number. The default pagination is per 50 items.", Enum: []string{}},
+						{Name: "start", Explode: true, Required: false, Usage: "A date formatted YYYY-MM-DD.\n", Enum: []string{}},
+						{Name: "end", Explode: true, Required: false, Usage: "A date formatted YYYY-MM-DD.\n", Enum: []string{}},
+					},
+					Body:      "",
+					Responses: []string{"application/vnd.api+json"},
+				},
+				Path:   []any{},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.ListAvailableBudgets(ctx, &params)
+				},
+			}
+		},
+		"getAvailableBudget": func() Binding {
+			var id string
+			var params GetAvailableBudgetParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "getAvailableBudget", Method: "GET", Path: "/v1/available-budgets/{id}",
+					Summary: "Get a single available budget.",
+					Args: []ArgMeta{
+						{Name: "id", Usage: "The ID of the available budget."},
+					},
+					Query:     []QueryMeta{},
+					Body:      "",
+					Responses: []string{"application/vnd.api+json"},
+				},
+				Path:   []any{&id},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.GetAvailableBudget(ctx, id, &params)
+				},
+			}
+		},
 		"finishBatch": func() Binding {
 			var params FinishBatchParams
 
