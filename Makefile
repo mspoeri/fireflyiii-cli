@@ -22,6 +22,10 @@ DOCKER_FLAGS ?= --load
 E2E_FIREFLY_IMAGE ?= fireflyiii/core:version-6.7.23@sha256:7dcdf25e2cbed5370c4e42ddd641835f04e30fd11818befc88a3831b08214613
 # PostgreSQL of every Firefly III instance, one container per instance; pinned the same way (postgres:18.7-alpine).
 E2E_POSTGRES_IMAGE ?= postgres:18.7-alpine@sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5
+# `go test -timeout` of the e2e run; Go's default of 10m is too short for every command group with its Firefly III
+# instances. Keep it below `timeout-minutes` of the e2e job in .github/workflows/pull-request.yaml, so that the test
+# binary panics with a goroutine dump and the reports are uploaded before the job is cancelled.
+E2E_TIMEOUT ?= 20m
 # Host port of `make firefly-up`.
 FIREFLY_PORT      ?= 8080
 FIREFLY_SCRIPT    := test/e2e/firefly/firefly.sh
@@ -125,7 +129,7 @@ e2e-test: export E2E_FIREFLY_IMAGE := $(E2E_FIREFLY_IMAGE)
 e2e-test: ## Run end-to-end tests against the existing container image (does not build it, see `make docker`).
 	@mkdir -p $(REPORTS_DIR)
 	$(GOTESTSUM) --junitfile $(REPORTS_DIR)/e2e-tests.xml --jsonfile $(REPORTS_DIR)/e2e-tests.json -- \
-		-tags e2e -count=1 ./test/e2e/...
+		-tags e2e -count=1 -timeout $(E2E_TIMEOUT) ./test/e2e/...
 	@# The pkgname format hides the log of passing tests, so the Firefly III start-up times are taken from the events.
 	@sed -n 's/.*"Output":"[^"]*: \(Firefly III [^"]* ready at [^"]*\)\\n".*/\1/p' $(REPORTS_DIR)/e2e-tests.json
 
