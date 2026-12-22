@@ -214,6 +214,11 @@ transactions update <id>		updateTransaction	PUT /v1/transactions/{id}
 user-groups get <id>		getUserGroup	GET /v1/user-groups/{id}	
 user-groups list	--limit --page	listUserGroups	GET /v1/user-groups	
 user-groups update <id>		updateUserGroup	PUT /v1/user-groups/{id}	
+users delete <id>		deleteUser	DELETE /v1/users/{id}	
+users get <id>		getUser	GET /v1/users/{id}	
+users list	--limit --page	listUser	GET /v1/users	
+users store		storeUser	POST /v1/users	
+users update <id>		updateUser	PUT /v1/users/{id}	
 webhooks delete <id>		deleteWebhook	DELETE /v1/webhooks/{id}	
 webhooks delete-message <id> <messageId>		deleteWebhookMessage	DELETE /v1/webhooks/{id}/messages/{messageId}	
 webhooks delete-message-attempt <id> <messageId> <attemptId>		deleteWebhookMessageAttempt	DELETE /v1/webhooks/{id}/messages/{messageId}/attempts/{attemptId}	

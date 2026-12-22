@@ -51,9 +51,3 @@ output-options:
     - purgeData
     # release-notes
     - getReleaseNotes
-    # users
-    - deleteUser
-    - getUser
-    - listUser
-    - storeUser
-    - updateUser
