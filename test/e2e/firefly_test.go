@@ -421,4 +421,7 @@ func TestFirefly(t *testing.T) {
 	t.Run("link-types", func(t *testing.T) {
 		suite.Run(t, &LinkTypesSuite{env: env})
 	})
+	t.Run("transaction-links", func(t *testing.T) {
+		suite.Run(t, &TransactionLinksSuite{env: env})
+	})
 }
