@@ -743,3 +743,49 @@ func (s *groupSuite) storeBudgetLimit(f *firefly, budgetID, start, end, amount s
 
 	return s.str(s.apiStore(f, "/v1/budgets/"+budgetID+"/limits", body), "id")
 }
+
+// newBillName returns a unique bill (subscription) name.
+func newBillName() string {
+	return "e2e bill " + randomSuffix()
+}
+
+// bill returns the JSON body of an active monthly bill named name of 10 to 20 in the primary currency, first due on
+// date (YYYY-MM-DD). The server stores a bill without active as inactive.
+func bill(name, date string) map[string]any {
+	return map[string]any{
+		"name":          name,
+		"amount_min":    "10",
+		"amount_max":    "20",
+		"date":          date,
+		"repeat_freq":   "monthly",
+		"active":        true,
+		"currency_code": seededPrimaryCurrency,
+	}
+}
+
+// storeBill creates the bill of [bill] with a unique name, due monthly from date, on f through the API endpoint
+// /v1/<group> (bills or subscriptions, the same objects), not the CLI, and returns its id and name.
+func (s *groupSuite) storeBill(f *firefly, group, date string) (string, string) {
+	s.T().Helper()
+
+	name := newBillName()
+
+	return s.str(s.apiStore(f, "/v1/"+group, s.jsonBody(bill(name, date))), "id"), name
+}
+
+// storeBillRule creates a rule group and in it a rule whose action links a journal to the bill named billName, on f
+// through the API, not the CLI, and returns the rule id. Its trigger matches no journal of the run.
+func (s *groupSuite) storeBillRule(f *firefly, billName string) string {
+	s.T().Helper()
+
+	group := s.str(s.apiStore(f, "/v1/rule-groups", `{"title":"e2e rule group `+randomSuffix()+`"}`), "id")
+	body := s.jsonBody(map[string]any{
+		"title":         "e2e rule " + randomSuffix(),
+		"rule_group_id": group,
+		"trigger":       "store-journal",
+		"triggers":      []any{map[string]string{"type": "description_contains", "value": randomSuffix()}},
+		"actions":       []any{map[string]string{"type": "link_to_bill", "value": billName}},
+	})
+
+	return s.str(s.apiStore(f, "/v1/rules", body), "id")
+}
