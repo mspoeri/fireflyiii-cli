@@ -289,6 +289,159 @@ func Bindings() map[string]func() Binding {
 				},
 			}
 		},
+		"listAttachment": func() Binding {
+			var params ListAttachmentParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "listAttachment", Method: "GET", Path: "/v1/attachments",
+					Summary: "List all attachments.",
+					Args:    []ArgMeta{},
+					Query: []QueryMeta{
+						{Name: "limit", Explode: true, Required: false, Usage: "Number of items per page. The default pagination is per 50 items.", Enum: []string{}},
+						{Name: "page", Explode: true, Required: false, Usage: "Page number. The default pagination is per 50 items.", Enum: []string{}},
+					},
+					Body:      "",
+					Responses: []string{"application/vnd.api+json"},
+				},
+				Path:   []any{},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.ListAttachment(ctx, &params)
+				},
+			}
+		},
+		"storeAttachment": func() Binding {
+			var params StoreAttachmentParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "storeAttachment", Method: "POST", Path: "/v1/attachments",
+					Summary:   "Store a new attachment.",
+					Args:      []ArgMeta{},
+					Query:     []QueryMeta{},
+					Body:      "application/json",
+					Responses: []string{"application/vnd.api+json"},
+				},
+				Path:   []any{},
+				Params: &params,
+				Body:   new(AttachmentStore),
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.StoreAttachmentWithBody(ctx, &params, contentType, body)
+				},
+			}
+		},
+		"deleteAttachment": func() Binding {
+			var id string
+			var params DeleteAttachmentParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "deleteAttachment", Method: "DELETE", Path: "/v1/attachments/{id}",
+					Summary: "Delete an attachment.",
+					Args: []ArgMeta{
+						{Name: "id", Usage: "The ID of the single attachment."},
+					},
+					Query:     []QueryMeta{},
+					Body:      "",
+					Responses: []string{},
+				},
+				Path:   []any{&id},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.DeleteAttachment(ctx, id, &params)
+				},
+			}
+		},
+		"getAttachment": func() Binding {
+			var id string
+			var params GetAttachmentParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "getAttachment", Method: "GET", Path: "/v1/attachments/{id}",
+					Summary: "Get a single attachment.",
+					Args: []ArgMeta{
+						{Name: "id", Usage: "The ID of the attachment."},
+					},
+					Query:     []QueryMeta{},
+					Body:      "",
+					Responses: []string{"application/vnd.api+json"},
+				},
+				Path:   []any{&id},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.GetAttachment(ctx, id, &params)
+				},
+			}
+		},
+		"updateAttachment": func() Binding {
+			var id string
+			var params UpdateAttachmentParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "updateAttachment", Method: "PUT", Path: "/v1/attachments/{id}",
+					Summary: "Update existing attachment.",
+					Args: []ArgMeta{
+						{Name: "id", Usage: "The ID of the attachment."},
+					},
+					Query:     []QueryMeta{},
+					Body:      "application/json",
+					Responses: []string{"application/vnd.api+json"},
+				},
+				Path:   []any{&id},
+				Params: &params,
+				Body:   new(AttachmentUpdate),
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.UpdateAttachmentWithBody(ctx, id, &params, contentType, body)
+				},
+			}
+		},
+		"downloadAttachment": func() Binding {
+			var id string
+			var params DownloadAttachmentParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "downloadAttachment", Method: "GET", Path: "/v1/attachments/{id}/download",
+					Summary: "Download a single attachment.",
+					Args: []ArgMeta{
+						{Name: "id", Usage: "The ID of the attachment."},
+					},
+					Query:     []QueryMeta{},
+					Body:      "",
+					Responses: []string{"application/octet-stream"},
+				},
+				Path:   []any{&id},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.DownloadAttachment(ctx, id, &params)
+				},
+			}
+		},
+		"uploadAttachment": func() Binding {
+			var id string
+			var params UploadAttachmentParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "uploadAttachment", Method: "POST", Path: "/v1/attachments/{id}/upload",
+					Summary: "Upload an attachment.",
+					Args: []ArgMeta{
+						{Name: "id", Usage: "The ID of the attachment."},
+					},
+					Query:     []QueryMeta{},
+					Body:      "application/octet-stream",
+					Responses: []string{},
+				},
+				Path:   []any{&id},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.UploadAttachmentWithBody(ctx, id, &params, contentType, body)
+				},
+			}
+		},
 		"finishBatch": func() Binding {
 			var params FinishBatchParams
 
