@@ -463,6 +463,171 @@ func Bindings() map[string]func() Binding {
 				},
 			}
 		},
+		"listCategory": func() Binding {
+			var params ListCategoryParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "listCategory", Method: "GET", Path: "/v1/categories",
+					Summary: "List all categories.",
+					Args:    []ArgMeta{},
+					Query: []QueryMeta{
+						{Name: "limit", Explode: true, Required: false, Usage: "Number of items per page. The default pagination is per 50 items.", Enum: []string{}},
+						{Name: "page", Explode: true, Required: false, Usage: "Page number. The default pagination is per 50 items.", Enum: []string{}},
+					},
+					Body:      "",
+					Responses: []string{"application/vnd.api+json"},
+				},
+				Path:   []any{},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.ListCategory(ctx, &params)
+				},
+			}
+		},
+		"storeCategory": func() Binding {
+			var params StoreCategoryParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "storeCategory", Method: "POST", Path: "/v1/categories",
+					Summary:   "Store a new category",
+					Args:      []ArgMeta{},
+					Query:     []QueryMeta{},
+					Body:      "application/json",
+					Responses: []string{"application/vnd.api+json"},
+				},
+				Path:   []any{},
+				Params: &params,
+				Body:   new(CategoryStore),
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.StoreCategoryWithBody(ctx, &params, contentType, body)
+				},
+			}
+		},
+		"deleteCategory": func() Binding {
+			var id string
+			var params DeleteCategoryParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "deleteCategory", Method: "DELETE", Path: "/v1/categories/{id}",
+					Summary: "Delete a category.",
+					Args: []ArgMeta{
+						{Name: "id", Usage: "The ID of the category."},
+					},
+					Query:     []QueryMeta{},
+					Body:      "",
+					Responses: []string{},
+				},
+				Path:   []any{&id},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.DeleteCategory(ctx, id, &params)
+				},
+			}
+		},
+		"getCategory": func() Binding {
+			var id string
+			var params GetCategoryParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "getCategory", Method: "GET", Path: "/v1/categories/{id}",
+					Summary: "Get a single category.",
+					Args: []ArgMeta{
+						{Name: "id", Usage: "The ID of the category."},
+					},
+					Query: []QueryMeta{
+						{Name: "start", Explode: true, Required: false, Usage: "A date formatted YYYY-MM-DD, to show spent and earned info.\n", Enum: []string{}},
+						{Name: "end", Explode: true, Required: false, Usage: "A date formatted YYYY-MM-DD, to show spent and earned info.\n", Enum: []string{}},
+					},
+					Body:      "",
+					Responses: []string{"application/vnd.api+json"},
+				},
+				Path:   []any{&id},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.GetCategory(ctx, id, &params)
+				},
+			}
+		},
+		"updateCategory": func() Binding {
+			var id string
+			var params UpdateCategoryParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "updateCategory", Method: "PUT", Path: "/v1/categories/{id}",
+					Summary: "Update existing category.",
+					Args: []ArgMeta{
+						{Name: "id", Usage: "The ID of the category."},
+					},
+					Query:     []QueryMeta{},
+					Body:      "application/json",
+					Responses: []string{"application/vnd.api+json"},
+				},
+				Path:   []any{&id},
+				Params: &params,
+				Body:   new(CategoryUpdate),
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.UpdateCategoryWithBody(ctx, id, &params, contentType, body)
+				},
+			}
+		},
+		"listAttachmentByCategory": func() Binding {
+			var id string
+			var params ListAttachmentByCategoryParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "listAttachmentByCategory", Method: "GET", Path: "/v1/categories/{id}/attachments",
+					Summary: "Lists all attachments.",
+					Args: []ArgMeta{
+						{Name: "id", Usage: "The ID of the category."},
+					},
+					Query: []QueryMeta{
+						{Name: "limit", Explode: true, Required: false, Usage: "Number of items per page. The default pagination is per 50 items.", Enum: []string{}},
+						{Name: "page", Explode: true, Required: false, Usage: "Page number. The default pagination is per 50 items.", Enum: []string{}},
+					},
+					Body:      "",
+					Responses: []string{"application/vnd.api+json"},
+				},
+				Path:   []any{&id},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.ListAttachmentByCategory(ctx, id, &params)
+				},
+			}
+		},
+		"listTransactionByCategory": func() Binding {
+			var id string
+			var params ListTransactionByCategoryParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "listTransactionByCategory", Method: "GET", Path: "/v1/categories/{id}/transactions",
+					Summary: "List all transactions in a category.",
+					Args: []ArgMeta{
+						{Name: "id", Usage: "The ID of the category."},
+					},
+					Query: []QueryMeta{
+						{Name: "limit", Explode: true, Required: false, Usage: "Number of items per page. The default pagination is per 50 items.", Enum: []string{}},
+						{Name: "page", Explode: true, Required: false, Usage: "Page number. The default pagination is per 50 items.", Enum: []string{}},
+						{Name: "start", Explode: true, Required: false, Usage: "A date formatted YYYY-MM-DD, to limit the result list.\n", Enum: []string{}},
+						{Name: "end", Explode: true, Required: false, Usage: "A date formatted YYYY-MM-DD, to limit the result list.\n", Enum: []string{}},
+						{Name: "type", Explode: true, Required: false, Usage: "Optional filter on the transaction type(s) returned", Enum: []string{"all", "withdrawal", "withdrawals", "expense", "deposit", "deposits", "income", "transfer", "transfers", "opening_balance", "reconciliation", "special", "specials", "default"}},
+					},
+					Body:      "",
+					Responses: []string{"application/vnd.api+json"},
+				},
+				Path:   []any{&id},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.ListTransactionByCategory(ctx, id, &params)
+				},
+			}
+		},
 		"getConfiguration": func() Binding {
 			var params GetConfigurationParams
 

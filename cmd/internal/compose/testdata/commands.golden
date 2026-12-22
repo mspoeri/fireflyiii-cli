@@ -17,6 +17,13 @@ attachments store		storeAttachment	POST /v1/attachments
 attachments update <id>		updateAttachment	PUT /v1/attachments/{id}	
 attachments upload <id>		uploadAttachment	POST /v1/attachments/{id}/upload	
 batch finish	--apply-rules	finishBatch	POST /v1/batch/finish	
+categories delete <id>		deleteCategory	DELETE /v1/categories/{id}	
+categories get <id>	--start --end	getCategory	GET /v1/categories/{id}	
+categories list	--limit --page	listCategory	GET /v1/categories	
+categories list-attachment <id>	--limit --page	listAttachmentByCategory	GET /v1/categories/{id}/attachments	
+categories list-transaction <id>	--limit --page --start --end --type	listTransactionByCategory	GET /v1/categories/{id}/transactions	
+categories store		storeCategory	POST /v1/categories	
+categories update <id>		updateCategory	PUT /v1/categories/{id}	
 configuration get		getConfiguration	GET /v1/configuration	
 configuration get-single <name>		getSingleConfiguration	GET /v1/configuration/{name}	
 configuration set <name>		setConfiguration	PUT /v1/configuration/{name}	
