@@ -1197,6 +1197,168 @@ func Bindings() map[string]func() Binding {
 				},
 			}
 		},
+		"listTransaction": func() Binding {
+			var params ListTransactionParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "listTransaction", Method: "GET", Path: "/v1/transactions",
+					Summary: "List all the user's transactions.\n",
+					Args:    []ArgMeta{},
+					Query: []QueryMeta{
+						{Name: "limit", Explode: true, Required: false, Usage: "Number of items per page. The default pagination is per 50 items.", Enum: []string{}},
+						{Name: "page", Explode: true, Required: false, Usage: "Page number. The default pagination is per 50 items.", Enum: []string{}},
+						{Name: "start", Explode: true, Required: false, Usage: "A date formatted YYYY-MM-DD. This is the start date of the selected range (inclusive).\n", Enum: []string{}},
+						{Name: "end", Explode: true, Required: false, Usage: "A date formatted YYYY-MM-DD. This is the end date of the selected range (inclusive).\n", Enum: []string{}},
+						{Name: "type", Explode: true, Required: false, Usage: "Optional filter on the transaction type(s) returned.", Enum: []string{"all", "withdrawal", "withdrawals", "expense", "deposit", "deposits", "income", "transfer", "transfers", "opening_balance", "reconciliation", "special", "specials", "default"}},
+					},
+					Body:      "",
+					Responses: []string{"application/vnd.api+json"},
+				},
+				Path:   []any{},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.ListTransaction(ctx, &params)
+				},
+			}
+		},
+		"storeTransaction": func() Binding {
+			var params StoreTransactionParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "storeTransaction", Method: "POST", Path: "/v1/transactions",
+					Summary:   "Store a new transaction",
+					Args:      []ArgMeta{},
+					Query:     []QueryMeta{},
+					Body:      "application/json",
+					Responses: []string{"application/vnd.api+json"},
+				},
+				Path:   []any{},
+				Params: &params,
+				Body:   new(TransactionStore),
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.StoreTransactionWithBody(ctx, &params, contentType, body)
+				},
+			}
+		},
+		"deleteTransaction": func() Binding {
+			var id string
+			var params DeleteTransactionParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "deleteTransaction", Method: "DELETE", Path: "/v1/transactions/{id}",
+					Summary: "Delete a transaction.",
+					Args: []ArgMeta{
+						{Name: "id", Usage: "The ID of the transaction."},
+					},
+					Query:     []QueryMeta{},
+					Body:      "",
+					Responses: []string{},
+				},
+				Path:   []any{&id},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.DeleteTransaction(ctx, id, &params)
+				},
+			}
+		},
+		"getTransaction": func() Binding {
+			var id string
+			var params GetTransactionParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "getTransaction", Method: "GET", Path: "/v1/transactions/{id}",
+					Summary: "Get a single transaction.",
+					Args: []ArgMeta{
+						{Name: "id", Usage: "The ID of the transaction."},
+					},
+					Query:     []QueryMeta{},
+					Body:      "",
+					Responses: []string{"application/vnd.api+json"},
+				},
+				Path:   []any{&id},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.GetTransaction(ctx, id, &params)
+				},
+			}
+		},
+		"updateTransaction": func() Binding {
+			var id string
+			var params UpdateTransactionParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "updateTransaction", Method: "PUT", Path: "/v1/transactions/{id}",
+					Summary: "Update existing transaction. For more information, see https://docs.firefly-iii.org/references/firefly-iii/api/specials/",
+					Args: []ArgMeta{
+						{Name: "id", Usage: "The ID of the transaction."},
+					},
+					Query:     []QueryMeta{},
+					Body:      "application/json",
+					Responses: []string{"application/vnd.api+json"},
+				},
+				Path:   []any{&id},
+				Params: &params,
+				Body:   new(TransactionUpdate),
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.UpdateTransactionWithBody(ctx, id, &params, contentType, body)
+				},
+			}
+		},
+		"listAttachmentByTransaction": func() Binding {
+			var id string
+			var params ListAttachmentByTransactionParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "listAttachmentByTransaction", Method: "GET", Path: "/v1/transactions/{id}/attachments",
+					Summary: "Lists all attachments.",
+					Args: []ArgMeta{
+						{Name: "id", Usage: "The ID of the transaction."},
+					},
+					Query: []QueryMeta{
+						{Name: "limit", Explode: true, Required: false, Usage: "Number of items per page. The default pagination is per 50 items.", Enum: []string{}},
+						{Name: "page", Explode: true, Required: false, Usage: "Page number. The default pagination is per 50 items.", Enum: []string{}},
+					},
+					Body:      "",
+					Responses: []string{"application/vnd.api+json"},
+				},
+				Path:   []any{&id},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.ListAttachmentByTransaction(ctx, id, &params)
+				},
+			}
+		},
+		"listEventByTransaction": func() Binding {
+			var id string
+			var params ListEventByTransactionParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "listEventByTransaction", Method: "GET", Path: "/v1/transactions/{id}/piggy-bank-events",
+					Summary: "Lists all piggy bank events.",
+					Args: []ArgMeta{
+						{Name: "id", Usage: "The ID of the transaction."},
+					},
+					Query: []QueryMeta{
+						{Name: "limit", Explode: true, Required: false, Usage: "Number of items per page. The default pagination is per 50 items.", Enum: []string{}},
+						{Name: "page", Explode: true, Required: false, Usage: "Page number. The default pagination is per 50 items.", Enum: []string{}},
+					},
+					Body:      "",
+					Responses: []string{"application/vnd.api+json"},
+				},
+				Path:   []any{&id},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.ListEventByTransaction(ctx, id, &params)
+				},
+			}
+		},
 	}
 }
 

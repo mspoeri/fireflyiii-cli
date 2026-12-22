@@ -229,14 +229,6 @@ output-options:
     - listTransactionLink
     - storeTransactionLink
     - updateTransactionLink
-    # transactions
-    - deleteTransaction
-    - getTransaction
-    - listAttachmentByTransaction
-    - listEventByTransaction
-    - listTransaction
-    - storeTransaction
-    - updateTransaction
     # user-groups
     - getUserGroup
     - listUserGroups
