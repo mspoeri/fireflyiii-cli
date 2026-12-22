@@ -650,3 +650,96 @@ func (s *groupSuite) storePiggyBank(f *firefly, accountID string) string {
 
 	return s.str(s.apiStore(f, "/v1/piggy-banks", body), "id")
 }
+
+// notFoundLine is the stderr line of a run whose object does not exist: the server answers 404 with the JSON message
+// "Resource not found" (section 8 of docs/architecture.md).
+const notFoundLine = `(?m)^error: firefly api: not found: Resource not found$`
+
+// requireNotFound requires exit code 1, nothing on stdout and [notFoundLine] on stderr.
+func (s *groupSuite) requireNotFound(res dockerResult) {
+	s.T().Helper()
+
+	s.requireFailure(res, 1, notFoundLine)
+}
+
+// withSplit returns the transaction body, a body built by [withdrawal], with fields set on its first split.
+func (s *groupSuite) withSplit(body, fields map[string]any) map[string]any {
+	s.T().Helper()
+
+	splits, ok := body["transactions"].([]any)
+	s.Require().True(ok, "no splits in %v", body)
+	split, ok := splits[0].(map[string]any)
+	s.Require().True(ok, "split is not an object: %v", splits[0])
+	maps.Copy(split, fields)
+
+	return body
+}
+
+// withoutNulls returns the keys of the object v whose values are not null, with their values without nulls at any
+// depth, see [withoutNullValues]: a read-modify-write body stripped to keys, as `jq '{<keys>} | del(..|nulls)'` does.
+func (s *groupSuite) withoutNulls(v any, keys []string) map[string]any {
+	s.T().Helper()
+
+	obj, ok := v.(map[string]any)
+	s.Require().True(ok, "not an object: %v", v)
+	out := map[string]any{}
+	for _, key := range keys {
+		if value, ok := obj[key]; ok && value != nil {
+			out[key] = withoutNullValues(value)
+		}
+	}
+
+	return out
+}
+
+// requirePaged requires that a list pages by one item: for page 1, 2, ... up to its total_pages, list(page) returns
+// the decoded output of the list command with `--page page --limit 1`, which must hold at most one item, per_page 1
+// and current_page page. The items of all pages must contain own, the ids of at least two objects of the test, so a
+// second page is read. Neither the number of pages nor the number of items is asserted.
+func (s *groupSuite) requirePaged(own []string, list func(page string) any) {
+	s.T().Helper()
+
+	s.Require().GreaterOrEqual(len(own), 2, "a second page needs at least two own objects")
+	var ids []string
+	for page := 1; ; page++ {
+		doc := list(strconv.Itoa(page))
+		items := s.items(doc, "data")
+		s.Require().LessOrEqual(len(items), 1, "items of page %d: %v", page, doc)
+		s.Require().Equal(json.Number("1"), s.field(doc, "meta", "pagination", "per_page"), "per_page: %v", doc)
+		s.Require().Equal(json.Number(strconv.Itoa(page)), s.field(doc, "meta", "pagination", "current_page"),
+			"current_page: %v", doc)
+		ids = append(ids, s.ids(items)...)
+		total, ok := s.field(doc, "meta", "pagination", "total_pages").(json.Number)
+		s.Require().True(ok, "total_pages is not a number: %v", doc)
+		pages, err := total.Int64()
+		s.Require().NoError(err)
+		if int64(page) >= pages {
+			break
+		}
+	}
+	s.Require().Subset(ids, own, "the own objects must be on the pages")
+}
+
+// newBudgetName returns a unique budget name.
+func newBudgetName() string {
+	return "e2e budget " + randomSuffix()
+}
+
+// storeBudget creates a budget with a unique name on f through the API, not the CLI, and returns its id.
+func (s *groupSuite) storeBudget(f *firefly) string {
+	s.T().Helper()
+
+	return s.str(s.apiStore(f, "/v1/budgets", `{"name":"`+newBudgetName()+`"}`), "id")
+}
+
+// storeBudgetLimit creates a limit of amount from start to end (YYYY-MM-DD) in the primary currency on the budget
+// budgetID on f through the API, not the CLI, and returns its id.
+func (s *groupSuite) storeBudgetLimit(f *firefly, budgetID, start, end, amount string) string {
+	s.T().Helper()
+
+	body := s.jsonBody(map[string]string{
+		"start": start, "end": end, "amount": amount, "currency_code": seededPrimaryCurrency,
+	})
+
+	return s.str(s.apiStore(f, "/v1/budgets/"+budgetID+"/limits", body), "id")
+}
