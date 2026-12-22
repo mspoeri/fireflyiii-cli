@@ -91,6 +91,19 @@ currencies list-transaction <code>	--limit --page --start --end --type	listTrans
 currencies set-primary <code>		primaryCurrency	POST /v1/currencies/{code}/primary	override
 currencies store		storeCurrency	POST /v1/currencies	
 currencies update <code>		updateCurrency	PUT /v1/currencies/{code}	
+data bulk-update-transactions	--query	bulkUpdateTransactions	POST /v1/data/bulk/transactions	
+data destroy	--objects --unused	destroyData	DELETE /v1/data/destroy	
+data export-accounts	--type	exportAccounts	GET /v1/data/export/accounts	
+data export-bills	--type	exportBills	GET /v1/data/export/bills	
+data export-budgets	--type	exportBudgets	GET /v1/data/export/budgets	
+data export-categories	--type	exportCategories	GET /v1/data/export/categories	
+data export-piggies	--type	exportPiggies	GET /v1/data/export/piggy-banks	
+data export-recurring	--type	exportRecurring	GET /v1/data/export/recurring	
+data export-rules	--type	exportRules	GET /v1/data/export/rules	
+data export-subscriptions	--type	exportSubscriptions	GET /v1/data/export/subscriptions	
+data export-tags	--type	exportTags	GET /v1/data/export/tags	
+data export-transactions	--start --end --accounts --type	exportTransactions	GET /v1/data/export/transactions	
+data purge		purgeData	DELETE /v1/data/purge	
 exchange-rates delete <id>		deleteSpecificCurrencyExchangeRate	DELETE /v1/exchange-rates/{id}	override
 exchange-rates delete-on-date <from> <to> <date>		deleteSpecificCurrencyExchangeRateOnDate	DELETE /v1/exchange-rates/{from}/{to}/{date}	override
 exchange-rates delete-pair <from> <to>		deleteSpecificCurrencyExchangeRates	DELETE /v1/exchange-rates/{from}/{to}	override
