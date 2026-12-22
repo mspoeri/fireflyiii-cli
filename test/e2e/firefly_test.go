@@ -379,4 +379,7 @@ func TestFirefly(t *testing.T) {
 	t.Run("transaction-journals", func(t *testing.T) {
 		suite.Run(t, &TransactionJournalsSuite{env: env})
 	})
+	t.Run("batch", func(t *testing.T) {
+		suite.Run(t, &BatchSuite{env: env})
+	})
 }
