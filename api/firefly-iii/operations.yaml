@@ -219,10 +219,6 @@ output-options:
     - listTransactionByTag
     - storeTag
     - updateTag
-    # transaction-journals
-    - deleteTransactionJournal
-    - getTransactionByJournal
-    - listLinksByJournal
     # transaction-links
     - deleteTransactionLink
     - getTransactionLink

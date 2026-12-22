@@ -48,6 +48,9 @@ preferences list	--limit --page	listPreference	GET /v1/preferences
 preferences store		storePreference	POST /v1/preferences	
 preferences update <name>		updatePreference	PUT /v1/preferences/{name}	
 preferences-list get <preferenceList>		getPreferenceList	GET /v1/preferences-list/{preferenceList}	overlay
+transaction-journals delete <id>		deleteTransactionJournal	DELETE /v1/transaction-journals/{id}	
+transaction-journals get-transaction <id>		getTransactionByJournal	GET /v1/transaction-journals/{id}	
+transaction-journals list-links <id>	--limit --page	listLinksByJournal	GET /v1/transaction-journals/{id}/links	
 transactions delete <id>		deleteTransaction	DELETE /v1/transactions/{id}	
 transactions get <id>		getTransaction	GET /v1/transactions/{id}	
 transactions list	--limit --page --start --end --type	listTransaction	GET /v1/transactions	

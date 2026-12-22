@@ -1197,6 +1197,75 @@ func Bindings() map[string]func() Binding {
 				},
 			}
 		},
+		"deleteTransactionJournal": func() Binding {
+			var id string
+			var params DeleteTransactionJournalParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "deleteTransactionJournal", Method: "DELETE", Path: "/v1/transaction-journals/{id}",
+					Summary: "Delete split from transaction",
+					Args: []ArgMeta{
+						{Name: "id", Usage: "The ID of the transaction journal (the split) you wish to delete."},
+					},
+					Query:     []QueryMeta{},
+					Body:      "",
+					Responses: []string{},
+				},
+				Path:   []any{&id},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.DeleteTransactionJournal(ctx, id, &params)
+				},
+			}
+		},
+		"getTransactionByJournal": func() Binding {
+			var id string
+			var params GetTransactionByJournalParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "getTransactionByJournal", Method: "GET", Path: "/v1/transaction-journals/{id}",
+					Summary: "Get a single transaction, based on one of the underlying transaction journals (transaction splits).",
+					Args: []ArgMeta{
+						{Name: "id", Usage: "The ID of the transaction journal (split)."},
+					},
+					Query:     []QueryMeta{},
+					Body:      "",
+					Responses: []string{"application/vnd.api+json"},
+				},
+				Path:   []any{&id},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.GetTransactionByJournal(ctx, id, &params)
+				},
+			}
+		},
+		"listLinksByJournal": func() Binding {
+			var id string
+			var params ListLinksByJournalParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "listLinksByJournal", Method: "GET", Path: "/v1/transaction-journals/{id}/links",
+					Summary: "Lists all the transaction links for an individual journal (individual split).",
+					Args: []ArgMeta{
+						{Name: "id", Usage: "The ID of the transaction journal / the split."},
+					},
+					Query: []QueryMeta{
+						{Name: "limit", Explode: true, Required: false, Usage: "Number of items per page. The default pagination is per 50 items.", Enum: []string{}},
+						{Name: "page", Explode: true, Required: false, Usage: "Page number. The default pagination is per 50 items.", Enum: []string{}},
+					},
+					Body:      "",
+					Responses: []string{"application/vnd.api+json"},
+				},
+				Path:   []any{&id},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.ListLinksByJournal(ctx, id, &params)
+				},
+			}
+		},
 		"listTransaction": func() Binding {
 			var params ListTransactionParams
 
