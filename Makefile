@@ -122,7 +122,7 @@ integration-test: ## Run integration tests with race detector and write the repo
 e2e-test: export E2E_CLI_IMAGE ?= $(IMAGE_PREFIX)/firefly:local
 e2e-test: export E2E_POSTGRES_IMAGE := $(E2E_POSTGRES_IMAGE)
 e2e-test: export E2E_FIREFLY_IMAGE := $(E2E_FIREFLY_IMAGE)
-e2e-test: docker ## Run end-to-end tests against the container image.
+e2e-test: ## Run end-to-end tests against the existing container image (does not build it, see `make docker`).
 	@mkdir -p $(REPORTS_DIR)
 	$(GOTESTSUM) --junitfile $(REPORTS_DIR)/e2e-tests.xml --jsonfile $(REPORTS_DIR)/e2e-tests.json -- \
 		-tags e2e -count=1 ./test/e2e/...

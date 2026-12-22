@@ -113,8 +113,8 @@ are added as `deny` entries in the `depguard` rules of `.golangci.yaml`.
 | `unit-test` | Unit tests with race detector; `build/reports/unit-tests.xml`, `build/reports/unit-coverage.out` |
 | `coverage` | Per-function coverage of the last `unit-test` run |
 | `integration-test` | Integration tests with race detector; `build/reports/integration-tests.xml` |
-| `e2e-test` | End-to-end tests against the container image; `build/reports/e2e-tests.xml`, see [End-to-End Tests](#end-to-end-tests) |
-| `firefly-up`, `firefly-down` | Start the e2e Firefly III on `FIREFLY_PORT` (default 8080) and print `FIREFLY_URL` and `FIREFLY_TOKEN` exports; remove it |
+| `e2e-test` | End-to-end tests against the existing `<prefix>/firefly:local` image, without building it; `build/reports/e2e-tests.xml`, see [End-to-End Tests](#end-to-end-tests) |
+| `firefly-up`, `firefly-down` | Start the e2e Firefly III with its PostgreSQL on `FIREFLY_PORT` (default 8080) and print `FIREFLY_URL`, `FIREFLY_TOKEN` and `FIREFLY_CRON_TOKEN` exports; remove both containers and their network |
 | `vuln` | govulncheck |
 | `build` | Host binaries in `build/bin` |
 | `dist` | linux and darwin on amd64 and arm64 in `build/dist/<app>_<os>_<arch>` |
