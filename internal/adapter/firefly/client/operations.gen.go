@@ -199,6 +199,28 @@ func Bindings() map[string]func() Binding {
 				},
 			}
 		},
+		"getPreferenceList": func() Binding {
+			var preferenceList string
+			var params GetPreferenceListParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "getPreferenceList", Method: "GET", Path: "/v1/preferences-list/{preferenceList}",
+					Summary: "Return several preferences.",
+					Args: []ArgMeta{
+						{Name: "preferenceList", Usage: "Comma-separated names of the preferences."},
+					},
+					Query:     []QueryMeta{},
+					Body:      "",
+					Responses: []string{"application/vnd.api+json"},
+				},
+				Path:   []any{&preferenceList},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.GetPreferenceList(ctx, preferenceList, &params)
+				},
+			}
+		},
 		"getPreference": func() Binding {
 			var name string
 			var params GetPreferenceParams
