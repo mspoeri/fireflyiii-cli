@@ -93,6 +93,202 @@ func Bindings() map[string]func() Binding {
 				},
 			}
 		},
+		"listAccount": func() Binding {
+			var params ListAccountParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "listAccount", Method: "GET", Path: "/v1/accounts",
+					Summary: "List all accounts.",
+					Args:    []ArgMeta{},
+					Query: []QueryMeta{
+						{Name: "limit", Explode: true, Required: false, Usage: "Number of items per page. The default pagination is per 50 items.", Enum: []string{}},
+						{Name: "page", Explode: true, Required: false, Usage: "Page number. The default pagination is per 50 items.", Enum: []string{}},
+						{Name: "active", Explode: true, Required: false, Usage: "Should the endpoint return only active objects or inactive ones? Will be both if not applied.", Enum: []string{}},
+						{Name: "start", Explode: true, Required: false, Usage: "A date formatted YYYY-MM-DD. May be omitted.\n", Enum: []string{}},
+						{Name: "end", Explode: true, Required: false, Usage: "A date formatted YYYY-MM-DD. Must be after \"start\". Can not be the same as \"start\". May be omitted.\n", Enum: []string{}},
+						{Name: "date", Explode: true, Required: false, Usage: "A date formatted YYYY-MM-DD. When added to the request, Firefly III will show the account's balance on that day.\n", Enum: []string{}},
+						{Name: "type", Explode: true, Required: false, Usage: "Optional filter on the account type(s) returned", Enum: []string{"all", "asset", "cash", "expense", "revenue", "special", "hidden", "liability", "liabilities", "Default account", "Cash account", "Asset account", "Expense account", "Revenue account", "Initial balance account", "Beneficiary account", "Import account", "Reconciliation account", "Loan", "Debt", "Mortgage"}},
+					},
+					Body:      "",
+					Responses: []string{"application/vnd.api+json"},
+				},
+				Path:   []any{},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.ListAccount(ctx, &params)
+				},
+			}
+		},
+		"storeAccount": func() Binding {
+			var params StoreAccountParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "storeAccount", Method: "POST", Path: "/v1/accounts",
+					Summary:   "Create new account.",
+					Args:      []ArgMeta{},
+					Query:     []QueryMeta{},
+					Body:      "application/json",
+					Responses: []string{"application/vnd.api+json"},
+				},
+				Path:   []any{},
+				Params: &params,
+				Body:   new(AccountStore),
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.StoreAccountWithBody(ctx, &params, contentType, body)
+				},
+			}
+		},
+		"deleteAccount": func() Binding {
+			var id string
+			var params DeleteAccountParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "deleteAccount", Method: "DELETE", Path: "/v1/accounts/{id}",
+					Summary: "Permanently delete account.",
+					Args: []ArgMeta{
+						{Name: "id", Usage: "The ID of the account."},
+					},
+					Query:     []QueryMeta{},
+					Body:      "",
+					Responses: []string{},
+				},
+				Path:   []any{&id},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.DeleteAccount(ctx, id, &params)
+				},
+			}
+		},
+		"getAccount": func() Binding {
+			var id string
+			var params GetAccountParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "getAccount", Method: "GET", Path: "/v1/accounts/{id}",
+					Summary: "Get single account.",
+					Args: []ArgMeta{
+						{Name: "id", Usage: "The ID of the account."},
+					},
+					Query: []QueryMeta{
+						{Name: "start", Explode: true, Required: false, Usage: "A date formatted YYYY-MM-DD. May be omitted.\n", Enum: []string{}},
+						{Name: "end", Explode: true, Required: false, Usage: "A date formatted YYYY-MM-DD. Must be after \"start\". Can not be the same as \"start\". May be omitted.\n", Enum: []string{}},
+						{Name: "date", Explode: true, Required: false, Usage: "A date formatted YYYY-MM-DD. When added to the request, Firefly III will show the account's balance on that day.\n", Enum: []string{}},
+					},
+					Body:      "",
+					Responses: []string{"application/vnd.api+json"},
+				},
+				Path:   []any{&id},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.GetAccount(ctx, id, &params)
+				},
+			}
+		},
+		"updateAccount": func() Binding {
+			var id string
+			var params UpdateAccountParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "updateAccount", Method: "PUT", Path: "/v1/accounts/{id}",
+					Summary: "Update existing account.",
+					Args: []ArgMeta{
+						{Name: "id", Usage: "The ID of the account."},
+					},
+					Query:     []QueryMeta{},
+					Body:      "application/json",
+					Responses: []string{"application/vnd.api+json"},
+				},
+				Path:   []any{&id},
+				Params: &params,
+				Body:   new(AccountUpdate),
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.UpdateAccountWithBody(ctx, id, &params, contentType, body)
+				},
+			}
+		},
+		"listAttachmentByAccount": func() Binding {
+			var id string
+			var params ListAttachmentByAccountParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "listAttachmentByAccount", Method: "GET", Path: "/v1/accounts/{id}/attachments",
+					Summary: "Lists all attachments.",
+					Args: []ArgMeta{
+						{Name: "id", Usage: "The ID of the account."},
+					},
+					Query: []QueryMeta{
+						{Name: "limit", Explode: true, Required: false, Usage: "Number of items per page. The default pagination is per 50 items.", Enum: []string{}},
+						{Name: "page", Explode: true, Required: false, Usage: "Page number. The default pagination is per 50 items.", Enum: []string{}},
+					},
+					Body:      "",
+					Responses: []string{"application/vnd.api+json"},
+				},
+				Path:   []any{&id},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.ListAttachmentByAccount(ctx, id, &params)
+				},
+			}
+		},
+		"listPiggyBankByAccount": func() Binding {
+			var id string
+			var params ListPiggyBankByAccountParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "listPiggyBankByAccount", Method: "GET", Path: "/v1/accounts/{id}/piggy-banks",
+					Summary: "List all piggy banks related to the account.",
+					Args: []ArgMeta{
+						{Name: "id", Usage: "The ID of the account."},
+					},
+					Query: []QueryMeta{
+						{Name: "limit", Explode: true, Required: false, Usage: "Number of items per page. The default pagination is per 50 items.", Enum: []string{}},
+						{Name: "page", Explode: true, Required: false, Usage: "Page number. The default pagination is per 50 items.", Enum: []string{}},
+					},
+					Body:      "",
+					Responses: []string{"application/vnd.api+json"},
+				},
+				Path:   []any{&id},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.ListPiggyBankByAccount(ctx, id, &params)
+				},
+			}
+		},
+		"listTransactionByAccount": func() Binding {
+			var id string
+			var params ListTransactionByAccountParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "listTransactionByAccount", Method: "GET", Path: "/v1/accounts/{id}/transactions",
+					Summary: "List all transactions related to the account.",
+					Args: []ArgMeta{
+						{Name: "id", Usage: "The ID of the account."},
+					},
+					Query: []QueryMeta{
+						{Name: "limit", Explode: true, Required: false, Usage: "Number of items per page. The default pagination is per 50 items.", Enum: []string{}},
+						{Name: "page", Explode: true, Required: false, Usage: "Page number. The default pagination is per 50 items.", Enum: []string{}},
+						{Name: "start", Explode: true, Required: false, Usage: "A date formatted YYYY-MM-DD.\n", Enum: []string{}},
+						{Name: "end", Explode: true, Required: false, Usage: "A date formatted YYYY-MM-DD.\n", Enum: []string{}},
+						{Name: "types", Explode: true, Required: false, Usage: "Optional filter on the transaction type(s) returned.", Enum: []string{"all", "withdrawal", "withdrawals", "expense", "deposit", "deposits", "income", "transfer", "transfers", "opening_balance", "reconciliation", "special", "specials", "default"}},
+					},
+					Body:      "",
+					Responses: []string{"application/vnd.api+json"},
+				},
+				Path:   []any{&id},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.ListTransactionByAccount(ctx, id, &params)
+				},
+			}
+		},
 		"getConfiguration": func() Binding {
 			var params GetConfigurationParams
 
