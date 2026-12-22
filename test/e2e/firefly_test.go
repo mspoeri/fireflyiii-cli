@@ -457,4 +457,7 @@ func TestFirefly(t *testing.T) {
 	t.Run("release-notes", func(t *testing.T) {
 		suite.Run(t, &ReleaseNotesSuite{env: env})
 	})
+	t.Run("data", func(t *testing.T) {
+		suite.Run(t, &DataSuite{env: env})
+	})
 }

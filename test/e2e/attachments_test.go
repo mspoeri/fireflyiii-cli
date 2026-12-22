@@ -5,7 +5,6 @@ package e2e_test
 import (
 	"bytes"
 	"encoding/json"
-	"io"
 	"net/http"
 	"strconv"
 	"strings"
@@ -86,26 +85,6 @@ func (s *AttachmentsSuite) size(f *firefly, id string) json.Number {
 	s.Require().True(ok, "size of attachment %s is not a number", id)
 
 	return size
-}
-
-// raw sends method /api+path with the body bytes to f from the test process with the owner's token, as the content
-// of an upload or for a download, and returns the status code and the answer bytes.
-func (s *AttachmentsSuite) raw(f *firefly, method, path string, body []byte) (int, []byte) {
-	s.T().Helper()
-
-	req, err := http.NewRequestWithContext(s.T().Context(), method, f.hostURL+"/api"+path, bytes.NewReader(body))
-	s.Require().NoError(err)
-	// 6.7.23 answers a download with only application/octet-stream in Accept with 406 Not Acceptable.
-	req.Header.Set("Accept", attachmentMediaType+", application/json")
-	req.Header.Set("Authorization", "Bearer "+f.token)
-	req.Header.Set("Content-Type", attachmentMediaType)
-	resp, err := s.client.Do(req)
-	s.Require().NoError(err)
-	data, err := io.ReadAll(resp.Body)
-	s.Require().NoError(err)
-	s.Require().NoError(resp.Body.Close())
-
-	return resp.StatusCode, data
 }
 
 // upload stores content as the file of the attachment id on f through the API, not the CLI.
