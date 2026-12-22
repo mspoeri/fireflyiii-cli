@@ -1,7 +1,8 @@
 //go:build e2e
 
-// Package e2e_test drives the container image with the docker CLI. It needs a running Docker daemon and the
-// image named by E2E_CLI_IMAGE (build it with `make docker`).
+// Package e2e_test drives the container image with the docker CLI. It needs a running Docker daemon, the image
+// named by E2E_CLI_IMAGE (build it with `make docker`) and the Firefly III image named by E2E_FIREFLY_IMAGE, which
+// `make e2e-test` sets.
 package e2e_test
 
 import (
@@ -9,8 +10,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"os/exec"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -58,14 +61,16 @@ type dockerResult struct {
 	exitCode int
 }
 
-// docker runs the docker CLI with empty standard input and returns its output. A non-zero exit code is part of the
-// result, not an error; only a failure to run docker at all is returned as an error.
-func docker(ctx context.Context, args ...string) (dockerResult, error) {
-	ctx, cancel := context.WithTimeout(ctx, dockerTimeout)
+// execute runs the program name with args and stdin as standard input, stops it after timeout, and returns its
+// output. A non-zero exit code is part of the result, not an error; only a failure to run the program at all is
+// returned as an error.
+func execute(ctx context.Context, timeout time.Duration, stdin, name string, args ...string) (dockerResult, error) {
+	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 
 	var stdout, stderr bytes.Buffer
-	cmd := exec.CommandContext(ctx, "docker", args...)
+	cmd := exec.CommandContext(ctx, name, args...)
+	cmd.Stdin = strings.NewReader(stdin)
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
 
 	err := cmd.Run()
@@ -76,10 +81,50 @@ func docker(ctx context.Context, args ...string) (dockerResult, error) {
 	case errors.As(err, &exitErr):
 		res.exitCode = exitErr.ExitCode()
 	default:
-		return res, fmt.Errorf("run docker %s: %w", strings.Join(args, " "), err)
+		return res, fmt.Errorf("run %s %s: %w", name, strings.Join(args, " "), err)
 	}
 
 	return res, nil
+}
+
+// docker runs the docker CLI with empty standard input and returns its output, see [execute].
+func docker(ctx context.Context, args ...string) (dockerResult, error) {
+	return execute(ctx, dockerTimeout, "", "docker", args...)
+}
+
+// containerOptions configures a container started by [runContainer].
+type containerOptions struct {
+	// network is the docker network the container joins, empty for the default bridge network.
+	network string
+	// env holds the environment variables set in the container.
+	env map[string]string
+	// stdin is piped into the standard input of the container.
+	stdin string
+	// entrypoint replaces the entrypoint of the image when not empty.
+	entrypoint string
+}
+
+// runContainer runs the image ref once with args, configured by opts, removes the container afterwards and returns
+// its output.
+func runContainer(t *testing.T, ref string, opts containerOptions, args ...string) dockerResult {
+	t.Helper()
+
+	runArgs := []string{"run", "--rm", "--interactive", "--label", e2eLabel}
+	if opts.network != "" {
+		runArgs = append(runArgs, "--network", opts.network)
+	}
+	if opts.entrypoint != "" {
+		runArgs = append(runArgs, "--entrypoint", opts.entrypoint)
+	}
+	for _, k := range slices.Sorted(maps.Keys(opts.env)) {
+		runArgs = append(runArgs, "--env", k+"="+opts.env[k])
+	}
+	runArgs = append(runArgs, ref)
+	runArgs = append(runArgs, args...)
+	res, err := execute(t.Context(), dockerTimeout, opts.stdin, "docker", runArgs...)
+	require.NoError(t, err)
+
+	return res
 }
 
 // mustDocker runs docker and requires that the command succeeds.

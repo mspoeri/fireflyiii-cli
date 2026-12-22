@@ -17,6 +17,15 @@ IMAGE_PREFIX ?= $(notdir $(MODULE))
 PLATFORM     ?= linux/$(shell go env GOARCH)
 DOCKER_FLAGS ?= --load
 
+# Firefly III for the e2e tests and `make firefly-up`, in CI and locally. The digest pins the image; the tag
+# documents it (fireflyiii/core:version-6.7.23).
+E2E_FIREFLY_IMAGE ?= fireflyiii/core:version-6.7.23@sha256:7dcdf25e2cbed5370c4e42ddd641835f04e30fd11818befc88a3831b08214613
+# PostgreSQL of every Firefly III instance, one container per instance; pinned the same way (postgres:18.7-alpine).
+E2E_POSTGRES_IMAGE ?= postgres:18.7-alpine@sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5
+# Host port of `make firefly-up`.
+FIREFLY_PORT      ?= 8080
+FIREFLY_SCRIPT    := test/e2e/firefly/firefly.sh
+
 GO_TOOL := go tool -modfile=tools/go.mod
 GOTESTSUM := $(GO_TOOL) gotest.tools/gotestsum --format pkgname
 
@@ -111,10 +120,22 @@ integration-test: ## Run integration tests with race detector and write the repo
 
 .PHONY: e2e-test
 e2e-test: export E2E_CLI_IMAGE ?= $(IMAGE_PREFIX)/firefly:local
+e2e-test: export E2E_POSTGRES_IMAGE := $(E2E_POSTGRES_IMAGE)
+e2e-test: export E2E_FIREFLY_IMAGE := $(E2E_FIREFLY_IMAGE)
 e2e-test: docker ## Run end-to-end tests against the container image.
 	@mkdir -p $(REPORTS_DIR)
-	$(GOTESTSUM) --junitfile $(REPORTS_DIR)/e2e-tests.xml -- \
+	$(GOTESTSUM) --junitfile $(REPORTS_DIR)/e2e-tests.xml --jsonfile $(REPORTS_DIR)/e2e-tests.json -- \
 		-tags e2e -count=1 ./test/e2e/...
+	@# The pkgname format hides the log of passing tests, so the Firefly III start-up times are taken from the events.
+	@sed -n 's/.*"Output":"[^"]*: \(Firefly III [^"]* ready at [^"]*\)\\n".*/\1/p' $(REPORTS_DIR)/e2e-tests.json
+
+.PHONY: firefly-up
+firefly-up: ## Start the e2e Firefly III on FIREFLY_PORT and print its FIREFLY_* exports.
+	@$(FIREFLY_SCRIPT) up --image $(E2E_FIREFLY_IMAGE) --postgres-image $(E2E_POSTGRES_IMAGE) --port $(FIREFLY_PORT)
+
+.PHONY: firefly-down
+firefly-down: ## Remove the Firefly III of firefly-up with its PostgreSQL and network.
+	@$(FIREFLY_SCRIPT) down
 
 ##@ Build
 

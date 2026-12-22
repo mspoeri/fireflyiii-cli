@@ -114,6 +114,7 @@ are added as `deny` entries in the `depguard` rules of `.golangci.yaml`.
 | `coverage` | Per-function coverage of the last `unit-test` run |
 | `integration-test` | Integration tests with race detector; `build/reports/integration-tests.xml` |
 | `e2e-test` | End-to-end tests against the container image; `build/reports/e2e-tests.xml`, see [End-to-End Tests](#end-to-end-tests) |
+| `firefly-up`, `firefly-down` | Start the e2e Firefly III on `FIREFLY_PORT` (default 8080) and print `FIREFLY_URL` and `FIREFLY_TOKEN` exports; remove it |
 | `vuln` | govulncheck |
 | `build` | Host binaries in `build/bin` |
 | `dist` | linux and darwin on amd64 and arm64 in `build/dist/<app>_<os>_<arch>` |
@@ -137,10 +138,46 @@ and also tags it as `<prefix>/firefly:local`, and `make e2e-test` does not build
 by default, whatever image it currently points to, so a run of `make e2e-test` alone can test a stale image. Set
 `E2E_CLI_IMAGE` to test another image. CI runs `make images e2e-test` against
 the binaries of the pull request build that gets released. The JUnit report is written to
-`build/reports/e2e-tests.xml`.
+`build/reports/e2e-tests.xml`, the test events with the log of every test to `build/reports/e2e-tests.json`.
 
-Every test container carries the label `e2e=fireflyiii-cli`. Leftovers of a killed test run are removed with `docker rm -f
-$(docker ps -aq --filter label=e2e=fireflyiii-cli)`.
+The API tests run against a real Firefly III on PostgreSQL. `E2E_FIREFLY_IMAGE` and `E2E_POSTGRES_IMAGE` in the
+`Makefile` pin the images by digest (`fireflyiii/core:version-6.7.23`, `postgres:18.7-alpine`); CI and local runs use
+the same values. Every instance gets a PostgreSQL container of its own. `TestFirefly` creates a docker network and
+starts one instance on it for the whole run; every suite that needs Firefly III runs inside it and gets the instance:
+`networkURL` (`http://<container>:8080`, for the CLI container), `hostURL` (a port published on `127.0.0.1`, for the
+test process), `token`, `cronToken` (the `STATIC_CRON_TOKEN` for `GET /api/v1/cron/{cliToken}`), and `cliEnv()` with
+`FIREFLY_URL` and `FIREFLY_TOKEN`. Tests that change global state (users, cron jobs, data purge) start an instance of
+their own with `fresh(t)`. `runContainer` runs a container on the network with environment variables and piped standard
+input. The end of the Firefly III and the PostgreSQL log is printed for a failed test. A start takes about 9 seconds
+with the images present; `make e2e-test` prints the start-up time of every instance, also when all tests pass.
+
+`test/e2e/firefly/firefly.sh` starts and bootstraps an instance; the tests and `make firefly-up` both call it. It starts
+the PostgreSQL image as `<name>-db` (data in a `tmpfs`, `fsync` off) and waits until `pg_isready` succeeds over TCP.
+Then it runs the Firefly III image as `<name>` against that database (`DB_CONNECTION=pgsql`; the entrypoint migrates
+the database) with a fixed `APP_KEY`, a fixed 32-character `STATIC_CRON_TOKEN` and `APP_ENV=testing`, waits for
+`/health`, and then runs in the container:
+
+1. `php artisan system:create-first-user e2e@example.com`: the owner (works only with `APP_ENV=testing`)
+2. `php artisan passport:client --personal --name=e2e --no-interaction`: the personal access client
+3. `php -- e2e@example.com e2e < test/e2e/firefly/personal-access.php`: a personal access token (the image has no tinker)
+
+and checks the token against `GET /api/v1/about`. Next to `FIREFLY_URL` and `FIREFLY_TOKEN` it prints
+`FIREFLY_CRON_TOKEN`, the `STATIC_CRON_TOKEN`. `firefly.sh routes` prints the API routes a running instance serves,
+one `METHOD /v1/path` per line in byte order with the server's parameter names; it pipes
+`test/e2e/firefly/routes.php` into `php` because `php artisan route:list` fails on this image. The tests read them
+with `routes(t)` of an instance. Without `--network`, as in `make firefly-up`, `firefly.sh up` creates the network
+`<name>-net` for the two containers; `firefly.sh down` removes both containers and that network. For manual use:
+
+```bash
+eval "$(make -s firefly-up)"   # FIREFLY_PORT=8081 for another port
+curl -H "Authorization: Bearer $FIREFLY_TOKEN" -H 'Accept: application/vnd.api+json' "$FIREFLY_URL/api/v1/about"
+test/e2e/firefly/firefly.sh routes
+make firefly-down
+```
+
+Every test container and network carries the label `e2e=fireflyiii-cli`. Leftovers of a killed test run are removed
+with `docker rm -f $(docker ps -aq --filter label=e2e=fireflyiii-cli)` and
+`docker network prune -f --filter label=e2e=fireflyiii-cli`.
 
 ## Container Images
 
@@ -163,8 +200,8 @@ rule that applies to tests only goes into `linters.exclusions.rules`. The produc
 `//nolint:gochecknoglobals` directives on `Version` and `Commit` in `internal/version`, which the linker sets. A
 linter added by a golangci-lint upgrade is active immediately.
 
-The tests under `test/e2e` have two exclusions: `forbidigo` for `os.LookupEnv`, because they read the image name
-from `E2E_CLI_IMAGE`, and `gosec` G204, because they pass test-defined arguments to the docker
+The tests under `test/e2e` have two exclusions: `forbidigo` for `os.LookupEnv`, because they read the image names
+from `E2E_CLI_IMAGE` and `E2E_FIREFLY_IMAGE`, and `gosec` G204, because they pass test-defined arguments to the docker
 CLI.
 
 Lint compiles the `unit`, `integration` and `e2e` tag sets together, so test files of different kinds in one package

@@ -1,0 +1,351 @@
+//go:build e2e
+
+package e2e_test
+
+import (
+	"context"
+	"crypto/rand"
+	"encoding/json"
+	"io"
+	"net/http"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/require"
+	"github.com/stretchr/testify/suite"
+)
+
+const (
+	envFireflyImage  = "E2E_FIREFLY_IMAGE"
+	envPostgresImage = "E2E_POSTGRES_IMAGE"
+
+	// fireflyScript starts, bootstraps and removes an instance. `make firefly-up` runs the same script, so local
+	// instances and the ones of the tests are set up alike.
+	fireflyScript = "firefly/firefly.sh"
+
+	// fireflyStartTimeout covers pulling both images on a fresh runner, the start-up of PostgreSQL and Firefly III,
+	// and the bootstrap. A local start with the images present takes about 9 seconds.
+	fireflyStartTimeout = 5 * time.Minute
+
+	// fireflyDBSuffix makes the name of the PostgreSQL container of an instance from the instance name, as
+	// fireflyScript does.
+	fireflyDBSuffix = "-db"
+
+	// fireflyLogLines is the number of lines of the Firefly III and the PostgreSQL log printed for a failed test.
+	fireflyLogLines = "200"
+
+	fireflyMediaType = "application/vnd.api+json"
+	httpTimeout      = 30 * time.Second
+
+	// specOperations is the number of operations in the Firefly III API spec 6.7.8; the server serves all of them.
+	specOperations = 244
+)
+
+// firefly is a running Firefly III instance with an owner account and its personal access token.
+type firefly struct {
+	// name is the container name, also the host name on the test network.
+	name string
+	// networkURL is the base URL for containers on the test network, such as the CLI under test.
+	networkURL string
+	// hostURL is the base URL for the test process, on a port published on 127.0.0.1.
+	hostURL string
+	// token is a personal access token of the owner.
+	token string
+	// cronToken is the STATIC_CRON_TOKEN of the instance, the path parameter of GET /api/v1/cron/{cliToken}.
+	cronToken string
+}
+
+// cliEnv returns the environment variables that point the CLI container at the instance.
+func (f *firefly) cliEnv() map[string]string {
+	return map[string]string{"FIREFLY_URL": f.networkURL, "FIREFLY_TOKEN": f.token}
+}
+
+// routes returns the API routes the instance serves, one "METHOD /v1/path" per route, sorted in byte order and with
+// the parameter names of the server, as printed by `firefly.sh routes`.
+func (f *firefly) routes(t *testing.T) []string {
+	t.Helper()
+
+	res, err := execute(t.Context(), dockerTimeout, "", "bash", fireflyScript, "routes", "--name", f.name)
+	require.NoError(t, err)
+	require.Zero(t, res.exitCode, "list the routes of Firefly III %s:\n%s", f.name, res.stderr)
+
+	var routes []string
+	for line := range strings.Lines(res.stdout) {
+		routes = append(routes, strings.TrimSuffix(line, "\n"))
+	}
+
+	return routes
+}
+
+// routeParams are the parameters of one API route, as the server's code reads them.
+type routeParams struct {
+	// Method and Path are the route, the path as /v1/path with the parameter names of the server.
+	Method string `json:"method"`
+	Path   string `json:"path"`
+	// Action is the controller method, as <controller>@<method>.
+	Action string `json:"action"`
+	// Keys are the sorted query and body keys that the action and its request classes read.
+	Keys []string `json:"keys"`
+}
+
+// params returns the parameters of every API route of the instance whose controller method exists, as printed by
+// `firefly.sh params`.
+func (f *firefly) params(t *testing.T) []routeParams {
+	t.Helper()
+
+	res, err := execute(t.Context(), dockerTimeout, "", "bash", fireflyScript, "params", "--name", f.name)
+	require.NoError(t, err)
+	require.Zero(t, res.exitCode, "list the route parameters of Firefly III %s:\n%s", f.name, res.stderr)
+
+	var params []routeParams
+	for line := range strings.Lines(res.stdout) {
+		var route routeParams
+		require.NoError(t, json.Unmarshal([]byte(line), &route), "decode %s", line)
+		params = append(params, route)
+	}
+
+	return params
+}
+
+// fireflyEnv is the Firefly III setup of one test run: a docker network and the instance that the suites share.
+type fireflyEnv struct {
+	network string
+	shared  *firefly
+}
+
+// newFireflyEnv creates the test network and starts the shared instance on it; both are removed when t ends.
+func newFireflyEnv(t *testing.T) *fireflyEnv {
+	t.Helper()
+
+	env := &fireflyEnv{network: "fireflyiii-cli-e2e-" + randomSuffix()}
+	mustDocker(t, "network", "create", "--label", e2eLabel, env.network)
+	t.Cleanup(func() {
+		res, err := docker(context.WithoutCancel(t.Context()), "network", "rm", env.network)
+		if err != nil || res.exitCode != 0 {
+			t.Errorf("remove network %s: %v %s", env.network, err, res.stderr)
+		}
+	})
+	env.shared = env.start(t)
+
+	return env
+}
+
+// fresh starts an instance of its own for t, for tests that change global state such as users or a data purge.
+// The instance is removed when t ends.
+func (e *fireflyEnv) fresh(t *testing.T) *firefly {
+	t.Helper()
+
+	return e.start(t)
+}
+
+// start starts and bootstraps an instance with its PostgreSQL container on the test network through fireflyScript.
+// When t ends, the end of both container logs is printed if t failed, and both containers are removed.
+func (e *fireflyEnv) start(t *testing.T) *firefly {
+	t.Helper()
+
+	name := e.network + "-" + randomSuffix()
+	t.Cleanup(func() {
+		ctx := context.WithoutCancel(t.Context())
+		if t.Failed() {
+			for _, container := range []string{name, name + fireflyDBSuffix} {
+				logs, err := docker(ctx, "logs", "--tail", fireflyLogLines, container)
+				t.Logf("container %s log (%v):\n%s%s", container, err, logs.stdout, logs.stderr)
+			}
+		}
+		res, err := execute(ctx, dockerTimeout, "", "bash", fireflyScript, "down", "--name", name)
+		if err != nil || res.exitCode != 0 {
+			t.Errorf("remove Firefly III %s: %v %s", name, err, res.stderr)
+		}
+	})
+
+	started := time.Now()
+	res, err := execute(t.Context(), fireflyStartTimeout, "", "bash", fireflyScript, "up",
+		"--image", image(t, envFireflyImage), "--postgres-image", image(t, envPostgresImage),
+		"--name", name, "--network", e.network, "--label", e2eLabel)
+	require.NoError(t, err)
+	require.Zero(t, res.exitCode, "start Firefly III %s:\n%s", name, res.stderr)
+
+	exports := map[string]string{}
+	for line := range strings.Lines(res.stdout) {
+		key, value, _ := strings.Cut(strings.TrimSpace(strings.TrimPrefix(line, "export ")), "=")
+		exports[key] = value
+	}
+	ff := &firefly{
+		name:       name,
+		networkURL: "http://" + name + ":8080",
+		hostURL:    exports["FIREFLY_URL"],
+		token:      exports["FIREFLY_TOKEN"],
+		cronToken:  exports["FIREFLY_CRON_TOKEN"],
+	}
+	require.NotEmpty(t, ff.hostURL, "no FIREFLY_URL in the output of %s: %s", fireflyScript, res.stdout)
+	require.NotEmpty(t, ff.token, "no FIREFLY_TOKEN in the output of %s", fireflyScript)
+	require.NotEmpty(t, ff.cronToken, "no FIREFLY_CRON_TOKEN in the output of %s", fireflyScript)
+	// `make e2e-test` prints this line from the test events also for a passing run; keep "Firefly III ... ready at".
+	t.Logf("Firefly III %s for %s ready at %s after %s", name, t.Name(), ff.hostURL,
+		time.Since(started).Round(time.Millisecond))
+
+	return ff
+}
+
+// randomSuffix returns a short random lower-case string for unique container and network names.
+func randomSuffix() string {
+	return strings.ToLower(rand.Text()[:10])
+}
+
+// FireflySuite checks the Firefly III setup itself; the command suites rely on it.
+type FireflySuite struct {
+	suite.Suite
+
+	env    *fireflyEnv
+	client *http.Client
+}
+
+func (s *FireflySuite) SetupSuite() {
+	s.client = &http.Client{Timeout: httpTimeout}
+}
+
+// get sends GET baseURL+path from the test process with the token, empty for none, and returns the status code
+// and body.
+func (s *FireflySuite) get(baseURL, path, token string) (int, []byte) {
+	s.T().Helper()
+
+	req, err := http.NewRequestWithContext(s.T().Context(), http.MethodGet, baseURL+path, http.NoBody)
+	s.Require().NoError(err)
+	req.Header.Set("Accept", fireflyMediaType)
+	if token != "" {
+		req.Header.Set("Authorization", "Bearer "+token)
+	}
+	resp, err := s.client.Do(req)
+	s.Require().NoError(err)
+	body, err := io.ReadAll(resp.Body)
+	s.Require().NoError(err)
+	s.Require().NoError(resp.Body.Close())
+
+	return resp.StatusCode, body
+}
+
+func (s *FireflySuite) TestAbout() {
+	s.Run("the token authenticates against the host URL", func() {
+		status, body := s.get(s.env.shared.hostURL, "/api/v1/about", s.env.shared.token)
+
+		s.Require().Equal(http.StatusOK, status, string(body))
+		var about struct {
+			Data struct {
+				Version string `json:"version"`
+				Driver  string `json:"driver"`
+			} `json:"data"`
+		}
+		s.Require().NoError(json.Unmarshal(body, &about))
+		s.NotEmpty(about.Data.Version)
+		s.Equal("pgsql", about.Data.Driver)
+	})
+
+	s.Run("a request without token is rejected", func() {
+		status, body := s.get(s.env.shared.hostURL, "/api/v1/about", "")
+
+		s.Equal(http.StatusUnauthorized, status, string(body))
+	})
+}
+
+func (s *FireflySuite) TestNetwork() {
+	s.Run("a container on the test network reaches the instance with the CLI environment and piped input", func() {
+		// The Firefly III image brings curl; it reads the Accept header from standard input.
+		res := runContainer(s.T(), image(s.T(), envFireflyImage), containerOptions{
+			network:    s.env.network,
+			env:        s.env.shared.cliEnv(),
+			stdin:      "Accept: " + fireflyMediaType + "\n",
+			entrypoint: "sh",
+		}, "-c", `curl -fsS -H @- -H "Authorization: Bearer ${FIREFLY_TOKEN}" "${FIREFLY_URL}/api/v1/about/user"`)
+
+		s.Require().Equal(0, res.exitCode, res.stderr)
+		s.Contains(res.stdout, `"email":"e2e@example.com"`)
+	})
+}
+
+func (s *FireflySuite) TestRoutes() {
+	s.Run("the shared instance lists its API routes, at least the spec operations", func() {
+		routes := s.env.shared.routes(s.T())
+
+		s.GreaterOrEqual(len(routes), specOperations)
+		s.True(slices.IsSorted(routes), "routes not sorted")
+		s.Len(slices.Compact(slices.Clone(routes)), len(routes), "duplicate routes")
+		for _, route := range routes {
+			s.Regexp(`^(GET|POST|PUT|PATCH|DELETE) /v1/\S+$`, route)
+		}
+		s.Subset(routes, []string{
+			"GET /v1/about",
+			"GET /v1/accounts/{account}",
+			"POST /v1/transactions",
+			"GET /v1/cron/{cliToken}",
+			"DELETE /v1/data/destroy",
+		})
+	})
+}
+
+func (s *FireflySuite) TestParams() {
+	s.Run("the shared instance lists the parameters of its API routes", func() {
+		params := s.env.shared.params(s.T())
+
+		routes := make([]string, 0, len(params))
+		keys := map[string][]string{}
+		for _, route := range params {
+			name := route.Method + " " + route.Path
+			routes = append(routes, name)
+			keys[name] = route.Keys
+			s.NotEmpty(route.Action, "action of %s", name)
+			for _, key := range route.Keys {
+				s.Regexp(`^[a-z][a-z0-9_]*$`, key, "key of %s", name)
+			}
+		}
+		s.Subset(s.env.shared.routes(s.T()), routes)
+		s.Subset(keys["GET /v1/accounts/{account}/transactions"], []string{"start", "end", "types", "limit", "page"})
+		s.NotContains(keys["GET /v1/accounts/{account}/transactions"], "type", "the server ignores type")
+		s.Contains(keys["GET /v1/chart/account/overview"], "accounts", "a validation rule accounts.* is listed as accounts")
+	})
+}
+
+// TestFresh uses a fresh instance of its own, because the cron jobs change global state.
+func (s *FireflySuite) TestFresh() {
+	fresh := s.env.fresh(s.T())
+
+	s.Run("a fresh instance is independent of the shared one", func() {
+		status, body := s.get(fresh.hostURL, "/api/v1/about/user", fresh.token)
+		s.Require().Equal(http.StatusOK, status, string(body))
+
+		status, body = s.get(fresh.hostURL, "/api/v1/about/user", s.env.shared.token)
+		s.Equal(http.StatusUnauthorized, status, string(body))
+	})
+
+	s.Run("the static cron token runs the cron jobs", func() {
+		status, body := s.get(fresh.hostURL, "/api/v1/cron/"+fresh.cronToken, fresh.token)
+
+		s.Require().Equal(http.StatusOK, status, string(body))
+		// The body maps each job group to one result per user; the keys are snake case.
+		var jobs map[string][]map[string]any
+		s.Require().NoError(json.Unmarshal(body, &jobs))
+		s.Contains(jobs, "recurring_transactions")
+		for group, results := range jobs {
+			for _, result := range results {
+				s.Equal(false, result["job_errored"], "cron job group %s: %s", group, body)
+			}
+		}
+	})
+
+	s.Run("another cron token is rejected", func() {
+		status, body := s.get(fresh.hostURL, "/api/v1/cron/"+strings.Repeat("x", len(fresh.cronToken)), fresh.token)
+
+		s.Equal(http.StatusUnauthorized, status, string(body))
+	})
+}
+
+// TestFirefly starts one Firefly III instance for the whole run and runs every suite that needs one against it.
+// A suite that needs Firefly III gets the environment here.
+func TestFirefly(t *testing.T) {
+	env := newFireflyEnv(t)
+
+	t.Run("Setup", func(t *testing.T) {
+		suite.Run(t, &FireflySuite{env: env})
+	})
+}
