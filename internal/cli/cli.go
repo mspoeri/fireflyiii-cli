@@ -21,8 +21,9 @@ const program = "firefly"
 type Command struct {
 	Name    string
 	Summary string
-	// Run executes the command with the arguments left over after flag parsing. The context carries the logger,
-	// see logging.FromContext.
+	// Run executes the command with the arguments left over after flag parsing and the context passed to
+	// [Dispatcher.Run]. The context carries no logger: a command that logs receives its [*log/slog.Logger] through
+	// its constructor, see the factories in cmd/internal/compose.
 	Run func(ctx context.Context, args []string) error
 }
 
