@@ -5048,6 +5048,115 @@ func Bindings() map[string]func() Binding {
 				},
 			}
 		},
+		"listUser": func() Binding {
+			var params ListUserParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "listUser", Method: "GET", Path: "/v1/users",
+					Summary: "List all users.",
+					Args:    []ArgMeta{},
+					Query: []QueryMeta{
+						{Name: "limit", Explode: true, Required: false, Usage: "Number of items per page. The default pagination is per 50 items.", Enum: []string{}},
+						{Name: "page", Explode: true, Required: false, Usage: "Page number. The default pagination is per 50 items.", Enum: []string{}},
+					},
+					Body:      "",
+					Responses: []string{"application/vnd.api+json"},
+				},
+				Path:   []any{},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.ListUser(ctx, &params)
+				},
+			}
+		},
+		"storeUser": func() Binding {
+			var params StoreUserParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "storeUser", Method: "POST", Path: "/v1/users",
+					Summary:   "Store a new user",
+					Args:      []ArgMeta{},
+					Query:     []QueryMeta{},
+					Body:      "application/json",
+					Responses: []string{"application/vnd.api+json"},
+				},
+				Path:   []any{},
+				Params: &params,
+				Body:   new(User),
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.StoreUserWithBody(ctx, &params, contentType, body)
+				},
+			}
+		},
+		"deleteUser": func() Binding {
+			var id string
+			var params DeleteUserParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "deleteUser", Method: "DELETE", Path: "/v1/users/{id}",
+					Summary: "Delete a user.",
+					Args: []ArgMeta{
+						{Name: "id", Usage: "The user ID."},
+					},
+					Query:     []QueryMeta{},
+					Body:      "",
+					Responses: []string{},
+				},
+				Path:   []any{&id},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.DeleteUser(ctx, id, &params)
+				},
+			}
+		},
+		"getUser": func() Binding {
+			var id string
+			var params GetUserParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "getUser", Method: "GET", Path: "/v1/users/{id}",
+					Summary: "Get a single user.",
+					Args: []ArgMeta{
+						{Name: "id", Usage: "The user ID."},
+					},
+					Query:     []QueryMeta{},
+					Body:      "",
+					Responses: []string{"application/vnd.api+json"},
+				},
+				Path:   []any{&id},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.GetUser(ctx, id, &params)
+				},
+			}
+		},
+		"updateUser": func() Binding {
+			var id string
+			var params UpdateUserParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "updateUser", Method: "PUT", Path: "/v1/users/{id}",
+					Summary: "Update an existing user's information.",
+					Args: []ArgMeta{
+						{Name: "id", Usage: "The user ID."},
+					},
+					Query:     []QueryMeta{},
+					Body:      "application/json",
+					Responses: []string{"application/vnd.api+json"},
+				},
+				Path:   []any{&id},
+				Params: &params,
+				Body:   new(User),
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.UpdateUserWithBody(ctx, id, &params, contentType, body)
+				},
+			}
+		},
 		"listWebhook": func() Binding {
 			var params ListWebhookParams
 

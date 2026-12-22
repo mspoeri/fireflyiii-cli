@@ -300,6 +300,9 @@ Things to know about single groups:
 
 - `tags get`, `tags update` and `tags delete` look for a tag of the given name first and for an ID second. So
   `tags delete 1` deletes the tag named `1` if there is one, not the tag with the ID 1.
+- `users update` without `role` removes the role of the user, and the API cannot give it back: a `role` in the body is
+  ignored. On the owner this locks you out of every admin operation, so never update the user your token belongs to.
+  Without `blocked`, a blocked user is unblocked.
 
 [docs/architecture.md](docs/architecture.md), section 7, is the full contract.
 
