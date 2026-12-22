@@ -149,3 +149,13 @@ func (s *groupSuite) str(v any, path ...string) string {
 
 	return value
 }
+
+// items returns the array at path in v, see [groupSuite.field]; without path, v itself must be an array.
+func (s *groupSuite) items(v any, path ...string) []any {
+	s.T().Helper()
+
+	value, ok := s.field(v, path...).([]any)
+	s.Require().True(ok, "%s is not an array in %v", strings.Join(path, "."), v)
+
+	return value
+}
