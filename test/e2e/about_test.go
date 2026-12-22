@@ -1,0 +1,116 @@
+//go:build e2e
+
+package e2e_test
+
+// AboutSuite covers the about group. It only reads, so every test runs on the shared instance. The cases of the
+// error mapping that need no particular object (wrong token, no token, no server, usage errors) live here too.
+type AboutSuite struct {
+	groupSuite
+}
+
+func (s *AboutSuite) TestGet() {
+	shared := s.env.shared
+
+	s.Run("get prints the system information of the instance", func() {
+		about := s.requireJSON(s.run(shared, "about", "get"))
+
+		s.Equal("pgsql", s.str(about, "data", "driver"))
+		s.NotEmpty(s.str(about, "data", "version"))
+	})
+
+	s.Run("a wrong token is unauthorized and hints at FIREFLY_TOKEN", func() {
+		res := s.runWith(shared, cliInput{env: map[string]string{"FIREFLY_TOKEN": "wrong"}}, "about", "get")
+
+		s.requireFailure(res, 1, `(?m)^error: firefly api: unauthorized: Unauthenticated\.; check FIREFLY_TOKEN$`)
+	})
+
+	s.Run("an empty token is a configuration error with exit code 2", func() {
+		res := s.runWith(shared, cliInput{env: map[string]string{"FIREFLY_TOKEN": ""}}, "about", "get")
+
+		s.requireUsage(res, "error: invalid configuration: firefly not configured: token is empty; "+
+			"set FIREFLY_TOKEN or --token")
+	})
+
+	s.Run("an empty URL is a configuration error with exit code 2", func() {
+		res := s.runWith(shared, cliInput{env: map[string]string{"FIREFLY_URL": ""}}, "about", "get")
+
+		s.requireUsage(res, "error: invalid configuration: firefly not configured: url is empty; set FIREFLY_URL or --url")
+	})
+
+	s.Run("an unreachable server is a transport error", func() {
+		url := "http://" + randomSuffix() + ".invalid:8080"
+		res := s.runWith(shared, cliInput{env: map[string]string{"FIREFLY_URL": url}}, "about", "get")
+
+		s.requireFailure(res, 1, `(?m)^error: transport: `)
+	})
+
+	s.Run("an extra positional argument is a usage error with exit code 2", func() {
+		s.requireUsage(s.run(shared, "about", "get", "extra"),
+			`error: usage error: about get: unexpected argument "extra", see 'firefly help about get'`)
+	})
+
+	s.Run("an unknown operation flag is an invalid flag with exit code 2", func() {
+		s.requireUsage(s.run(shared, "about", "get", "--bogus"), "error: invalid flag: flag provided but not defined: -bogus")
+	})
+
+	s.Run("batch runs one request per envelope and reports an invalid envelope without stopping", func() {
+		res := s.runWith(shared, cliInput{stdin: "{}\n" + `{"bogus":{}}` + "\n{}\n"}, "about", "get", "--batch")
+
+		s.Equal(1, res.exitCode, "exit code; stderr:\n%s", res.stderr)
+		lines := s.batch(res)
+		s.Require().Len(lines, 3, res.stdout)
+		for i, line := range lines {
+			s.Equal("-", line.Input)
+			s.Equal(i+1, line.Line)
+		}
+		for _, line := range []batchLine{lines[0], lines[2]} {
+			s.Equal("ok", line.Result)
+			s.Equal("json", line.Kind)
+			s.Empty(line.Error)
+			s.Equal("pgsql", s.str(s.decodeJSON(line.Body), "data", "driver"))
+		}
+		s.Equal("invalid", lines[1].Result)
+		s.Equal("invalid-request", lines[1].Kind)
+		// The reason only: no "invalid request:" prefix and no input name (section 7).
+		s.Contains(lines[1].Error, "bogus")
+		s.NotContains(lines[1].Error, "invalid request")
+		s.NotRegexp(`^-: `, lines[1].Error)
+		s.Empty(lines[1].Body)
+	})
+}
+
+func (s *AboutSuite) TestGetCurrentUser() {
+	s.Run("get-current-user prints the owner of the token", func() {
+		user := s.requireJSON(s.run(s.env.shared, "about", "get-current-user"))
+
+		s.Equal("users", s.str(user, "data", "type"))
+		s.Equal("e2e@example.com", s.str(user, "data", "attributes", "email"))
+	})
+}
+
+func (s *AboutSuite) TestHelp() {
+	shared := s.env.shared
+
+	s.Run("help about lists the verbs of the group", func() {
+		res := s.run(shared, "help", "about")
+
+		s.Require().Zero(res.exitCode, res.stderr)
+		s.Contains(res.stdout, "get-current-user")
+	})
+
+	s.Run("about -h prints the same help", func() {
+		res := s.run(shared, "about", "-h")
+
+		s.Require().Zero(res.exitCode, res.stderr)
+		s.Contains(res.stdout, "get-current-user")
+	})
+
+	s.Run("an unknown verb is a usage error that points to the help of the group", func() {
+		s.requireUsage(s.run(shared, "about", "nope"),
+			`error: usage error: unknown command "about nope", see 'firefly help about'`)
+	})
+
+	s.Run("the group without a verb is a usage error that points to the help of the group", func() {
+		s.requireUsage(s.run(shared, "about"), "error: usage error: no command given, see 'firefly help about'")
+	})
+}

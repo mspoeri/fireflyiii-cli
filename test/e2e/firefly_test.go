@@ -348,4 +348,8 @@ func TestFirefly(t *testing.T) {
 	t.Run("Setup", func(t *testing.T) {
 		suite.Run(t, &FireflySuite{env: env})
 	})
+	// One subtest per command group, named exactly like the group (section 12 of docs/architecture.md).
+	t.Run("about", func(t *testing.T) {
+		suite.Run(t, &AboutSuite{env: env})
+	})
 }
