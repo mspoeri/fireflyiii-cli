@@ -3133,6 +3133,79 @@ func Bindings() map[string]func() Binding {
 				},
 			}
 		},
+		"searchAccounts": func() Binding {
+			var params SearchAccountsParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "searchAccounts", Method: "GET", Path: "/v1/search/accounts",
+					Summary: "Search for accounts",
+					Args:    []ArgMeta{},
+					Query: []QueryMeta{
+						{Name: "limit", Explode: true, Required: false, Usage: "Number of items per page. The default pagination is per 50 items.", Enum: []string{}},
+						{Name: "page", Explode: true, Required: false, Usage: "Page number. The default pagination is per 50 items.", Enum: []string{}},
+						{Name: "query", Explode: true, Required: true, Usage: "The query you wish to search for.", Enum: []string{}},
+						{Name: "type", Explode: true, Required: false, Usage: "The type of accounts you wish to limit the search to.", Enum: []string{"all", "asset", "cash", "expense", "revenue", "special", "hidden", "liability", "liabilities", "Default account", "Cash account", "Asset account", "Expense account", "Revenue account", "Initial balance account", "Beneficiary account", "Import account", "Reconciliation account", "Loan", "Debt", "Mortgage"}},
+						{Name: "field", Explode: true, Required: true, Usage: "The account field(s) you want to search in.", Enum: []string{"all", "iban", "name", "number", "id"}},
+					},
+					Body:      "",
+					Responses: []string{"application/vnd.api+json"},
+				},
+				Path:   []any{},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.SearchAccounts(ctx, &params)
+				},
+			}
+		},
+		"searchTransactions": func() Binding {
+			var params SearchTransactionsParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "searchTransactions", Method: "GET", Path: "/v1/search/transactions",
+					Summary: "Search for transactions",
+					Args:    []ArgMeta{},
+					Query: []QueryMeta{
+						{Name: "limit", Explode: true, Required: false, Usage: "Number of items per page. The default pagination is per 50 items.", Enum: []string{}},
+						{Name: "page", Explode: true, Required: false, Usage: "Page number. The default pagination is per 50 items.", Enum: []string{}},
+						{Name: "query", Explode: true, Required: true, Usage: "The query you wish to search for.", Enum: []string{}},
+					},
+					Body:      "",
+					Responses: []string{"application/vnd.api+json"},
+				},
+				Path:   []any{},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.SearchTransactions(ctx, &params)
+				},
+			}
+		},
+		"countTransactions": func() Binding {
+			var params CountTransactionsParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "countTransactions", Method: "GET", Path: "/v1/search/transactions/count",
+					Summary: "Count transactions matching the given filters.",
+					Args:    []ArgMeta{},
+					Query: []QueryMeta{
+						{Name: "external_identifier", Explode: true, Required: false, Usage: "Count transactions with this exact external identifier.", Enum: []string{}},
+						{Name: "internal_reference", Explode: true, Required: false, Usage: "Count transactions with this exact internal reference.", Enum: []string{}},
+						{Name: "notes", Explode: true, Required: false, Usage: "Count transactions whose notes contain this string.", Enum: []string{}},
+						{Name: "description", Explode: true, Required: false, Usage: "Count transactions with this exact description.", Enum: []string{}},
+						{Name: "include_deleted", Explode: true, Required: false, Usage: "Whether to include soft-deleted transactions in the count.", Enum: []string{}},
+					},
+					Body:      "",
+					Responses: []string{"application/json"},
+				},
+				Path:   []any{},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.CountTransactions(ctx, &params)
+				},
+			}
+		},
 		"listSubscription": func() Binding {
 			var params ListSubscriptionParams
 
