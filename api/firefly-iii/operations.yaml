@@ -127,19 +127,6 @@ output-options:
     - exportTags
     - exportTransactions
     - purgeData
-    # exchange-rates
-    - deleteSpecificCurrencyExchangeRate
-    - deleteSpecificCurrencyExchangeRateOnDate
-    - deleteSpecificCurrencyExchangeRates
-    - listCurrencyExchangeRates
-    - listSpecificCurrencyExchangeRate
-    - listSpecificCurrencyExchangeRateOnDate
-    - listSpecificCurrencyExchangeRates
-    - storeCurrencyExchangeRate
-    - storeCurrencyExchangeRatesByDate
-    - storeCurrencyExchangeRatesByPair
-    - updateCurrencyExchangeRate
-    - updateCurrencyExchangeRateByDate
     # insight
     - insightExpenseAsset
     - insightExpenseBill
