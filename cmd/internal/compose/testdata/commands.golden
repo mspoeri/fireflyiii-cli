@@ -157,6 +157,13 @@ subscriptions list-rule <id>	--limit --page	listRuleBySubscription	GET /v1/subsc
 subscriptions list-transaction <id>	--limit --page --start --end --types	listTransactionBySubscription	GET /v1/subscriptions/{id}/transactions	
 subscriptions store		storeSubscription	POST /v1/subscriptions	
 subscriptions update <id>		updateSubscription	PUT /v1/subscriptions/{id}	
+tags delete <tag>		deleteTag	DELETE /v1/tags/{tag}	
+tags get <tag>	--limit --page	getTag	GET /v1/tags/{tag}	
+tags list	--limit --page	listTag	GET /v1/tags	
+tags list-attachment <tag>	--limit --page	listAttachmentByTag	GET /v1/tags/{tag}/attachments	
+tags list-transaction <tag>	--limit --page --start --end --type	listTransactionByTag	GET /v1/tags/{tag}/transactions	
+tags store		storeTag	POST /v1/tags	
+tags update <tag>		updateTag	PUT /v1/tags/{tag}	
 transaction-journals delete <id>		deleteTransactionJournal	DELETE /v1/transaction-journals/{id}	
 transaction-journals get-transaction <id>		getTransactionByJournal	GET /v1/transaction-journals/{id}	
 transaction-journals list-links <id>	--limit --page	listLinksByJournal	GET /v1/transaction-journals/{id}/links	

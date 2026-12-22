@@ -296,6 +296,11 @@ A group is a resource of the API, a verb one of its operations. `firefly help <g
   another, and writes one line of JSON per request. `result` is `ok`, `failed`, `invalid` (not sent) or `unknown` (no
   answer; it may have been applied). The exit code is 1 if any line is not `ok`.
 
+Things to know about single groups:
+
+- `tags get`, `tags update` and `tags delete` look for a tag of the given name first and for an ID second. So
+  `tags delete 1` deletes the tag named `1` if there is one, not the tag with the ID 1.
+
 [docs/architecture.md](docs/architecture.md), section 7, is the full contract.
 
 #### Input and Output

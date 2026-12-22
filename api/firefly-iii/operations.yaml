@@ -86,14 +86,6 @@ output-options:
     - getReleaseNotes
     # summary
     - getBasicSummary
-    # tags
-    - deleteTag
-    - getTag
-    - listAttachmentByTag
-    - listTag
-    - listTransactionByTag
-    - storeTag
-    - updateTag
     # user-groups
     - getUserGroup
     - listUserGroups
