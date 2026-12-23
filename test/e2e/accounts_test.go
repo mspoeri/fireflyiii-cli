@@ -203,6 +203,28 @@ func (s *AccountsSuite) TestStore() {
 		s.Equal("unknown fields: bogus", lines[1].Error)
 		s.NotContains(s.assetAccountNames(shared), names[1], "the account of the invalid line must not exist")
 	})
+
+	s.Run("store --batch reports a body with a field given twice as an invalid line and sends the others", func() {
+		first, dropped, applied, last := newAccountName(), newAccountName(), newAccountName(), newAccountName()
+		twice := strings.Replace(assetAccount(applied), "{", `{"name":"`+dropped+`",`, 1)
+		stdin := `{"body":` + assetAccount(first) + "}\n" + `{"body":` + twice + "}\n" +
+			`{"body":` + assetAccount(last) + "}\n"
+
+		res := s.runWith(shared, cliInput{stdin: stdin}, "accounts", "store", "--batch")
+
+		s.Equal(1, res.exitCode, "exit code; stderr:\n%s", res.stderr)
+		lines := s.batch(res)
+		s.Require().Len(lines, 3, res.stdout)
+		s.Equal("ok", lines[0].Result)
+		s.Equal("invalid", lines[1].Result)
+		s.Equal("invalid-request", lines[1].Kind)
+		s.Equal("duplicate fields: name", lines[1].Error)
+		s.Equal("ok", lines[2].Result)
+		names := s.assetAccountNames(shared)
+		s.Subset(names, []string{first, last}, "the valid lines must be sent")
+		s.NotContains(names, dropped, "the invalid line must not be sent")
+		s.NotContains(names, applied, "the invalid line must not be sent")
+	})
 }
 
 func (s *AccountsSuite) TestGet() {
@@ -439,6 +461,18 @@ func (s *AccountsSuite) TestUpdate() {
 
 		s.Equal(name, s.str(updated, "data", "attributes", "name"))
 		s.Equal(name, s.str(s.account(shared, id), "name"))
+	})
+
+	// Without the check, the server would apply the last value.
+	s.Run("update with a field given twice exits 2, names the field and sends nothing", func() {
+		id := s.storeAccount(shared)
+		before := s.str(s.account(shared, id), "name")
+		body := `{"name":"` + newAccountName() + `","name":"` + newAccountName() + `"}`
+
+		res := s.runWith(shared, cliInput{stdin: body}, "accounts", "update", id)
+
+		s.requireUsage(res, "error: usage error: -: invalid request: duplicate fields: name")
+		s.Equal(before, s.str(s.account(shared, id), "name"), "the account must be unchanged")
 	})
 
 	// Required by the strict body decision (section 12 of docs/architecture.md):
