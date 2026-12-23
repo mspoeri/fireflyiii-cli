@@ -65,6 +65,55 @@ func (s *BindingSuite) TestQuery() {
 		"empty list": {
 			"insightExpenseAsset", map[string][]string{"start": {}, "end": {"x"}}, "missing query parameter start",
 		},
+		"empty optional list": {
+			"insightExpenseAsset",
+			map[string][]string{"accounts[]": {}, "start": period["start"], "end": period["end"]},
+			"query accounts[]: empty list; leave the key out to send no filter",
+		},
+		"empty text": {
+			"listAccount", map[string][]string{"date": {""}}, "query date: empty value; leave it out to send no filter",
+		},
+		"empty integer": {
+			"listAccount", map[string][]string{"limit": {""}}, "query limit: empty value; leave it out to send no filter",
+		},
+		"empty enum": {
+			"listAccount", map[string][]string{"type": {""}}, "query type: empty value; leave it out to send no filter",
+		},
+		"empty item in a list": {
+			"insightExpenseAsset",
+			map[string][]string{"accounts[]": {"1", ""}, "start": period["start"], "end": period["end"]},
+			"query accounts[]: empty value; leave it out to send no filter",
+		},
+		"empty item in a comma list": {
+			"getAccountsAC",
+			map[string][]string{"types": {"asset,"}},
+			"query types: empty value; leave it out to send no filter",
+		},
+		"spaces as text": {
+			"listAccount", map[string][]string{"date": {" "}}, "query date: empty value; leave it out to send no filter",
+		},
+		"spaces as an integer": {
+			"listAccount", map[string][]string{"limit": {" \t"}}, "query limit: empty value; leave it out to send no filter",
+		},
+		"spaces as an enum": {
+			"listAccount", map[string][]string{"type": {"\n"}}, "query type: empty value; leave it out to send no filter",
+		},
+		"spaces as an item in a list": {
+			"insightExpenseAsset",
+			map[string][]string{"accounts[]": {"1", " "}, "start": period["start"], "end": period["end"]},
+			"query accounts[]: empty value; leave it out to send no filter",
+		},
+		"spaces as an item in a comma list": {
+			"getAccountsAC",
+			map[string][]string{"types": {"asset, "}},
+			"query types: empty value; leave it out to send no filter",
+		},
+		"spaces as a required value": {
+			"insightExpenseAsset", map[string][]string{"start": {" "}, "end": period["end"]}, "query start: empty value",
+		},
+		"empty required value": {
+			"insightExpenseAsset", map[string][]string{"start": {""}, "end": period["end"]}, "query start: empty value",
+		},
 		"no integer": {
 			"listAccount", map[string][]string{"limit": {"ten"}}, `query limit: invalid value "ten", expected integer`,
 		},
@@ -115,6 +164,15 @@ func (s *BindingSuite) TestQuery() {
 			s.Require().True(ok)
 			s.Len(*params.Types, 2)
 		}
+	})
+
+	s.Run("spaces around a text are kept", func() {
+		b := s.sample("getAccountsAC")
+
+		s.Require().NoError(b.bindQuery(map[string][]string{"query": {" a b "}}))
+		params, ok := b.Params.(*client.GetAccountsACParams)
+		s.Require().True(ok)
+		s.Equal(" a b ", *params.Query)
 	})
 
 	s.Run("a parameter that is not given stays unset", func() {
