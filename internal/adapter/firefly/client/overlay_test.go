@@ -139,6 +139,9 @@ func (s *OverlaySuite) TestBodyProperties() {
 		"transaction update in a batch": {
 			reflect.TypeFor[client.TransactionUpdate](), "batch_submission", reflect.TypeFor[*bool](),
 		},
+		"negated rule trigger in an update": {
+			reflect.TypeFor[client.RuleTriggerUpdate](), "prohibited", reflect.TypeFor[*bool](),
+		},
 	}
 	for name, tt := range tests {
 		s.Run(name, func() {

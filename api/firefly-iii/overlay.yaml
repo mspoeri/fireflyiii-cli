@@ -521,6 +521,16 @@ actions:
       batch_submission:
         type: boolean
         description: Store the journals as part of a batch.
+  - target: $.components.schemas.RuleTriggerUpdate.properties
+    description: >-
+      6.7.23 reads prohibited on update as on store; without it get | update loses the negation of a trigger.
+    update:
+      prohibited:
+        type: boolean
+        example: false
+        default: false
+        description: If 'prohibited' is true, this rule trigger will be negated. 'Description is' will become
+          'Description is NOT' etc.
   - target: $.components.schemas.AttachableType.enum
     description: The server's valid_attachment_models.
     update:
