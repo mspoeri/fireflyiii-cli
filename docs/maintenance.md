@@ -120,7 +120,7 @@ The unit and integration tests cover every operation of the table without a chan
 
 ## Pull requests
 
-Every pull request runs these checks. "PR Passed" sums them up:
+Every pull request runs these checks, a draft all but the last. "PR Passed" sums them up:
 
 - the file linters: actionlint, yamllint, markdownlint and shellcheck, the same as `make lint-files`;
 - the code checks: generated files are up to date, lint, govulncheck, build, unit tests with a coverage summary,
@@ -131,12 +131,24 @@ Every pull request runs these checks. "PR Passed" sums them up:
 - the end-to-end tests (`make images e2e-test`) against exactly this build. The reports are in the artifact
   `e2e-test-reports`.
 
+**Nothing enforces the checks.** GitHub offers no branch protection for this private repository on its current plan. A
+pull request that is ready can be merged while "PR Passed" is red or still running; it is then not released. GitHub
+only refuses to merge drafts. So wait for a green "PR Passed" before merging.
+
+**Drafts.** The end-to-end tests are slow, so they run only when the pull request is ready for review. Until then
+"PR Passed" is red, even if every other check is green, so that a build without end-to-end tests is never released.
+"Ready for review" starts a complete new run on the same commit. Running an old draft run again does not help, because
+it still counts as a draft.
+
 **Commit messages.** Every commit needs a Conventional Commit subject, `type(scope)!: subject`, with type feat, fix,
 docs, style, refactor, perf, test, build, ci, chore or revert. The "Commit Messages" job lists the commits that break
 the rule. It also rejects merge commits. The title of the pull request does not matter.
 
 **Updating a branch.** Use "Update with rebase", or rebase locally and force-push with lease. "Update branch" creates a
 merge commit, which is rejected. For Dependabot, comment `@dependabot rebase`.
+
+**Editing the description.** This runs the checks again, on a ready pull request the end-to-end tests too, because the
+description can set the version of the build. The release takes the newest run, so wait for it before merging.
 
 **Merging.** Use "Rebase and merge" only. All commits land on main one by one, and one push is one release. Edits to a
 merged or closed pull request do not start new builds.
@@ -172,8 +184,8 @@ What was tested is what gets released; nothing is built twice:
    `<version>` and `latest`.
 
 A push to main releases only if it comes from a merged pull request of this repository and its tree equals the tree that
-was built. So keep "require branches to be up to date" enabled. Commits pushed directly to main release nothing. Pull
-requests from forks are built, but not pushed or released.
+was built. So rebase the branch onto main before merging, and wait for the new run. Commits pushed directly to main
+release nothing. Pull requests from forks are built, but not pushed or released.
 
 A push to main runs only the release, because the pull request run has already verified the same tree.
 
@@ -205,8 +217,8 @@ root module and the Docker base image, `chore(deps)` for the lint tools and `ci(
 
 - Pull requests: allow rebase merging only (disable merge commits and squash merging); enable "Automatically delete
   head branches" if wanted.
-- Branch protection or ruleset on `main`: require "PR Passed", require branches to be up to date before merging, and
-  require linear history.
+- Branch protection or ruleset on `main`: not available for a private repository on the current plan. After an upgrade,
+  or if the repository becomes public, require "PR Passed", branches that are up to date, and linear history.
 - If the repository restricts allowed actions, allow `actions/*` and `docker/*`.
 - GHCR packages are private after the first push; change their visibility under Packages, Package settings, if needed.
   Images built for pull requests (`tree-*` tags) are not cleaned up automatically.

@@ -1,14 +1,19 @@
 ---
 name: PR
-# Everything that runs on a pull request. Require the "PR Passed" job in the branch protection rule.
+# Everything that runs on a pull request. "PR Passed" is the job to require in a branch protection rule. The current
+# plan of this repository has none, so GitHub does not stop the merge of a ready pull request that is red or running;
+# the release then refuses it.
 # The called workflows need no aggregation job of their own: a called workflow fails its calling job if any of
 # its jobs fails. "PR Passed" combines the calling jobs into one required check.
 # The description is re-evaluated on edit because "release-version:" in it can change the version of the build.
+# Drafts run everything except the slow E2E tests, and "PR Passed" fails on them: GitHub counts a skipped required check
+# as passed, and the release takes any successful run as proof. Marking the pull request ready starts a new, complete
+# run on the same commit, because the release needs the binaries and their test results from one run.
 # Merged and closed pull requests are skipped: an edit after the merge must not produce a build of the base branch.
 
 on:
   pull_request:
-    types: [opened, synchronize, reopened, edited]
+    types: [opened, synchronize, reopened, edited, ready_for_review]
 
 concurrency:
   group: pr-${{ github.event.pull_request.number }}
@@ -80,7 +85,7 @@ jobs:
   e2e:
     name: E2E Tests
     needs: [dist]
-    if: ${{ github.event.pull_request.state == 'open' }}
+    if: ${{ github.event.pull_request.state == 'open' && !github.event.pull_request.draft }}
     runs-on: ubuntu-26.04
     # E2E_TIMEOUT (30m, Makefile; the tests took 678 s and 927 s in two runs, depending on the runner) plus about
     # one minute of setup and image packaging, with headroom: the test binary must time out first, a cancelled job
@@ -138,7 +143,14 @@ jobs:
       - name: Verify all needed jobs succeeded
         env:
           NEEDS_RESULTS: ${{ join(needs.*.result, ' ') }}
+          IS_DRAFT: ${{ github.event.pull_request.draft }}
         run: |
+          if [[ "${IS_DRAFT}" == "true" ]]; then
+            echo "::error::Draft: the E2E tests did not run, so this check cannot pass. Mark the pull request as" \
+              "ready for review to start a complete run. Re-running this run does not help."
+            echo "# Draft without E2E tests (job results: ${NEEDS_RESULTS})" >> "${GITHUB_STEP_SUMMARY}"
+            exit 1
+          fi
           for result in ${NEEDS_RESULTS}; do
             if [[ "${result}" != "success" ]]; then
               echo "# Pull request checks have failed (job results: ${NEEDS_RESULTS})" >> "${GITHUB_STEP_SUMMARY}"
