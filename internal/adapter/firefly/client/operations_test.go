@@ -88,9 +88,7 @@ func (s *OperationsSuite) TestTable() {
 
 	s.Run("setting the primary currency answers with JSON, as the overlay says", func() {
 		create, ok := client.Bindings()["primaryCurrency"]
-		if !ok {
-			s.T().Skip("primaryCurrency is pending in api/firefly-iii/operations.yaml")
-		}
+		s.Require().True(ok)
 
 		s.Equal([]string{"application/vnd.api+json"}, create().Meta.Responses)
 	})

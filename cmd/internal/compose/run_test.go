@@ -165,9 +165,7 @@ func (s *RunCLISuite) TestRunCLI() {
 // TestOperations covers what every enabled operation of the Firefly III API has in common.
 func (s *RunCLISuite) TestOperations() {
 	operations := compose.FireflyAdapter(slog.New(slog.DiscardHandler), config.Firefly{}).Operations()
-	if len(operations) == 0 {
-		s.T().Skip("no operation is enabled in api/firefly-iii/operations.yaml yet")
-	}
+	s.Require().NotEmpty(operations)
 	specs := handler.FireflySpecs(operations)
 	for i := range specs {
 		spec := &specs[i]
