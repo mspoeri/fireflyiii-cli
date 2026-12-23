@@ -71,7 +71,7 @@ func (e *TransportError) Error() string { return ErrTransport.Error() + ": " + e
 // Unwrap returns [ErrTransport] and the cause.
 func (e *TransportError) Unwrap() []error { return []error{ErrTransport, e.Cause} }
 
-// ResponseError is an answer of the API that reports a failure. It matches its Kind.
+// ResponseError is an answer that reports a failure or cannot come from the API. It matches its Kind.
 type ResponseError struct {
 	// Kind is one of the kinds declared in this package, from [ErrUnauthorized] to [ErrUnexpected].
 	Kind error
@@ -80,6 +80,9 @@ type ResponseError struct {
 	// Unauthenticated tells, for [ErrUnauthorized], that the API did not accept the credentials, as opposed to a lack of
 	// rights.
 	Unauthenticated bool
+	// UnexpectedFormat tells, for [ErrUnexpected], that the answer reported no failure but has a format the operation
+	// does not return. It probably came from another server than Firefly III.
+	UnexpectedFormat bool
 	// Fields holds the messages per field of a rejected request, in the order of the API.
 	Fields map[string][]string
 }

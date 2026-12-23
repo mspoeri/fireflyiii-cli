@@ -340,7 +340,7 @@ type failingReader struct{}
 
 func (failingReader) Read([]byte) (int, error) { return 0, errRead }
 
-// closeRecorder is a body of the caller that must stay open.
+// closeRecorder is a body that tells whether it was closed.
 type closeRecorder struct {
 	io.Reader
 
@@ -500,6 +500,17 @@ func (s *APISuite) TestBinaryError() {
 		s.Require().ErrorIs(err, port.ErrRejected)
 		s.Require().EqualError(err, "rejected: bad value")
 	})
+}
+
+func (s *APISuite) TestUnexpectedFormatIsLogged() {
+	_, err := s.api(roundTrip(func(*http.Request) (*http.Response, error) {
+		return answer(http.StatusOK, "text/html; charset=UTF-8", "<html>secret</html>"), nil
+	})).Call(s.T().Context(), port.FireflyRequest{OperationID: "downloadAttachment", Args: []string{"1"}})
+
+	s.Require().EqualError(err, "unexpected response")
+	s.Contains(s.logs.String(), "status=200")
+	s.Contains(s.logs.String(), "content_type=text/html\n")
+	s.NotContains(s.logs.String(), "secret")
 }
 
 func (s *APISuite) TestStreaming() {

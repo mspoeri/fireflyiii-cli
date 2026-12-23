@@ -2,6 +2,7 @@ package firefly
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -14,8 +15,13 @@ import (
 	"github.com/mspoeri/fireflyiii-cli/internal/port"
 )
 
-// maxErrorBody is the part of an error answer that is read for its message.
-const maxErrorBody = 1 << 20
+const (
+	// maxErrorBody is the part of an error answer that is read for its message.
+	maxErrorBody = 1 << 20
+	// maxUntypedBody limits an answer without a content type, which is held in memory to find out whether it is JSON. It
+	// is not below the limit of the caller for JSON, which reports a longer answer as too large.
+	maxUntypedBody = 64 << 20
+)
 
 // unauthenticated is the message of Firefly III for a failed authentication. Other messages with the same status are
 // about rights.
@@ -50,11 +56,39 @@ func (a *API) outcome(
 
 		return port.FireflyResult{}, meta.transportError(err)
 	default:
-		return port.FireflyResult{
-			Kind: resultKind(resp.Header.Get("Content-Type")),
-			Body: &resultBody{Closer: body, reader: buffered, meta: meta},
-		}, nil
+		return a.content(ctx, meta, resp.Header.Get("Content-Type"),
+			&resultBody{Closer: body, reader: buffered, meta: meta})
 	}
+}
+
+// content returns the result for an answer that is not empty. An answer that is neither JSON nor of a type the
+// operation declares comes from another server, such as a login page in front of Firefly III, and is an error.
+func (a *API) content(
+	ctx context.Context, meta *operationMeta, contentType string, body *resultBody,
+) (port.FireflyResult, error) {
+	switch {
+	case isJSON(contentType):
+		return port.FireflyResult{Kind: port.ResultJSON, Body: body}, nil
+	case meta.declares(contentType):
+		return port.FireflyResult{Kind: port.ResultBinary, Body: body}, nil
+	case contentType == "":
+		data, err := io.ReadAll(io.LimitReader(body.reader, maxUntypedBody+1))
+		if err != nil {
+			a.close(ctx, body)
+
+			return port.FireflyResult{}, meta.transportError(err)
+		}
+		if len(data) > maxUntypedBody || json.Valid(data) {
+			body.reader = bufio.NewReader(io.MultiReader(bytes.NewReader(data), body.reader))
+
+			return port.FireflyResult{Kind: port.ResultJSON, Body: body}, nil
+		}
+	default: // refused below
+	}
+	a.close(ctx, body)
+	a.logger.DebugContext(ctx, "unexpected format of the answer", slog.String("content_type", mediaType(contentType)))
+
+	return port.FireflyResult{}, &port.ResponseError{Kind: port.ErrUnexpected, UnexpectedFormat: true}
 }
 
 func resultKind(contentType string) port.ResultKind {
@@ -87,9 +121,20 @@ func (b *resultBody) Read(p []byte) (int, error) {
 
 // isJSON tells whether a content type is JSON, with or without a vendor prefix such as application/vnd.api+json.
 func isJSON(contentType string) bool {
-	mediaType, _, err := mime.ParseMediaType(contentType)
+	name := mediaType(contentType)
 
-	return err == nil && (mediaType == "application/json" || strings.HasSuffix(mediaType, "+json"))
+	return name == typeJSON || strings.HasSuffix(name, "+json")
+}
+
+// mediaType returns the content type in lower case and without parameters, or an empty string if it is not valid.
+// Invalid parameters are ignored, because they do not change the format.
+func mediaType(contentType string) string {
+	name, _, err := mime.ParseMediaType(contentType)
+	if err != nil && !errors.Is(err, mime.ErrInvalidMediaParameter) {
+		return ""
+	}
+
+	return name
 }
 
 func statusKind(status int) error {
