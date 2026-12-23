@@ -3,10 +3,9 @@
 package e2e_test
 
 // AvailableBudgetsSuite covers the available-budgets group. The API cannot create an available budget (section 12 of
-// docs/architecture.md): list is covered by a JSON list, possibly empty, and get by an id from the list, otherwise by
-// kind not-found. Before listing, the test stores a limit on its own budget through the API in a month of 2032 that no
-// other test of the run uses; Firefly III 6.7.23 then keeps an available budget for that month, but the test does not
-// rely on it.
+// docs/architecture.md), but 6.7.23 creates the one of a month before it answers the request that stores the first
+// budget limit in that month. Every test stores such a limit on its own budget through the API, in months of 2032 that
+// no other test of the run uses.
 type AvailableBudgetsSuite struct {
 	groupSuite
 }
@@ -42,21 +41,18 @@ func (s *AvailableBudgetsSuite) TestList() {
 
 func (s *AvailableBudgetsSuite) TestGet() {
 	shared := s.env.shared
-	s.storeBudgetLimit(shared, s.storeBudget(shared), "2032-03-01", "2032-03-31", "30")
+	s.storeBudgetLimit(shared, s.storeBudget(shared), "2032-04-01", "2032-04-30", "30")
 
-	s.Run("get prints an available budget of the list by id, or not found without one", func() {
-		listed := s.allPages(shared, "available-budgets", "list", "--start", "2032-03-01", "--end", "2032-03-31")
-		if len(listed) == 0 {
-			s.requireNotFound(s.run(shared, "available-budgets", "get", unknownID))
-
-			return
-		}
-		id := s.str(listed[len(listed)-1], "id")
+	s.Run("get prints an available budget of the list by id", func() {
+		listed := s.allPages(shared, "available-budgets", "list", "--start", "2032-04-01", "--end", "2032-04-30")
+		s.Require().Len(listed, 1, "the limit created one available budget")
+		id := s.str(listed[0], "id")
 
 		got := s.requireJSON(s.run(shared, "available-budgets", "get", id))
 
 		s.Equal("available_budgets", s.str(got, "data", "type"))
 		s.Equal(id, s.str(got, "data", "id"))
+		s.Regexp(`^2032-04-01T`, s.str(got, "data", "attributes", "start"))
 	})
 
 	s.Run("get of an unknown id is not found", func() {
