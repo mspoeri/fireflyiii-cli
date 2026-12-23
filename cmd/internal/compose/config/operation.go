@@ -12,9 +12,10 @@ import (
 )
 
 const (
-	batchFlag  = "batch"
-	stdinArg   = "-"
-	endOfFlags = "--"
+	batchFlag       = "batch"
+	printFieldsFlag = "print-fields"
+	stdinArg        = "-"
+	endOfFlags      = "--"
 )
 
 // LoadOperation parses the arguments of a command group: the verb, its flags, its positional arguments and its
@@ -44,6 +45,13 @@ func parseOperation(spec *cli.OperationSpec, args []string) (cli.Invocation, err
 	fs := operationFlags(spec, &inv, &repeated)
 	if err := parse(fs, args); err != nil {
 		return inv, err
+	}
+	if inv.PrintFields {
+		if fs.NFlag() > 1 || fs.NArg() > 0 {
+			return inv, operationError(spec, "--"+printFieldsFlag+" takes no other flags or arguments")
+		}
+
+		return inv, nil
 	}
 	if len(repeated) > 0 {
 		return inv, operationError(spec, repeated[0]+" given more than once")
@@ -91,6 +99,9 @@ func operationFlags(spec *cli.OperationSpec, inv *cli.Invocation, repeated *[]st
 		}
 	}
 	fs.BoolVar(&inv.Batch, batchFlag, false, "")
+	if spec.Body == cli.BodyJSON {
+		fs.BoolVar(&inv.PrintFields, printFieldsFlag, false, "")
+	}
 
 	return fs
 }

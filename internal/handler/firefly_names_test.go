@@ -104,7 +104,7 @@ func (s *NamesSuite) TestSpecs() {
 				{Name: "rate", Kind: port.ValueNumber, Required: true},
 				{Name: "type", Enum: []string{"a", "b"}},
 			},
-			Body: port.BodyJSON, BodyFields: []string{"name"},
+			Body: port.BodyJSON, BodyFields: []string{"name"}, BodyShape: `{"name":true}`,
 			Results: []port.ResultKind{port.ResultJSON, port.ResultBinary, port.ResultEmpty},
 		}, {ID: "uploadAccount", Resource: "accounts", Body: port.BodyBinary}})
 
@@ -117,7 +117,7 @@ func (s *NamesSuite) TestSpecs() {
 				{Flag: "rate", Name: "rate", Type: "number", Required: true},
 				{Flag: "type", Name: "type", Type: "string", Enum: []string{"a", "b"}},
 			},
-			Body: cli.BodyJSON, BodyFields: []string{"name"},
+			Body: cli.BodyJSON, BodyFields: []string{"name"}, BodyShape: `{"name":true}`,
 			Results: []cli.ResultKind{cli.ResultJSON, cli.ResultBinary, cli.ResultEmpty},
 		}, specs[0])
 		s.Equal(cli.BodyBinary, specs[1].Body)

@@ -90,7 +90,7 @@ func synopsis(spec *cli.OperationSpec) string {
 }
 
 func writeOperationFlags(w io.Writer, spec *cli.OperationSpec) {
-	if len(spec.Params) == 0 && !spec.Batch() {
+	if len(spec.Params) == 0 && !spec.Batch() && spec.Body != cli.BodyJSON {
 		return
 	}
 	fmt.Fprint(w, "\nFlags:\n")
@@ -99,6 +99,10 @@ func writeOperationFlags(w io.Writer, spec *cli.OperationSpec) {
 	}
 	if spec.Batch() {
 		fmt.Fprintf(w, "  --%s\n%sread NDJSON request envelopes from the inputs, one request per line\n", batchFlag,
+			detailIndent)
+	}
+	if spec.Body == cli.BodyJSON {
+		fmt.Fprintf(w, "  --%s\n%sprint the fields the body accepts as JSON, send nothing and exit\n", printFieldsFlag,
 			detailIndent)
 	}
 }

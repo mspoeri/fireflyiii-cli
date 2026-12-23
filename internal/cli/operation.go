@@ -73,7 +73,9 @@ type OperationSpec struct {
 	Body        BodyKind
 	// BodyFields are the top-level fields of a JSON body.
 	BodyFields []string
-	Results    []ResultKind
+	// BodyShape holds the fields of a JSON body at every level, as JSON text.
+	BodyShape string
+	Results   []ResultKind
 }
 
 // Batch reports whether the operation has a batch mode: its body and its results must fit into lines of JSON.
@@ -92,4 +94,6 @@ type Invocation struct {
 	// Inputs are the input arguments for [ForEachInput].
 	Inputs []string
 	Batch  bool
+	// PrintFields asks for [OperationSpec.BodyShape] instead of a run; everything but the group and the verb is empty.
+	PrintFields bool
 }
