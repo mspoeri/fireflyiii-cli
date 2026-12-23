@@ -236,8 +236,23 @@ func (s *UsersSuite) TestUpdate() {
 		s.Equal(email, s.str(attributes, "email"), "the email address must not change")
 	})
 
-	// 6.7.23 replaces both with the values of the body, and ignores a role in it, so the role is gone for good. That
-	// is why no test updates the owner.
+	// 6.7.23 never sets a role on update: any valid role in the body, even a different one, keeps the current role.
+	s.Run("update with a role keeps the current role", func() {
+		email := newUserEmail()
+		id := s.str(s.apiStore(shared, "/v1/users", `{"email":"`+email+`","role":"demo"}`), "id")
+		s.Require().Equal("demo", s.str(s.attributes(shared, id), "role"))
+
+		for _, role := range []string{"demo", "owner"} {
+			body := `{"email":"` + email + `","role":"` + role + `"}`
+			updated := s.requireJSON(s.runWith(shared, cliInput{stdin: body}, "users", "update", id))
+
+			s.Equal("demo", s.field(updated, "data", "attributes", "role"), "role after %s", body)
+			s.Equal("demo", s.field(s.attributes(shared, id), "role"), "role after %s", body)
+		}
+	})
+
+	// A missing role removes the current one, and a role sent later does not bring it back. That is why no test updates
+	// the owner. A missing blocked unblocks the user.
 	s.Run("update without role and blocked removes the role and unblocks the user", func() {
 		email := newUserEmail()
 		id := s.str(s.apiStore(shared, "/v1/users",
