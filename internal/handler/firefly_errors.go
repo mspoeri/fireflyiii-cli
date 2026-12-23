@@ -52,30 +52,44 @@ func requestError(spec *cli.OperationSpec, input string, err error) error {
 	}
 }
 
-// callError describes a failed call of a single run. A rejection gets one line per field message.
-func callError(err error) error {
+// callError describes a failed call of a single run.
+func callError(spec *cli.OperationSpec, err error) error {
 	answer, ok := errors.AsType[*port.ResponseError](err)
 	if !ok {
 		return err
 	}
 
-	var details strings.Builder
+	return fmt.Errorf("firefly api: %w%s", err, answerDetails(spec, answer))
+}
+
+// answerDetails returns what follows the message of a failure: a hint, or one line per field message.
+func answerDetails(spec *cli.OperationSpec, answer *port.ResponseError) string {
 	switch {
 	case answer.Unauthenticated:
-		details.WriteString("; check FIREFLY_TOKEN")
-	case errors.Is(err, port.ErrRedirected):
-		details.WriteString("; check FIREFLY_URL (for example http against https)")
+		return "; check FIREFLY_TOKEN"
+	case errors.Is(answer, port.ErrRedirected):
+		return "; check FIREFLY_URL (for example http against https)"
 	case answer.UnexpectedFormat:
-		details.WriteString(": " + unexpectedFormat)
+		return ": " + unexpectedFormat
+	case len(answer.Fields) > 0:
+		return fieldLines(answer.Fields)
+	case spec.Body == cli.BodyBinary && errors.Is(answer, port.ErrRejected) && answer.Message == "":
+		// Firefly III writes the reason for refusing an upload only to its own log.
+		return "; the server gives no reason, for example an empty file or a file type it does not accept"
 	default:
-		for _, field := range slices.Sorted(maps.Keys(answer.Fields)) {
-			for _, message := range answer.Fields[field] {
-				details.WriteString("\n  " + field + ": " + message)
-			}
+		return ""
+	}
+}
+
+func fieldLines(fields map[string][]string) string {
+	var lines strings.Builder
+	for _, field := range slices.Sorted(maps.Keys(fields)) {
+		for _, message := range fields[field] {
+			lines.WriteString("\n  " + field + ": " + message)
 		}
 	}
 
-	return fmt.Errorf("firefly api: %w%s", err, details.String())
+	return lines.String()
 }
 
 // batchError describes a failed line of a batch. The kinds are part of the output format.

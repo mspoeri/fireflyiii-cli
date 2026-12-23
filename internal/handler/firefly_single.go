@@ -97,7 +97,7 @@ func (r *fireflyRun) singleBinary(ctx context.Context) error {
 func (r *fireflyRun) call(ctx context.Context, body io.Reader) error {
 	result, err := r.svc.Call(ctx, r.request(body))
 	if err != nil {
-		return callError(err)
+		return callError(r.spec, err)
 	}
 	err = r.write(result)
 	if closeErr := result.Body.Close(); closeErr != nil && err == nil {
