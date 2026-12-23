@@ -118,6 +118,41 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
+  back-to-draft:
+    name: Back to Draft
+    # Any failure of the E2E job, not only a failed test, turns the pull request back into a draft, so the next push
+    # does not start the slow tests again. A job that hits timeout-minutes can end as "cancelled"; cancelled() is only
+    # true if the whole run was cancelled, as by a newer push, an edit or marking the pull request ready. Forks are
+    # left out because their token is read-only. "PR Passed" does not need this job: a failed conversion shows up here,
+    # and the E2E result decides on its own.
+    needs: [e2e]
+    if: >-
+      ${{ !cancelled() && contains(fromJSON('["failure", "cancelled"]'), needs.e2e.result)
+      && github.event.pull_request.head.repo.full_name == github.repository }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    permissions:
+      contents: write        # pull-requests alone is refused, as reported in https://github.com/cli/cli/issues/8910
+      pull-requests: write   # Required to change the draft state
+    steps:
+      # Runs no code of the pull request, because the token can write
+      - name: Convert Pull Request to Draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          # A re-run of an old run, or a push in the meantime, says nothing about the current commit
+          current=$(gh pr view "${PR_NUMBER}" --json state,headRefOid --jq '"\(.state) \(.headRefOid)"')
+          if [[ "${current}" != "OPEN ${HEAD_SHA}" ]]; then
+            echo "# Not converted to draft: this run tested ${HEAD_SHA}, the pull request is now ${current}" \
+              >> "${GITHUB_STEP_SUMMARY}"
+            exit 0
+          fi
+          gh pr ready "${PR_NUMBER}" --undo
+          echo "# The E2E job failed: converted back to draft" >> "${GITHUB_STEP_SUMMARY}"
+
   container:
     name: Container
     needs: [version, dist]
