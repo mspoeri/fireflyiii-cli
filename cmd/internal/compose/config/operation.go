@@ -107,7 +107,7 @@ func loadBatch(spec *cli.OperationSpec, inv *cli.Invocation, positional []string
 
 		return operationError(spec, strings.Join(given, ", ")+" not supported with --batch")
 	}
-	if err := checkExtra(spec, positional, literal); err != nil {
+	if err := checkExtra(spec, inv, positional, literal); err != nil {
 		return err
 	}
 	inv.Inputs = positional
@@ -120,7 +120,7 @@ func loadSingle(spec *cli.OperationSpec, inv *cli.Invocation, positional []strin
 	if len(positional) < count {
 		return operationError(spec, "missing argument <"+spec.Args[len(positional)].Name+">")
 	}
-	if err := checkExtra(spec, positional, literal); err != nil {
+	if err := checkExtra(spec, inv, positional, literal); err != nil {
 		return err
 	}
 	inv.Args, inv.Inputs = positional[:count], positional[count:]
@@ -163,17 +163,44 @@ func maxInputs(spec *cli.OperationSpec) int {
 
 // checkExtra rejects a flag behind the first positional argument, where the flag package no longer reads flags. After
 // "--" every argument is meant literally.
-func checkExtra(spec *cli.OperationSpec, positional []string, literal bool) error {
+func checkExtra(spec *cli.OperationSpec, inv *cli.Invocation, positional []string, literal bool) error {
 	if literal {
 		return nil
 	}
 	for _, arg := range positional {
 		if strings.HasPrefix(arg, "-") && arg != stdinArg {
-			return unexpectedArgument(spec, arg)
+			return misplacedFlag(spec, inv, arg)
 		}
 	}
 
 	return nil
+}
+
+// misplacedFlag describes an argument that starts with a dash. It says where a flag belongs only if its place is the
+// mistake. Moving --batch would turn the arguments into inputs, and batch mode takes the query from the lines, not from
+// flags, so these get no such hint.
+func misplacedFlag(spec *cli.OperationSpec, inv *cli.Invocation, arg string) error {
+	name := flagName(arg)
+	isQuery := slices.ContainsFunc(spec.Params, func(p cli.ParamSpec) bool { return p.Flag == name })
+	switch {
+	case name == "h", name == "help", isQuery && !inv.Batch:
+		return operationError(spec, fmt.Sprintf("unexpected argument %q; flags go before arguments", cli.ShownArg(arg)))
+	case !isQuery && slices.Contains(GlobalFlags(), name):
+		return fmt.Errorf("%w: %s %s: unexpected argument %q; global flags go before the command, see '%s help'",
+			apperror.ErrUsage, spec.Group, spec.Verb, cli.ShownArg(arg), programCLI)
+	default:
+		return unexpectedArgument(spec, arg)
+	}
+}
+
+// flagName returns the name of the flag that arg gives by the syntax of the flag package, or an empty string.
+func flagName(arg string) string {
+	name, _, _ := strings.Cut(strings.TrimPrefix(strings.TrimPrefix(arg, "-"), "-"), "=")
+	if strings.HasPrefix(name, "-") {
+		return ""
+	}
+
+	return name
 }
 
 // endedExplicitly reports whether the parsed arguments end in "--" as the end of the flags, not as a flag value.
