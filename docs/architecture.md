@@ -1,12 +1,59 @@
 # firefly CLI Architecture
 
-> Version: 1.4.18
-> Status: 1.4.0 approved in architecture review round 5; amendments 1.4.1 to 1.4.18 approved in amendment
+> Version: 1.4.29
+> Status: 1.4.0 approved in architecture review round 5; amendments 1.4.1 to 1.4.29 approved in amendment
 > reviews; v0.1.0 contains 1.4.14
-> Last Updated: 2026-12-22
+> Last Updated: 2026-12-23
 
 Revision history:
 
+- 1.4.29 extends the 1.4.28 rule to `invalid flag: bad flag syntax:`, which printed `---token=<token>` (code
+  reviewer).
+- 1.4.28 stops usage errors from printing flag values: an argument that starts with `-` is shown only up to its
+  first `=` (found by the code reviewer; v0.1.0 prints `--token=<token>`). A `fix:` commit on
+  `fix/strict-input-and-answers`.
+- 1.4.27 simplifies the order hint: `--batch` gets the plain text always, like `--print-fields`; the hint names
+  only why this argument is refused.
+- 1.4.26 derives the order hint once completely, after the fourth correction: every kind of flag, both modes and
+  every kind of operation, each checked by moving the flag in a built binary. `--batch` after an argument gets the
+  hint only for an operation that supports batch and has no path arguments (found by the reviewer; the batch
+  support part by the architect).
+- 1.4.25: `--print-fields` after an argument gets the plain `unexpected argument` text instead of the order hint,
+  because moving it only leads to `--print-fields takes no other flags or arguments` (found by the developer).
+- 1.4.24 answers the review of 1.4.23:
+  - the list of changed tests is complete, found with `git grep` for every old text on `feat/usage-hints`
+    (`webhooks_test.go` and `cligroup_test.go` were missing);
+  - in batch mode a query flag after the inputs gets the plain text;
+  - a compose test keeps operation flags apart from the global flags;
+  - the missing-unit rule is stated without reading error texts, checked against the code of 2f094c5.
+- 1.4.23 corrects three usage hints of 1.4.16 that the code review of `feat/usage-hints` found misleading, and lists
+  every hint text in one place (section 7 "Usage Hint Texts"):
+  - help says `batch query key:` instead of `batch envelope key:`, since the name goes inside `query`;
+  - "flags go before arguments" only for a flag of the operation; a global flag gets its own hint; anything else
+    gets the plain text;
+  - a duration without a unit reads `missing unit` from the flag, the environment and the config file alike, also
+    for `1m30`;
+  - a YAML alias for a duration stays without the hint (it is still refused).
+- 1.4.22 answers the review of 1.4.21:
+  - every field that `get` returns and an update body lacks was checked live, with an update of another field
+    alone and with a full `get | keep | update`; only `prohibited` is lost (section 14 "Kept or Lost");
+  - the `prohibited` overlay entry moves to the `fix/strict-input-and-answers` pull request, takes over the
+    `RuleTriggerStore` definition, and the overlay unit test asserts it;
+  - the rules recipe guards a missing `actions` and sends the actions exactly as returned, because a missing
+    `value` gives a 500 and a `null` one does not; a trigger without a value needs no exemption (checked live);
+  - the `category_name` example changes one split only;
+  - trigger `order` numbers may change on a title-only update; the sequence stays (checked live).
+- 1.4.21 records the technical writer's findings on the update recipes and a systematic comparison of the request
+  bodies with what 6.7.23 reads:
+  - a rule trigger lost its `prohibited` in `get | update` (overlay entry);
+  - the rules recipe broke on actions without a value;
+  - an ID wins over a new name;
+  - the other differences go to section 14.
+
+  All were checked live.
+- 1.4.20 aligns the response mapping table and the output rules with the approved format rule (code reviewer).
+- 1.4.19 records two findings of the code reviewer (code review round 2), who checked the behaviour: a query value
+  of only whitespace is refused like an empty one, and an upload's first bytes are read before the request.
 - 1.4.18 answers review round 2 of 1.4.15 to 1.4.17:
   - "this command" in the single-run format message;
   - `UnexpectedFormat` in the port listings;
@@ -840,9 +887,15 @@ Rules:
     line. A repeatable list of enums (`--types string (repeatable)`) gets the same line with the element enum's
     values (1.4.7; checked: the template reads them from the array's items, in spec order).
   - For a parameter whose API name differs from the flag name (a `[]` suffix or an `_`), a last eight-space line
-    (1.4.16): `batch envelope key: <API name>`, for example `batch envelope key: accounts[]` under
-    `--accounts integer (repeatable)`, or `batch envelope key: search_limit` under `--search-limit string`. Flags
-    whose names match get no such line.
+    (1.4.16, worded in 1.4.23): `batch query key: <API name>`, for example `batch query key: accounts[]` under
+    `--accounts integer (repeatable)`, or `batch query key: search_limit` under `--search-limit string`. It names
+    the key inside the `query` object of a batch line: `{"query":{"accounts[]":["1","2"]}}`. Flags whose names
+    match get no such line.
+    - "Envelope key" means `path`, `query` and `body` in the batch errors (`unknown envelope key accounts[]`), so
+      1.4.16's `batch envelope key:` sent users to the wrong level.
+    - Checked on `feat/usage-hints` (1.4.23): 34 commands print the line, all of them for query parameters (help
+      takes them from the query table of the binding, path arguments are positional), and all 34 support
+      `--batch`.
   - After `--batch`, operations with a JSON body list `--print-fields` last (1.4.16): the entry line
     `--print-fields`, indented by two spaces, and the description
     `print the fields the body accepts as JSON, send nothing and exit`, indented by eight.
@@ -925,10 +978,27 @@ firefly transactions get 7 \
       | .transactions |= map(if .transaction_journal_id == "12" then .description = "Rent" else . end)' \
   | firefly transactions update 7
 
-# rules: triggers and actions are replaced by the update; their ids are not part of the body
+# transactions, a new category by name for one split: drop its ID first, or the ID wins
+firefly transactions get 7 \
+  | jq --argjson s "$(firefly transactions update --print-fields)" "$KEEP"'
+      .data.attributes | keep($s) | clean
+      | .transactions |= map(if .transaction_journal_id == "12"
+          then del(.category_id) | .category_name = "Rent" else . end)' \
+  | firefly transactions update 7
+
+# rules: triggers and actions are replaced by the update; their ids are not part of the body.
+# An action without a value (clear_notes) needs the key "value", so the actions go back exactly as returned.
 firefly rules get 3 \
   | jq --argjson s "$(firefly rules update --print-fields)" "$KEEP"'
-      .data.attributes | keep($s) | clean | .triggers += [{"type":"amount_more","value":"1"}]' \
+      .data.attributes | keep($s)
+      | if has("actions") then (del(.actions) | clean) + {actions} else clean end
+      | .triggers += [{"type":"amount_more","value":"1"}]' \
+  | firefly rules update 3
+
+# rules, only the triggers: an update with just {triggers} leaves everything else as it is
+firefly rules get 3 \
+  | jq --argjson s "$(firefly rules update --print-fields)" "$KEEP"'
+      .data.attributes | keep($s) | {triggers} | clean | .triggers += [{"type":"amount_more","value":"1"}]' \
   | firefly rules update 3
 
 # recurrences: the transactions keep their ids, which the update needs
@@ -950,6 +1020,29 @@ What the shape cannot solve, found live and kept in section 14:
   - A field that must be cleared cannot be cleared this way; the user writes the value the server documents.
 - Order: the splits of a `transactions get` answer are not in the order they were stored, so a split is chosen by
   `transaction_journal_id`.
+- Rule actions without a value (1.4.21, checked live): `clear_notes` and similar actions come back with
+  `"value": ""`, and the server needs the key. Without it, store and update answer 500 `Undefined array key
+  "value"`. So the rules recipe applies `clean` to everything except `actions`, or sends only `{triggers}`.
+  - 1.4.22, checked live: `"value": null` is accepted and stored as `""`, so 6.7.23 never returns a null value.
+    The recipe still drops no null inside `actions` (an earlier `del(..|nulls)` before `{actions}` is gone), so a
+    later server that returns `null` cannot turn it into a missing key. `if has("actions")` keeps a body without
+    actions from gaining `"actions": null`.
+  - Triggers need no exemption: a trigger stored without a value (`has_no_category`) comes back as
+    `"value": "true"`, never `""` or `null`, and goes back unchanged. A trigger sent with `"value": ""` is refused
+    with 422 (`must be at least 1 characters`), and one without `value` is stored; both recipes passed live with
+    it, a negated trigger and a `clear_notes` action.
+- Trigger order (1.4.22, checked live): on store the server numbers triggers in array order and ignores a given
+  `order`. The first title-only update can renumber them (`1, 2` became `1, 3`); later ones change nothing. Type,
+  value, negation and the sequence stay, so nothing is lost and no recipe step is needed.
+- An ID wins over a name (1.4.21, checked live): after `keep`, a split still has `category_id`, so a new
+  `category_name` is ignored without an error; the same holds for `destination_id` against `destination_name`,
+  `source_id`, `budget_id`, `bill_id` and the like. To change by name, drop the ID first, inside the `map` that
+  chooses the split (recipe above; checked live in 1.4.22: only the chosen split changed). A `map` without the
+  `if` renames every split.
+- Rule triggers with `prohibited` ("is not"): `RuleTriggerUpdate` lacks the field, although the server reads it
+  on update as on store. Without the overlay entry of section 14, `keep` drops it, the update succeeds, and the
+  rule means the opposite (checked live: `true` became `false`). The entry is a `fix:` commit of the
+  `fix/strict-input-and-answers` pull request (1.4.22); with it the recipe keeps `prohibited` (checked live).
 - The CLI does not run `jq`, and does not filter itself: the user chose strict bodies, and a filtering mode would
   be a second, loose input path.
 
@@ -985,8 +1078,11 @@ Batch mode: `--print-fields` with `--batch` is the usage error above. A batch pi
   - Stdin is read once, into memory, like any other input.
   - Memory grows with the number of inputs. Many or large inputs belong in batch mode, which validates and sends one
     line at a time.
-  - An upload is not read in advance: `Validate` gets the path and query values with no body, and `Call` streams
-    the raw bytes from stdin or the file exactly once.
+  - An upload is read only at its start in advance (1.4.19): `Validate` gets the path and query values with no
+    body. Before the request, the handler reads the first bytes of the input, so that an unreadable input, such as
+    a directory, is reported before anything is sent. `Call` then streams those bytes and the rest from stdin or
+    the file; nothing is buffered as a whole. An empty input is still sent; the server rejects it (section 7,
+    rejected uploads).
 - Requests are then sent in input order; the first failing request stops the run with exit code 1, and the results
   of earlier requests are already on stdout.
 
@@ -995,7 +1091,7 @@ Batch mode: `--print-fields` with `--batch` is the usage error above. A batch pi
 | Result kind (from the port) | stdout |
 | --- | --- |
 | JSON | the body as received, plus a newline if missing |
-| binary (download, `data export-*`, any non-JSON body) | the body bytes unchanged |
+| binary (download, `data export-*`, a declared non-JSON type) | the body bytes unchanged |
 | empty | nothing |
 | any error | nothing |
 
@@ -1162,14 +1258,54 @@ error: usage error: accounts list: --type given more than once, see 'firefly hel
   positional argument.
 - A flag after a positional argument: Go's `flag` package stops at the first non-flag argument, so `--date` stays
   positional. `LoadOperation` rejects every positional argument that starts with `-` (except `-` itself, which is
-  stdin) as an unexpected argument, also for operations with a body. Since 1.4.16 the message says why:
-  `error: usage error: accounts get: unexpected argument "--date"; flags go before arguments, see 'firefly help
-  accounts get'` (exit 2, for `firefly accounts get 42 --date 2026-01-01`). The hint is added only for an
-  argument that starts with `-` and is not `-`, and only when flag parsing did not end at `--`. After `--`, such an
-  argument is literal, and an extra one gets the plain wording without the hint
-  (`firefly tags get -- -x -y`: `unexpected argument "-y", see 'firefly help tags get'`). Without the dash rule,
+  stdin) as an unexpected argument, also for operations with a body. Without this dash rule,
   `accounts update 42 --x` would try to open a file named `--x`. A file whose name starts with `-` is passed as
-  `./-name`.
+  `./-name`, or after `--`.
+- Which text such an argument gets (1.4.16, simplified in 1.4.27; exact texts in "Usage Hint Texts"):
+  - Principle: the hint names the reason why this argument is refused. Other mistakes in the same command line get
+    their own message afterwards; that next message is true, so it is accepted. Example: after
+    `accounts list --limit 2 x --limit 3` the hint says flags go before arguments, and once moved the next message
+    is `--limit given more than once`. Where a hint could only lead into a message about the moved flag itself,
+    there is no hint.
+  - Name: the argument without one leading `-` or `--`, cut at the first `=`. If nothing is left, or what is left
+    starts with `-` or `=`, it has no name; this is the flag package's own syntax rule.
+  - The rule, first match wins:
+
+    | Name | Text |
+    | --- | --- |
+    | `h`, `help` | "flags go before arguments" |
+    | a query flag of the operation | "flags go before arguments" in a single run; plain in batch mode |
+    | a global flag (`config`, `log-level`, `log-format`, `url`, `token`, `timeout`) | "global flags go before ..." |
+    | anything else, `batch` and `print-fields` included | plain |
+
+  - Why `--batch` and `--print-fields` are plain: moved, each depends on the rest of the command line. `--batch`
+    turns path arguments into inputs (`accounts update --batch 42` reads a file named `42`), fails for operations
+    without batch support (`--batch not supported`) and for query flags given before it
+    (`accounts list --type asset x --batch`: `--type not supported with --batch`). `--print-fields` takes nothing
+    else. A query flag in batch mode, moved, gives `--page not supported with --batch`. The plain text names the
+    argument and the help and guesses nothing.
+  - No operation flag has the name of a global flag today (checked on `commands.golden`); if one ever does, the
+    operation's row wins, because it is true for that operation.
+  - Guard (1.4.24): a unit test in `cmd/internal/compose/firefly_golden_test.go` (tag `unit`), next to the golden
+    test, uses the specs its suite already builds as `RunCLI` does (`handler.FireflySpecs` over the operations of
+    the real adapter). It fails if a flag name is one of the global flags, so a spec upgrade cannot hide a global
+    flag unnoticed. The names come from a function that `config` exports, `config.GlobalFlags()`: the flags of
+    `internal.RegisterCLI` in definition order. `checkExtra` uses the same function, so the test and the hint
+    cannot drift apart.
+  - Examples of the plain text: an unknown flag (`--x`), a negative number (`-5`), a file named `-neg.csv`, and
+    `--` itself after an argument (`accounts get 42 --`). A `./-name` hint for files is left out on purpose: it
+    would be wrong for `-5` and for typos of flags.
+  - Where: `misplacedFlag`, called by `checkExtra` in `cmd/internal/compose/config/operation.go`, with the spec
+    and the invocation. It does not look into the flag set: it checks only `h`, `help` and the query flags of the
+    spec (the latter only outside batch mode), then the names of `config.GlobalFlags()` (above); everything else
+    is plain, so `--batch` and `--print-fields` need no exclusion. `flag` stays under `cmd`, and no layer gains an
+    import.
+  - After `--` nothing changes: every argument is literal, and an extra one gets the plain text
+    (`firefly tags get -- -x -y`: `unexpected argument "-y"`).
+  - Not changed: a flag that is not defined, given before the arguments
+    (`firefly accounts get --timeout 5s 42`), keeps the flag package's text
+    `error: invalid flag: flag provided but not defined: -timeout`. It is true, and adding the hint there would mean
+    parsing the flag package's error text.
 - After `--` (1.4.9), every argument is positional and taken literally, even one that starts with `-`: Go's
   `flag` package stops at `--` and drops it. `LoadOperation` sees whether flag parsing ended at `--` and then skips
   the leading-dash rule. So `firefly tags get -- -x` reads the tag named `-x`.
@@ -1215,6 +1351,247 @@ error: usage error: accounts list: --type given more than once, see 'firefly hel
 - Test patterns: assert the full line for the fixed cases, and the prefix up to `invalid request:` plus the field
   names for the JSON cases.
 
+### Usage Hint Texts (1.4.23)
+
+The exact texts of the usage hints, for the tests, the help and `docs/reference.md` and `docs/scripting.md`. The
+rules behind them are in "Input Rules", "Operation Help" and section 9. Every line goes to stderr; stdout stays empty.
+Each `error:` message is one line; below, a longer one is wrapped at a space, and the continuation is indented by
+four spaces.
+
+Help line of a flag whose API name differs, eight spaces deep, after the description and `one of:` lines:
+
+```text
+  --accounts integer (repeatable)
+        Limit the testing of the rule group to these asset accounts or liabilities. ...
+        batch query key: accounts[]
+```
+
+Argument after the arguments (exit 2), for the three cases of "Input Rules":
+
+```text
+$ firefly accounts get 42 --date 2026-01-01
+error: usage error: accounts get: unexpected argument "--date"; flags go before arguments,
+    see 'firefly help accounts get'
+$ firefly accounts get 42 --timeout 5s
+error: usage error: accounts get: unexpected argument "--timeout"; global flags go before the command,
+    see 'firefly help'
+$ firefly accounts get 42 --x
+error: usage error: accounts get: unexpected argument "--x", see 'firefly help accounts get'
+```
+
+- The global case points to `firefly help`, because that help lists the global flags and the operation's help does
+  not.
+- Further plain cases: `-5`, `-neg.csv`, `--` after an argument, and every extra argument after `--`.
+- `--help` and `-h` after an argument get the first text; `--batch` and `--print-fields` always the plain text.
+  Rule table: "Input Rules".
+- Batch mode, after the inputs: a query flag gets the plain text; `-h` and `--help` the first text, a global flag
+  the second:
+
+```text
+$ firefly accounts list --batch in.ndjson --page 2
+error: usage error: accounts list: unexpected argument "--page", see 'firefly help accounts list'
+```
+
+`--print-fields` after an argument (1.4.25), with its neighbours. Before 1.4.25 the first three rows got
+`unexpected argument "--print-fields"; flags go before arguments, see 'firefly help accounts update'`:
+
+| Command line | Text from 1.4.25 on |
+| --- | --- |
+| `accounts update 42 --print-fields` | `unexpected argument "--print-fields", see ...` (changed) |
+| `accounts update 42 in.json --print-fields` | `unexpected argument "--print-fields", see ...` (changed) |
+| `accounts update --batch in.ndjson --print-fields` | `unexpected argument "--print-fields", see ...` (changed) |
+| `accounts update 42 --batch --print-fields` | `unexpected argument "--batch", see ...` (changed in 1.4.27) |
+| `accounts update --print-fields 42` | `--print-fields takes no other flags or arguments, see ...` (unchanged) |
+
+- New text in full:
+  `error: usage error: accounts update: unexpected argument "--print-fields", see 'firefly help accounts update'`.
+- The fourth row names `--batch`, the first argument with a dash, which gets the plain text since 1.4.27.
+- Where: nothing in `misplacedFlag` names `--print-fields`; it is plain because the function checks only `h`,
+  `help`, the query flags and the global flags ("Input Rules"). The tests go with the commit
+  `feat: print the body fields of an operation`, because the flag does not exist before it.
+- Tests: none of the existing ones changes (`git grep` on the branch found no assertion of the hint for
+  `--print-fields`). New:
+  - `operation_test.go`, next to "--print-fields stands alone": the three changed rows, plain text; with the
+    feature commit, like the other unit tests of that branch;
+  - `test/e2e/print-fields_test.go` `TestUsage`: `accounts update <id> --print-fields`, plain text; in the test
+    commit `test(e2e): cover the body fields of an operation and their pipelines`.
+
+Duration without a unit (exit 2), the same reason from all three sources; `5` and `1m30` alike:
+
+```text
+$ firefly --timeout 1m30 about get
+error: load configuration: invalid flag: invalid value "1m30" for flag -timeout: missing unit;
+    give a unit, for example 30s or 2m
+$ FIREFLY_TIMEOUT=1m30 firefly about get
+error: load configuration: invalid value: env FIREFLY_TIMEOUT: "1m30": missing unit;
+    give a unit, for example 30s or 2m
+$ firefly --config <path> about get          # with timeout: 1m30
+error: load configuration: config file <path>: invalid value: timeout: "1m30": missing unit;
+    give a unit, for example 30s or 2m
+```
+
+Rejected upload without a reason (exit 1, unchanged since 1.4.16):
+
+```text
+$ firefly attachments upload 7 < /dev/null
+error: firefly api: rejected; the server gives no reason, for example an empty file or a file type
+    it does not accept
+```
+
+Old and new texts (1.4.16 to 1.4.23):
+
+| Case | 1.4.16 | 1.4.23 |
+| --- | --- | --- |
+| help line | `batch envelope key: accounts[]` | `batch query key: accounts[]` |
+| operation flag after an argument | `...; flags go before arguments, see ...` | unchanged |
+| global flag after an argument | `...; flags go before arguments, see ...` | `...; global flags go before ...` |
+| other argument with a dash | `...; flags go before arguments, see ...` | `unexpected argument "--x", see ...` |
+| environment duration | `FIREFLY_TIMEOUT: "5" has no unit; ...` | `FIREFLY_TIMEOUT: "5": missing unit; ...` |
+| config file duration | `timeout: 5 has no unit; ...` | `timeout: "5": missing unit; ...` |
+| flag duration | `... for flag -timeout: missing unit; ...` | unchanged |
+
+Files on `feat/usage-hints` that hold an old text (1.4.24: `git grep` for `flags go before`, `has no unit`,
+`missing unit`, `ErrNoUnit`, `batch envelope key` and `envelope key` in `test`, `cmd` and `internal`; this is the
+complete list):
+
+| File | Line | Change |
+| --- | --- | --- |
+| `cmd/internal/compose/config/operation.go` | 172 | the rule of "Input Rules" |
+| `cmd/internal/compose/config/usage.go` | 123 | `batch query key:` |
+| `cmd/internal/compose/config/effective.go` | 231 to 232 | value quoted, then a colon and the reason |
+| `cmd/internal/compose/config/internal/duration.go` | 18 to 22, 94 | one sentinel for the reason, used three times |
+| `cmd/internal/compose/config/operation_test.go` | 129, 132, 167 | plain text (`--x`, `-x`, `-y` are no flags) |
+| `cmd/internal/compose/config/operation_test.go` | 248, 249 | `batch query key:` |
+| `cmd/internal/compose/config/effective_test.go` | 309, 314 | new environment and file texts; 304 stays |
+| `cmd/internal/compose/config/internal/duration_internal_test.go` | 79 | new file text |
+| `test/e2e/about_test.go` | 179, 186 | new environment and file texts; 173 stays |
+| `test/e2e/cligroup_test.go` | 159, 172, 281 | `helpKey = "batch query key: "` and the two comments |
+| `test/e2e/webhooks_test.go` | 335 | plain text: `webhooks get` has no `--limit` |
+
+- The other flag-order assertions use a query flag of their operation in a single run (checked with
+  `firefly help` on the branch build) and stay: `accounts_test.go` 278 (`accounts get --date`),
+  `bills_test.go` 451 (`bills get` and `subscriptions get --start`), `object-groups_test.go` 384
+  (`list-bill --limit`), `recurrences_test.go` 355 (`trigger --date`), `rule-groups_test.go` 458
+  (`list-rule --limit`). `accounts_test.go` 469 (`accounts update <id> --batch`) changes in 1.4.27 (below).
+- `duration_internal_test.go` `TestMissesUnit` (lines 21 to 27) asserts no text and stays; it gains the cases of
+  section 9.
+- New unit cases in `operation_test.go`: a global flag after an argument (`--timeout`, `--timeout=5s`), `-h`, `-5`,
+  `--` after an argument, `--=x` (plain), and in batch mode a query flag and `--batch` after the inputs (plain),
+  `--help` after the inputs (hint).
+- New unit test in `cmd/internal/compose/firefly_golden_test.go`: the guard against global flag names (above).
+- New e2e cases: `accounts get <id> --timeout 5s` (global text) and `accounts list --batch <file> --page 2` (plain
+  text); `1m30` for each duration source in `about_test.go`.
+
+`--batch` after an argument (1.4.27): always the plain text, for example
+`error: usage error: accounts update: unexpected argument "--batch", see 'firefly help accounts update'`
+(before: `...; flags go before arguments, see ...`). Changes, each in the commit that introduced what it corrects:
+
+- Code: `misplacedFlag` checks only `h`, `help` and the query flags of the spec instead of the flag set, so
+  `--batch` falls into the plain case without an exclusion. Commit `feat: explain that flags go before
+  arguments`.
+- Unit, `cmd/internal/compose/config/operation_test.go`, same commit: in the table "an argument with a dash gets
+  the hint that is true for it", the rows `{in} --batch` and `{--batch in} --batch` expect the plain text.
+- e2e, commit `test(e2e): cover the usage hints and envelope keys`: `test/e2e/accounts_test.go` 482 to 484 on
+  `feat/print-fields` (469 on `feat/usage-hints`), `accounts update <id> --batch`, expects the plain text, and the
+  test name loses "with a hint at the order".
+- Commit `feat: print the body fields of an operation`: a unit row `accounts update 42 --batch --print-fields`,
+  plain (the fourth row of the `--print-fields` table).
+
+### Flag Values in Usage Errors (1.4.28)
+
+`firefly accounts get 42 --token=SECRET` printed the token on stderr, in v0.1.0 and in every hint variant since;
+`--url=` with a password in it likewise. Rule:
+
+- A usage error that quotes a command-line argument shows an argument that starts with `-` only up to and including
+  its first `=`. Other arguments are shown as they are.
+- It applies to the two messages that quote an argument: `unexpected argument "<arg>"` (plain text, order hint,
+  global hint; in a single run and in batch mode, also after `--`) and `unknown command "<group> <verb>"` (the
+  verb, also via `firefly help`). After `--` the same cut applies: it is one rule in the formatting, and a literal
+  `-a=b` is still recognisable as `-a=`.
+- Implementation: one function in `internal/cli`, which the `cli` and `config` packages already share, used by
+  `UnknownVerbError`, the unknown-command error of `Run` and every `unexpected argument` text of `LoadOperation`.
+- Bad flag syntax (1.4.29): the flag package rejects `---token=SECRET` and `--=SECRET` with `bad flag syntax:` and
+  the whole argument, before the command (`firefly ---token=SECRET accounts get 42`) and before the arguments
+  (`firefly accounts get ---token=SECRET 42`). The CLI words this error itself:
+  - the shared `parse` in `cmd/internal/compose/config/effective.go`, used for the global flags, the `version`
+    flags and the operation flags, works after a failed parse. The flag package takes an argument off its list
+    before it reports any problem except bad syntax. So if the parse fails, leaves arguments, and everything
+    before the first remaining argument parses again without an error, that argument has the bad syntax;
+  - it is then reported as `invalid flag: bad flag syntax: <arg>`, with the argument cut by the same function.
+    It is found by the argument, never by cutting the flag package's finished text at `=`. Every other parse
+    error, the help request (`-h`, `-help`) and an undefined flag before it keep the flag package's answer, so the
+    order of errors is the flag package's own.
+  - Texts: `error: load configuration: invalid flag: bad flag syntax: ---token=` before the command,
+    `error: invalid flag: bad flag syntax: ---token=` before the arguments.
+
+Texts (exit 2):
+
+```text
+$ firefly accounts get 42 --token=SECRET
+error: usage error: accounts get: unexpected argument "--token=", see 'firefly help accounts get'
+$ firefly accounts get 42 --url=http://u:PASS@host
+error: usage error: accounts get: unexpected argument "--url=", see 'firefly help accounts get'
+$ firefly accounts --token=SECRET get 42
+error: usage error: unknown command "accounts --token=", see 'firefly help accounts'
+$ firefly help --token=SECRET
+error: usage error: unknown command "--token=", see 'firefly help'
+```
+
+- With the usage hints (`feat/usage-hints`), the same cut: `unexpected argument "--token="; global flags go before
+  the command, see 'firefly help'`, and `unexpected argument "-limit="; flags go before arguments, see ...`.
+- Checked with the binaries of `fix/strict-input-and-answers` and `feat/print-fields` (1.4.28); nothing else prints
+  a token or a password of the url:
+  - a wrong flag before the command or the verb (`--tokn=`, `accounts get --token=X 42`): the flag package names
+    only the flag in `flag provided but not defined`; its `bad flag syntax` error names the whole argument and is
+    worded by the CLI (above, 1.4.29);
+  - `-token=` after the arguments: covered by the rule;
+  - a repeated `--token`: the last one counts, no message;
+  - an invalid url (`[::1`, `ftp:`, a query): the messages name the problem, not the url (1.4.15); the url flag is
+    a string, so there is no `invalid value ... for flag -url`;
+  - a token with a line break: `token contains a line break or another invalid character`;
+  - `FIREFLY_TOKEN`, `FIREFLY_URL` and the config file (valid, invalid url, a list as token, an unknown key): no
+    value in any message;
+  - the debug log, text and JSON, single run and batch: only `msg="run command" command=<group>`; transport errors
+    name the method and the path template, not the host.
+- Left as they are, because the user put the value there on purpose: the name of an input file in `open input:`
+  (also after `--`), an invalid value of a query flag (`--type: invalid value "..."`), an unknown command word
+  without a dash, and an invalid `FIREFLY_TIMEOUT`, which shows the duration.
+- An unexpected argument without a dash is printed in full, also with an `=` in it:
+  `firefly accounts get 42 token=SECRET` gives `unexpected argument "token=SECRET"`. A file name may contain `=`,
+  so cutting there would hide which input is meant.
+
+Commits on `fix/strict-input-and-answers`, before `feat/usage-hints`, which builds on it:
+
+- `test(e2e): keep flag values out of usage errors`: the four command lines above, and two more, each asserting
+  the exact text and that stderr does not contain `SECRET` or `PASS`:
+  - `firefly accounts list --batch in.ndjson --token=SECRET`:
+    `error: usage error: accounts list: unexpected argument "--token=", see 'firefly help accounts list'`
+    (with the usage hints: `...; global flags go before the command, see 'firefly help'`);
+  - `firefly -- --token=SECRET`: `error: usage error: unknown command "--token=", see 'firefly help'` (the
+    unknown-command error of `Run`);
+  - 1.4.29: `firefly ---token=SECRET accounts get 42` and `firefly accounts get ---token=SECRET 42`, with the texts
+    of "Bad flag syntax" above.
+- `fix: keep flag values out of usage errors`: the function and its unit test in `internal/cli` (`--token=a`,
+  `-token=a`, `--=x`, `--x`, `-5`, `-`, `a=b`, `--a=b=c`); a case in `cli_test.go` for both unknown-command
+  errors; a case `accounts get 42 --token=a` in `cmd/internal/compose/config/operation_test.go`, plain.
+  1.4.29: the check in `parse`, with unit cases in `effective_test.go` (global `---token=a`, `--=a`; a value that
+  looks like bad syntax, `--config ---x`, is no flag and is not reported; `--bogus ---token=a` and
+  `-h ---token=a` keep the flag package's answer to the first argument) and in `operation_test.go`
+  (`accounts get ---token=a 42`, and `---token=a` after `--` is an argument, not a flag).
+
+On `feat/usage-hints`, folded into `feat: explain that flags go before arguments`: the table "an argument with a
+dash gets the hint that is true for it" in `operation_test.go` gets an expected argument column, because it builds
+the text from the argument; the rows `-limit=2`, `--timeout=5s` and `--=x` then expect `-limit=`, `--timeout=` and
+`--=`. In `test/e2e/cli_test.go` (11cbc8b, `test(e2e): cover the usage hints and batch query keys`) three
+lines change, because `--token=` and `--url=` after the arguments get the global hint there:
+
+- `accounts list --batch in.ndjson --token=SECRET`:
+  `accounts list: unexpected argument "--token="; global flags go before the command, see 'firefly help'`;
+- `accounts get 42 --token=SECRET`:
+  `accounts get: unexpected argument "--token="; global flags go before the command, see 'firefly help'`;
+- `accounts get 42 --url=http://u:PASS@host`:
+  `accounts get: unexpected argument "--url="; global flags go before the command, see 'firefly help'`.
+
 ### Batch Mode
 
 - Preflight, before reading any input:
@@ -1239,6 +1616,11 @@ error: usage error: accounts list: --type given more than once, see 'firefly hel
     `query start: empty value; leave it out to send no filter`, and for a required parameter
     `query start: empty value`. On the command line the same holds for flags, exit 2:
     `error: usage error: accounts list: --date: empty value; leave it out to send no filter`.
+  - A value of only whitespace (spaces, tabs, newlines and other Unicode white space, as `strings.TrimSpace` strips
+    it) counts as empty and gets the same messages (1.4.19). Firefly III trims strings and turns empty ones into
+    null (`TrimStrings`, `ConvertEmptyStringsToNull`), so it would silently drop the filter. A value with
+    whitespace around text is sent as written for a parameter without fixed values (`--query " rent "`); for an
+    enum it fails the local check (`--type: invalid value " asset ", expected one of ...`, exit 2).
   - Inputs are streamed through `cli.ForEachInput` without `WithMaxBytes`; there is no batch size limit. A single
     line is limited to 10 MiB; a longer line fails, and reading continues after its newline.
 - Strict check per line (decided, R3-1): each line is checked when it is read, with the same rules as a single run
@@ -1329,7 +1711,10 @@ How the adapter maps an HTTP response (`outcome.go`, hand-written and unit-teste
 | HTTP response | Port outcome |
 | --- | --- |
 | 2xx with `application/json` or a `+json` content type and a body | `FireflyResult{Kind: JSON}` |
-| 2xx with another content type and a body | `FireflyResult{Kind: Binary}` |
+| 2xx with a content type the operation declares as non-JSON, and a body | `FireflyResult{Kind: Binary}` |
+| 2xx without a content type, with a body that parses as JSON | `FireflyResult{Kind: JSON}` |
+| 2xx without a content type, with a body larger than the JSON limit (64 MiB) | the "response too large" error |
+| any other 2xx with a body (a web page, an undeclared type, no type, no JSON) | `ErrUnexpected`, `UnexpectedFormat` |
 | 204, or 2xx without a body | `FireflyResult{Kind: Empty}` |
 | 3xx (redirects are not followed) | `ErrRedirected` |
 | 400 or 422 | `ErrRejected`, with `Message` and `Fields` |
@@ -1393,17 +1778,32 @@ The directory case reads: `error: read <input>: read input: read <input>: is a d
 - A `url` with a query or a fragment is a configuration error (exit 2). The message names the problem and does not
   repeat the url, which could hold credentials: `error: invalid configuration: firefly not configured: url contains
   a query or a fragment; set FIREFLY_URL or --url without it`.
-- Durations without a unit (1.4.16): every duration setting (today only `timeout`) gets the same hint, from the
-  flag, the environment variable and the config file alike, exit 2:
-  - flag, `firefly --timeout 5 about get`:
-    `error: load configuration: invalid flag: invalid value "5" for flag -timeout: missing unit; give a unit, for
-    example 30s or 2m`;
-  - environment, `FIREFLY_TIMEOUT=5 firefly about get`:
-    `error: load configuration: invalid value: env FIREFLY_TIMEOUT: "5" has no unit; give a unit, for example 30s
-    or 2m`;
-  - config file with `timeout: 5`:
-    `error: load configuration: config file <path>: invalid value: timeout: 5 has no unit; give a unit, for example
-    30s or 2m`.
+- Durations without a unit (1.4.16, worded in 1.4.23): every duration setting (today only `timeout`) gets the same
+  reason, `missing unit; give a unit, for example 30s or 2m`, from the flag, the environment variable and the
+  config file alike, exit 2. Texts: "Usage Hint Texts" in section 7.
+  - It applies to every value that `time.ParseDuration` refuses only for its last number, so `5` and `1m30` alike.
+    1.4.16's `has no unit` was false for `1m30`, which has a unit, only not on its last number. `missing unit` is
+    true for both and is the wording of `time.ParseDuration` itself (`missing unit in duration`).
+  - How it is recognised (1.4.24), without reading an error text: `time.ParseDuration(v)` fails, `v` ends in a
+    digit or a `.`, and `time.ParseDuration(v + "s")` succeeds. This is what `MissesUnit` of 2f094c5 does. The
+    middle condition is needed: without it `1u`, `5n`, `5µ` and `1m30u` would count as missing a unit, since
+    `us`, `ns` and `µs` are units. Checked with Go:
+
+    | Value | Hint |
+    | --- | --- |
+    | `5`, `1m30`, `5.5`, `-5`, `+5`, `1m30.5` | yes |
+    | `abc`, `5x`, empty, `1u`, `5n`, `.`, `-` | no; the texts for other invalid durations, unchanged |
+    | `0` | no, it parses: no limit |
+
+    `-5` gets the hint; with a unit it then fails as negative, which is the next true message.
+  - One wording for all three sources: the flag package writes `invalid value "<value>" for flag -timeout`, a
+    colon and then the reason, and allows no other form, so the reason is the shared part. The environment and the
+    config file write the value quoted, like the flag package, then a colon and the reason.
+  - A YAML alias (`token: &d 5` and `timeout: *d`) is not checked for the hint: the value is an alias node, not a
+    scalar. It is still refused, with yaml's own text (`invalid value: line 1: cannot unmarshal !!int ...`) and
+    exit 2, so nothing goes through silently; an alias to `0` is refused too, although a bare `0` is accepted.
+    Checked on `feat/usage-hints` (1.4.23). Left as it is: an alias in a six-key file is unlikely, and the text is
+    not misleading.
   - A bare `0` is accepted as zero, no limit, from the flag, the environment variable and the config file alike
     (1.4.17): `--timeout 0`, `FIREFLY_TIMEOUT=0` and `timeout: 0`. Today the config file refuses `timeout: 0`,
     because YAML reads it as an integer; `ParseFile` accepts that one integer.
@@ -1899,24 +2299,35 @@ exists; the change follows. In this order:
 
 | Pull request | Commits | Version effect | Breaks a command line or output? |
 | --- | --- | --- | --- |
-| strict input and answers | `test(e2e): ...`, two `fix:` commits (below) | patch | yes, see below |
-| usage hints | `test(e2e): ...`, `feat: explain usage errors and envelope keys` | minor | texts only |
-| `--print-fields` | `test(e2e): ...`, `feat: print the body fields of an operation` | minor | no, additive |
+| strict input and answers | `test(e2e): ...`, four `fix:` commits (below) | patch | yes, see below |
+| usage hints | `test(e2e): ...`, `feat:` commits per hint (section 7 "Usage Hint Texts") | minor | texts only |
+| `--print-fields` | `test(e2e): ...`, `feat: print ...` | minor | additive |
 
 - Strict input and answers (branch `fix/strict-input-and-answers`), shipped as a bug fix with the commits
-  `fix: fail on answers that are not json` and `fix: reject duplicate keys in a body`:
+  `fix: fail on answers that are not json`, `fix: reject duplicate keys in a body`,
+  `fix: keep prohibited on rule triggers` (1.4.22) and `fix: keep flag values out of usage errors` (1.4.28):
   - a command that printed an HTML page and exited 0 now exits 1 with the `unexpected` line. That changes the exit
     code of a misconfiguration, not of a working call, but a script that relied on exit 0 there notices it;
   - a body with duplicate keys, sent as written by v0.1.0, now exits 2 and is not sent (E8). A script that sends
     such bodies breaks; the user decided to treat it as a fix, since the old behaviour let the server pick one of
-    the values.
+    the values;
+  - a `rules update` body with `triggers[].prohibited`, refused by v0.1.0, is accepted and sent (section 14,
+    overlay entry). Nothing that worked before changes. Its tests come first in the branch's `test(e2e)` commit:
+    the overlay unit test (`overlay_test.go`) asserts that `client.RuleTriggerUpdate` has `Prohibited *bool`;
+    the e2e test stores a rule with a negated trigger, sends a hand-written update with `"prohibited": true` and
+    checks with `rules get` that the trigger is still negated. The `get | keep | update` case is tested in the
+    `--print-fields` pull request, which needs the shape;
+  - a usage error no longer prints the value of an argument with a dash (section 7 "Flag Values in Usage
+    Errors"). Only stderr changes.
 - Usage hints:
   - stderr texts change for an argument after flags, a duration without a unit and a rejected upload without a
     message;
-  - help gains `batch envelope key:` lines and the `--print-fields` entry.
+  - help gains `batch query key:` lines (1.4.23) and the `--print-fields` entry.
 
   No exit code and no stdout of a working call changes.
-- The three pull requests are independent in content, but they touch the same files: `body.go`,
+- `--print-fields` relies on the `prohibited` entry: without it the printed shape lacks the field and the recipe
+  negates triggers. So it merges after `fix/strict-input-and-answers` (1.4.22); usage hints stay independent.
+- The three pull requests touch the same files: `body.go`,
   `config/usage.go`, `cli/operation.go` and the help test helper `helpFlagEntries`. Each one that merges after
   another is rebased onto it.
 - `fix/strict-input-and-answers` is stacked on `fix/batch-and-input-checks` (pull request #3): it builds on the
@@ -2132,6 +2543,125 @@ So every query parameter of the spec was compared mechanically with what the ser
   - Commits (1.4.10): `params.php` and `firefly.sh params` go into the harness commit as a `fixup!`; the test goes
     into step 2 with the other e2e tests. It passes from the plumbing commit on, where `commands.golden` first
     exists.
+
+### Request Bodies Against the Server (1.4.21)
+
+The technical writer found a rule trigger losing its `prohibited`. So every JSON body was compared with what
+6.7.23 reads, for all 46 operations with a JSON body.
+
+- Method: a PHP script in the container, built like `params.php`, collects for every POST and PUT route the names
+  that the request classes read: every segment of the validation rule keys (`triggers.*.prohibited` gives
+  `triggers` and `prohibited`), the array keys read (`$x['prohibited']`) and the getter names. A Python script
+  compares them with all field names of the body type at every depth, with the overlay. Nested elements were also
+  compared with the element type of the `get` answer.
+- Noise: `account_id`, `accounts`, `current_amount` and `user_group_id` appear in nearly every request from
+  shared code and are ignored. The static check also gives false positives: the recurrence `bill_id` looks
+  unread, but a service trait reads it. Every finding below was therefore checked live, or is marked as not
+  checked.
+
+Overlay entry (data loss, checked live), commit `fix: keep prohibited on rule triggers` of the
+`fix/strict-input-and-answers` pull request, with its tests first (section 13). The property is copied from
+`RuleTriggerStore.prohibited` of `v1.yaml` without a change, so a diff against upstream shows only the missing
+field. The description is the same string, folded onto two lines for the 120-character YAML limit:
+
+```yaml
+- target: $.components.schemas.RuleTriggerUpdate.properties
+  description: >-
+    6.7.23 reads prohibited on update as on store; without it get | update loses the negation of a trigger.
+  update:
+    prohibited:
+      type: boolean
+      example: false
+      default: false
+      description: If 'prohibited' is true, this rule trigger will be negated. 'Description is' will become
+        'Description is NOT' etc.
+```
+
+- Outcome test: `overlay_test.go` asserts that `client.RuleTriggerUpdate` has the field `Prohibited *bool` with the
+  JSON name `prohibited` (`default` does not change the Go type: the field stays optional, and an update without it
+  leaves the stored value as it is, checked live).
+- Proof that the server applies it: a hand-written `PUT` with `"prohibited": true` answered 200, and `get` showed
+  the trigger negated (1.4.21).
+
+- `rules store` needs no entry: `RuleTriggerStore` has `prohibited`, and a store with it works (checked live).
+- Today the strict check refuses a hand-written update body with `prohibited`, although the server accepts it
+  (checked live); the entry fixes that too.
+
+(a) The server reads it, our body type lacks it:
+
+| Operation | Field | `get` returns it | Consequence | Checked |
+| --- | --- | --- | --- | --- |
+| `rules update` | `triggers[].prohibited` | yes | lost in `get \| update`, rule negated | live; overlay entry |
+| `accounts store`, `update` | `object_group_id`, `object_group_title` | yes | cannot be set by the CLI | live |
+| `accounts update` | `type` | yes | cannot be changed; sending it adds a rule (section 14) | live (1.4.3) |
+| `attachments update` | `attachable_id`, `attachable_type` | yes | cannot be moved by the CLI | static |
+| `bills`, `subscriptions` store and update | `order` | yes | cannot be set by the CLI | static |
+| `recurrences store`, `update` | names next to ids (`source_name`, `category_name`, ...) | yes | ids work | static |
+| `transactions store` | `latitude`, `longitude`, `zoom_level` | yes | cannot be set by the CLI | live |
+
+- "live" in the last column means the server applies the field when it is sent (1.4.22, by a raw request on
+  store: the account joined the object group, the split got its location). None of these rows loses data (below).
+- Recommendation: an overlay entry only for `prohibited`, because only there a user loses data. The "cannot be
+  set" rows become entries only if a user needs them, each with a test that the server applies the value.
+
+#### Kept or Lost in `get | update` (1.4.22, checked live)
+
+For every update operation, the fields of the `get` answer that the update body lacks were listed from the spec.
+Each stored one was checked on 6.7.23 in two ways, each followed by a `get`: an update of an unrelated field alone
+(a name or title), and a full `get | keep($shape) | clean | update` with the shape of the body type plus overlay.
+
+| Operation | Fields the body lacks | Update alone | `get \| keep \| update` |
+| --- | --- | --- | --- |
+| `accounts update` | `object_group_id`, `object_group_title`, `object_group_order` | kept | kept |
+| `accounts update`, liabilities | `liability_direction` (`credit` and `debit`), `type` | kept | kept |
+| `attachments update` | `attachable_id`, `attachable_type` | kept | kept |
+| `bills update`, `subscriptions update` | `order`, `object_group_order` | kept | kept |
+| `budgets update` | `currency_id`, `currency_code` (with EUR and with USD) | kept | kept |
+| `budgets update` | `object_group_id`, `object_group_title` | not checked | not checked |
+| `recurrences update` | `type`; per transaction the names, `subscription_id`, `foreign_currency_code` | kept | kept |
+| `recurrences update` | `repetitions[].id` | kept | kept |
+| `rules update` | `rule_group_title` | kept | kept |
+| `rules update` | `triggers[].prohibited` | kept | lost; overlay entry above |
+| `transactions update`, two splits | `latitude`, `longitude`, `zoom_level`, `import_hash_v2` | kept | kept |
+| `transactions update` | `recurrence_id`, `recurrence_count`, `recurrence_total` | kept | kept |
+| `transactions update` | `original_source` | not checked | not checked |
+| `user-groups update` | `members` | not checked | not checked |
+
+- Not checked, with the reason: no store or update body sets the budget object group, and the test budgets had
+  none; the server stored `original_source` as `null` even when a store sent it; members of a user group are not
+  set through these bodies. Each stays "not checked" until a test can create the value.
+- Recurrences: an update without `transactions` is refused (422 `Need at least one transaction.`), so "alone" sent
+  the title plus `transactions: [{"id": "1", "description": "..."}]`; the other transaction fields stayed. The
+  transaction with a recurrence link was made by `recurrences trigger`.
+- Bills: the server renumbers an `order` of 0 to 1, 2, ... by itself, with or without an update.
+- The other fields of the comparison are computed by the server (balances, `pc_*` amounts, currency names and
+  symbols, `spent`, `paid_dates`, `next_expected_match`, `percentage`, timestamps) or are ids that an update
+  replaces (rule trigger and action ids, section 7). They are not stored as sent, so nothing can be lost.
+- Counterexamples from earlier rounds stay as recorded: `users update` and the splits that a
+  `transactions update` deletes when their journal ids are missing (both in "Server Facts for Test Authors"
+  below). Both are about fields or items the body has, not about fields it lacks.
+
+(b) Our body type has it, the server ignores it (a silent no-op):
+
+| Operation | Field | `get` returns it | Checked |
+| --- | --- | --- | --- |
+| `currencies store`, `update` | `primary` | yes | live: no change; use `set-primary` |
+| `link-types store` | `editable` | yes | live: `editable: false` is stored as `true` |
+| `piggy-banks update` | `currency_id`, `currency_code` | yes | live: no change, nor with `transaction_currency_*` |
+| `piggy-banks store` | `active`, `id` | yes | static |
+| `budgets store-limit`, `update-limit` | `period` | yes | static |
+| `webhooks update` | `secret` | yes | static; the secret cannot be changed |
+| `budgets update-limit`, `transactions update`, `users`, `preferences` | read-only fields | yes | static; harmless |
+
+- These pass the strict check and change nothing. They are listed in `docs/known-limits.md`; no entry, since an
+  entry would only remove a field and change nothing for the user.
+
+A repeatable drift test, like `spec-params`, is possible once `--print-fields` exists:
+
+- it would compare the shape of every JSON-body operation with the names a `body.php` reports;
+- it needs two known lists, one per direction, because of the noise and the false positives above;
+- it can only flag names, not prove effects, so every new finding still needs a live check.
+Effort: about a day. Not specified yet.
 
 ### Server Facts for Test Authors (1.4.5 to 1.4.8, 1.4.16)
 
