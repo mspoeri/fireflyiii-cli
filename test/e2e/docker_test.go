@@ -6,10 +6,12 @@
 package e2e_test
 
 import (
+	"bufio"
 	"bytes"
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"maps"
 	"os"
 	"os/exec"
@@ -94,6 +96,8 @@ func docker(ctx context.Context, args ...string) (dockerResult, error) {
 
 // containerOptions configures a container started by [runContainer].
 type containerOptions struct {
+	// name is the name of the container, empty for one that docker chooses.
+	name string
 	// network is the docker network the container joins, empty for the default bridge network.
 	network string
 	// env holds the environment variables set in the container.
@@ -113,7 +117,63 @@ type containerOptions struct {
 func runContainer(t *testing.T, ref string, opts containerOptions, args ...string) dockerResult {
 	t.Helper()
 
+	res, err := execute(t.Context(), dockerTimeout, opts.stdin, "docker", containerArgs(ref, opts, args)...)
+	require.NoError(t, err)
+
+	return res
+}
+
+// interruptContainer runs the image ref once like [runContainer], but keeps the standard input open after opts.stdin,
+// waits for the first line on stdout, sends SIGINT to the program in the container and only then ends the input. It
+// returns the whole output.
+func interruptContainer(t *testing.T, ref string, opts containerOptions, args ...string) dockerResult {
+	t.Helper()
+
+	ctx, cancel := context.WithTimeout(t.Context(), dockerTimeout)
+	defer cancel()
+	opts.name = "fireflyiii-cli-e2e-interrupt-" + randomSuffix()
+	// A test that fails half-way leaves the container waiting for input; after a complete run there is none to remove.
+	t.Cleanup(func() {
+		if _, err := docker(context.WithoutCancel(ctx), "rm", "--force", opts.name); err != nil {
+			t.Errorf("remove container %s: %v", opts.name, err)
+		}
+	})
+
+	var stderr bytes.Buffer
+	cmd := exec.CommandContext(ctx, "docker", containerArgs(ref, opts, args)...)
+	cmd.Stderr = &stderr
+	stdin, err := cmd.StdinPipe()
+	require.NoError(t, err)
+	stdout, err := cmd.StdoutPipe()
+	require.NoError(t, err)
+	require.NoError(t, cmd.Start())
+
+	_, err = io.WriteString(stdin, opts.stdin)
+	require.NoError(t, err)
+	out := bufio.NewReader(stdout)
+	first, err := out.ReadString('\n')
+	require.NoError(t, err, "first line of stdout")
+	mustDocker(t, "kill", "--signal", "INT", opts.name)
+	require.NoError(t, stdin.Close())
+	rest, err := io.ReadAll(out)
+	require.NoError(t, err)
+
+	err = cmd.Wait()
+	var exitErr *exec.ExitError
+	if err != nil {
+		require.ErrorAs(t, err, &exitErr, stderr.String())
+	}
+
+	return dockerResult{stdout: first + string(rest), stderr: stderr.String(), exitCode: cmd.ProcessState.ExitCode()}
+}
+
+// containerArgs returns the arguments of the docker command that runs the image ref once with args, configured by
+// opts, and removes the container afterwards.
+func containerArgs(ref string, opts containerOptions, args []string) []string {
 	runArgs := []string{"run", "--rm", "--interactive", "--label", e2eLabel}
+	if opts.name != "" {
+		runArgs = append(runArgs, "--name", opts.name)
+	}
 	if opts.network != "" {
 		runArgs = append(runArgs, "--network", opts.network)
 	}
@@ -130,11 +190,8 @@ func runContainer(t *testing.T, ref string, opts containerOptions, args ...strin
 		runArgs = append(runArgs, "--env", k+"="+opts.env[k])
 	}
 	runArgs = append(runArgs, ref)
-	runArgs = append(runArgs, args...)
-	res, err := execute(t.Context(), dockerTimeout, opts.stdin, "docker", runArgs...)
-	require.NoError(t, err)
 
-	return res
+	return append(runArgs, args...)
 }
 
 // mustDocker runs docker and requires that the command succeeds.
