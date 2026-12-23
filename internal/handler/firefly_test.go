@@ -417,12 +417,21 @@ func (s *FireflySuite) TestUpload() {
 		s.Equal([]string{"validate", "call"}, s.api.calls)
 	})
 
-	s.Run("a failed call is no error of the input", func() {
-		s.api.respond = func(int, string) (port.FireflyResult, error) {
-			return port.FireflyResult{}, &port.ResponseError{Kind: port.ErrRejected}
-		}
+	s.Run("a failed call is no error of the input, and gets a hint if it is a rejection without a reason", func() {
+		for want, answer := range map[string]*port.ResponseError{
+			"rejected; the server gives no reason, for example an empty file or a file type it does not accept": {
+				Kind: port.ErrRejected,
+			},
+			"rejected: too large": {Kind: port.ErrRejected, Message: "too large"},
+			"rejected\n  file: too large": {
+				Kind: port.ErrRejected, Fields: map[string][]string{"file": {"too large"}},
+			},
+			"server error": {Kind: port.ErrServer},
+		} {
+			s.api.respond = func(int, string) (port.FireflyResult, error) { return port.FireflyResult{}, answer }
 
-		s.Require().EqualError(s.run("raw", upload()), "firefly api: rejected")
+			s.Require().EqualError(s.run("raw", upload()), "firefly api: "+want)
+		}
 	})
 }
 
