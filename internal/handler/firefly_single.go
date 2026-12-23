@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"bufio"
 	"bytes"
 	"context"
 	"errors"
@@ -72,14 +73,19 @@ func (r *fireflyRun) singleJSON(ctx context.Context) error {
 	return nil
 }
 
-// singleBinary checks the values and then streams the one input.
+// singleBinary checks the values and then streams the one input. The first bytes are read before the request starts, so
+// that an input that cannot be read, such as a directory, sends nothing.
 func (r *fireflyRun) singleBinary(ctx context.Context) error {
 	if err := r.svc.Validate(r.request(nil)); err != nil {
 		return requestError(r.spec, "", err)
 	}
 	var callErr error
 	err := cli.ForEachInput(r.streams, r.inv.Inputs, func(_ string, in io.Reader) error {
-		callErr = r.call(ctx, in) // not an error of the input
+		data := bufio.NewReader(in)
+		if _, err := data.Peek(1); err != nil && !errors.Is(err, io.EOF) {
+			return fmt.Errorf("read input: %w", err)
+		}
+		callErr = r.call(ctx, data) // not an error of the input
 
 		return nil
 	})
