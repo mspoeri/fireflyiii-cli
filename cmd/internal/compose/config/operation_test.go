@@ -42,6 +42,7 @@ func operationSpecs() []cli.OperationSpec {
 				{Flag: "start", Name: "start", Type: "string", Required: true, Usage: "First day."},
 				{Flag: "end", Name: "end", Type: "string", Required: true},
 				{Flag: "accounts", Name: "accounts[]", Kind: cli.ParamList, Type: "integer", Usage: "The accounts."},
+				{Flag: "search-limit", Name: "search_limit", Type: "string", Enum: []string{"a", "b"}},
 			},
 			Results: []cli.ResultKind{cli.ResultJSON},
 		},
@@ -303,7 +304,9 @@ func (s *OperationSuite) TestUsage() {
 	s.Run("a verb shows required and repeatable flags", func() {
 		s.Equal("Usage: firefly [global flags] insight asset [flags]\n\nInsight.\n\nFlags:\n"+
 			"  --start string\n        First day. (required)\n  --end string\n        (required)\n"+
-			"  --accounts integer (repeatable)\n        The accounts.\n"+batch, s.usage("insight", "asset"))
+			"  --accounts integer (repeatable)\n        The accounts.\n        batch query key: accounts[]\n"+
+			"  --search-limit string\n        \n        one of: a, b\n        batch query key: search_limit\n"+batch,
+			s.usage("insight", "asset"))
 	})
 
 	s.Run("a verb shows its arguments and body fields", func() {
