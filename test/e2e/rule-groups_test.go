@@ -403,9 +403,9 @@ func (s *RuleGroupsSuite) TestHelp() {
 				{entry: "--page integer"},
 				{entry: "--start string"},
 				{entry: "--end string"},
-				{entry: "--search-limit integer"},
-				{entry: "--triggered-limit integer"},
-				{entry: "--accounts integer (repeatable)"},
+				{entry: "--search-limit integer", key: "search_limit"},
+				{entry: "--triggered-limit integer", key: "triggered_limit"},
+				accountsFlag(),
 				batchFlag(),
 			},
 		})
@@ -418,7 +418,7 @@ func (s *RuleGroupsSuite) TestHelp() {
 			flags: []helpFlag{
 				{entry: "--start string"},
 				{entry: "--end string"},
-				{entry: "--accounts integer (repeatable)"},
+				accountsFlag(),
 				batchFlag(),
 			},
 		})
@@ -451,11 +451,11 @@ func (s *RuleGroupsSuite) TestHelp() {
 			"error: usage error: no command given, see 'firefly help rule-groups'")
 	})
 
-	s.Run("a flag after the id counts as an unexpected argument", func() {
+	s.Run("a flag after the id is an unexpected argument with a hint at the order", func() {
 		id := s.storeRuleGroup(shared)
 
 		s.requireUsage(s.run(shared, "rule-groups", "list-rule", id, "--limit", "1"),
-			`error: usage error: rule-groups list-rule: unexpected argument "--limit", `+
+			`error: usage error: rule-groups list-rule: unexpected argument "--limit"; flags go before arguments, `+
 				`see 'firefly help rule-groups list-rule'`)
 	})
 }

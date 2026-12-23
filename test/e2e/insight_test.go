@@ -5,6 +5,7 @@ package e2e_test
 import (
 	"encoding/json"
 	"slices"
+	"strings"
 )
 
 // insightTotal is the key of the single row of an insight without groups, which has no id.
@@ -455,9 +456,11 @@ func (s *InsightSuite) TestHelp() {
 		s.Run("help insight "+c.verb+" lists the flags", func() {
 			flags := []helpFlag{{entry: "--start string", required: true}, {entry: "--end string", required: true}}
 			if c.labels != "" {
-				flags = append(flags, helpFlag{entry: c.labels + " integer (repeatable)"})
+				flags = append(flags, helpFlag{
+					entry: c.labels + " integer (repeatable)", key: strings.TrimPrefix(c.labels, "--") + "[]",
+				})
 			}
-			flags = append(flags, helpFlag{entry: "--accounts integer (repeatable)"}, batchFlag())
+			flags = append(flags, accountsFlag(), batchFlag())
 
 			s.requireOperationHelp(s.run(shared, "help", "insight", c.verb), operationHelp{
 				usage: "Usage: firefly [global flags] insight " + c.verb + " [flags]",

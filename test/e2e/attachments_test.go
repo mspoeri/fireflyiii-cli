@@ -331,6 +331,16 @@ func (s *AttachmentsSuite) TestUpload() {
 		s.Equal(json.Number("0"), s.size(shared, id), "nothing must be uploaded")
 	})
 
+	// 6.7.23 answers with an empty list and writes the reason only to its log.
+	s.Run("upload of an empty file is rejected with a hint at the reasons", func() {
+		id := s.storeAttachment(shared, "Account", s.storeAccount(shared))
+
+		res := s.run(shared, "attachments", "upload", id)
+
+		s.requireFailure(res, 1, `(?m)^error: firefly api: rejected; the server gives no reason, `+
+			`for example an empty file or a file type it does not accept$`)
+	})
+
 	s.Run("upload to an unknown id is not found", func() {
 		res := s.runWith(shared, cliInput{stdin: "content"}, "attachments", "upload", unknownID)
 

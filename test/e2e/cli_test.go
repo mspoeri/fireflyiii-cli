@@ -67,13 +67,13 @@ func (s *CLISuite) TestCommands() {
 	})
 
 	for line, args := range map[string][]string{
-		`accounts list: unexpected argument "--token=", see 'firefly help accounts list'`: {
+		`accounts list: unexpected argument "--token="; global flags go before the command, see 'firefly help'`: {
 			"accounts", "list", "--batch", "in.ndjson", "--token=SECRET",
 		},
-		`accounts get: unexpected argument "--token=", see 'firefly help accounts get'`: {
+		`accounts get: unexpected argument "--token="; global flags go before the command, see 'firefly help'`: {
 			"accounts", "get", "42", "--token=SECRET",
 		},
-		`accounts get: unexpected argument "--url=", see 'firefly help accounts get'`: {
+		`accounts get: unexpected argument "--url="; global flags go before the command, see 'firefly help'`: {
 			"accounts", "get", "42", "--url=http://u:PASS@host",
 		},
 		`unknown command "accounts --token=", see 'firefly help accounts'`: {"accounts", "--token=SECRET", "get", "42"},

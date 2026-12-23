@@ -444,11 +444,11 @@ func (s *billSuite) TestHelp() {
 			"error: usage error: no command given, see 'firefly help "+s.group+"'")
 	})
 
-	s.Run("a flag after the id counts as an unexpected argument", func() {
+	s.Run("a flag after the id is an unexpected argument with a hint at the order", func() {
 		id, _ := s.store(shared, "11-05")
 
 		s.requireUsage(s.run(shared, s.group, "get", id, "--start", s.date("11-01")),
-			`error: usage error: `+s.group+` get: unexpected argument "--start", `+
+			`error: usage error: `+s.group+` get: unexpected argument "--start"; flags go before arguments, `+
 				`see 'firefly help `+s.group+` get'`)
 	})
 }

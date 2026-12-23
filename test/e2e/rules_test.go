@@ -530,7 +530,7 @@ func (s *RulesSuite) TestHelp() {
 	})
 
 	rangeFlags := []helpFlag{
-		{entry: "--start string"}, {entry: "--end string"}, {entry: "--accounts integer (repeatable)"}, batchFlag(),
+		{entry: "--start string"}, {entry: "--end string"}, accountsFlag(), batchFlag(),
 	}
 
 	s.Run("help rules test lists the path argument and the range flags", func() {

@@ -155,6 +155,8 @@ const (
 	helpDetail = "        "
 	// helpOneOf starts the value list of an enum flag, after helpDetail.
 	helpOneOf = "one of: "
+	// helpKey starts the line with the batch query key of a flag, after helpDetail.
+	helpKey = "batch query key: "
 )
 
 // helpFlag is one entry of the Flags section of an operation help, without its description text, which tests do not
@@ -167,6 +169,14 @@ type helpFlag struct {
 	oneOf string
 	// required tells whether the description line ends with `(required)`.
 	required bool
+	// key is the name of the parameter in the query of a batch envelope, as printed after `batch query key: `. It is
+	// empty for a flag of the same name, whose entry has no such line.
+	key string
+}
+
+// accountsFlag returns the entry of the repeatable `--accounts` of the operations that filter by asset accounts.
+func accountsFlag() helpFlag {
+	return helpFlag{entry: "--accounts integer (repeatable)", key: "accounts[]"}
 }
 
 // batchFlag returns the entry of `--batch`, the last flag of every operation that supports batch mode.
@@ -267,7 +277,8 @@ func (s *groupSuite) helpArgs(lines []string) []string {
 }
 
 // helpFlagEntries returns the entries of the Flags section lines: each entry line is followed by its description
-// line and, for an enum flag, by its `one of:` line.
+// line, for an enum flag by its `one of:` line, and for a flag whose parameter has another name by the
+// `batch query key:` line.
 func (s *groupSuite) helpFlagEntries(lines []string) []helpFlag {
 	s.T().Helper()
 
@@ -282,6 +293,10 @@ func (s *groupSuite) helpFlagEntries(lines []string) []helpFlag {
 		if i+1 < len(lines) && strings.HasPrefix(lines[i+1], helpDetail+helpOneOf) {
 			i++
 			flag.oneOf = strings.TrimPrefix(lines[i], helpDetail+helpOneOf)
+		}
+		if i+1 < len(lines) && strings.HasPrefix(lines[i+1], helpDetail+helpKey) {
+			i++
+			flag.key = strings.TrimPrefix(lines[i], helpDetail+helpKey)
 		}
 		flags = append(flags, flag)
 	}

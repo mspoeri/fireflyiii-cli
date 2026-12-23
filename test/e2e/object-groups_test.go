@@ -377,11 +377,11 @@ func (s *ObjectGroupsSuite) TestHelp() {
 			"error: usage error: no command given, see 'firefly help object-groups'")
 	})
 
-	s.Run("a flag after the id counts as an unexpected argument", func() {
+	s.Run("a flag after the id is an unexpected argument with a hint at the order", func() {
 		id, _, _ := s.storeBillGroup(shared)
 
 		s.requireUsage(s.run(shared, "object-groups", "list-bill", id, "--limit", "1"),
-			`error: usage error: object-groups list-bill: unexpected argument "--limit", `+
+			`error: usage error: object-groups list-bill: unexpected argument "--limit"; flags go before arguments, `+
 				`see 'firefly help object-groups list-bill'`)
 	})
 }
