@@ -17,8 +17,8 @@ specification; its section 7 is the full contract of the commands.
 
 ## Start
 
-You need Git, Make, Docker and the Go version of [go.mod](../go.mod). The file linters also need `npm`, `yamllint` and
-`shellcheck`.
+You need Git, Make, Docker and the Go version of [go.mod](../go.mod). The end-to-end tests also need
+`jq`, the file linters `npm`, `yamllint` and `shellcheck`.
 
 ```sh
 make build                        # build/bin/firefly
@@ -118,7 +118,7 @@ CLI handlers return `cli.Command` values for `CLICommands`. To forbid a further 
 | `unit-test` | Unit tests with race detector; `build/reports/unit-tests.xml`, `build/reports/unit-coverage.out` |
 | `coverage` | Per-function coverage of the last `unit-test` run |
 | `integration-test` | Integration tests with race detector; `build/reports/integration-tests.xml` |
-| `e2e-test` | End-to-end tests against the existing `<prefix>/firefly:local` image, without building it, `go test -timeout` from `E2E_TIMEOUT` (default `30m`); `build/reports/e2e-tests.xml`, see [End-to-End Tests](#end-to-end-tests) |
+| `e2e-test` | End-to-end tests against the existing `<prefix>/firefly:local` image, without building it, `go test -timeout` from `E2E_TIMEOUT` (default `30m`); `build/reports/e2e-tests.xml`; needs `jq`, see [End-to-End Tests](#end-to-end-tests) |
 | `firefly-up`, `firefly-down` | Start the e2e Firefly III with its PostgreSQL on `FIREFLY_PORT` (default 8080) and print `FIREFLY_URL`, `FIREFLY_TOKEN` and `FIREFLY_CRON_TOKEN` exports; remove both containers and their network |
 | `vuln` | govulncheck |
 | `build` | Host binaries in `build/bin` |
@@ -137,7 +137,9 @@ tests count towards coverage; integration and e2e tests never feed a coverage re
 ### End-to-End Tests
 
 The e2e tests start the container image with the docker CLI and check it from the outside: the commands and their exit
-codes, the configuration through `FIREFLY_*` variables, logs on standard error only, and the non-root user.
+codes, the configuration through `FIREFLY_*` variables, logs on standard error only, and the non-root user. They also
+run the `jq` recipes for `--print-fields` of the [scripting guide](scripting.md#change-one-entry-of-a-list), so `jq`
+must be installed.
 
 **Always run `make docker e2e-test` together.** `make docker` builds the image and tags it `<prefix>/firefly:local`.
 `make e2e-test` alone does not build anything: it tests whatever `:local` points to, which can be out of date. Set
