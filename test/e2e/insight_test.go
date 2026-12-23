@@ -372,6 +372,11 @@ func (s *InsightSuite) TestDates() {
 			missingFlagsLine("insight expense-asset", "flag --start"))
 	})
 
+	s.Run("an empty value of a required flag is a usage error", func() {
+		s.requireUsage(s.run(shared, "insight", "expense-asset", "--start", "", "--end", "2034-03-31"),
+			"error: usage error: insight expense-asset: --start: empty value")
+	})
+
 	// Dates are not checked locally.
 	s.Run("dates the server cannot read are rejected with one line per field, sorted", func() {
 		s.requireFailure(s.run(shared, "insight", "expense-asset", "--start", "bogus", "--end", "bogus"), 1,
@@ -414,6 +419,23 @@ func (s *InsightSuite) TestBatch() {
 		s.Equal("rejected", lines[1].Kind)
 		s.Equal("The start is not a valid date.", lines[1].Error)
 		s.Equal(map[string][]string{"start": {"The start is not a valid date."}}, lines[1].Fields)
+	})
+
+	s.Run("expense-asset --batch reports an empty value of a required parameter as an invalid line", func() {
+		stdin := `{"query":{"start":"","end":"2034-03-31"}}` + "\n" +
+			`{"query":{"start":"2034-03-01","end":"2034-03-31","accounts[]":[` + d.third + `]}}` + "\n"
+
+		res := s.runWith(s.env.shared, cliInput{stdin: stdin}, "insight", "expense-asset", "--batch")
+
+		s.Equal(1, res.exitCode, "exit code; stderr:\n%s", res.stderr)
+		lines := s.batch(res)
+		s.Require().Len(lines, 2, res.stdout)
+		s.Equal("invalid", lines[0].Result)
+		s.Equal("invalid-request", lines[0].Kind)
+		s.Equal("query start: empty value", lines[0].Error)
+		s.Equal("ok", lines[1].Result)
+		s.Equal(map[string]string{d.third: "-4"},
+			s.differences(s.inCurrency(s.items(s.decodeJSON(lines[1].Body)), d.currency)))
 	})
 }
 

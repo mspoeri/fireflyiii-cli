@@ -331,6 +331,11 @@ func (s *AccountsSuite) TestList() {
 			`error: usage error: accounts list: --page: invalid value "abc", expected integer`)
 	})
 
+	s.Run("an empty value of an optional flag is a usage error", func() {
+		s.requireUsage(s.run(shared, "accounts", "list", "--date", ""),
+			"error: usage error: accounts list: --date: empty value; leave it out to send no filter")
+	})
+
 	s.Run("a type outside the enum is a usage error that lists every value in spec order", func() {
 		s.requireUsage(s.run(shared, "accounts", "list", "--type", "bogus"),
 			`error: usage error: accounts list: --type: invalid value "bogus", expected one of `+accountTypeFilter)
