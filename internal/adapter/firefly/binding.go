@@ -50,9 +50,14 @@ func (b *binding) bindQuery(query map[string][]string) error {
 		return err
 	}
 	for _, param := range b.Meta.Query {
-		values := query[param.Name]
-		if len(values) == 0 {
+		values, given := query[param.Name]
+		if !given {
 			continue
+		}
+		if len(values) == 0 {
+			return &port.InvalidRequestError{
+				Param: param.Name, Reason: "empty list; leave the key out to send no filter",
+			}
 		}
 		if err := b.bindParam(param, values); err != nil {
 			return err
@@ -101,7 +106,7 @@ func (b *binding) bindParam(param client.QueryMeta, values []string) error {
 	}
 	parsed := reflect.MakeSlice(reflect.SliceOf(elem), 0, len(values))
 	for _, value := range values {
-		v, reason := parseValue(value, elem, param.Enum)
+		v, reason := parseValue(value, elem, param)
 		if reason != "" {
 			return &port.InvalidRequestError{Param: param.Name, Reason: reason}
 		}
@@ -134,17 +139,30 @@ func (b *binding) paramField(name string) reflect.Value {
 	return reflect.Value{}
 }
 
-// parseValue returns value as the type t, or the reason why it is none.
-func parseValue(value string, t reflect.Type, enum []string) (reflect.Value, string) {
+// parseValue returns a value of param as the type t, or the reason why it is none.
+func parseValue(value string, t reflect.Type, param client.QueryMeta) (reflect.Value, string) {
+	if strings.TrimSpace(value) == "" {
+		return reflect.Value{}, emptyValue(param.Required)
+	}
 	target := reflect.New(t)
 	if err := runtime.BindStringToObject(value, target.Interface()); err != nil {
 		return reflect.Value{}, wrongType(value, valueKind(t))
 	}
 	if checked, ok := reflect.TypeAssert[validator](target); ok && !checked.Valid() {
-		return reflect.Value{}, fmt.Sprintf("invalid value %q, expected one of %s", value, strings.Join(enum, ", "))
+		return reflect.Value{}, fmt.Sprintf("invalid value %q, expected one of %s", value, strings.Join(param.Enum, ", "))
 	}
 
 	return target.Elem(), ""
+}
+
+// emptyValue returns the reason to refuse a query value that is empty or only spaces: Firefly III trims it and takes it
+// as no value, so a filter would silently not apply.
+func emptyValue(required bool) string {
+	if required {
+		return "empty value"
+	}
+
+	return "empty value; leave it out to send no filter"
 }
 
 // validator is implemented by every generated enum type.
