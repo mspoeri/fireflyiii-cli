@@ -23,9 +23,11 @@ E2E_FIREFLY_IMAGE ?= fireflyiii/core:version-6.7.23@sha256:7dcdf25e2cbed5370c4e4
 # PostgreSQL of every Firefly III instance, one container per instance; pinned the same way (postgres:18.7-alpine).
 E2E_POSTGRES_IMAGE ?= postgres:18.7-alpine@sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5
 # `go test -timeout` of the e2e run; Go's default of 10m is too short for every command group with its Firefly III
-# instances. Keep it below `timeout-minutes` of the e2e job in .github/workflows/pull-request.yaml, so that the test
-# binary panics with a goroutine dump and the reports are uploaded before the job is cancelled.
-E2E_TIMEOUT ?= 20m
+# instances. Two CI runs of practically the same tests took 678 s and 927 s, depending on the runner; 30m is about
+# twice the slower one, which leaves room for more tests. Keep it below `timeout-minutes` of the e2e job in
+# .github/workflows/pull-request.yaml, so that the test binary panics with a goroutine dump and the reports are
+# uploaded before the job is cancelled.
+E2E_TIMEOUT ?= 30m
 # Host port of `make firefly-up`.
 FIREFLY_PORT      ?= 8080
 FIREFLY_SCRIPT    := test/e2e/firefly/firefly.sh
