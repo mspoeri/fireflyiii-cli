@@ -102,11 +102,25 @@ func (a *API) Check() error {
 		return fmt.Errorf("%w: url is empty; set FIREFLY_URL or --url", port.ErrNotConfigured)
 	case strings.ContainsFunc(a.opts.Token, func(r rune) bool { return r < ' ' || r > '~' }):
 		return fmt.Errorf("%w: token contains a line break or another invalid character", port.ErrNotConfigured)
+	case a.opts.Timeout < 0:
+		return fmt.Errorf("%w: timeout is negative; set FIREFLY_TIMEOUT or --timeout (0 for no limit)",
+			port.ErrNotConfigured)
+	default:
+		return checkURL(a.opts.URL)
 	}
-	// The URL is not repeated, because it can hold a password.
-	address, err := url.Parse(a.opts.URL)
+}
+
+// checkURL checks the address of Firefly III. The errors do not repeat it, because it can hold a password.
+func checkURL(raw string) error {
+	address, err := url.Parse(raw)
 	if err != nil || (address.Scheme != "http" && address.Scheme != "https") || address.Host == "" {
 		return fmt.Errorf("%w: url is not an http or https URL; set FIREFLY_URL or --url", port.ErrNotConfigured)
+	}
+
+	// The path of the API is appended to the URL and would become a part of its query or fragment.
+	if strings.ContainsAny(raw, "?#") {
+		return fmt.Errorf("%w: url contains a query or a fragment; set FIREFLY_URL or --url without it",
+			port.ErrNotConfigured)
 	}
 
 	return nil
