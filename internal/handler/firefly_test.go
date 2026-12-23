@@ -592,6 +592,12 @@ func (s *FireflySuite) TestBatchEnvelope() {
 		"null":                 {`null`, "expected object, got null"},
 		"two values":           {`{} {}`, "more than one JSON value"},
 		"unknown keys":         {`{"z":1,"a":1}`, "unknown envelope keys a, z"},
+		"duplicate key":        {`{"body":1,"path":{"id":1},"body":2}`, "duplicate envelope key body"},
+		"duplicate keys":       {`{"query":{},"path":{},"query":{},"path":{}}`, "duplicate envelope keys path, query"},
+		"duplicate path value": {`{"path":{"id":1,"\u0069d":2}}`, "duplicate path parameter id"},
+		"duplicate query value": {
+			`{"path":{"id":1},"query":{"page":1,"page":[],"a":1}}`, "duplicate query parameter page",
+		},
 		"path is no object":    {`{"path":[1]}`, "path: expected object, got array"},
 		"query is null":        {`{"query":null}`, "query: expected object, got null"},
 		"missing path value":   {`{}`, "missing path parameter id"},

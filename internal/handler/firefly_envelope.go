@@ -37,7 +37,7 @@ func (r *batchRequest) build() port.FireflyRequest {
 // parseEnvelope reads {"path": {...}, "query": {...}, "body": ...}; every key is optional. The errors are
 // [*port.InvalidRequestError] values.
 func parseEnvelope(spec *cli.OperationSpec, line []byte) (*batchRequest, error) {
-	keys, err := decodeObject[json.RawMessage](line)
+	keys, err := envelopeKeys(line)
 	if err != nil {
 		return nil, err
 	}
@@ -60,7 +60,7 @@ func parseEnvelope(spec *cli.OperationSpec, line []byte) (*batchRequest, error) 
 		}
 	}
 	if len(unknown) > 0 {
-		return nil, unknownNames("envelope key", unknown)
+		return nil, badNames("unknown envelope key", unknown)
 	}
 	req.args, err = pathArgs(spec.Args, path)
 	if err != nil {
@@ -68,6 +68,19 @@ func parseEnvelope(spec *cli.OperationSpec, line []byte) (*batchRequest, error) 
 	}
 
 	return req, nil
+}
+
+// envelopeKeys returns the values of the envelope, which may have each key once.
+func envelopeKeys(line []byte) (map[string]json.RawMessage, error) {
+	keys, err := decodeObject[json.RawMessage](line)
+	if err != nil {
+		return nil, err
+	}
+	if twice := duplicateKeys(line); len(twice) > 0 {
+		return nil, badNames("duplicate envelope key", twice)
+	}
+
+	return keys, nil
 }
 
 // decodeObject decodes exactly one JSON object and keeps the text of its numbers.
@@ -92,6 +105,28 @@ func decodeObject[T any](data []byte) (map[string]T, error) {
 	return object, nil
 }
 
+// duplicateKeys returns the keys that a valid JSON object has more than once, sorted. A map keeps the last value only,
+// which would silently change the request.
+func duplicateKeys(object []byte) []string {
+	dec := json.NewDecoder(bytes.NewReader(object))
+	if _, err := dec.Token(); err != nil {
+		return nil // not reachable: object is a valid object
+	}
+	count := map[string]int{}
+	for dec.More() {
+		token, err := dec.Token()
+		key, ok := token.(string)
+		var value json.RawMessage
+		if err != nil || !ok || dec.Decode(&value) != nil {
+			return nil // not reachable: object is a valid object
+		}
+		count[key]++
+	}
+	maps.DeleteFunc(count, func(_ string, n int) bool { return n == 1 })
+
+	return slices.Sorted(maps.Keys(count))
+}
+
 // decodeValues adds the values of a JSON object to values, as text. An array gives several values.
 func decodeValues(data json.RawMessage, part string, values map[string][]string) error {
 	object, err := decodeObject[any](data)
@@ -101,6 +136,9 @@ func decodeValues(data json.RawMessage, part string, values map[string][]string)
 		}
 
 		return err
+	}
+	if twice := duplicateKeys(data); len(twice) > 0 {
+		return badNames("duplicate "+part+" parameter", twice)
 	}
 	for _, name := range slices.Sorted(maps.Keys(object)) {
 		items, isList := object[name].([]any)
@@ -149,23 +187,20 @@ func pathArgs(specs []cli.ArgSpec, path map[string][]string) ([]string, error) {
 		delete(path, spec.Name)
 	}
 	if len(path) > 0 {
-		return nil, unknownNames("path parameter", slices.Sorted(maps.Keys(path)))
+		return nil, badNames("unknown path parameter", slices.Sorted(maps.Keys(path)))
 	}
 	if len(missing) > 0 {
-		return nil, &port.InvalidRequestError{Reason: "missing " + nameList("path parameter", missing)}
+		return nil, badNames("missing path parameter", missing)
 	}
 
 	return args, nil
 }
 
-func unknownNames(noun string, names []string) error {
-	return &port.InvalidRequestError{Reason: "unknown " + nameList(noun, names)}
-}
-
-func nameList(noun string, names []string) string {
+// badNames returns an error of the finding, with an s for several names, and the names.
+func badNames(finding string, names []string) error {
 	if len(names) > 1 {
-		noun += "s"
+		finding += "s"
 	}
 
-	return noun + " " + strings.Join(names, ", ")
+	return &port.InvalidRequestError{Reason: finding + " " + strings.Join(names, ", ")}
 }
