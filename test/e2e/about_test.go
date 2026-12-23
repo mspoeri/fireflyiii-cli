@@ -37,6 +37,29 @@ func (s *AboutSuite) TestGet() {
 		s.requireUsage(res, "error: invalid configuration: firefly not configured: url is empty; set FIREFLY_URL or --url")
 	})
 
+	// The message does not repeat the URL, which could hold credentials.
+	s.Run("a URL with a query is a configuration error with exit code 2 that does not print the URL", func() {
+		url := shared.cliEnv()["FIREFLY_URL"] + "?key=e2e-hidden"
+		res := s.runWith(shared, cliInput{env: map[string]string{"FIREFLY_URL": url}}, "about", "get")
+
+		s.requireUsage(res, "error: invalid configuration: firefly not configured: url contains a query or a fragment; "+
+			"set FIREFLY_URL or --url without it")
+		s.NotContains(res.stderr, "e2e-hidden")
+	})
+
+	s.Run("a negative timeout is a configuration error with exit code 2", func() {
+		res := s.runWith(shared, cliInput{env: map[string]string{"FIREFLY_TIMEOUT": "-1s"}}, "about", "get")
+
+		s.requireUsage(res, "error: invalid configuration: firefly not configured: timeout is negative; "+
+			"set FIREFLY_TIMEOUT or --timeout (0 for no limit)")
+	})
+
+	s.Run("a timeout of 0 sets no limit", func() {
+		res := s.runWith(shared, cliInput{env: map[string]string{"FIREFLY_TIMEOUT": "0s"}}, "about", "get")
+
+		s.Equal("pgsql", s.str(s.requireJSON(res), "data", "driver"))
+	})
+
 	s.Run("an unreachable server is a transport error", func() {
 		url := "http://" + randomSuffix() + ".invalid:8080"
 		res := s.runWith(shared, cliInput{env: map[string]string{"FIREFLY_URL": url}}, "about", "get")
