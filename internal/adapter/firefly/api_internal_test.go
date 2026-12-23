@@ -240,6 +240,8 @@ func (s *APISuite) TestCheck() {
 
 	const notHTTP = "firefly not configured: url is not an http or https URL; set FIREFLY_URL or --url"
 
+	const hasQuery = "firefly not configured: url contains a query or a fragment; set FIREFLY_URL or --url without it"
+
 	s.Run("names the setting to fix and repeats no value", func() {
 		for name, in := range map[string]struct{ address, token, want string }{
 			"no token": {testURL, "", "firefly not configured: token is empty; set FIREFLY_TOKEN or --token"},
@@ -248,15 +250,31 @@ func (s *APISuite) TestCheck() {
 			"line break": {
 				testURL, testToken + "\n", "firefly not configured: token contains a line break or another invalid character",
 			},
-			"no scheme":    {"user:pw@firefly.test", testToken, notHTTP},
-			"other scheme": {"ftp://u:pw@firefly.test", testToken, notHTTP},
-			"no host":      {"http://", testToken, notHTTP},
+			"no scheme":      {"user:pw@firefly.test", testToken, notHTTP},
+			"other scheme":   {"ftp://u:pw@firefly.test", testToken, notHTTP},
+			"no host":        {"http://", testToken, notHTTP},
+			"query":          {"https://u:pw@firefly.test/base?a=b", testToken, hasQuery},
+			"empty query":    {"https://u:pw@firefly.test/base?", testToken, hasQuery},
+			"fragment":       {"https://u:pw@firefly.test/base#top", testToken, hasQuery},
+			"empty fragment": {"https://u:pw@firefly.test/#", testToken, hasQuery},
 		} {
 			err := check(in.address, in.token)
 
 			s.Require().ErrorIs(err, port.ErrNotConfigured, name)
 			s.Require().EqualError(err, in.want, name)
 		}
+	})
+
+	s.Run("refuses a negative timeout and takes zero as no limit", func() {
+		opts := Options{URL: testURL, Token: testToken}
+		s.Require().NoError(New(slog.New(slog.DiscardHandler), opts).Check())
+		opts.Timeout = -time.Second
+
+		err := New(slog.New(slog.DiscardHandler), opts).Check()
+
+		s.Require().ErrorIs(err, port.ErrNotConfigured)
+		s.Require().EqualError(err,
+			"firefly not configured: timeout is negative; set FIREFLY_TIMEOUT or --timeout (0 for no limit)")
 	})
 
 	s.Run("Call checks the settings itself", func() {
