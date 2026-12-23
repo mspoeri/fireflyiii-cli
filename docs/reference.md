@@ -46,6 +46,11 @@ name begins with a dash, write `./-name`.
 **Inputs** are checked before anything is sent, if they are JSON. Each may be up to 10 MiB. If a command needs an input
 and you give none, it fails at once instead of waiting for you to type.
 
+**Accepted fields.** `firefly <group> <verb> --print-fields` prints the JSON fields that a command accepts, sends
+nothing and needs no connection. It exists for every command that reads JSON, and takes no other flags or arguments. In
+the output, `true` stands for a value, and a list contains the fields of one entry. It is made for `jq`, see
+[Change one entry of a list](scripting.md#change-one-entry-of-a-list).
+
 `firefly help` leads to every command. All 248 are also listed in one file,
 [commands.golden](../cmd/internal/compose/testdata/commands.golden), with their flags and the API routes they use.
 

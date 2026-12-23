@@ -7,7 +7,10 @@ in the [README](../README.md#connect).
 - [Read all pages of a list](#read-all-pages-of-a-list)
 - [Notice errors in a pipe](#notice-errors-in-a-pipe)
 - [Create things](#create-things)
-- [Change things](#change-things), with care for [split transactions](#split-transactions) and [users](#users)
+- [Change things](#change-things)
+  - [Change one entry of a list](#change-one-entry-of-a-list)
+  - [Split transactions](#split-transactions)
+  - [Users](#users)
 - [Many changes at once](#many-changes-at-once), for example [from a CSV file](#import-a-csv-file)
 - [Attach files](#attach-files)
 
@@ -109,59 +112,129 @@ Only Firefly III itself notices missing fields, wrong dates and duplicate names.
 
 ## Change things
 
-Fields that you do not send usually keep their value. So send only what should change:
+**To set a new value**, send only what should change. Fields that you do not send usually keep their value:
 
 ```sh
 echo '{"notes": "shared with Alex"}' | firefly accounts update 1
 ```
 
-If the new value depends on the old one, read it first. Pick the fields you need, because `get` returns many that
-`update` does not accept:
+**To build on the old value**, read it first and send back only the field you change:
 
 ```sh
 firefly accounts get 1 \
-  | jq '.data.attributes | {name, iban, notes} | del(..|nulls) | .notes += ", since 2026"' \
+  | jq '{notes: (.data.attributes.notes + ", since 2026")}' \
   | firefly accounts update 1
 ```
 
-`firefly help accounts update` lists the accepted fields. `del(..|nulls)` removes empty fields, because Firefly III
-refuses `null` in some of them.
+`firefly help accounts update` lists the fields you can send.
 
 For some commands, the changed value alone is not enough:
 
 | Command | Also send |
 | --- | --- |
 | `transactions update`, if the transaction has several splits | all splits, see [below](#split-transactions) |
+| `rules update`, if you change `triggers` or `actions` | the whole list, see [below](#change-one-entry-of-a-list) |
 | `users update` | `role` and `blocked`, see [below](#users) |
 | `recurrences update` | `transactions`, a list with the `id` of each |
 | `webhooks update` | `triggers`, `responses` and `deliveries` |
+
+### Change one entry of a list
+
+Some things contain a list, such as the triggers of a rule or the splits of a transaction. Firefly III replaces the
+whole list: entries that you leave out are deleted. So read the list, change it, and send all of it back.
+
+There is one obstacle: `get` returns fields that `update` refuses. `--print-fields` prints the fields that a command
+accepts, and sends nothing:
+
+```sh
+firefly categories update --print-fields
+```
+
+```json
+{"color":true,"name":true,"notes":true}
+```
+
+You do not need to read this yourself. It is made for these two `jq` functions. Paste the block once into your terminal
+or at the top of your script:
+
+```sh
+KEEP='def keep($s):
+  if ($s | type) == "object" and type == "object" then
+    with_entries(select(.key as $k | $s | has($k)) | .key as $k | .value |= keep($s[$k]))
+  elif ($s | type) == "array" and type == "array" then map(keep($s[0]))
+  else . end;
+def clean: del(..|nulls) | del(.. | select(. == ""));'
+```
+
+`keep($s)` keeps only the fields that the command accepts. In our tests, the fields it removes kept their value on the
+server. Not tested: the object group of a budget, `original_source` of a transaction and `members` of a user group.
+
+`clean` removes empty values, because Firefly III refuses many of them; the next section uses
+it.
+
+This adds a trigger to rule 1 and keeps the others:
+
+```sh
+firefly rules get 1 \
+  | jq --argjson s "$(firefly rules update --print-fields)" "$KEEP"'
+      .data.attributes | keep($s) | {triggers}
+      | .triggers += [{type: "amount_more", value: "10"}]' \
+  | firefly rules update 1
+```
+
+To add an action instead, write `actions` in place of `triggers` in the last two lines of the `jq` program, and use an
+action type, for example `{type: "set_description", value: "Rent"}`.
 
 ### Split transactions
 
 > [!WARNING]
 > If you send some of the splits of a transaction with their IDs, **Firefly III deletes the splits you left out**.
 
-Always send all splits, each with its `transaction_journal_id`, and the `group_title`. This puts every split of
-transaction 8 into the category "Groceries":
+First find the ID of the split you want to change. Do not go by its position, because the splits do not come in the
+order in which they were created:
 
 ```sh
 firefly transactions get 8 \
-  | jq '.data.attributes | {group_title, transactions: [.transactions[]
-      | {transaction_journal_id, category_name: "Groceries"}]}' \
-  | firefly transactions update 8
+  | jq -r '.data.attributes.transactions[] | "\(.transaction_journal_id) \(.description)"'
 ```
 
-To change only one split, still send the others, with nothing but their ID:
+```text
+9 Cheese
+8 Bread
+```
+
+Then change this split and send all of them back, with `KEEP` from [above](#change-one-entry-of-a-list):
 
 ```sh
 firefly transactions get 8 \
-  | jq '.data.attributes | {group_title, transactions: [.transactions[]
-      | {transaction_journal_id} + if .description == "Bread" then {description: "Rye bread"} else {} end]}' \
+  | jq --argjson s "$(firefly transactions update --print-fields)" "$KEEP"'
+      .data.attributes | keep($s) | {group_title, transactions} | clean
+      | .transactions |= map(if .transaction_journal_id == "8" then .description = "Rye bread" else . end)' \
   | firefly transactions update 8
 ```
 
-Without the IDs, Firefly III reports success for a transaction with several splits but changes nothing. A transaction
-with a single split needs neither the ID nor `group_title`.
+To give the split another category, account or budget by name, remove the old ID first. If you send both, Firefly III
+takes the ID and ignores your new name:
+
+```text
+| .transactions |= map(if .transaction_journal_id == "8"
+    then del(.category_id) | .category_name = "Groceries" else . end)
+```
+
+If you write the JSON by hand, send all splits, each with its `transaction_journal_id`, and the `group_title`. Without
+the IDs, Firefly III reports success for a transaction with several splits but changes nothing. A transaction with a
+single split needs neither the ID nor `group_title`.
+
+### What these functions do not solve
+
+`keep` and `clean` only remove what would be refused. They do not check whether your change makes sense, and:
+
+- **Emptying a field** does not work before `clean`, which removes the empty value. Set it after `clean`, for example
+  `.transactions |= map(if .transaction_journal_id == "8" then .notes = "" else . end)`.
+- **Whole accounts** are refused because of `"virtual_balance": "0"`. Send only the fields you change, as at the top of
+  this section.
+- **Not every answer matches.** The functions fit where `get` and `update` use the same names. A field with another name
+  is dropped without a message. Look at the result of `jq` before you send it.
 
 ### Users
 
