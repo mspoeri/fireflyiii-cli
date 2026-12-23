@@ -126,6 +126,15 @@ type brokenReader struct{ err error }
 
 func (r brokenReader) Read([]byte) (int, error) { return 0, r.err }
 
+// endReader is an empty input that calls the function when it is read.
+type endReader func()
+
+func (r endReader) Read([]byte) (int, error) {
+	r()
+
+	return 0, io.EOF
+}
+
 type brokenWriter struct{}
 
 func (brokenWriter) Write([]byte) (int, error) { return 0, errBroken }
@@ -539,7 +548,10 @@ func (s *FireflySuite) TestErrors() {
 	}
 }
 
-const errBatch = "batch failed: at least one line is not ok, see the output"
+const (
+	errBatch       = "batch failed: at least one line is not ok, see the output"
+	errInterrupted = "batch interrupted: the remaining input was not read"
+)
 
 func (s *FireflySuite) TestBatch() {
 	s.Run("each line is checked and then sent", func() {
@@ -681,10 +693,31 @@ func (s *FireflySuite) TestBatchStops() {
 
 		err := s.runIO(ctx, s.streams("{}\n{}\n{}\n"), batch("list"))
 
-		s.Require().EqualError(err, errBatch)
+		s.Require().EqualError(err, errInterrupted)
 		s.Equal([]string{
 			`{"input":"-","line":1,"result":"unknown","kind":"transport","error":"context canceled"}`,
 		}, s.lines())
+	})
+
+	s.Run("cancellation while the next line is awaited fails the run, although the input then ends", func() {
+		ctx, cancel := context.WithCancel(s.T().Context())
+		streams := s.streams("")
+		streams.In = io.MultiReader(strings.NewReader("{}\n"), endReader(cancel))
+
+		err := s.runIO(ctx, streams, batch("list"))
+
+		s.Require().EqualError(err, errInterrupted)
+		s.Require().NotErrorIs(err, apperror.ErrUsage)
+		s.Equal([]string{`{"input":"-","line":1,"result":"ok","kind":"json","body":{"n":1}}`}, s.lines())
+	})
+
+	s.Run("cancellation before the next line sends it no more", func() {
+		ctx, cancel := context.WithCancel(s.T().Context())
+		streams := s.streams("")
+		streams.In = io.MultiReader(strings.NewReader("{}\n"), endReader(cancel), strings.NewReader("{}\n"))
+
+		s.Require().EqualError(s.runIO(ctx, streams, batch("list")), errInterrupted)
+		s.Equal([]string{"validate", "call"}, s.api.calls)
 	})
 
 	s.Run("a failed write stops the run", func() {
