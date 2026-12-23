@@ -581,6 +581,33 @@ func (s *AccountsSuite) TestDelete() {
 		s.Nil(s.account(shared, first), "the first account must be deleted")
 		s.Nil(s.account(shared, second), "the second account must be deleted")
 	})
+
+	// With the last of two keys winning, these lines would delete an account.
+	s.Run("delete --batch reports duplicate keys as invalid lines, deletes nothing for them and goes on", func() {
+		first, kept, other, last := s.storeAccount(shared), s.storeAccount(shared), s.storeAccount(shared),
+			s.storeAccount(shared)
+		stdin := `{"path":{"id":"` + first + `"}}` + "\n" +
+			`{"path":{"id":"` + kept + `","id":"` + other + `"}}` + "\n" +
+			`{"path":{"id":"` + kept + `"},"path":{"id":"` + other + `"}}` + "\n" +
+			`{"path":{"id":"` + last + `"}}` + "\n"
+
+		res := s.runWith(shared, cliInput{stdin: stdin}, "accounts", "delete", "--batch")
+
+		s.Equal(1, res.exitCode, "exit code; stderr:\n%s", res.stderr)
+		lines := s.batch(res)
+		s.Require().Len(lines, 4, res.stdout)
+		for i, want := range map[int]string{1: "duplicate path parameter id", 2: "duplicate envelope key path"} {
+			s.Equal("invalid", lines[i].Result)
+			s.Equal("invalid-request", lines[i].Kind)
+			s.Equal(want, lines[i].Error)
+		}
+		s.NotNil(s.account(shared, kept), "an invalid line must not be sent")
+		s.NotNil(s.account(shared, other), "an invalid line must not be sent")
+		for i, id := range map[int]string{0: first, 3: last} {
+			s.Equal("ok", lines[i].Result)
+			s.Nil(s.account(shared, id), "a valid line must be sent")
+		}
+	})
 }
 
 func (s *AccountsSuite) TestHelp() {
