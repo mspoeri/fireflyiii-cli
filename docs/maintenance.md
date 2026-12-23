@@ -183,8 +183,11 @@ the pull request. After a rebase merge it does not exist on main, but its tree i
 ### If the release fails
 
 - **The "Release" job on main is red because of a check** (no green pull request run, different tree, version taken):
-  nothing was released, and running the job again does not help. The commits stay on main, and the next merged pull
-  request releases them too. To release sooner, merge a small pull request, for example a `chore:` change.
+  nothing was released. The commits stay on main, and the next merged pull request releases them too. To release
+  sooner, merge a small pull request, for example a `chore:` change.
+- **The reason was a pull request run that was not green:** you can also re-run the run named in the error message and,
+  once it is green, the "Release" job. The tree and the version are still checked, so this only works until a newer
+  version is released.
 - **A temporary failure while tagging the images or creating the release:** run the job again. It removes a draft
   release that a failed upload left behind.
 

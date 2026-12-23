@@ -7,10 +7,12 @@ name: Release
 # push is one release. A pull request is only released if the tree of the pushed commit equals the tree that was built,
 # so a base branch that moved after the build, or a merge that changed the result, is rejected. Pull requests from forks
 # are not released, and neither are commits pushed to the base branch without a pull request.
-# If a check fails (no green pull request run, tree mismatch, version taken), nothing is released for the push and
-# re-running cannot help, because the build is fixed. The commits stay on the base branch and are released by the next
-# merged pull request, which builds on top of them and whose version includes them. A transient failure while promoting
-# the images or creating the release can be re-run; a draft release left by a failed upload is deleted first.
+# If a check fails (no green pull request run, tree mismatch, version taken), nothing is released for the push. The
+# commits stay on the base branch and are released by the next merged pull request, which builds on top of them and
+# whose version includes them. Re-running this job helps in two cases only. If the pull request run was not green, get
+# it green first: a re-run keeps its createdAt and reports the conclusion of its latest attempt, so it is found again,
+# and the tree and version checks still apply. A transient failure while promoting the images or creating the release
+# can be re-run directly; a draft release left by a failed upload is deleted first.
 # The token permissions are granted by the calling job: contents: write (tag and release), packages: write (retag),
 # actions: read (pull request run), pull-requests: read.
 
@@ -96,11 +98,14 @@ jobs:
           BASE: ${{ github.ref_name }}
         run: |
           # The newest run from before the merge decides: an edited description may have changed the version after
-          # an earlier green run, and runs created after the merge are not what was reviewed.
+          # an earlier green run, and runs created after the merge are not what was reviewed. Two events in the same
+          # second (a push and an edit) create runs with the same createdAt, so the higher ID, which was assigned later,
+          # breaks the tie. The state is checked afterwards: filtering on it would skip a newer run that failed.
           run=$(gh run list --workflow pull-request.yaml --event pull_request --commit "${HEAD_SHA}" --limit 30 \
             --json databaseId,status,conclusion,createdAt |
             jq -r --arg merged "${MERGED_AT}" \
-              'map(select(.createdAt <= $merged)) | first // empty | "\(.databaseId) \(.status) \(.conclusion)"')
+              'map(select(.createdAt <= $merged)) | sort_by(.createdAt, .databaseId) | last // empty |
+                "\(.databaseId) \(.status) \(.conclusion)"')
           read -r run_id status conclusion <<<"${run}"
           if [[ -z "${run_id}" ]]; then
             echo "::error::No pull request run found for ${HEAD_SHA}. ${RECOVERY}"
@@ -108,7 +113,8 @@ jobs:
           fi
           if [[ "${status}" != "completed" || "${conclusion}" != "success" ]]; then
             echo "::error::The latest pull request run ${run_id} for ${HEAD_SHA} is ${status}/${conclusion}," \
-              "not successful. ${RECOVERY}"
+              "not successful. Nothing was released for this push. Once that run is green (wait for it or re-run it)," \
+              "re-run this job; otherwise the next merged pull request releases the commits."
             exit 1
           fi
           gh run download "${run_id}" --name release-dist --dir release
