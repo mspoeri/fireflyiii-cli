@@ -241,7 +241,7 @@ What to do depends on `result`:
 
 Send only the corrected lines again, not the whole file, or you get duplicates. For transactions, the field
 `error_if_duplicate_hash` in the example above is a safety net: Firefly III then refuses an exact copy of an existing
-transaction.
+transaction. It also refuses a copy of a transaction that you have deleted.
 
 If you stop a batch with Ctrl-C, the error is `batch interrupted: the remaining input was not read`. The line that was
 being sent is reported as `unknown`. The lines after the last one in the results were not sent.
