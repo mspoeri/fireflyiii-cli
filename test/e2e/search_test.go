@@ -166,7 +166,7 @@ func (s *SearchSuite) TestAccounts() {
 		list := s.requireJSON(s.run(shared, "search", "accounts", "--limit", "1", "--page", "1", "--query", marker,
 			"--field", "name"))
 
-		s.items(list, "data")
+		s.NotEmpty(s.items(list, "data"))
 	})
 
 	s.Run("search accounts without --query and --field is a usage error that names both in spec order", func() {
