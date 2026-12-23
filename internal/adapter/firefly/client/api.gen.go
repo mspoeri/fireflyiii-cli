@@ -5816,6 +5816,11 @@ type RuleTriggerUpdate struct {
 	// Example: 5
 	Order *int32 `json:"order,omitempty"`
 
+	// Prohibited If 'prohibited' is true, this rule trigger will be negated. 'Description is' will become 'Description is NOT' etc.
+	//
+	// Example: false
+	Prohibited *bool `json:"prohibited,omitempty"`
+
 	// StopProcessing When true, other triggers will not be checked if this trigger was triggered.
 	//
 	// Example: false
