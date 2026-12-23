@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="408" height="208" viewBox="-4 -4 408 208" role="img" aria-labelledby="title">
+  <title id="title">The scripter: Can my scripts talk to Firefly III?</title>
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#c3d3f2"/><stop offset=".6" stop-color="#e6daee"/><stop offset="1" stop-color="#ffdcb8"/></linearGradient>
+    <radialGradient id="halo"><stop stop-color="#ff9500" stop-opacity=".6"/><stop offset="1" stop-color="#ff9500" stop-opacity="0"/></radialGradient>
+    <g id="fly"><circle r="13" fill="url(#halo)"/><circle r="3.6" fill="#c96500"/></g>
+    <clipPath id="frame"><rect width="400" height="200" rx="14"/></clipPath>
+  </defs>
+  <style>
+    text { font-family: -apple-system,BlinkMacSystemFont,'Segoe UI','Noto Sans',Helvetica,Arial,sans-serif; fill: #1c2857; }
+    .role { font-size: 14px; font-weight: 600; fill: #6e3500; }
+    .question { font-size: 23px; font-weight: 700; }
+    .answer { font-size: 14px; font-weight: 600; }
+  </style>
+  <g clip-path="url(#frame)">
+    <rect width="400" height="200" fill="url(#sky)"/>
+    <path fill="#a9a3cc" d="M170 201Q250 150 401 156V201Z"/>
+    <path d="M222 56L246 78L222 100M260 100H290" fill="none" stroke="#5b6a9e" stroke-opacity=".5" stroke-width="1.5"/>
+    <use href="#fly" transform="translate(222 56)"/>
+    <use href="#fly" transform="translate(234 67)"/>
+    <use href="#fly" transform="translate(246 78)"/>
+    <use href="#fly" transform="translate(234 89)"/>
+    <use href="#fly" transform="translate(222 100)"/>
+    <use href="#fly" transform="translate(260 100)"/>
+    <use href="#fly" transform="translate(275 100)"/>
+    <use href="#fly" transform="translate(290 100)"/>
+    <ellipse cx="338" cy="150" rx="66" ry="62" fill="url(#halo)" opacity=".8"/>
+    <path fill="#5fa9a8" d="M310 148Q306 84 338 84T366 148Q352 160 338 160T310 148Z"/>
+    <path fill="#23727f" d="M300 201V172Q300 137 338 137T376 172V201Z"/>
+    <path fill="#5fa9a8" d="M314 128H362L366 146Q352 158 338 158T310 146Z"/>
+    <ellipse cx="338" cy="112" rx="16" ry="18" fill="#c98a63"/>
+    <g fill="none" stroke="#1d1426" stroke-width="2.2"><circle cx="331" cy="112" r="5.5"/><circle cx="345" cy="112" r="5.5"/></g>
+    <rect x="298" y="148" width="80" height="42" rx="5" fill="#35457a" stroke="#5b6a9e" stroke-width="2.5"/>
+    <path stroke="#5b6a9e" stroke-width="5" stroke-linecap="round" d="M290 192H386"/>
+    <use href="#fly" transform="translate(338 169)"/>
+    <circle cx="338" cy="169" r="3.6" fill="#ffe9a8"/>
+    <path fill="#6673a6" d="M180 201Q290 184 401 190V201ZM206 201Q208 192 207 187Q210 193 210 201M223 201Q225 191 220 186Q227 193 227 201M228 201Q230 190 227 184Q232 192 232 201M243 201Q244 189 244 182Q246 191 246 201M262 201Q264 192 265 187Q266 194 266 201M266 201Q268 191 271 186Q270 193 270 201M283 201Q285 191 286 185Q287 192 287 201M290 201Q291 191 292 184Q293 192 293 201M305 201Q306 195 310 192Q308 196 308 201M319 201Q320 191 324 185Q322 192 322 201M334 201Q336 190 335 183Q338 191 338 201M347 201Q349 193 353 188Q351 194 351 201M360 201Q362 195 358 191Q364 196 364 201M365 201Q366 189 365 182Q368 191 368 201M382 201Q383 193 383 189Q385 194 385 201M391 201Q393 193 393 188Q395 194 395 201"/>
+  </g>
+  <rect x=".75" y=".75" width="398.5" height="198.5" rx="13.5" fill="none" stroke="#c3bfdd" stroke-width="1.5"/>
+  <text class="role" x="22" y="36">The scripter</text>
+  <text class="question" x="22" y="72">Can my scripts</text>
+  <text class="question" x="22" y="100">talk to</text>
+  <text class="question" x="22" y="128">Firefly III?</text>
+  <text class="answer" x="40" y="170">See the answer</text>
+  <path d="M27 160V170M22.500 166L27 170.500L31.500 166" fill="none" stroke="#6e3500" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

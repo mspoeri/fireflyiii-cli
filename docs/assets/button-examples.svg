@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -4 204 52" width="204" height="52" role="img" aria-labelledby="title">
+  <title id="title">Pick your question</title>
+  <rect x="1" y="1" width="202" height="42" rx="21" fill="#1c2857" stroke="#6f80bd" stroke-width="1.5"/>
+  <path d="M19 15l7 7-7 7" fill="none" stroke="#ffbf47" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="114" y="28" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI','Noto Sans',Helvetica,Arial,sans-serif" font-size="17" font-weight="600" fill="#fff3d6">Pick your question</text>
+</svg>

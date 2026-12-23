@@ -1,0 +1,121 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 400" role="img" aria-labelledby="title desc">
+  <title id="title">firefly: your Firefly III, from the command line</title>
+  <desc id="desc">A summer night: a savings jar stands open in the grass, and lights rise from it to the dot of the letter i.</desc>
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop offset="0" stop-color="#070d24"/>
+      <stop offset=".55" stop-color="#14235a"/>
+      <stop offset=".85" stop-color="#3a3f7d"/>
+      <stop offset="1" stop-color="#8a5a72"/>
+    </linearGradient>
+    <radialGradient id="halo">
+      <stop offset="0" stop-color="#ffb52e" stop-opacity=".85"/>
+      <stop offset=".35" stop-color="#ffb52e" stop-opacity=".32"/>
+      <stop offset="1" stop-color="#ffb52e" stop-opacity="0"/>
+    </radialGradient>
+    <clipPath id="frame"><rect width="1000" height="400" rx="18"/></clipPath>
+    <g id="fly"><circle r="22" fill="url(#halo)"/><circle r="4.5" fill="#fff1b8"/></g>
+  </defs>
+  <style>
+    .word path { fill: none; stroke: #fff3d6; stroke-width: 15; stroke-linecap: round; stroke-linejoin: round; }
+    .sub { font: 600 34px -apple-system,BlinkMacSystemFont,'Segoe UI','Noto Sans',Helvetica,Arial,sans-serif; fill: #dfe5ff; }
+    @media (prefers-reduced-motion: no-preference) {
+      .t1, .t2, .t3 { animation: glow 6s ease-in-out infinite; }
+      .t2 { animation-delay: -2s; }
+      .t3 { animation-delay: -4s; }
+      @keyframes glow { 50% { opacity: .6; } }
+    }
+  </style>
+  <g clip-path="url(#frame)">
+  <rect width="1000" height="400" fill="url(#sky)"/>
+  <g fill="#fff">
+    <circle cx="620" cy="173" r="1.3" opacity="0.9"/>
+    <circle cx="735" cy="213" r="0.8" opacity="0.8"/>
+    <circle cx="770" cy="65" r="0.8" opacity="0.8"/>
+    <circle cx="572" cy="13" r="0.8" opacity="0.5"/>
+    <circle cx="446" cy="39" r="0.8" opacity="0.4"/>
+    <circle cx="865" cy="74" r="0.8" opacity="0.6"/>
+    <circle cx="674" cy="55" r="1.3" opacity="0.4"/>
+    <circle cx="956" cy="94" r="0.8" opacity="0.5"/>
+    <circle cx="173" cy="42" r="0.8" opacity="0.5"/>
+    <circle cx="811" cy="139" r="1.3" opacity="0.7"/>
+    <circle cx="341" cy="78" r="1" opacity="0.6"/>
+    <circle cx="701" cy="23" r="0.8" opacity="0.9"/>
+    <circle cx="621" cy="220" r="0.8" opacity="0.8"/>
+    <circle cx="921" cy="217" r="1" opacity="0.6"/>
+    <circle cx="885" cy="65" r="1" opacity="0.4"/>
+    <circle cx="743" cy="185" r="1" opacity="0.3"/>
+    <circle cx="937" cy="30" r="1" opacity="0.6"/>
+    <circle cx="365" cy="43" r="1" opacity="0.9"/>
+    <circle cx="544" cy="79" r="1" opacity="0.5"/>
+    <circle cx="793" cy="148" r="1.3" opacity="0.7"/>
+    <circle cx="987" cy="46" r="0.8" opacity="0.3"/>
+    <circle cx="41" cy="173" r="1" opacity="0.8"/>
+    <circle cx="42" cy="119" r="0.8" opacity="0.4"/>
+    <circle cx="727" cy="219" r="1.3" opacity="0.8"/>
+    <circle cx="416" cy="47" r="1" opacity="0.4"/>
+    <circle cx="838" cy="75" r="1" opacity="0.9"/>
+    <circle cx="618" cy="47" r="1.3" opacity="0.6"/>
+    <circle cx="479" cy="74" r="1" opacity="0.8"/>
+    <circle cx="531" cy="49" r="1" opacity="0.8"/>
+    <circle cx="503" cy="24" r="1" opacity="0.7"/>
+    <circle cx="661" cy="177" r="1" opacity="0.6"/>
+    <circle cx="665" cy="194" r="1" opacity="0.8"/>
+    <circle cx="687" cy="75" r="1" opacity="0.7"/>
+    <circle cx="579" cy="13" r="1.3" opacity="0.8"/>
+    <circle cx="329" cy="70" r="1" opacity="0.8"/>
+    <circle cx="644" cy="185" r="1" opacity="0.5"/>
+    <circle cx="338" cy="41" r="0.8" opacity="0.4"/>
+  </g>
+  <path fill="#17265a" d="M0 326Q150 286 330 318T640 296T1000 268V400H0Z"/>
+  <path fill="#0e1a42" d="M0 352Q210 322 430 348T780 330T1000 322V400H0Z"/>
+  <g class="word" transform="translate(74 -8) scale(1.12)">
+    <path d="M24 230V124Q24 94 54 94M0 154H48"/>
+    <path d="M82 230V154"/>
+    <path d="M118 230V154M118 190Q120 154 156 154"/>
+    <path d="M180 192H254A37 38 0 1 0 243 219"/>
+    <path d="M302 230V124Q302 94 332 94M278 154H326"/>
+    <path d="M360 230V94"/>
+    <path d="M394 154L427 228M460 154L424 236Q416 256 396 254"/>
+  </g>
+  <text class="sub" x="76" y="324">Your Firefly III, from the command line</text>
+  <!-- The savings jar -->
+  <ellipse cx="846" cy="318" rx="170" ry="120" fill="url(#halo)" opacity=".75"/>
+  <g stroke="#a8640f" stroke-width="1.5" fill="#ffc04d">
+    <ellipse cx="812" cy="368" rx="19" ry="7"/>
+    <ellipse cx="846" cy="370" rx="19" ry="7"/>
+    <ellipse cx="880" cy="368" rx="19" ry="7"/>
+    <ellipse cx="828" cy="358" rx="19" ry="7"/>
+    <ellipse cx="864" cy="359" rx="19" ry="7"/>
+    <ellipse cx="812" cy="349" rx="19" ry="7"/>
+    <ellipse cx="884" cy="350" rx="19" ry="7"/>
+    <ellipse cx="846" cy="347" rx="19" ry="7"/>
+  </g>
+  <g fill="none" stroke="#bcd0ff" stroke-width="4" stroke-linecap="round">
+    <path fill="#bcd0ff" fill-opacity=".12" d="M808 232V244Q782 252 782 280V358Q782 380 804 380H888Q910 380 910 358V280Q910 252 884 244V232"/>
+    <ellipse cx="846" cy="232" rx="38" ry="8"/>
+    <path opacity=".7" d="M796 282V340"/>
+  </g>
+  <!-- The way of the lights, from the jar to the dot of the i -->
+  <path fill="none" stroke="#ffcf6b" stroke-width="4" stroke-linecap="round" stroke-dasharray=".1 13" opacity=".8" d="M846 226C850 150 770 150 700 108S560 20 420 34S200 50 166 112"/>
+  <g transform="translate(820 318) scale(1)"><use class="t1" href="#fly"/></g>
+  <g transform="translate(868 300) scale(1.1)"><use class="t2" href="#fly"/></g>
+  <g transform="translate(842 274) scale(0.9)"><use class="t3" href="#fly"/></g>
+  <g transform="translate(880 330) scale(0.8)"><use class="t3" href="#fly"/></g>
+  <g transform="translate(812 290) scale(0.7)"><use class="t2" href="#fly"/></g>
+  <g transform="translate(846 196) scale(1)"><use class="t1" href="#fly"/></g>
+  <g transform="translate(772 142) scale(1.2)"><use class="t2" href="#fly"/></g>
+  <g transform="translate(640 72) scale(0.9)"><use class="t3" href="#fly"/></g>
+  <g transform="translate(520 36) scale(1.1)"><use class="t1" href="#fly"/></g>
+  <g transform="translate(330 38) scale(0.8)"><use class="t2" href="#fly"/></g>
+  <g transform="translate(930 150) scale(0.8)"><use class="t1" href="#fly"/></g>
+  <g transform="translate(955 236) scale(0.7)"><use class="t3" href="#fly"/></g>
+  <g transform="translate(720 226) scale(0.7)"><use class="t1" href="#fly"/></g>
+  <g transform="translate(900 72) scale(0.6)"><use class="t2" href="#fly"/></g>
+  <use href="#fly" transform="translate(166 119) scale(2.5)"/>
+  <!-- Lid and grass in front of the jar -->
+  <g transform="rotate(-14 730 376)"><rect x="692" y="364" width="76" height="16" rx="5" fill="#8fa3dc"/></g>
+  <path fill="#070d22" d="M0 384Q250 372 500 382T1000 376V400H0Z"/>
+  <path fill="#070d22" d="M1 392Q3 374 -0 362Q6 377 6 392M20 392Q23 373 11 360Q26 376 26 392M26 392Q29 370 22 356Q32 374 32 392M44 392Q46 368 45 352Q49 372 49 392M67 392Q69 375 73 364Q72 378 72 392M71 392Q74 373 84 360Q77 376 77 392M91 392Q93 371 98 358Q96 375 96 392M98 392Q101 371 103 357Q104 375 104 392M116 392Q119 381 129 373Q122 383 122 392M133 392Q135 372 146 358Q138 375 138 392M151 392Q153 369 150 354Q156 373 156 392M166 392Q169 375 181 364Q172 378 172 392M181 392Q184 380 174 372Q187 382 187 392M186 392Q189 368 187 353Q192 372 192 392M206 392Q209 377 209 367Q212 380 212 392M217 392Q220 377 222 366Q223 379 223 392M234 392Q237 369 242 354Q240 373 240 392M254 392Q256 370 270 355Q259 374 259 392M264 392Q267 379 277 370Q270 381 270 392M283 392Q285 369 287 354Q288 373 288 392M293 392Q296 378 305 369Q299 381 299 392M306 392Q308 377 296 368Q311 380 311 392M324 392Q326 368 315 352Q329 372 329 392M338 392Q340 376 330 365Q343 378 343 392M345 392Q347 371 357 357Q350 375 350 392M355 392Q358 373 345 360Q361 376 361 392M379 392Q382 377 392 367Q385 379 385 392M397 392Q400 375 414 363Q403 377 403 392M402 392Q404 380 407 372Q407 382 407 392M412 392Q415 379 412 370Q418 381 418 392M435 392Q437 379 424 371Q440 381 440 392M453 392Q455 377 468 367Q458 380 458 392M467 392Q470 376 469 366Q473 379 473 392M476 392Q479 373 482 360Q482 376 482 392M491 392Q494 373 506 360Q497 376 497 392M505 392Q507 376 513 365Q510 378 510 392M515 392Q518 377 531 367Q521 380 521 392M534 392Q536 374 522 362Q539 377 539 392M546 392Q549 374 535 361Q552 377 552 392M563 392Q566 373 554 360Q569 376 569 392M578 392Q580 375 585 364Q583 378 583 392M588 392Q591 372 597 358Q594 375 594 392M598 392Q600 380 605 373Q603 382 603 392M626 392Q628 378 627 368Q631 380 631 392M635 392Q637 377 633 367Q640 379 640 392M645 392Q647 376 650 366Q650 379 650 392M659 392Q661 376 669 366Q664 379 664 392M669 392Q672 374 678 361Q675 377 675 392M688 392Q690 378 699 369Q693 381 693 392M701 392Q703 379 702 370Q706 381 706 392M722 392Q724 380 719 372Q727 382 727 392M731 392Q733 370 732 356Q736 374 736 392M753 392Q755 379 751 370Q758 381 758 392M764 392Q766 370 765 355Q769 373 769 392M772 392Q775 380 775 371Q778 382 778 392M786 392Q788 371 798 356Q791 374 791 392M800 392Q803 378 811 368Q806 380 806 392M821 392Q823 371 819 356Q826 374 826 392M828 392Q830 377 839 368Q833 380 833 392M844 392Q847 377 844 366Q850 379 850 392M861 392Q863 376 875 365Q866 378 866 392M871 392Q874 381 886 374Q877 383 877 392M896 392Q898 368 896 352Q901 372 901 392M911 392Q914 369 906 354Q917 373 917 392M922 392Q925 370 929 356Q928 374 928 392M933 392Q936 377 932 368Q939 380 939 392M944 392Q946 380 949 373Q949 382 949 392M959 392Q961 371 949 356Q964 374 964 392M982 392Q984 372 996 359Q987 375 987 392M996 392Q999 369 1001 354Q1002 373 1002 392"/>
+  </g>
+</svg>

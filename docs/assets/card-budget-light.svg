@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="408" height="208" viewBox="-4 -4 408 208" role="img" aria-labelledby="title">
+  <title id="title">The budget keeper: Where did my money go in July?</title>
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#c3d3f2"/><stop offset=".6" stop-color="#e6daee"/><stop offset="1" stop-color="#ffdcb8"/></linearGradient>
+    <radialGradient id="halo"><stop stop-color="#ff9500" stop-opacity=".6"/><stop offset="1" stop-color="#ff9500" stop-opacity="0"/></radialGradient>
+    <g id="fly"><circle r="13" fill="url(#halo)"/><circle r="3.6" fill="#c96500"/></g>
+    <clipPath id="frame"><rect width="400" height="200" rx="14"/></clipPath>
+  </defs>
+  <style>
+    text { font-family: -apple-system,BlinkMacSystemFont,'Segoe UI','Noto Sans',Helvetica,Arial,sans-serif; fill: #1c2857; }
+    .role { font-size: 14px; font-weight: 600; fill: #6e3500; }
+    .question { font-size: 23px; font-weight: 700; }
+    .answer { font-size: 14px; font-weight: 600; }
+  </style>
+  <g clip-path="url(#frame)">
+    <rect width="400" height="200" fill="url(#sky)"/>
+    <path fill="#a9a3cc" d="M170 201Q250 150 401 156V201Z"/>
+    <ellipse cx="246" cy="118" rx="60" ry="72" fill="url(#halo)" opacity=".7"/>
+    <use href="#fly" transform="translate(222 158)"/>
+    <use href="#fly" transform="translate(222 143)"/>
+    <use href="#fly" transform="translate(222 128)"/>
+    <use href="#fly" transform="translate(222 113)"/>
+    <use href="#fly" transform="translate(246 158)"/>
+    <use href="#fly" transform="translate(246 143)"/>
+    <use href="#fly" transform="translate(246 128)"/>
+    <use href="#fly" transform="translate(246 113)"/>
+    <use href="#fly" transform="translate(246 98)"/>
+    <use href="#fly" transform="translate(246 83)"/>
+    <use href="#fly" transform="translate(246 68)"/>
+    <use href="#fly" transform="translate(270 158)"/>
+    <use href="#fly" transform="translate(270 143)"/>
+    <g fill="#3a2030"><circle cx="350" cy="94" r="17"/><circle cx="331" cy="102" r="14"/><circle cx="369" cy="102" r="14"/><circle cx="328" cy="120" r="12"/><circle cx="372" cy="120" r="12"/></g>
+    <path fill="#4258b8" d="M312 201V172Q312 137 350 137T388 172V201Z"/>
+    <path stroke="#9a5f3f" stroke-width="13" stroke-linecap="round" d="M350 124V139"/>
+    <circle cx="350" cy="112" r="19" fill="#9a5f3f"/>
+    <path fill="#3a2030" d="M331 110Q334 94 350 93T369 110Q350 98 331 110Z"/>
+    <circle cx="296" cy="132" r="7.5" fill="#9a5f3f"/>
+    <path stroke="#5a70d0" stroke-width="15" stroke-linecap="round" d="M322 168L300 141"/>
+    <path fill="#6673a6" d="M180 201Q290 184 401 190V201ZM214 201Q215 191 214 184Q217 192 217 201M219 201Q220 192 219 187Q222 193 222 201M237 201Q239 193 239 189Q241 194 241 201M247 201Q249 190 249 183Q251 191 251 201M256 201Q257 191 258 184Q259 192 259 201M267 201Q269 190 274 183Q271 191 271 201M286 201Q288 190 286 183Q290 191 290 201M298 201Q299 190 301 183Q301 192 301 201M307 201Q308 195 308 191Q310 195 310 201M321 201Q322 190 327 183Q324 191 324 201M331 201Q333 190 330 183Q335 192 335 201M347 201Q349 192 344 187Q351 193 351 201M359 201Q360 193 363 188Q362 194 362 201M370 201Q372 195 372 192Q374 196 374 201M385 201Q386 194 384 190Q388 195 388 201M397 201Q398 194 399 190Q400 195 400 201"/>
+  </g>
+  <rect x=".75" y=".75" width="398.5" height="198.5" rx="13.5" fill="none" stroke="#c3bfdd" stroke-width="1.5"/>
+  <text class="role" x="22" y="36">The budget keeper</text>
+  <text class="question" x="22" y="72">Where did my</text>
+  <text class="question" x="22" y="100">money go</text>
+  <text class="question" x="22" y="128">in July?</text>
+  <text class="answer" x="40" y="170">See the answer</text>
+  <path d="M27 160V170M22.500 166L27 170.500L31.500 166" fill="none" stroke="#6e3500" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

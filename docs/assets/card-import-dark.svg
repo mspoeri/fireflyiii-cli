@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="408" height="208" viewBox="-4 -4 408 208" role="img" aria-labelledby="title">
+  <title id="title">The importer: How do I add 200 bank transactions?</title>
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#17265c"/><stop offset=".6" stop-color="#26316e"/><stop offset="1" stop-color="#5a4a7c"/></linearGradient>
+    <radialGradient id="halo"><stop stop-color="#ffb02a" stop-opacity=".5"/><stop offset="1" stop-color="#ffb02a" stop-opacity="0"/></radialGradient>
+    <g id="fly"><circle r="13" fill="url(#halo)"/><circle r="3.6" fill="#ffe9a8"/></g>
+    <clipPath id="frame"><rect width="400" height="200" rx="14"/></clipPath>
+  </defs>
+  <style>
+    text { font-family: -apple-system,BlinkMacSystemFont,'Segoe UI','Noto Sans',Helvetica,Arial,sans-serif; fill: #fff3d6; }
+    .role { font-size: 14px; font-weight: 600; fill: #ffd27a; }
+    .question { font-size: 23px; font-weight: 700; }
+    .answer { font-size: 14px; font-weight: 600; }
+  </style>
+  <g clip-path="url(#frame)">
+    <rect width="400" height="200" fill="url(#sky)"/>
+    <path fill="#1c2a63" d="M170 201Q250 150 401 156V201Z"/>
+    <ellipse cx="238" cy="150" rx="52" ry="50" fill="url(#halo)" opacity=".8"/>
+    <use href="#fly" transform="translate(256 72)"/>
+    <use href="#fly" transform="translate(242 86)"/>
+    <use href="#fly" transform="translate(236 104)"/>
+    <use href="#fly" transform="translate(228 176) scale(0.9)"/>
+    <use href="#fly" transform="translate(246 180) scale(0.9)"/>
+    <use href="#fly" transform="translate(238 162) scale(0.9)"/>
+    <use href="#fly" transform="translate(226 150) scale(0.9)"/>
+    <use href="#fly" transform="translate(250 152) scale(0.9)"/>
+    <path fill="#a9bff5" fill-opacity=".12" stroke="#a9bff5" stroke-width="2.5" stroke-linejoin="round" d="M222 122V129Q210 133 210 146V182Q210 192 220 192H256Q266 192 266 182V146Q266 133 254 129V122Z"/>
+    <path fill="#c9ccd9" d="M328 112Q328 86 350 86T372 112V146H328Z"/>
+    <path fill="#b8566f" d="M312 201V172Q312 137 350 137T388 172V201Z"/>
+    <path stroke="#e5b293" stroke-width="13" stroke-linecap="round" d="M350 124V139"/>
+    <circle cx="350" cy="112" r="19" fill="#e5b293"/>
+    <path fill="#c9ccd9" d="M330 112Q332 90 352 90T370 112Q362 100 346 99Q338 108 330 112Z"/>
+    <g transform="translate(276 58) rotate(-14)"><rect x="-17" y="-12" width="34" height="24" rx="3" fill="#fff6e2" stroke="#4a4668" stroke-width="1.5"/><path d="M-11 -4H9M-11 3H3" stroke="#4a4668" stroke-width="2.4" stroke-linecap="round"/></g>
+    <g transform="translate(301 96) rotate(9)"><rect x="-17" y="-12" width="34" height="24" rx="3" fill="#fff6e2" stroke="#4a4668" stroke-width="1.5"/><path d="M-11 -4H9M-11 3H3" stroke="#4a4668" stroke-width="2.4" stroke-linecap="round"/></g>
+    <circle cx="306" cy="118" r="7.5" fill="#e5b293"/>
+    <path stroke="#d0708a" stroke-width="15" stroke-linecap="round" d="M323 168L310 127"/>
+    <path fill="#0c1538" d="M180 201Q290 184 401 190V201ZM205 201Q207 190 209 184Q209 192 209 201M219 201Q220 192 220 187Q222 194 222 201M236 201Q237 190 233 184Q239 192 239 201M240 201Q242 190 241 184Q244 192 244 201M262 201Q263 195 262 192Q265 196 265 201M273 201Q275 194 279 190Q277 195 277 201M288 201Q289 195 284 192Q291 196 291 201M295 201Q297 190 296 183Q299 191 299 201M304 201Q305 193 300 188Q307 194 307 201M316 201Q317 193 317 188Q319 194 319 201M328 201Q330 194 327 190Q332 195 332 201M343 201Q345 193 340 189Q347 195 347 201M360 201Q361 192 363 186Q363 193 363 201M364 201Q366 189 369 182Q368 191 368 201M376 201Q377 193 379 189Q379 194 379 201M395 201Q396 190 396 183Q398 191 398 201"/>
+  </g>
+  <rect x=".75" y=".75" width="398.5" height="198.5" rx="13.5" fill="none" stroke="#34457f" stroke-width="1.5"/>
+  <text class="role" x="22" y="36">The importer</text>
+  <text class="question" x="22" y="72">How do I add</text>
+  <text class="question" x="22" y="100">200 bank</text>
+  <text class="question" x="22" y="128">transactions?</text>
+  <text class="answer" x="40" y="170">See the answer</text>
+  <path d="M27 160V170M22.500 166L27 170.500L31.500 166" fill="none" stroke="#ffd27a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

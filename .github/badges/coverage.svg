@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="408" height="238" viewBox="-4 -4 408 238" role="img" aria-labelledby="title desc">
+  <title id="title">Unit test coverage: @COVERAGE@ percent</title>
+  <desc id="desc">A jar with 100 lights. One light glows for each percent of the code that the unit tests cover.</desc>
+  <defs>
+    <linearGradient id="bg" x2="0" y2="1"><stop stop-color="#fff3dc"/><stop offset="1" stop-color="#e6e6f8"/></linearGradient>
+    <radialGradient id="halo"><stop stop-color="#ff9500" stop-opacity=".6"/><stop offset="1" stop-color="#ff9500" stop-opacity="0"/></radialGradient>
+    <g id="fly"><circle r="15" fill="url(#halo)"/><circle r="3.6" fill="#c96500"/></g>
+  </defs>
+  <style>
+    text { font-family: 'Liberation Sans',Arial,Helvetica,sans-serif; fill: #38436f; }
+    .num { font-size: 52px; font-weight: 700; fill: #8a4200; }
+    .mid { font-size: 28px; font-weight: 700; fill: #8a4200; }
+    .head { font-size: 18px; font-weight: 700; fill: #1c2857; }
+    .small { font-size: 14px; }
+  </style>
+  <rect x=".75" y=".75" width="398.5" height="228.5" rx="14" fill="url(#bg)" stroke="#c3bfdd" stroke-width="1.5"/>
+  <!-- The path is 100 units long and carries one light per unit; the mask uncovers the covered share. -->
+  <defs>
+    <path id="lights" d="M42 199Q68 194 94 199T146 199Q154 192.5 146 186Q120 181 94 186T42 186Q34 179.5 42 173Q68 168 94 173T146 173Q154 166.5 146 160Q120 155 94 160T42 160Q34 153.5 42 147Q68 142 94 147T146 147Q154 140.5 146 134Q120 129 94 134T42 134Q34 127.5 42 121Q68 116 94 121T146 121Q154 114.5 146 108Q120 103 94 108T42 108Q34 101.5 42 95Q68 90 94 95T146 95Q154 88.5 146 82Q120 77 94 82T42 82" pathLength="100" fill="none"/>
+    <mask id="covered" maskUnits="userSpaceOnUse" x="0" y="0" width="200" height="230">
+      <use href="#lights" stroke="#fff" stroke-width="12.6" stroke-dasharray="@COVERAGE@ 100"/>
+    </mask>
+  </defs>
+  <ellipse cx="94" cy="140" rx="92" ry="92" fill="url(#halo)"/>
+  <g fill="none" stroke="#5b6a9e" stroke-width="3" stroke-linecap="round">
+    <path fill="#5b6a9e" fill-opacity=".1" d="M52 42V50Q26 56 26 78V192Q26 212 46 212H142Q162 212 162 192V78Q162 56 136 50V42"/>
+    <rect x="46" y="24" width="96" height="17" rx="5" fill="#5b6a9e" fill-opacity=".35"/>
+  </g>
+  <g stroke-linecap="round" stroke-dasharray=".01 .99" stroke-dashoffset="-.5">
+    <use href="#lights" stroke="#aeb2cf" stroke-width="4"/>
+    <g mask="url(#covered)">
+      <use href="#lights" stroke="#ff9500" stroke-width="11" opacity=".35"/>
+      <use href="#lights" stroke="#c96500" stroke-width="5.6"/>
+    </g>
+  </g>
+  <text class="num" x="188" y="92">@COVERAGE@<tspan font-size="30" dx="4">%</tspan></text>
+  <text class="head" x="190" y="122">unit test coverage</text>
+  <text class="small" x="190" y="154">One light in the jar for</text>
+  <text class="small" x="190" y="174">each percent of the code.</text>
+  <text class="small" x="190" y="198">Without generated code.</text>
+</svg>

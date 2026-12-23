@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="408" height="208" viewBox="-4 -4 408 208" role="img" aria-labelledby="title">
+  <title id="title">The self-hoster: Who saves a copy while I sleep?</title>
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#c3d3f2"/><stop offset=".6" stop-color="#e6daee"/><stop offset="1" stop-color="#ffdcb8"/></linearGradient>
+    <radialGradient id="halo"><stop stop-color="#ff9500" stop-opacity=".6"/><stop offset="1" stop-color="#ff9500" stop-opacity="0"/></radialGradient>
+    <g id="fly"><circle r="13" fill="url(#halo)"/><circle r="3.6" fill="#c96500"/></g>
+    <clipPath id="frame"><rect width="400" height="200" rx="14"/></clipPath>
+  </defs>
+  <style>
+    text { font-family: -apple-system,BlinkMacSystemFont,'Segoe UI','Noto Sans',Helvetica,Arial,sans-serif; fill: #1c2857; }
+    .role { font-size: 14px; font-weight: 600; fill: #6e3500; }
+    .question { font-size: 23px; font-weight: 700; }
+    .answer { font-size: 14px; font-weight: 600; }
+  </style>
+  <g clip-path="url(#frame)">
+    <rect width="400" height="200" fill="url(#sky)"/>
+    <path fill="#a9a3cc" d="M170 201Q250 150 401 156V201Z"/>
+    <path fill="#fffaf0" d="M356 24A26 26 0 1 0 380 62A22 22 0 1 1 356 24Z"/>
+    <ellipse cx="238" cy="142" rx="56" ry="58" fill="url(#halo)" opacity=".8"/>
+    <rect x="216" y="112" width="44" height="74" rx="6" fill="#35457a" stroke="#5b6a9e" stroke-width="2.5"/>
+    <path stroke="#5b6a9e" stroke-width="2.5" stroke-linecap="round" d="M241 128H251"/>
+    <path stroke="#5b6a9e" stroke-width="2.5" stroke-linecap="round" d="M241 149H251"/>
+    <path stroke="#5b6a9e" stroke-width="2.5" stroke-linecap="round" d="M241 170H251"/>
+    <use href="#fly" transform="translate(229 128)"/>
+    <use href="#fly" transform="translate(229 149)"/>
+    <use href="#fly" transform="translate(229 170)"/>
+    <circle cx="229" cy="128" r="3.6" fill="#ffe9a8"/>
+    <circle cx="229" cy="149" r="3.6" fill="#ffe9a8"/>
+    <circle cx="229" cy="170" r="3.6" fill="#ffe9a8"/>
+    <use href="#fly" transform="translate(244 92) scale(0.8)"/>
+    <use href="#fly" transform="translate(258 72) scale(0.8)"/>
+    <use href="#fly" transform="translate(280 56) scale(0.8)"/>
+    <use href="#fly" transform="translate(304 50) scale(0.8)"/>
+    <rect x="270" y="160" width="58" height="26" rx="12" fill="#ffffff"/>
+    <circle cx="302" cy="150" r="18" fill="#6b4130"/>
+    <path fill="#1d1426" d="M284 152Q282 130 302 131Q318 132 319 142Q304 138 296 146Q292 156 284 152Z"/>
+    <path stroke="#1d1426" stroke-width="2" stroke-linecap="round" fill="none" d="M306 153Q309 156 313 153"/>
+    <path fill="#7550a3" d="M310 190V172Q314 156 340 154Q372 150 401 160V201H310Z"/>
+    <path stroke="#a484cc" stroke-width="7" fill="none" d="M322 190V173Q324 163 334 159"/>
+    <path fill="#6673a6" d="M180 201Q290 184 401 190V201ZM215 201Q217 190 212 183Q219 191 219 201M217 201Q218 190 221 184Q220 192 220 201M236 201Q238 193 239 189Q240 194 240 201M247 201Q249 192 246 186Q251 193 251 201M257 201Q259 193 261 188Q261 194 261 201M277 201Q278 190 279 183Q280 191 280 201M282 201Q284 194 279 189Q286 195 286 201M289 201Q291 192 289 187Q293 194 293 201M306 201Q307 190 307 183Q309 192 309 201M320 201Q322 194 317 190Q324 195 324 201M329 201Q331 194 331 191Q333 195 333 201M350 201Q351 191 348 185Q353 193 353 201M361 201Q362 190 364 184Q364 192 364 201M373 201Q374 191 377 184Q376 192 376 201M378 201Q380 189 385 182Q382 191 382 201M388 201Q390 191 392 184Q392 192 392 201"/>
+  </g>
+  <rect x=".75" y=".75" width="398.5" height="198.5" rx="13.5" fill="none" stroke="#c3bfdd" stroke-width="1.5"/>
+  <text class="role" x="22" y="36">The self-hoster</text>
+  <text class="question" x="22" y="72">Who saves a</text>
+  <text class="question" x="22" y="100">copy while</text>
+  <text class="question" x="22" y="128">I sleep?</text>
+  <text class="answer" x="40" y="170">See the answer</text>
+  <path d="M27 160V170M22.500 166L27 170.500L31.500 166" fill="none" stroke="#6e3500" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

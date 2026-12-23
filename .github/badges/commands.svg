@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="408" height="238" viewBox="-4 -4 408 238" role="img" aria-labelledby="title desc">
+  <title id="title">@COMMANDS@ commands in @GROUPS@ groups, release @VERSION@</title>
+  <desc id="desc">A command prompt drawn with points of light. The commands cover the whole Firefly III API v1.</desc>
+  <defs>
+    <linearGradient id="bg" x2="0" y2="1"><stop stop-color="#fff3dc"/><stop offset="1" stop-color="#e6e6f8"/></linearGradient>
+    <radialGradient id="halo"><stop stop-color="#ff9500" stop-opacity=".6"/><stop offset="1" stop-color="#ff9500" stop-opacity="0"/></radialGradient>
+    <g id="fly"><circle r="15" fill="url(#halo)"/><circle r="3.6" fill="#c96500"/></g>
+  </defs>
+  <style>
+    text { font-family: 'Liberation Sans',Arial,Helvetica,sans-serif; fill: #38436f; }
+    .num { font-size: 52px; font-weight: 700; fill: #8a4200; }
+    .mid { font-size: 28px; font-weight: 700; fill: #8a4200; }
+    .head { font-size: 18px; font-weight: 700; fill: #1c2857; }
+    .small { font-size: 14px; }
+  </style>
+  <rect x=".75" y=".75" width="398.5" height="228.5" rx="14" fill="url(#bg)" stroke="#c3bfdd" stroke-width="1.5"/>
+  <path d="M36 78L70 110L36 142M88 142H126" fill="none" stroke="#5b6a9e" stroke-opacity=".5" stroke-width="1.5"/>
+  <g transform="translate(36 78)"><use href="#fly"/></g>
+  <g transform="translate(53 94)"><use href="#fly"/></g>
+  <g transform="translate(70 110)"><use href="#fly"/></g>
+  <g transform="translate(53 126)"><use href="#fly"/></g>
+  <g transform="translate(36 142)"><use href="#fly"/></g>
+  <g transform="translate(88 142)"><use href="#fly"/></g>
+  <g transform="translate(107 142)"><use href="#fly"/></g>
+  <g transform="translate(126 142)"><use href="#fly"/></g>
+  <text class="num" x="168" y="92">@COMMANDS@</text>
+  <text class="head" x="170" y="122">commands</text>
+  <text class="small" x="170" y="154">In @GROUPS@ groups, they cover</text>
+  <text class="small" x="170" y="174">the whole Firefly III API v1.</text>
+  <text class="small" x="170" y="202">Release @VERSION@</text>
+</svg>

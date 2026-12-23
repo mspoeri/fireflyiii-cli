@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="408" height="238" viewBox="-4 -4 408 238" role="img" aria-labelledby="title desc">
+  <title id="title">Tests: @UNIT_TESTS@ unit, @INTEGRATION_TESTS@ integration, @E2E_TESTS@ end-to-end</title>
+  <desc id="desc">The end-to-end checks run against a real Firefly III.</desc>
+  <defs>
+    <linearGradient id="bg" x2="0" y2="1"><stop stop-color="#fff3dc"/><stop offset="1" stop-color="#e6e6f8"/></linearGradient>
+    <radialGradient id="halo"><stop stop-color="#ff9500" stop-opacity=".6"/><stop offset="1" stop-color="#ff9500" stop-opacity="0"/></radialGradient>
+    <g id="fly"><circle r="15" fill="url(#halo)"/><circle r="3.6" fill="#c96500"/></g>
+  </defs>
+  <style>
+    text { font-family: 'Liberation Sans',Arial,Helvetica,sans-serif; fill: #38436f; }
+    .num { font-size: 52px; font-weight: 700; fill: #8a4200; }
+    .mid { font-size: 28px; font-weight: 700; fill: #8a4200; }
+    .head { font-size: 18px; font-weight: 700; fill: #1c2857; }
+    .small { font-size: 14px; }
+  </style>
+  <rect x=".75" y=".75" width="398.5" height="228.5" rx="14" fill="url(#bg)" stroke="#c3bfdd" stroke-width="1.5"/>
+  <text class="head" x="24" y="40">Tested on three levels</text>
+  <path d="M142 78V182" stroke="#5b6a9e" stroke-opacity=".5" stroke-width="1.5"/>
+  <text class="mid" x="118" y="88" text-anchor="end">@UNIT_TESTS@</text>
+  <g transform="translate(142 78) scale(1.2)"><use href="#fly"/></g>
+  <text class="head" x="166" y="79">unit tests</text>
+  <text class="small" x="166" y="98">every piece on its own</text>
+  <text class="mid" x="118" y="140" text-anchor="end">@INTEGRATION_TESTS@</text>
+  <g transform="translate(142 130) scale(1.2)"><use href="#fly"/></g>
+  <text class="head" x="166" y="131">integration tests</text>
+  <text class="small" x="166" y="150">the pieces together</text>
+  <text class="mid" x="118" y="192" text-anchor="end">@E2E_TESTS@</text>
+  <g transform="translate(142 182) scale(1.2)"><use href="#fly"/></g>
+  <text class="head" x="166" y="183">end-to-end checks</text>
+  <text class="small" x="166" y="202">on a real Firefly III</text>
+</svg>

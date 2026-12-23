@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="408" height="238" viewBox="-4 -4 408 238" role="img" aria-labelledby="title desc">
+  <title id="title">Code quality: @LINT_ISSUES@ golangci-lint issues</title>
+  <desc id="desc">Scanned by govulncheck, tested with the race detector, CI actions pinned by commit.</desc>
+  <defs>
+    <linearGradient id="bg" x2="0" y2="1"><stop stop-color="#fff3dc"/><stop offset="1" stop-color="#e6e6f8"/></linearGradient>
+    <radialGradient id="halo"><stop stop-color="#ff9500" stop-opacity=".6"/><stop offset="1" stop-color="#ff9500" stop-opacity="0"/></radialGradient>
+    <g id="fly"><circle r="15" fill="url(#halo)"/><circle r="3.6" fill="#c96500"/></g>
+  </defs>
+  <style>
+    text { font-family: 'Liberation Sans',Arial,Helvetica,sans-serif; fill: #38436f; }
+    .num { font-size: 52px; font-weight: 700; fill: #8a4200; }
+    .mid { font-size: 28px; font-weight: 700; fill: #8a4200; }
+    .head { font-size: 18px; font-weight: 700; fill: #1c2857; }
+    .small { font-size: 14px; }
+  </style>
+  <rect x=".75" y=".75" width="398.5" height="228.5" rx="14" fill="url(#bg)" stroke="#c3bfdd" stroke-width="1.5"/>
+  <path d="M36 118L68 150L132 74" fill="none" stroke="#5b6a9e" stroke-opacity=".5" stroke-width="1.5"/>
+  <g transform="translate(36 118)"><use href="#fly"/></g>
+  <g transform="translate(52 134)"><use href="#fly"/></g>
+  <g transform="translate(68 150)"><use href="#fly"/></g>
+  <g transform="translate(84 131)"><use href="#fly"/></g>
+  <g transform="translate(100 112)"><use href="#fly"/></g>
+  <g transform="translate(116 93)"><use href="#fly"/></g>
+  <g transform="translate(132 74)"><use href="#fly"/></g>
+  <text class="num" x="168" y="92">@LINT_ISSUES@</text>
+  <text class="head" x="170" y="122">golangci-lint issues</text>
+  <circle cx="175" cy="149" r="3" fill="#c96500"/>
+  <text class="small" x="186" y="154">Scanned by govulncheck</text>
+  <circle cx="175" cy="172" r="3" fill="#c96500"/>
+  <text class="small" x="186" y="177">Race detector on in tests</text>
+  <circle cx="175" cy="195" r="3" fill="#c96500"/>
+  <text class="small" x="186" y="200">CI actions pinned by commit</text>
+</svg>
