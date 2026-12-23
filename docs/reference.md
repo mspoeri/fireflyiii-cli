@@ -1,0 +1,279 @@
+# Reference
+
+- [Command line](#command-line)
+- [Settings](#settings) and [config file](#config-file)
+- [Error messages](#error-messages)
+- [Exit codes](#exit-codes)
+- [Output](#output)
+- [Batch input](#batch-input) and [batch output](#batch-output)
+- [Other ways to install](#other-ways-to-install)
+
+## Command line
+
+```text
+firefly [global flags] <group> <verb> [flags] [arguments] [inputs]
+```
+
+For example, `firefly --timeout 1m accounts update 1 changes.json`:
+
+| Part | In the example | Meaning |
+| --- | --- | --- |
+| global flags | `--timeout 1m` | [Settings](#settings) that apply to every command |
+| group | `accounts` | What you work with |
+| verb | `update` | What you do with it |
+| flags | none | Options of this command |
+| arguments | `1` | Usually an ID |
+| inputs | `changes.json` | Files with the data to send; `-` or nothing means standard input |
+
+The order is fixed. A flag after an argument is an error.
+
+**Verbs.** `list`, `get`, `store` (create), `update` and `delete` mean the same in every group. `list-<something>` lists
+what belongs to one entry: `accounts list-transaction 1` lists the transactions of account 1. The groups `insight`,
+`chart`, `summary`, `search`, `autocomplete` and `data` have verbs of their own.
+
+**Flags** follow these rules:
+
+- You can give a flag once. Only a flag marked `(repeatable)` in the help takes several values; repeat it for each one:
+  `--accounts 1 --accounts 2`.
+- The exception is `data export-transactions --accounts`, which takes one list: `--accounts 1,2`.
+- Write `--active` or `--active=false`, not `--active false`.
+- An empty value such as `--start ''` is an error, because Firefly III would silently ignore the filter.
+
+**Arguments that begin with a dash** need `--` in front. `firefly tags get -- -x` reads the tag `-x`. For a file whose
+name begins with a dash, write `./-name`.
+
+**Inputs** are checked before anything is sent, if they are JSON. Each may be up to 10 MiB. If a command needs an input
+and you give none, it fails at once instead of waiting for you to type.
+
+`firefly help` leads to every command. All 248 are also listed in one file,
+[commands.golden](../cmd/internal/compose/testdata/commands.golden), with their flags and the API routes they use.
+
+## Settings
+
+| Flag | Environment variable | Name in the config file | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `--url` | `FIREFLY_URL` | `url` | none | Address of your Firefly III as in the browser, without `/api` |
+| `--token` | `FIREFLY_TOKEN` | `token` | none | Personal access token |
+| `--timeout` | `FIREFLY_TIMEOUT` | `timeout` | `30s` | How long to wait for the server, with a unit: `30s`, `2m`; `0` for no limit |
+| `--config` | `FIREFLY_CONFIG` | | none | Path of the config file |
+| `--log-level` | `FIREFLY_LOG_LEVEL` | `log-level` | `info` | `debug`, `info`, `warn` or `error` |
+| `--log-format` | `FIREFLY_LOG_FORMAT` | `log-format` | `text` | `text` or `json` |
+
+The command `version` has a setting of its own:
+
+| Flag | Environment variable | Name in the config file | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `--short` | `FIREFLY_VERSION_SHORT` | `version.short` | `false` | Print only the version number |
+
+If a setting is given in several places, the flag wins, then the environment variable, then the config file. An empty
+environment variable counts as not set.
+
+**Token.** Prefer the config file or `FIREFLY_TOKEN` to `--token`: other users of the computer can see flags in the
+process list, and your shell keeps them in its history. `firefly` never writes the token into logs or error messages,
+and sends it only to the address in `url`, because it does not follow redirects.
+
+**Timeout.** The limit applies separately to connecting, to the TLS handshake, to the wait for an answer and to each
+pause while the answer arrives. A long download that keeps moving is not cut off. Sending an upload has no limit.
+
+**Proxy.** `HTTPS_PROXY` and similar variables are not used.
+
+## Config file
+
+Create a file, for example `~/.config/firefly.yaml`:
+
+```yaml
+---
+url: https://firefly.example.com
+token: paste the token here
+timeout: 1m
+```
+
+Make it readable only for you, because it contains your token. Then tell `firefly` where it is:
+
+```sh
+chmod 600 ~/.config/firefly.yaml
+export FIREFLY_CONFIG=~/.config/firefly.yaml
+firefly about get
+```
+
+Put the `export` line into the start-up file of your shell (`~/.zshrc` or `~/.bashrc`), and it works in every new
+terminal. There is no default place: without `FIREFLY_CONFIG` or `--config`, no file is read.
+
+A file that cannot be read or that contains an unknown name is an error. The setting of `version` goes one level deeper:
+
+```yaml
+---
+version:
+  short: true
+```
+
+## Error messages
+
+Connecting:
+
+| Message | What to check |
+| --- | --- |
+| `url is empty` or `token is empty` | `FIREFLY_URL` or `FIREFLY_TOKEN` is not set, or not exported |
+| `url is not an http or https URL` | The address must start with `http://` or `https://` |
+| `transport: ...` | No answer: wrong host or port, server down, or [timeout](#settings) too short |
+| `unauthorized: Unauthenticated.; check FIREFLY_TOKEN` | The token is wrong or has expired. A [webhook ID that does not exist](known-limits.md#answers-that-mislead) gives the same message |
+| `not found: Resource not found`, for every command | The address has a path too many, such as `/api` |
+| `redirected; check FIREFLY_URL` | Often `http` instead of `https` in the address |
+
+Running a command:
+
+| Message | What to check |
+| --- | --- |
+| `unknown command` | The spelling; the message names the matching help |
+| `unexpected argument "--limit"` | Flags must come before the arguments: `accounts list-transaction --limit 5 1` |
+| `unknown fields: ...` | The command does not accept these JSON fields. See [Change things](scripting.md#change-things) |
+| `not found: Resource not found` | The ID does not exist |
+| `rejected: ...` | Firefly III refused the data. The lines below name the fields |
+| `server error: ...` | A failure in Firefly III. See [What does not work](known-limits.md#what-does-not-work) |
+
+If Firefly III refuses single fields, each has a line of its own:
+
+```text
+error: firefly api: rejected: This account name is already in use.
+  name: This account name is already in use.
+```
+
+To see each request with its route, status and duration, use `firefly --log-level debug ...`.
+
+## Exit codes
+
+| Code | Meaning |
+| --- | --- |
+| 0 | Success. With `--batch`: every line is `ok` |
+| 1 | Firefly III refused a request or did not answer, a file cannot be read, a batch line is not `ok`, or a batch was interrupted |
+| 2 | Wrong command, flag, input or setting. Nothing was sent |
+
+After code 1, earlier requests of the same call may have been carried out. In a pipe you only see the code of the last
+command, see [Notice errors in a pipe](scripting.md#notice-errors-in-a-pipe).
+
+## Output
+
+Standard output contains the answer of Firefly III and nothing else. Errors and log lines go to standard error. Commands
+without an answer, such as `delete`, print nothing.
+
+`attachments download` and the `data export-*` commands write the file to standard output, unchanged.
+
+A JSON answer of more than 64 MiB is not printed. The command then fails with exit code 1, although the request was
+carried out.
+
+## Batch input
+
+`--batch` reads one JSON object per line, from files or standard input. [Many changes at
+once](scripting.md#many-changes-at-once) introduces it. Uploads, downloads and exports do not support it.
+
+| Key | Contains |
+| --- | --- |
+| `path` | The arguments, with the names in the help: `<id>` becomes `{"id": "1"}` |
+| `query` | The flags, with their names in the API |
+| `body` | The JSON to send |
+
+The name in the API is mostly the name of the flag. Names of several words have an underscore instead of the dash, and
+some lists end in `[]`:
+
+```sh
+echo '{"query": {"start": "2026-07-01", "end": "2026-07-31", "accounts[]": [1, 2]}}' \
+  | firefly insight expense-asset --batch
+```
+
+If a name is wrong, the result says so and nothing is sent. Also wrong are an empty list, an empty value in `query`, and
+a key that appears twice. A line may be up to 10 MiB, and there is no limit on the number of lines.
+
+Flags and arguments belong into the lines, not on the command line: after `--batch`, `firefly` expects only file names.
+
+A batch is less strict than a normal call:
+
+| | Normal call | With `--batch` |
+| --- | --- | --- |
+| Inputs are checked | all, before the first request | each, just before it is sent |
+| One input has a mistake | nothing is sent, exit code 2 | the others are sent, exit code 1 |
+| Firefly III refuses one | the call stops, exit code 1 | the others are sent, exit code 1 |
+
+## Batch output
+
+Each line that was read gives one line of output, in the same order:
+
+```json
+{"input":"-","line":1,"result":"ok","kind":"empty","body":null}
+{"input":"-","line":2,"result":"invalid","kind":"invalid-request","error":"unknown fields: nmae"}
+{"input":"-","line":3,"result":"failed","kind":"rejected","error":"This name is already in use.","fields":{"name":["This name is already in use."]}}
+```
+
+| Key | Contains |
+| --- | --- |
+| `input`, `line` | The file (`-` for standard input) and the line number |
+| `result` | `ok`, `invalid`, `failed` or `unknown`, see [Check the results](scripting.md#check-the-results) |
+| `kind` | More detail, see below |
+| `body` | The answer, only if `result` is `ok` |
+| `error` | The error message |
+| `fields` | The messages for single fields, only if `kind` is `rejected` |
+
+| `result` | Possible values of `kind` |
+| --- | --- |
+| `ok` | `json`, `binary` or `empty`: the type of the answer |
+| `invalid` | `invalid-request` |
+| `failed` | `unauthorized`, `forbidden`, `not-found`, `rejected`, `redirected`, `server`, `unexpected` |
+| `unknown` | `transport` |
+
+After `server` and `unexpected`, the change may have been made. After the other kinds of `failed`, it was not.
+
+An `ok` line can have an `error` too: the request was carried out, but its answer was too large to show. The exit code
+is then 1.
+
+## Other ways to install
+
+The [README](../README.md#install) describes the usual way, a download with the GitHub CLI.
+
+### Check the download
+
+Every release contains the checksums of its files:
+
+```sh
+gh release download --repo mspoeri/fireflyiii-cli --pattern firefly_darwin_arm64 --pattern SHA256SUMS
+shasum -a 256 --check --ignore-missing SHA256SUMS
+```
+
+```text
+firefly_darwin_arm64: OK
+```
+
+On Linux, use `sha256sum` instead of `shasum -a 256`.
+
+If you download with a browser on a Mac, macOS refuses to run the file. Remove the mark that the browser has set:
+`xattr -d com.apple.quarantine firefly_darwin_arm64`.
+
+### Container
+
+The image is `ghcr.io/mspoeri/fireflyiii-cli/firefly`, for amd64 and arm64. It is private too, so log in first. The
+GitHub CLI needs an additional permission for it, once:
+
+```sh
+gh auth refresh --scopes read:packages
+gh auth token | docker login ghcr.io --username <your GitHub name> --password-stdin
+```
+
+Pass the settings as environment variables, and use `-i` if you pipe data in:
+
+```sh
+docker run --rm -e FIREFLY_URL -e FIREFLY_TOKEN ghcr.io/mspoeri/fireflyiii-cli/firefly:latest about get
+echo '{"name": "Books"}' \
+  | docker run --rm -i -e FIREFLY_URL -e FIREFLY_TOKEN ghcr.io/mspoeri/fireflyiii-cli/firefly:latest categories store
+```
+
+The container does not see your files, so use standard input instead of file names. `localhost` in `FIREFLY_URL` means
+the container itself, not your computer.
+
+### Build from source
+
+You need Git, Make and the Go version named in [go.mod](../go.mod):
+
+```sh
+git clone git@github.com:mspoeri/fireflyiii-cli.git
+cd fireflyiii-cli
+make build
+build/bin/firefly version
+```

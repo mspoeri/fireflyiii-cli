@@ -1,0 +1,211 @@
+# Maintenance
+
+For maintainers: keep up with Firefly III, merge pull requests and make releases.
+
+- [Upgrading the Firefly III Version](#upgrading-the-firefly-iii-version)
+- [Adding Firefly III Operations](#adding-firefly-iii-operations)
+- [Pull requests](#pull-requests)
+- [Releases](#releases)
+- [Dependency updates](#dependency-updates)
+- [One-Time Repository Settings](#one-time-repository-settings)
+
+## Upgrading the Firefly III Version
+
+Three files describe the API:
+
+| File | Origin |
+| --- | --- |
+| `api/firefly-iii/v1.yaml` | The spec of Firefly III, byte-identical to a file of [firefly-iii/api-docs](https://github.com/firefly-iii/api-docs). The comment at the top of `client.yaml` names the file and the commit |
+| `api/firefly-iii/overlay.yaml` | Our corrections, applied when the client is generated: what the server does and the spec lacks or gets wrong |
+| `cmd/internal/compose/testdata/commands.golden` | The resulting commands, flags and routes |
+
+`v1.yaml` is never edited, not even for a linter or an obvious mistake. Only then does a comparison with upstream show
+what upstream has changed, and nothing else. This checks it against the pinned commit and prints nothing:
+
+```bash
+docs=https://raw.githubusercontent.com/firefly-iii/api-docs
+pinned=$(sed -nE 's/.*api-docs at commit ([0-9a-f]{40}).*/\1/p' api/firefly-iii/client.yaml)
+curl -fsSL "$docs/$pinned/dist/firefly-iii-v6.7.8-v1.yaml" | cmp - api/firefly-iii/v1.yaml
+```
+
+### Comparing with a Newer Spec
+
+Upstream regenerates its files regularly and puts current dates into the examples, so a plain `diff` is mostly noise.
+This replaces every date on both sides first. `docs` is the variable from above:
+
+```bash
+norm() { sed -E 's/20[0-9]{2}-[0-9]{2}-[0-9]{2}( @ [0-9:]+)?/DATE/g'; }
+new="$docs/<commit>/dist/firefly-iii-v<version>-v1.yaml"
+diff <(norm < api/firefly-iii/v1.yaml) <(curl -fsSL "$new" | norm)
+```
+
+For example, spec 6.7.8 as generated in October and in November 2026 differs in 348 lines of plain `diff` output, and
+in none after `norm`. Take a commit from the history of the repository, not a branch name, so that it can be pinned.
+
+### Steps
+
+1. Read the comparison above. It is the list of what to expect in the next steps.
+2. Replace the file with `curl -fsSL -o api/firefly-iii/v1.yaml "$new"`, unchanged, and update the file name and the
+   commit in the comment of `client.yaml`.
+3. Set `E2E_FIREFLY_IMAGE` in the `Makefile` to the new server version, with its digest. The newest spec and the newest
+   server often have different versions; both are named in the comments of `overlay.yaml`.
+4. Run `make generate` and the `-update` run of
+   [Adding Firefly III Operations](#adding-firefly-iii-operations), and review the diffs of the generated files and of
+   `commands.golden`. A removed or renamed line there breaks the scripts of users.
+5. Check every overlay action by hand, see below.
+6. Run the checks of `AGENTS.md`, `make docker e2e-test` included.
+7. Check the version in the [README](../README.md) and the facts in [Known limits and surprises](known-limits.md). The
+   e2e tests pin most server errors, so a fixed one shows up as a failed test.
+
+### Which Check Reports What
+
+| Check | Reports |
+| --- | --- |
+| `make generate` | An overlay action whose target is gone from the spec; a route that both the spec and the overlay add |
+| `TestGolden` (unit) | Commands, flags or routes that were added, removed or renamed |
+| `TestCompleteness` (unit) | An operation of the spec or the overlay without a command |
+| `TestOverlay` (unit) | An overlay action without its effect in the generated client |
+| `spec-routes` (e2e) | Routes that the server has and the spec with the overlay lacks, and the reverse |
+| `spec-params` (e2e) | Flags that the server does not read. It does not report parameters that the spec lacks |
+| The test of each group (e2e) | Different behaviour: answers, field names, error messages |
+
+The two comparisons with the server run on their own against a fresh image:
+
+```bash
+export E2E_CLI_IMAGE=fireflyiii-cli/firefly:local
+export E2E_FIREFLY_IMAGE=... E2E_POSTGRES_IMAGE=...   # the values in the Makefile
+go test -tags e2e -count=1 -run '^TestFirefly$/^(spec-routes|spec-params)$' ./test/e2e/
+```
+
+### Checking the Overlay
+
+No check reports that upstream has fixed something that the overlay fixes too. If the new spec has a field that the
+overlay adds, both are merged, and `make generate` and all tests pass; the overlay then hides later changes of upstream.
+So look at every action:
+
+```bash
+grep -A1 -- '- target:' api/firefly-iii/overlay.yaml
+```
+
+1. Look up the target in the new `v1.yaml`. If upstream now has what the action adds or changes, remove the action.
+   Run `make generate`: the generated files should not change, except for comments.
+2. If upstream still lacks it, check that the server still needs it: section 14 of
+   [architecture.md](architecture.md) has the evidence for each action.
+3. Add an action only where a command would otherwise not work, and with a test in
+   `internal/adapter/firefly/client/overlay_test.go`. Style and lint findings in the spec are no reason.
+
+## Adding Firefly III Operations
+
+Every operation of `api/firefly-iii/v1.yaml` and `overlay.yaml` is a command; no Go code is written per operation. The
+pending list, `exclude-operation-ids` in `api/firefly-iii/operations.yaml`, is empty, and a unit test keeps it so. For
+an operation that a new version of the API adds:
+
+1. Replace `v1.yaml` with the new version of the spec, or add the operation to `overlay.yaml` if the spec lacks it.
+2. `make generate` adds the operations to `internal/adapter/firefly/client/operations.gen.go`.
+3. `go test -tags unit -run TestFireflyCommandsSuite ./cmd/internal/compose/ -update` adds the commands to
+   `cmd/internal/compose/testdata/commands.golden`. Review the names and flags in the diff; a name that collides or
+   misleads gets an entry in `FireflyVerbOverrides` (`internal/handler/firefly_names.go`).
+4. Where the server differs from the spec, add an action to `api/firefly-iii/overlay.yaml` and a test for its effect to
+   `internal/adapter/firefly/client/overlay_test.go`.
+5. Run the checks of [AGENTS.md](../AGENTS.md) and the e2e suite of the group, `accounts` in this example, against a
+   fresh image (`make docker`):
+
+   ```bash
+   export E2E_CLI_IMAGE=fireflyiii-cli/firefly:local
+   export E2E_FIREFLY_IMAGE=... E2E_POSTGRES_IMAGE=...   # the values in the Makefile
+   go test -tags e2e -count=1 -run '^TestFirefly$/^(Setup|spec-routes|spec-params|accounts)$' ./test/e2e/
+   ```
+
+The unit and integration tests cover every operation of the table without a change.
+
+## Pull requests
+
+Every pull request runs these checks. "PR Passed" sums them up:
+
+- the file linters: actionlint, yamllint, markdownlint and shellcheck, the same as `make lint-files`;
+- the code checks: generated files are up to date, lint, govulncheck, build, unit tests with a coverage summary,
+  integration tests;
+- the commit messages;
+- the release version, shown in the summary of the "Version" job;
+- the build of the release binaries and images;
+- the end-to-end tests (`make images e2e-test`) against exactly this build. The reports are in the artifact
+  `e2e-test-reports`.
+
+**Commit messages.** Every commit needs a Conventional Commit subject, `type(scope)!: subject`, with type feat, fix,
+docs, style, refactor, perf, test, build, ci, chore or revert. The "Commit Messages" job lists the commits that break
+the rule. It also rejects merge commits. The title of the pull request does not matter.
+
+**Updating a branch.** Use "Update with rebase", or rebase locally and force-push with lease. "Update branch" creates a
+merge commit, which is rejected. For Dependabot, comment `@dependabot rebase`.
+
+**Merging.** Use "Rebase and merge" only. All commits land on main one by one, and one push is one release. Edits to a
+merged or closed pull request do not start new builds.
+
+## Releases
+
+**Every merged pull request is a release.** There is nothing to do by hand.
+
+### The version
+
+It is the latest tag, raised by the commits since that tag plus those of the pull request:
+
+| Commit | Raises |
+| --- | --- |
+| `!` after the type, or a `BREAKING CHANGE:` footer | major |
+| `feat` | minor |
+| everything else | patch |
+
+The bodies of commits by bots are ignored.
+
+To choose the version yourself, start a line of the pull request description with `release-version: vX.Y.Z`. It must be
+greater than every existing version tag, otherwise the checks fail. In descriptions by bots the line is ignored.
+
+### From build to release
+
+What was tested is what gets released; nothing is built twice:
+
+1. The pull request run cross-compiles the binaries once (`make dist`), with the version baked in.
+2. It packages the linux binaries into images for linux/amd64 and linux/arm64 on a distroless base, and pushes them as
+   `ghcr.io/<owner>/<repo>/<app>:tree-<tree-sha>-<version>`.
+3. After the merge, the release workflow takes these binaries and images. It creates the tag and the GitHub release,
+   with binaries for linux and darwin on amd64 and arm64, `SHA256SUMS` and generated notes, and tags the images
+   `<version>` and `latest`.
+
+A push to main releases only if it comes from a merged pull request of this repository and its tree equals the tree that
+was built. So keep "require branches to be up to date" enabled. Commits pushed directly to main release nothing. Pull
+requests from forks are built, but not pushed or released.
+
+A push to main runs only the release, because the pull request run has already verified the same tree.
+
+The commit shown by `firefly version` and in the image label `org.opencontainers.image.revision` is the head commit of
+the pull request. After a rebase merge it does not exist on main, but its tree is identical.
+
+### If the release fails
+
+- **The "Release" job on main is red because of a check** (no green pull request run, different tree, version taken):
+  nothing was released, and running the job again does not help. The commits stay on main, and the next merged pull
+  request releases them too. To release sooner, merge a small pull request, for example a `chore:` change.
+- **A temporary failure while tagging the images or creating the release:** run the job again. It removes a draft
+  release that a failed upload left behind.
+
+## Dependency updates
+
+Dependabot checks weekly: the Go modules (the root module, `tools` and `.github/tools` separately), GitHub Actions, the
+Docker base image (pinned to a digest) and the markdownlint-cli2 package. It waits three days after a publication and
+groups the updates by type (patch, minor, major) per directory, so there are at most three pull requests per directory
+and week.
+
+Merge them by hand. Each is a patch release, like any other pull request: the commit subjects are `build(deps)` for the
+root module and the Docker base image, `chore(deps)` for the lint tools and `ci(deps)` for GitHub Actions.
+
+## One-Time Repository Settings
+
+- Pull requests: allow rebase merging only (disable merge commits and squash merging); enable "Automatically delete
+  head branches" if wanted.
+- Branch protection or ruleset on `main`: require "PR Passed", require branches to be up to date before merging, and
+  require linear history.
+- If the repository restricts allowed actions, allow `actions/*` and `docker/*`.
+- GHCR packages are private after the first push; change their visibility under Packages, Package settings, if needed.
+  Images built for pull requests (`tree-*` tags) are not cleaned up automatically.
+- Actions workflow permissions can stay at the default (read); the calling jobs grant the permissions their
+  workflows need.
