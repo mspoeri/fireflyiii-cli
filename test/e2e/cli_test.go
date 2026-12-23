@@ -24,6 +24,18 @@ func (s *CLISuite) run(env map[string]string, args ...string) dockerResult {
 	return runContainer(s.T(), image(s.T(), envCLIImage), containerOptions{env: env}, args...)
 }
 
+// requireNoValue requires exit code 2 and the error line as the only output, without the values that the test cases
+// give.
+func (s *CLISuite) requireNoValue(res dockerResult, line string) {
+	s.T().Helper()
+
+	s.Equal(2, res.exitCode)
+	s.Empty(res.stdout)
+	s.Equal("error: "+line+"\n", res.stderr)
+	s.NotContains(res.stderr, "SECRET")
+	s.NotContains(res.stderr, "PASS")
+}
+
 func (s *CLISuite) TestCommands() {
 	s.Run("version prints the version line and exits 0", func() {
 		res := s.run(nil, "version")
@@ -53,6 +65,38 @@ func (s *CLISuite) TestCommands() {
 		s.Equal(2, res.exitCode)
 		s.Contains(res.stderr, "nope")
 	})
+
+	for line, args := range map[string][]string{
+		`accounts list: unexpected argument "--token=", see 'firefly help accounts list'`: {
+			"accounts", "list", "--batch", "in.ndjson", "--token=SECRET",
+		},
+		`accounts get: unexpected argument "--token=", see 'firefly help accounts get'`: {
+			"accounts", "get", "42", "--token=SECRET",
+		},
+		`accounts get: unexpected argument "--url=", see 'firefly help accounts get'`: {
+			"accounts", "get", "42", "--url=http://u:PASS@host",
+		},
+		`unknown command "accounts --token=", see 'firefly help accounts'`: {"accounts", "--token=SECRET", "get", "42"},
+		`unknown command "--token=", see 'firefly help'`:                   {"help", "--token=SECRET"},
+	} {
+		s.Run("a usage error does not show the value of a flag: "+line, func() {
+			s.requireNoValue(s.run(nil, args...), "usage error: "+line)
+		})
+	}
+
+	s.Run("a usage error does not show the value of a flag in place of the command, after --", func() {
+		s.requireNoValue(s.run(nil, "--", "--token=SECRET"),
+			`usage error: unknown command "--token=", see 'firefly help'`)
+	})
+
+	for line, args := range map[string][]string{
+		"load configuration: invalid flag: bad flag syntax: ---token=": {"---token=SECRET", "accounts", "get", "42"},
+		"invalid flag: bad flag syntax: ---token=":                     {"accounts", "get", "---token=SECRET", "42"},
+	} {
+		s.Run("an error about the syntax of a flag does not show its value: "+line, func() {
+			s.requireNoValue(s.run(nil, args...), line)
+		})
+	}
 
 	s.Run("no command is a usage error with exit code 2", func() {
 		res := s.run(nil)
