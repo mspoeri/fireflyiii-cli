@@ -408,6 +408,48 @@ func (s *CLISuite) TestVersionSettings() {
 	})
 }
 
+func (s *CLISuite) TestBadFlagSyntax() {
+	for name, in := range map[string]struct {
+		args []string
+		want string
+	}{
+		"before the command":       {[]string{"---token=a", "version"}, "bad flag syntax: ---token="},
+		"after a valid flag":       {[]string{"--url", "b", "---token=a", "version"}, "bad flag syntax: ---token="},
+		"after the command":        {[]string{"version", "--short", "---token=a"}, "bad flag syntax: ---token="},
+		"without a name":           {[]string{"--=a", "version"}, "bad flag syntax: --="},
+		"without a value":          {[]string{"---token", "version"}, "bad flag syntax: ---token"},
+		"behind an undefined flag": {[]string{"--nope", "---token=a"}, "flag provided but not defined: -nope"},
+		"behind an invalid value": {
+			[]string{"version", "--short=x=y", "---token=a"},
+			`invalid boolean value "x=y" for -short: parse error`,
+		},
+	} {
+		s.Run(name, func() {
+			_, err := s.load(inputs{args: in.args})
+
+			s.Require().ErrorIs(err, apperror.ErrInvalidFlag)
+			s.Require().EqualError(err, "invalid flag: "+in.want)
+		})
+	}
+
+	s.Run("a value that looks like one", func() {
+		cfg, err := s.load(inputs{
+			args:  []string{flagConfig, "---x", "version"},
+			files: map[string]string{"---x": "log-level: debug\n"},
+		})
+
+		s.Require().NoError(err)
+		s.Equal("debug", cfg.Logging.Level)
+	})
+
+	s.Run("behind --help", func() {
+		cfg, err := s.load(inputs{args: []string{"--help", "---token=a"}})
+
+		s.Require().NoError(err)
+		s.Equal("help", cfg.Command)
+	})
+}
+
 func (s *CLISuite) TestCommandSelection() {
 	s.Run("no command", func() {
 		cfg, err := s.load(inputs{})

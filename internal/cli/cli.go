@@ -13,6 +13,7 @@ import (
 	"fmt"
 	"io"
 	"slices"
+	"strings"
 
 	"github.com/mspoeri/fireflyiii-cli/internal/apperror"
 )
@@ -79,7 +80,7 @@ func (d *Dispatcher) find(name string) (Command, error) {
 		}
 	}
 
-	return Command{}, fmt.Errorf("%w: unknown command %q, see '%s help'", apperror.ErrUsage, name, program)
+	return Command{}, fmt.Errorf("%w: unknown command %q, see '%s help'", apperror.ErrUsage, ShownArg(name), program)
 }
 
 func (d *Dispatcher) runHelp(_ context.Context, args []string) error {
@@ -115,7 +116,19 @@ func NoVerbError(group string) error {
 
 // UnknownVerbError returns the usage error for a verb the command group does not have.
 func UnknownVerbError(group, verb string) error {
-	return fmt.Errorf("%w: unknown command %q, see '%s help %s'", apperror.ErrUsage, group+" "+verb, program, group)
+	return fmt.Errorf("%w: unknown command %q, see '%s help %s'", apperror.ErrUsage, group+" "+ShownArg(verb), program,
+		group)
+}
+
+// ShownArg returns the command-line argument arg as error messages show it: a flag in the wrong place without its
+// value, which can be a secret, as in --token=<token>.
+func ShownArg(arg string) string {
+	name, _, hasValue := strings.Cut(arg, "=")
+	if strings.HasPrefix(arg, "-") && hasValue {
+		return name + "="
+	}
+
+	return arg
 }
 
 func (d *Dispatcher) printHelp() {

@@ -9,6 +9,7 @@ import (
 
 	"github.com/mspoeri/fireflyiii-cli/cmd/internal/compose/config/internal"
 	"github.com/mspoeri/fireflyiii-cli/internal/apperror"
+	"github.com/mspoeri/fireflyiii-cli/internal/cli"
 )
 
 var errUnsupportedType = errors.New("unsupported setting type")
@@ -139,13 +140,20 @@ func versionSet() *internal.Set {
 	return set
 }
 
+// parse parses args with fs. The error for an argument such as ---token=<token> is worded here, because the flag
+// package repeats the whole argument.
 func parse(fs *flag.FlagSet, args []string) error {
 	err := fs.Parse(args)
+	rest := fs.Args()
 	switch {
 	case err == nil:
 		return nil
 	case errors.Is(err, flag.ErrHelp):
 		return fmt.Errorf("parse flags: %w", err)
+	case len(rest) > 0 && fs.Parse(args[:len(args)-len(rest)]) == nil:
+		// Everything before rest is valid, so its first argument failed. The flag package takes an argument off before it
+		// reports any problem but a bad syntax.
+		return fmt.Errorf("%w: bad flag syntax: %s", apperror.ErrInvalidFlag, cli.ShownArg(rest[0]))
 	default:
 		return fmt.Errorf("%w: %w", apperror.ErrInvalidFlag, err)
 	}
