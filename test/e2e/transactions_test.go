@@ -116,6 +116,22 @@ func (s *TransactionsSuite) TestStore() {
 		s.NotContains(s.accountDescriptions(shared, account), description, "the transaction must not exist")
 	})
 
+	// Duplicates are reported before unknown fields, so the doubled unknown one is a duplicate.
+	s.Run("store rejects duplicate fields at every level with exit code 2 and sends nothing", func() {
+		account := s.storeAccount(shared)
+		description := "e2e duplicate " + randomSuffix()
+		body := withdrawal(account, description, "2026-05-03", "1")
+		body["group_title"] = description
+		stdin := strings.Replace(s.jsonBody(body), "{", `{"bogus":1,"bogus":2,"group_title":"e2e other",`, 1)
+		stdin = strings.Replace(stdin, `"amount":"1"`, `"amount":"1","amount":"2"`, 1)
+
+		res := s.runWith(shared, cliInput{stdin: stdin}, "transactions", "store")
+
+		s.requireUsage(res,
+			"error: usage error: -: invalid request: duplicate fields: bogus, group_title, transactions[0].amount")
+		s.NotContains(s.accountDescriptions(shared, account), description, "the transaction must not exist")
+	})
+
 	s.Run("a split without description is rejected with the field message", func() {
 		account := s.storeAccount(shared)
 		body := withdrawal(account, "e2e rejected "+randomSuffix(), "2026-05-03", "1")

@@ -175,6 +175,16 @@ func (s *ExchangeRatesSuite) TestStoreByPair() {
 		s.Empty(s.pairRates(shared, from, to), "no rate must exist for the pair")
 	})
 
+	s.Run("store-by-pair rejects a date given twice with exit code 2 and sends nothing", func() {
+		from, to := s.pair(shared)
+
+		res := s.runWith(shared, cliInput{stdin: `{"2026-04-01":"2.5","2026-04-01":"2.75"}`},
+			"exchange-rates", "store-by-pair", from, to)
+
+		s.requireUsage(res, "error: usage error: -: invalid request: duplicate fields: 2026-04-01")
+		s.Empty(s.pairRates(shared, from, to), "no rate must exist for the pair")
+	})
+
 	s.Run("store-by-pair rejects two JSON values in one input with exit code 2 and sends nothing", func() {
 		from, to := s.pair(shared)
 		stdin := `{"2026-04-01":"2.5"}` + "\n" + `{"2026-04-02":"2.75"}`
