@@ -16,7 +16,7 @@
   state shares one `-dirty` image tag, so a stale image passes silently: always run `make docker e2e-test` together.
   One test against a given image:
   `E2E_CLI_IMAGE=<image> go test -tags e2e -count=1 -run 'TestCLISuite/TestCommands' ./test/e2e/`.
-- `make fmt` runs gofumpt only; import grouping and the `interface{}` → `any` rewrite are checked by `make lint`.
+- `make fmt` runs gofmt, gofumpt and goimports. `make lint` also reports what they would change.
   `make lint-fix` applies the fixes golangci-lint can make (for example `nlreturn`, `modernize`, `godot`).
 - Tools run as `go tool -modfile=tools/go.mod <package>`; the main `go.mod` has no tool dependencies. Add one with
   `cd tools && go get -tool <package>` and a `Makefile` target.
@@ -25,12 +25,11 @@
 
 - Dependencies: the standard library, `go.yaml.in/yaml/v3`, `testify` and `github.com/oapi-codegen/runtime` (for
   `internal/adapter/firefly` only; it brings `google/uuid` and `apapsch/go-jsonmerge/v2` as indirect modules). Ask
-  before adding a module to the main `go.mod`. The template has no mocks yet; the mock setup in README "Adding Mocks"
-  is approved.
-- Domain imports are limited by the depguard rules `domain-allow` (production code: standard library and
-  `internal` only) and `domain` (also denies `net/http`, `database/sql` and the other layers, in tests too);
-  README "Layer Rules" lists them. A library the domain needs goes into the `allow` list of `domain-allow`, after
-  asking.
+  before adding a module to the main `go.mod`. There are no mocks yet; the mock setup in
+  docs/development.md "Adding Mocks" is approved.
+- Domain imports are limited by the depguard rules `domain-allow` (production code: standard library and `internal`
+  only) and `domain` (also denies `net/http`, `database/sql` and the other layers, in tests too); docs/development.md
+  "Layer Rules" lists them. A library the domain needs goes into the `allow` list of `domain-allow`, after asking.
 - Only unit tests count toward coverage: never add `-coverpkg` to an integration or e2e run, never feed their
   coverage into a report or gate, never exclude production code from coverage.
 - Settings are resolved only in `cmd`; only the main reads the process environment.
@@ -50,21 +49,23 @@
 - The package comments of `cmd/internal/compose` and `internal/handler` describe the factory and handler shapes for
   new domain components; the `firefly` files of each layer are the example.
 - Firefly III commands are generated from the spec and the overlay: a change to either needs `make generate` and the
-  `-update` run of the golden test; README "Adding Firefly III Operations" has the steps.
+  `-update` run of the golden test; docs/maintenance.md "Adding Firefly III Operations" has the steps.
+  `api/firefly-iii/v1.yaml` is upstream's file and is never edited, not even for a linter; docs/maintenance.md
+  "Upgrading the Firefly III Version" replaces it.
 - Hand-written code never goes into `internal/adapter/firefly/client`: it holds generated code only, and `cyclop`
   counts generated functions in the average complexity of a package.
-- A new setting touches eight places; README "Adding a Setting" lists them, plus a row in the README settings table.
+- A new setting touches eight places; docs/development.md "Adding a Setting" lists them, plus a row in the
+  settings table of docs/reference.md.
   The unit tests fail until flag, environment variable and file are wired. A setting type other than `string`,
   `bool` and `time.Duration` needs a member of `SettingValue` and a case in `Define` (`config/internal/flags.go`) and
   in `parseEnv` (`config/effective.go`).
-- A CLI command with settings of its own needs further steps in the config package and its tests; README "Adding a
-  CLI Command with Settings" lists them.
+- A CLI command with settings of its own needs further steps in the config package and its tests; docs/development.md
+  "Adding a CLI Command with Settings" lists them.
 - `make lint` compiles the `unit`, `integration` and `e2e` tags together: test files with different tags in one
   package must not declare the same identifier. An untagged test file runs in every test target.
 - The app name `firefly` also lives in `Makefile` (`APPS`, `E2E_CLI_IMAGE`),
   `.github/workflows/_container.yaml` and `_release.yaml`, `test/e2e`, and the `forbidigo` exclusion in
-  `.golangci.yaml`; a main missing from `APPS` is silently not built or released. README "Adopting the Template"
-  lists the places for renaming the module path or the `FIREFLY_` prefix.
+  `.golangci.yaml`; a main missing from `APPS` is silently not built or released.
 
 ## Code Rules
 
