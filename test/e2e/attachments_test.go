@@ -310,6 +310,16 @@ func (s *AttachmentsSuite) TestUpload() {
 		s.Equal(json.Number("0"), s.size(shared, id), "nothing must be uploaded")
 	})
 
+	s.Run("upload of a directory fails with exit code 1 and sends nothing", func() {
+		id := s.storeAttachment(shared, "Account", s.storeAccount(shared))
+		in := cliInput{files: map[string]string{"payload.bin": "content"}}
+
+		res := s.runWith(shared, in, "attachments", "upload", id, inputDir)
+
+		s.requireFailure(res, 1, `(?m)^error: read /in: read input: read /in: is a directory$`)
+		s.Equal(json.Number("0"), s.size(shared, id), "nothing must be uploaded")
+	})
+
 	s.Run("upload --batch is a usage error and sends nothing", func() {
 		id := s.storeAttachment(shared, "Account", s.storeAccount(shared))
 		stdin := `{"path":{"id":"` + id + `"}}` + "\n"
