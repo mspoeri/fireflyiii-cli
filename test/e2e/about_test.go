@@ -2,6 +2,10 @@
 
 package e2e_test
 
+import (
+	"regexp"
+)
+
 // AboutSuite covers the about group. It only reads, so every test runs on the shared instance. The cases of the
 // error mapping that need no particular object (wrong token, no token, no server, usage errors) live here too.
 type AboutSuite struct {
@@ -110,6 +114,49 @@ func (s *AboutSuite) TestGet() {
 		s.Require().Len(lines, 1, res.stdout)
 		s.Equal("ok", lines[0].Result)
 		s.Regexp(`(?m)^error: batch interrupted: the remaining input was not read$`, res.stderr)
+	})
+}
+
+// TestLoginPage covers a FIREFLY_URL that leads to another web server, which answers every request with 200 and a web
+// page. No operation returns a web page, so all of them fail: also the downloads and exports, whose answers are not
+// JSON, and `configuration get`, for which the spec declares a second format. That these print the answers of
+// Firefly III is covered by their own groups.
+func (s *AboutSuite) TestLoginPage() {
+	shared := s.env.shared
+	page := map[string]string{"FIREFLY_URL": s.env.loginPage(s.T())}
+	const reason = "the server answered in a format this command does not return (for example a web page); " +
+		"check FIREFLY_URL"
+
+	for name, tc := range map[string]struct {
+		stdin string
+		args  []string
+	}{
+		"a read":                        {args: []string{"about", "get"}},
+		"a write with a JSON body":      {stdin: `{"name":"e2e"}`, args: []string{"categories", "store"}},
+		"an operation without a result": {args: []string{"accounts", "delete", unknownID}},
+		"a download":                    {args: []string{"attachments", "download", unknownID}},
+		"an export":                     {args: []string{"data", "export-tags"}},
+		"configuration get":             {args: []string{"configuration", "get"}},
+	} {
+		s.Run(name+" fails with exit code 1 and prints nothing on stdout", func() {
+			res := s.runWith(shared, cliInput{stdin: tc.stdin, env: page}, tc.args...)
+
+			s.requireFailure(res, 1, `(?m)^error: firefly api: unexpected response: `+regexp.QuoteMeta(reason)+`$`)
+		})
+	}
+
+	s.Run("batch reports every line as failed and goes on", func() {
+		res := s.runWith(shared, cliInput{stdin: "{}\n{}\n", env: page}, "about", "get", "--batch")
+
+		s.Equal(1, res.exitCode, "exit code; stderr:\n%s", res.stderr)
+		lines := s.batch(res)
+		s.Require().Len(lines, 2, res.stdout)
+		for _, line := range lines {
+			s.Equal("failed", line.Result)
+			s.Equal("unexpected", line.Kind)
+			s.Equal(reason, line.Error)
+			s.Empty(line.Body)
+		}
 	})
 }
 
