@@ -119,4 +119,7 @@ func writeParam(w io.Writer, param *cli.ParamSpec) {
 	if len(param.Enum) > 0 {
 		fmt.Fprintf(w, "%sone of: %s\n", detailIndent, strings.Join(param.Enum, ", "))
 	}
+	if param.Name != param.Flag {
+		fmt.Fprintf(w, "%sbatch query key: %s\n", detailIndent, param.Name)
+	}
 }
