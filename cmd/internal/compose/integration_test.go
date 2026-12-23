@@ -84,9 +84,7 @@ func (s *IntegrationSuite) TestEveryOperation() {
 	s.Require().NoError(os.WriteFile(configFile, []byte("token: "+token+"\n"), 0o600))
 
 	operations := compose.FireflyAdapter(slog.New(slog.DiscardHandler), config.Firefly{}).Operations()
-	if len(operations) == 0 {
-		s.T().Skip("no operation is enabled in api/firefly-iii/operations.yaml yet")
-	}
+	s.Require().NotEmpty(operations)
 	specs := handler.FireflySpecs(operations)
 	for i := range specs {
 		spec := &specs[i]

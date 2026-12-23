@@ -354,9 +354,7 @@ func (s *DriftSuite) specParams() {
 	s.T().Helper()
 
 	commands := s.golden()
-	if len(commands) == 0 {
-		s.T().Skipf("commands.golden lists no enabled operation yet")
-	}
+	s.Require().NotEmpty(commands, "%s lists no command", goldenFile)
 	pending := s.pending()
 
 	served := map[string]routeParams{}
