@@ -1,12 +1,43 @@
 # firefly CLI Architecture
 
-> Version: 1.4.14
-> Status: 1.4.0 approved in architecture review round 5; amendments 1.4.1 to 1.4.14 approved in amendment
-> reviews
+> Version: 1.4.18
+> Status: 1.4.0 approved in architecture review round 5; amendments 1.4.1 to 1.4.18 approved in amendment
+> reviews; v0.1.0 contains 1.4.14
 > Last Updated: 2026-12-22
 
 Revision history:
 
+- 1.4.18 answers review round 2 of 1.4.15 to 1.4.17:
+  - "this command" in the single-run format message;
+  - `UnexpectedFormat` in the port listings;
+  - operation counts with the overlay;
+  - media types compared without parameters.
+- 1.4.17 answers review round 1 of 1.4.15 and 1.4.16, and adds the technical writer's findings:
+  - empty flag values are a value check;
+  - duplicate keys are found by a syntactic token pass;
+  - the format rule covers every operation, downloads and exports included (checked live);
+  - `--print-fields` precisions;
+  - a bare `0` duration;
+  - pull request stacking;
+  - transaction split warnings;
+  - the moved documentation pages.
+- 1.4.16 specifies the usability changes the user approved after v0.1.0, for pull requests of their own:
+  - non-JSON answers fail;
+  - hints for flags after arguments, for durations without a unit and for rejected uploads;
+  - batch envelope keys in help;
+  - `--print-fields` for read-modify-write pipes, proven live for accounts, transactions, rules and recurrences.
+
+  It also records the developer's wordings of the review fixes, which are not in v0.1.0: empty query values,
+  duplicates, interrupted batches, directories, timeout and url. It records the user's decision E8: duplicate
+  keys inside a body are refused.
+- 1.4.15 corrects three facts found while writing the user documentation:
+  - `users update` keeps the role when the body has one;
+  - the currency lists answer 500 only once objects exist;
+  - the command is `rules validate-action-expression`.
+
+  It also records the documentation step and the hand check of overlay actions on upgrades, and the contract
+  consequences of code review round 1 (interrupted batches, envelope checks, timeout and url validation, directory
+  uploads, required fixtures, non-UTF-8 batch output).
 - 1.4.14 documents two details of the final step 4 code: the adapter decides the `check FIREFLY_TOKEN` hint before
   redaction and passes it as `ResponseError.Unauthenticated`; secrets are replaced longest first.
 - 1.4.13 records the user's decision on E7 (no proxy support) and corrects 1.4.12 after its review round 1:
@@ -463,6 +494,16 @@ The hand-written adapter code does the same for every operation:
      compared with the `json` tags of the generated type, recursively through nested structs, slices and maps.
      Keys match exactly, case included (1.4.13): `Name` is an unknown field where the type has `name`, although
      `json.Unmarshal` alone would accept it case-insensitively.
+   - Duplicate keys (E8, decided in 1.4.16): a key that occurs twice in one object, at any level of the body, is
+     refused. All duplicate keys are collected with their paths, sorted, and reported in one error, before any
+     other finding.
+     - How (1.4.17): a separate syntactic pass over the whole input, independent of the body type. It walks the
+       tokens of a `json.Decoder` (`Token`, with `UseNumber`), keeps a set of the keys of every open object and
+       builds each path in the form of the reasons below. So it also finds duplicates inside values that the type
+       walk does not enter: `oneOf` unions (`PolymorphicProperty`), `any` and `map[string]any`. It runs first;
+       when it finds a duplicate, no other check runs.
+     - Keys compare exactly, case included: `Name` and `name` are two different keys and no duplicate. A doubled
+       unknown key reports the duplicate (`duplicate fields: nmae`), not the unknown field.
    - Every unknown field is collected with its path (`created_at`, `transactions[0].foo`), sorted, and reported in
      one error. `DisallowUnknownFields` would stop at the first one.
    - Then a typed `json.Unmarshal` into the generated type checks the known fields' JSON types. Type errors are only
@@ -470,6 +511,9 @@ The hand-written adapter code does the same for every operation:
    - Then every enum-typed field of the decoded value (found by reflection, nested included) must report `Valid()`;
      an invalid value fails like an unknown field (1.4.4).
    - Reason texts (1.4.4), used after `invalid request:` and in batch lines:
+     - duplicate keys: `duplicate fields: <path>, <path>, ...`, sorted, the same form for one or several, for
+       example `duplicate fields: name` or `duplicate fields: name, transactions[0].amount`; a duplicate date in a
+       body that is itself a map gives `duplicate fields: 2026-04-01`;
      - unknown fields: `unknown fields: <path>, <path>, ...`, sorted;
      - wrong JSON type: `<path>: expected <type>, got <type>`, with the JSON type names `string`, `number`,
        `boolean`, `object`, `array` and `null`; for example `active: expected boolean, got string` or
@@ -686,7 +730,7 @@ firefly accounts list --active                # bool: --active, --active=false
 # get
 firefly accounts get 42
 firefly budgets get-limit 3 7
-firefly accounts list-transaction 42 --limit 5
+firefly accounts list-transaction --limit 5 42
 
 # create (store): JSON body from stdin or files
 echo '{"name":"Checking","type":"asset","account_role":"defaultAsset"}' | firefly accounts store
@@ -795,6 +839,13 @@ Rules:
   - For an enum parameter, another eight-space line: `one of: <v1>, <v2>, ...`, all values in spec order on one
     line. A repeatable list of enums (`--types string (repeatable)`) gets the same line with the element enum's
     values (1.4.7; checked: the template reads them from the array's items, in spec order).
+  - For a parameter whose API name differs from the flag name (a `[]` suffix or an `_`), a last eight-space line
+    (1.4.16): `batch envelope key: <API name>`, for example `batch envelope key: accounts[]` under
+    `--accounts integer (repeatable)`, or `batch envelope key: search_limit` under `--search-limit string`. Flags
+    whose names match get no such line.
+  - After `--batch`, operations with a JSON body list `--print-fields` last (1.4.16): the entry line
+    `--print-fields`, indented by two spaces, and the description
+    `print the fields the body accepts as JSON, send nothing and exit`, indented by eight.
 - `Body fields (JSON from stdin or files):` only for JSON bodies: the top-level fields of the body type, one per
   line, indented by two spaces, sorted by name in byte order (1.4.6). oapi-codegen sorts the struct fields of
   every generated type alphabetically (checked: `AccountUpdate`, `RecurrenceUpdate`, `BillStore`), and `body.go`
@@ -805,6 +856,105 @@ Rules:
 - Descriptions are printed as the spec has them, trimmed, with inner newlines replaced by spaces; lines are not
   wrapped. Test authors assert on the entry lines (for example `--type string` and `one of: all, asset, ...`),
   which are stable, not on description text.
+
+### Read, Change, Write Back: `--print-fields` (1.4.16)
+
+Approved by the user after v0.1.0. The strict body check stays as it is; the flag only tells a pipe which fields an
+operation accepts, so that `jq` can filter a `get` answer automatically.
+
+Which operations: every operation with a JSON body (46, the stores and updates and the other JSON writes). An
+operation without a body or with a binary body has no such flag; there the flag is unknown
+(`error: invalid flag: flag provided but not defined: -print-fields`, exit 2).
+
+Command and rules:
+
+- `firefly <group> <verb> --print-fields`, for example `firefly accounts update --print-fields`.
+- It takes no path argument, no input, no `--batch` and no query flag. Anything else is a usage error, exit 2:
+  `error: usage error: accounts update: --print-fields takes no other flags or arguments, see 'firefly help
+  accounts update'`. `--print-fields=false` counts as absent: the operation runs normally.
+- Global flags and the `FIREFLY_*` settings are loaded as usual and can fail as usual (for example an invalid
+  `FIREFLY_TIMEOUT`). Only `url` and `token` may be absent: nothing is sent.
+- Where it lives (1.4.17): the flag is defined in `config.LoadOperation`, like `--batch`, and carried in
+  `cli.Invocation`. The shape is computed in the adapter. The handler prints it before `svc.Check()` and before
+  any input is read.
+- Output: one line of compact JSON on stdout, object keys sorted in byte order, followed by a newline; exit 0.
+
+Output format, the field shape of the body type:
+
+- An object becomes an object of its fields; each field's value is the shape of that field.
+- An array becomes a list with one element, the shape of its items.
+- A pointer `*T` has the shape of `T`.
+- A type that is already being walked (a recursive type) renders as `true` at the inner place.
+- Everything else becomes `true`: strings, numbers, booleans, enums, unions (`oneOf`), maps with free keys
+  (`additionalProperties`) and raw JSON. A body that is itself such a map (`exchange-rates store-by-pair`) prints
+  `true`: there is nothing to filter.
+- The shape comes from the generated body type, by the same reflection walk as the strict body check, so fields
+  added by the overlay are included. The adapter renders it once into the descriptor (`BodyShape`, JSON text).
+
+```text
+$ firefly rules update --print-fields
+{"actions":[{"active":true,"order":true,"stop_processing":true,"type":true,"value":true}],"active":true,...}
+```
+
+The pipeline, with a `keep` function for `jq` whose text `docs/scripting.md` gives; that page text comes with the
+`--print-fields` pull request. Checked live on 6.7.23 with shapes
+derived from the vendored spec plus the overlay, for accounts (asset and liability), transactions with two splits,
+rules (adding a trigger) and recurrences (changing a nested amount); all answered 200, and a following `get`
+showed the change:
+
+```sh
+KEEP='def keep($s):
+  if ($s | type) == "object" and type == "object" then
+    with_entries(select(.key as $k | $s | has($k)) | .key as $k | .value |= keep($s[$k]))
+  elif ($s | type) == "array" and type == "array" then map(keep($s[0]))
+  else . end;
+def clean: del(..|nulls) | del(.. | select(. == ""));'
+
+# accounts: the server refuses virtual_balance "0", so drop it in that case
+firefly accounts get 42 \
+  | jq --argjson s "$(firefly accounts update --print-fields)" "$KEEP"'
+      .data.attributes | keep($s) | clean
+      | if .virtual_balance == "0" then del(.virtual_balance) else . end
+      | .name = "Main"' \
+  | firefly accounts update 42
+
+# transactions: choose a split by its journal id, never by its index
+firefly transactions get 7 \
+  | jq --argjson s "$(firefly transactions update --print-fields)" "$KEEP"'
+      .data.attributes | keep($s) | clean
+      | .transactions |= map(if .transaction_journal_id == "12" then .description = "Rent" else . end)' \
+  | firefly transactions update 7
+
+# rules: triggers and actions are replaced by the update; their ids are not part of the body
+firefly rules get 3 \
+  | jq --argjson s "$(firefly rules update --print-fields)" "$KEEP"'
+      .data.attributes | keep($s) | clean | .triggers += [{"type":"amount_more","value":"1"}]' \
+  | firefly rules update 3
+
+# recurrences: the transactions keep their ids, which the update needs
+firefly recurrences get 5 \
+  | jq --argjson s "$(firefly recurrences update --print-fields)" "$KEEP"'
+      .data.attributes | keep($s) | clean | .transactions[0].amount = "4"' \
+  | firefly recurrences update 5
+```
+
+What the shape cannot solve, found live and kept in section 14:
+
+- The answer nests the object under `.data.attributes`; the body does not. Every pipeline starts with
+  `.data.attributes`. This holds for every `get` whose `update` shares the object, the four proven ones included.
+- Values the server refuses although the field is allowed:
+  - `virtual_balance: "0"` on asset and liability accounts (422 `The value must be more than zero.`);
+  - empty strings, for example `description: ""` of a recurrence (422 `The description must be at least 1
+    characters.`). `clean` drops them, together with nulls, which the server also refuses in several fields
+    (section 7, input rules).
+  - A field that must be cleared cannot be cleared this way; the user writes the value the server documents.
+- Order: the splits of a `transactions get` answer are not in the order they were stored, so a split is chosen by
+  `transaction_journal_id`.
+- The CLI does not run `jq`, and does not filter itself: the user chose strict bodies, and a filtering mode would
+  be a second, loose input path.
+
+Batch mode: `--print-fields` with `--batch` is the usage error above. A batch pipe filters each line with the same
+`jq` program, using `jq -c` and `{path: {id: .data.id}, body: (... )}` around it.
 
 ### Input Rules (Single Run)
 
@@ -882,6 +1032,47 @@ number:
     Exception: [b] Piggy bank repetitions are EOL.`.
 - A rejection without an `errors` object prints no field lines. The 422 `[]` case gives exactly
   `error: firefly api: rejected`, exit 1. In batch lines, `error` is the kind word and `fields` is absent.
+- Rejected uploads (1.4.16): for an operation with a binary body, a rejection without a message gets a hint. The
+  server answers a literal `[]` and writes the reason only to its log (checked in its code), so nothing is dropped:
+  `error: firefly api: rejected; the server gives no reason, for example an empty file or a file type it does not
+  accept` (exit 1, for `firefly attachments upload 7 < /dev/null`). Uploads have no batch mode, so there is no
+  batch form.
+- Answers in a format the operation does not return (1.4.16, widened in 1.4.17): a 2xx answer with a body is
+  accepted only when it is JSON, or when its content type is one of the operation's declared non-JSON 2xx types.
+  Any other answer is kind `unexpected`, and nothing goes to stdout. Typical cause: `FIREFLY_URL` points to another
+  web server, or to a login or proxy page in front of Firefly III.
+  - A JSON answer is one with the content type `application/json` or a `+json` type, or one without a content
+    type whose body parses as JSON.
+  - Content types are compared by media type only, without parameters: `application/json; charset=utf-8` is
+    `application/json`, and `text/html; charset=utf-8` is `text/html`.
+  - Single run, exit 1: `error: firefly api: unexpected response: the server answered in a format this command
+    does not return (for example a web page); check FIREFLY_URL`. Examples: `FIREFLY_URL=https://example.com
+    firefly about get`, and `firefly data export-transactions --start 2026-07-01 --end 2026-07-31 > july.csv`
+    against a login page, which no longer saves the page and exits 0.
+  - Batch line: `{"input":"-","line":1,"result":"failed","kind":"unexpected","error":"the server answered in a
+    format this command does not return (for example a web page); check FIREFLY_URL"}`.
+  - Who words it: the adapter sets a domain fact, `port.ResponseError.UnexpectedFormat` (kind `ErrUnexpected`), and
+    leaves `Message` empty; `Message` stays the text of the API. The handler words the line, as for the
+    `check FIREFLY_TOKEN` hint. No content type crosses the port (C6). The status and the content type are logged at
+    debug level.
+  - No exception is needed (checked live on 6.7.23 in 1.4.17):
+    - all 10 exports answer `application/octet-stream`;
+    - `attachments download` answers `application/octet-stream` for every uploaded file, also for an HTML file (and
+      for text, PNG and PDF);
+    - `configuration get` answers only `application/json`, also with a form type in `Accept`.
+    So no operation legitimately answers with a web page, and with the rule above a web page fails on every
+    operation:
+    - a JSON-only operation accepts JSON only;
+    - a download or export accepts `application/octet-stream` (and JSON);
+    - `configuration get` accepts JSON and the declared form type.
+  - Nothing that works today breaks:
+    - with the overlay, the 248 operations are 201 JSON-only, 35 without a declared body (34 from the spec plus
+      `testNotification`), the 11 downloads and exports, and `configuration get`;
+    - the operations that declare no body answered 204 without one (checked live in 1.4.16);
+    - `currencies set-primary` declares JSON through the overlay;
+    - an empty answer stays kind `empty`.
+    The full e2e run of all 248 operations against 6.7.23 is the proof that no working operation breaks; the fix
+    pull request is merged only with it green.
 - The field lines of a rejection are indented by two spaces, one per field and message:
   `name: The name has already been taken.` Order (1.4.5): fields sorted by name in byte order; the messages of one
   field in the server's order. So two messages on `transaction_currency_id` give two consecutive lines in the order
@@ -971,8 +1162,14 @@ error: usage error: accounts list: --type given more than once, see 'firefly hel
   positional argument.
 - A flag after a positional argument: Go's `flag` package stops at the first non-flag argument, so `--date` stays
   positional. `LoadOperation` rejects every positional argument that starts with `-` (except `-` itself, which is
-  stdin) as an unexpected argument, also for operations with a body. Without that, `accounts update 42 --x` would
-  try to open a file named `--x`. A file whose name starts with `-` is passed as `./-name`.
+  stdin) as an unexpected argument, also for operations with a body. Since 1.4.16 the message says why:
+  `error: usage error: accounts get: unexpected argument "--date"; flags go before arguments, see 'firefly help
+  accounts get'` (exit 2, for `firefly accounts get 42 --date 2026-01-01`). The hint is added only for an
+  argument that starts with `-` and is not `-`, and only when flag parsing did not end at `--`. After `--`, such an
+  argument is literal, and an extra one gets the plain wording without the hint
+  (`firefly tags get -- -x -y`: `unexpected argument "-y", see 'firefly help tags get'`). Without the dash rule,
+  `accounts update 42 --x` would try to open a file named `--x`. A file whose name starts with `-` is passed as
+  `./-name`.
 - After `--` (1.4.9), every argument is positional and taken literally, even one that starts with `-`: Go's
   `flag` package stops at `--` and drops it. `LoadOperation` sees whether flag parsing ended at `--` and then skips
   the leading-dash rule. So `firefly tags get -- -x` reads the tag named `-x`.
@@ -995,7 +1192,8 @@ error: usage error: accounts list: --type given more than once, see 'firefly hel
   checked (section 5).
 - Reporting order (1.4.6): one usage error per run, the first that applies, in this check order:
   1. unknown or missing verb;
-  2. flag syntax (an unknown flag, a missing flag value, a scalar flag given more than once);
+  2. flag syntax (an unknown flag, a missing flag value, a scalar flag given more than once, `--print-fields` with
+     anything else);
   3. `--batch` not supported, then a query flag or path argument given together with `--batch`
      (`--type not supported with --batch`; 1.4.13, as implemented);
   4. positional arguments: a missing path argument, then an unexpected argument (including one starting with `-`);
@@ -1006,8 +1204,10 @@ error: usage error: accounts list: --type given more than once, see 'firefly hel
      first input that cannot be opened or is larger than 10 MiB stops the run with exit 1, even when an earlier
      input would fail its check. Operations without a JSON body skip this step;
   8. value checks through `svc.Validate`: path arguments in path order, then query values in spec order, the first
-     failing one;
-  9. JSON inputs in input order, the first failing input, with all its unknown fields.
+     failing one; an empty flag value is one of them (`--date: empty value; leave it out to send no filter`,
+     1.4.17: it is refused in `Validate`, not with the flag syntax);
+  9. JSON inputs in input order, the first failing input, with all its duplicate keys or, without duplicates, all
+     its unknown fields.
   So an extra positional argument together with a missing flag reports the unexpected argument.
 - `-bogus` is how Go's `flag` package names the flag, whatever the number of dashes typed.
 - The unknown-verb and missing-verb wordings mirror the dispatcher's `unknown command "nope", see 'firefly help'`
@@ -1024,8 +1224,21 @@ error: usage error: accounts list: --type given more than once, see 'firefly hel
 - Input: every non-empty line of every input (stdin by default, files and `-`) is one envelope
   `{"path": {...}, "query": {...}, "body": <JSON>}`; all three keys are optional.
   - `path` and `query` use the API parameter names (`id`, `accounts[]`). Values are strings, numbers or booleans;
-    `query` values may also be arrays of them. Numbers keep their literal text (`1.0` stays `1.0`, `1e3` stays
-    `1e3`, decoded with `json.Decoder.UseNumber`); booleans become `true` or `false`.
+    `query` values may also be arrays of them.
+  - An empty array is an invalid line (1.4.15), on reads and writes alike, because it would silently drop a filter:
+    `query accounts[]: empty list; leave the key out to send no filter`.
+  - Numbers keep their literal text (`1.0` stays `1.0`, `1e3` stays `1e3`, decoded with `json.Decoder.UseNumber`);
+    booleans become `true` or `false`.
+  - A duplicate key of the envelope, of `path` or of `query` is an invalid line (1.4.15). Reasons:
+    `duplicate envelope key query`, `duplicate envelope keys path, query`, `duplicate path parameter id`,
+    `duplicate query parameter page`, `duplicate query parameters limit, page`.
+  - A duplicate key inside `body` is an invalid line too (E8, decided in 1.4.16), with the body reason of
+    section 5: `{"input":"-","line":2,"result":"invalid","kind":"invalid-request","error":"duplicate fields:
+    name"}`. The other lines are still sent.
+  - An empty value is an invalid line (1.4.15), for every type and for every item of a list:
+    `query start: empty value; leave it out to send no filter`, and for a required parameter
+    `query start: empty value`. On the command line the same holds for flags, exit 2:
+    `error: usage error: accounts list: --date: empty value; leave it out to send no filter`.
   - Inputs are streamed through `cli.ForEachInput` without `WithMaxBytes`; there is no batch size limit. A single
     line is limited to 10 MiB; a longer line fails, and reading continues after its newline.
 - Strict check per line (decided, R3-1): each line is checked when it is read, with the same rules as a single run
@@ -1072,7 +1285,8 @@ error: usage error: accounts list: --type given more than once, see 'firefly hel
 - `fields` appears for `rejected` only: the field errors of the server's answer.
 - `body` appears for `ok` only. It holds parsed JSON for kind `json`, a JSON string of the raw bytes for kind
   `binary` (for example the form-encoded answer of `getConfiguration`; read fully, at most 10 MiB), and `null` for
-  kind `empty`.
+  kind `empty`. Bytes that are not valid UTF-8 are replaced in that string (1.4.15), so binary output belongs in
+  single runs.
 - Oversized successful body (reservation 3): the request was applied, so the line is not `invalid` and the cause is
   not a usage error. A JSON body over 64 MiB or a binary body over 10 MiB gives `result: "ok"` with its `kind`,
   `body: null` and `error: "response body larger than <limit>, not shown"`. Such a line counts as failed for the
@@ -1082,6 +1296,10 @@ error: usage error: accounts list: --type given more than once, see 'firefly hel
   `error`.
 - Cancellation (SIGINT): the context aborts the request in flight; its line is reported as `unknown` (or `invalid`
   if it was not sent yet). The remaining lines are not read and produce no output. Exit 1.
+- An interrupted batch always exits 1 (1.4.15), also when the signal arrives while the CLI waits for input and the
+  input then ends. The error line is `error: batch interrupted: the remaining input was not read`, instead of
+  `error: batch failed: at least one line is not ok, see the output`. "Interrupted" wins over "failed", also
+  when the last line was in flight.
 - Waiting for stdin (1.4.12, accepted as implemented): a read of stdin that blocks is not interrupted by the first
   Ctrl-C, because a blocked `os.Stdin` read cannot be canceled. Stdin is never an interactive terminal here (the
   terminal guard rejects that), so this only happens with a slow pipe. The template's second Ctrl-C terminates the
@@ -1128,8 +1346,9 @@ A request-building error of the generated client (1.4.13) counts as `ErrTranspor
 binding has passed, and treating an unknown case as possibly sent is the safe side.
 
 API errors are values of type `*port.ResponseError`, with the fields `Kind error`, `Message string`,
-`Fields map[string][]string` and `Unauthenticated bool`. They match their sentinel with `errors.Is`; `Fields` is set
-for rejections only, `Unauthenticated` only for `ErrUnauthorized` (1.4.14).
+`Fields map[string][]string`, `Unauthenticated bool` and `UnexpectedFormat bool`. They match their sentinel with
+`errors.Is`; `Fields` is set for rejections only, `Unauthenticated` only for `ErrUnauthorized` (1.4.14), and
+`UnexpectedFormat` only for `ErrUnexpected` (1.4.18).
 
 | Condition | Detected in | Error class | Exit |
 | --- | --- | --- | --- |
@@ -1138,12 +1357,17 @@ for rejections only, `Unauthenticated` only for `ErrUnauthorized` (1.4.14).
 | extra arguments, stdin is a terminal, unsupported `--batch` | handler, `cli` | `ErrUsage` | 2 |
 | invalid `FIREFLY_TIMEOUT`, unreadable config file | config | `ErrConfig` and below | 2 |
 | `url` or `token` empty, `url` not http or https | adapter: `port.ErrNotConfigured` | `ErrConfig` | 2 |
+| `url` with a query or fragment; negative `--timeout` | adapter, `Check` (1.4.15) | `ErrConfig` | 2 |
+| an upload input that is a directory | handler, before sending (1.4.15) | none, like an unreadable file | 1 |
+| a 2xx answer in a format the operation does not return | adapter (1.4.16, 1.4.17) | none | 1 |
 | a parameter or JSON input fails its check, single run | `Validate`: `port.ErrInvalidRequest` | `ErrUsage` | 2 |
 | input file cannot be opened, input too large | `cli.ForEachInput` | none | 1 |
 | any API error of the table above | adapter: `*port.ResponseError` | none | 1 |
 | transport error, timeout, cancellation | adapter: `port.ErrTransport` | none | 1 |
 | successful response with a JSON body over 64 MiB | handler | none | 1 |
 | batch with at least one line not `ok` (including `invalid` lines) | handler: `errBatchFailed` | none | 1 |
+
+The directory case reads: `error: read <input>: read input: read <input>: is a directory`.
 
 `handler/firefly_errors.go` maps the domain errors to the stderr message and the batch `kind`, and adds the
 `apperror` class with `%w`. `internal/apperror` and `cmd/internal/exitcode` need no change.
@@ -1160,8 +1384,32 @@ for rejections only, `Unauthenticated` only for `ErrUnauthorized` (1.4.14).
 | `--timeout` | `FIREFLY_TIMEOUT` | `timeout` | `30s` | connect, TLS, response-header and idle-read limit |
 | `--short` (`version`) | `FIREFLY_VERSION_SHORT` | `version.short` | `false` | print the version only |
 
-- `url`, `token` and `timeout` are global settings of the binary. They follow README "Adding a Setting" (eight
-  places, `FIREFLY_<FLAG>` naming checked by `settings_test.go`); compose maps them onto `firefly.Options`.
+- `url`, `token` and `timeout` are global settings of the binary. They follow "Adding a Setting" in
+  `docs/development.md` (eight places, `FIREFLY_<FLAG>` naming checked by `settings_test.go`); compose maps them
+  onto `firefly.Options`.
+- Timeout values (1.4.15): a negative `--timeout` is a configuration error (exit 2); `0` means no limit. Message
+  (1.4.15): `error: invalid configuration: firefly not configured: timeout is negative; set
+  FIREFLY_TIMEOUT or --timeout (0 for no limit)`.
+- A `url` with a query or a fragment is a configuration error (exit 2). The message names the problem and does not
+  repeat the url, which could hold credentials: `error: invalid configuration: firefly not configured: url contains
+  a query or a fragment; set FIREFLY_URL or --url without it`.
+- Durations without a unit (1.4.16): every duration setting (today only `timeout`) gets the same hint, from the
+  flag, the environment variable and the config file alike, exit 2:
+  - flag, `firefly --timeout 5 about get`:
+    `error: load configuration: invalid flag: invalid value "5" for flag -timeout: missing unit; give a unit, for
+    example 30s or 2m`;
+  - environment, `FIREFLY_TIMEOUT=5 firefly about get`:
+    `error: load configuration: invalid value: env FIREFLY_TIMEOUT: "5" has no unit; give a unit, for example 30s
+    or 2m`;
+  - config file with `timeout: 5`:
+    `error: load configuration: config file <path>: invalid value: timeout: 5 has no unit; give a unit, for example
+    30s or 2m`.
+  - A bare `0` is accepted as zero, no limit, from the flag, the environment variable and the config file alike
+    (1.4.17): `--timeout 0`, `FIREFLY_TIMEOUT=0` and `timeout: 0`. Today the config file refuses `timeout: 0`,
+    because YAML reads it as an integer; `ParseFile` accepts that one integer.
+  - Other invalid durations (`abc`) keep the current texts. The change is in `config`: `Define` uses a duration
+    flag value of its own, and `parseEnv` and `ParseFile` add the hint for the missing unit. It applies to every
+    duration setting of the template.
 - Timeout semantics: `--timeout` applies separately to each of:
   - connecting (`net.Dialer.Timeout`);
   - the TLS handshake (`http.Transport.TLSHandshakeTimeout`);
@@ -1172,7 +1420,7 @@ for rejections only, `Unauthenticated` only for `ErrUnauthorized` (1.4.14).
   - Sending a request body (upload) has no deadline, because `net/http` offers no idle limit for writes; a stalled
     upload needs SIGINT.
 - Token handling: the template requires a flag for every setting; `--token` is visible in the process list and the
-  shell history, so the README recommends `FIREFLY_TOKEN` or the config file.
+  shell history, so `docs/reference.md` recommends `FIREFLY_TOKEN` or the config file.
   - No log line contains the `Authorization` header or the token, at any level; debug logs carry method, path,
     status and duration only.
   - A unit test in the adapter runs a request with debug logging and asserts that the token never appears.
@@ -1253,12 +1501,14 @@ for rejections only, `Unauthenticated` only for `ErrUnauthorized` (1.4.14).
   - Error bodies are read by the adapter itself, at most 1 MiB, to fill `ResponseError`. A longer error body is
     truncated, not an error: the message comes from the first 1 MiB if that parses, otherwise the kind word is
     used;
-  - `FireflyOperation{ID, Resource, Summary, Args, Params, Body BodyKind, BodyFields, Results []ResultKind}` and
+  - `FireflyOperation{ID, Resource, Summary, Args, Params, Body BodyKind, BodyFields, BodyShape, Results
+    []ResultKind}` (`BodyShape` since 1.4.16: the field shape of `--print-fields`, as JSON text) and
     `FireflyParam{Name, Kind, Required, Usage}`;
   - sentinels `ErrInvalidRequest`, `ErrNotConfigured`, `ErrUnknownOperation`, `ErrTransport`, `ErrUnauthorized`,
     `ErrForbidden`, `ErrNotFound`, `ErrRejected`, `ErrRedirected`, `ErrServer`, `ErrUnexpected`;
-  - `ResponseError{Kind, Message, Fields, Unauthenticated}`, which wraps one of the response sentinels;
-    `Unauthenticated` is set only for `ErrUnauthorized` (1.4.14).
+  - `ResponseError{Kind, Message, Fields, Unauthenticated, UnexpectedFormat}`, which wraps one of the response
+    sentinels; `Unauthenticated` is set only for `ErrUnauthorized` (1.4.14), `UnexpectedFormat` only for
+    `ErrUnexpected` (1.4.18).
   - No field holds a status number, a content-type string, a method, a URL path or a header.
 - `domain/firefly.go` (about 30 lines) has no business logic. It exists because the template's flow is handler to
   domain to port, and the template is binding (C2): ceremony by design.
@@ -1422,8 +1672,9 @@ Isolation rules for test authors:
 
 How objects without a direct `store` come into existence (R3-6):
 
-- `available-budgets get` and `list`: there is no API to create one. `list` is covered by a JSON list, possibly
-  empty; `get` by an id from the list, otherwise by kind `not-found`.
+- `available-budgets get` and `list`: there is no API to create one. The tests require their fixture: they create
+  what makes the server produce an available budget and fail when none exists (1.4.15; the not-found fallback is
+  gone).
 - `object-groups get`, `update`, `delete`, `list-bill`, `list-piggy-bank`: the group comes from
   `object_group_title` on `piggy-banks store` or `bills store`, and is found by its unique title in
   `object-groups list`.
@@ -1434,9 +1685,9 @@ How objects without a direct `store` come into existence (R3-6):
 - `transactions list-event`: from a transaction stored with `piggy_bank_id` of an own piggy bank. Covered by a JSON
   list, possibly empty.
 - `budget-limits list`: from `budgets store-limit` on an own budget; the own limit is contained.
-- `webhooks get-messages`, `get-message-attempts` and the single message and attempt operations: lists are
-  covered by a JSON list, possibly empty; single operations by an id from the list, otherwise by the documented
-  kind (section 14).
+- `webhooks get-messages`, `get-message-attempts` and the single message and attempt operations: the tests require
+  their fixture, a delivered message with its attempt (delivery does happen, below), and fail without it (1.4.15;
+  the not-found fallback is gone).
 - Webhook delivery does happen in the harness (corrected in 1.4.7): synchronously after the triggering response, and
   an active webhook reached `example.com`. Tests therefore create inactive webhooks (`"active": false`), or point
   them at a refused local URL; every delivery attempt then adds a failed attempt to the messages.
@@ -1526,7 +1777,8 @@ grows with each `feat` commit and holds all 248 commands after the last one. App
 start.
 
 - Column 1: `<group> <verb>` and the path arguments as `<name>` in path order.
-- Column 2: the query flags in help order, separated by one space, without `--batch`; empty for none.
+- Column 2: the query flags in help order, separated by one space, without `--batch` and `--print-fields`; empty
+  for none.
 - Column 3: the operation ID.
 - Column 4: method and spec path (after the overlay), with the spec's placeholder names, without `/api`.
 - Column 5: `override`, `overlay`, `override,overlay` or empty. Trailing empty columns keep their tab.
@@ -1617,6 +1869,59 @@ Order, decided by the user:
    `transaction_currency_id`/`transaction_currency_code` fields as `PiggyBankStore` (not verified); if the
    `piggy-banks update` e2e test shows it, the fix goes into `feat(piggy-banks)`.
 
+Steps 1 to 5 were the first pull request. It is merged and released as v0.1.0, the tree of `9c67cbb`
+(`feat(data): export, bulk update, destroy and purge data`), with architecture 1.4.14. Everything below came after
+it, checked with `git show v0.1.0:<path>`.
+
+### After v0.1.0 (1.4.16)
+
+Every change after v0.1.0 goes into a pull request of its own, grouped so that each can be reviewed, released and
+reverted alone. The same rules hold inside each one: the e2e test commit comes first and fails until the change
+exists; the change follows. In this order:
+
+1. Pull request #2, tests that require their fixtures (branch `test/require-fixtures`): the webhook and
+   available-budget tests create what they check and fail without it; the not-found fallback is gone (section 12,
+   1.4.15).
+2. Pull request #3, fixes and their tests (branch `fix/batch-and-input-checks`). It holds the contract consequences
+   of code review round 1 (1.4.15) and their wordings (section 7):
+   - empty query values and empty lists are refused;
+   - the duplicate-key reasons;
+   - the interrupted batch;
+   - the directory error;
+   - the negative timeout and the url check.
+3. Documentation (branch `docs/user-guide`): a short README plus pages under `docs/`. `docs/reference.md` holds
+   the settings and error messages; `docs/scripting.md` and `docs/known-limits.md` hold the recipes and the
+   warnings of section 14 (tags, users) and E7. `docs/maintenance.md` holds the Firefly III upgrade below and the
+   adding of operations. `docs/development.md` holds "Adding a Setting", the layer rules and the mocks. The earlier
+   commit `docs: explain how to use the cli and upgrade firefly iii` is not in v0.1.0 and is replaced by this
+   branch.
+4. The 1.4.16 work, in the grouping below.
+
+| Pull request | Commits | Version effect | Breaks a command line or output? |
+| --- | --- | --- | --- |
+| strict input and answers | `test(e2e): ...`, two `fix:` commits (below) | patch | yes, see below |
+| usage hints | `test(e2e): ...`, `feat: explain usage errors and envelope keys` | minor | texts only |
+| `--print-fields` | `test(e2e): ...`, `feat: print the body fields of an operation` | minor | no, additive |
+
+- Strict input and answers (branch `fix/strict-input-and-answers`), shipped as a bug fix with the commits
+  `fix: fail on answers that are not json` and `fix: reject duplicate keys in a body`:
+  - a command that printed an HTML page and exited 0 now exits 1 with the `unexpected` line. That changes the exit
+    code of a misconfiguration, not of a working call, but a script that relied on exit 0 there notices it;
+  - a body with duplicate keys, sent as written by v0.1.0, now exits 2 and is not sent (E8). A script that sends
+    such bodies breaks; the user decided to treat it as a fix, since the old behaviour let the server pick one of
+    the values.
+- Usage hints:
+  - stderr texts change for an argument after flags, a duration without a unit and a rejected upload without a
+    message;
+  - help gains `batch envelope key:` lines and the `--print-fields` entry.
+
+  No exit code and no stdout of a working call changes.
+- The three pull requests are independent in content, but they touch the same files: `body.go`,
+  `config/usage.go`, `cli/operation.go` and the help test helper `helpFlagEntries`. Each one that merges after
+  another is rebased onto it.
+- `fix/strict-input-and-answers` is stacked on `fix/batch-and-input-checks` (pull request #3): it builds on the
+  envelope and duplicate checks there, and merges after it.
+
 Checks per commit:
 
 - Every commit passes `make generate fmt lint unit-test integration-test vuln build`.
@@ -1631,6 +1936,11 @@ Checks per commit:
 
 Later spec upgrades: replace `v1.yaml`, run `make generate`, review the diffs of the generated files and of
 `commands.golden`, rerun the route comparison (section 14), run all tests.
+
+One case escapes all of these checks (1.4.15): when upstream adds a field or parameter that an overlay action
+also adds, the `update` merges into the existing node and `make generate`, the overlay unit test and the drift
+tests still pass. So on every upgrade each overlay action is checked by hand against the new spec, and an action
+that upstream has made unnecessary is removed.
 
 ## 14. Spec and Server Drift
 
@@ -1823,16 +2133,34 @@ So every query parameter of the spec was compared mechanically with what the ser
     into step 2 with the other e2e tests. It passes from the plumbing commit on, where `commands.golden` first
     exists.
 
-### Server Facts for Test Authors (1.4.5 to 1.4.8)
+### Server Facts for Test Authors (1.4.5 to 1.4.8, 1.4.16)
+
+- Read-modify-write (1.4.16, checked live): the server refuses `virtual_balance: "0"` on asset and liability
+  accounts and empty strings such as a recurrence's `description: ""`. The splits of a transaction answer are not in
+  stored order. Rule updates replace triggers and actions. Details and recipes: section 7 "Read, Change, Write
+  Back".
+- Transaction splits (1.4.17, found by the technical writer on 6.7.23):
+  - `transactions update` with the journal ids of only some splits deletes the splits left out;
+  - without any journal id, an update of a transaction with several splits reports success but changes nothing;
+  - with several splits, `group_title` is required.
+  - The `--print-fields` recipe of section 7 cannot lose splits: `keep` filters fields, never array items, so
+    every split of the `get` answer goes back with its `transaction_journal_id` and with `group_title`, and the
+    changed split is chosen inside a `map`. Hand-written bodies must list every split with its journal id, which
+    `docs/known-limits.md` warns about.
 
 Checked against 6.7.23 on PostgreSQL; none of these is a CLI fix:
 
 - Users (1.4.12, checked live on a second user, never on the owner):
-  - `users update` without `role` removes the user's role; a `role` in the body is ignored (the role stays empty
-    even after sending `owner`), so the API cannot give a role back.
+  - Corrected in 1.4.15 (checked live by the developer and the architect, also in the server code):
+    - With any valid `role` in the body, the user keeps the role they have. The value does not change it: `demo` on
+      an `owner` leaves `owner`.
+    - Without `role`, the role is removed.
+    - After that, the API cannot give a role back, because a `role` in a later update is not applied.
+    - 1.4.12 wrongly said that a `role` in the body is always ignored and the role always lost.
   - `users update` without `blocked` resets `blocked` to `false`.
-  - So `users update` on the owner removes the owner role and locks the owner out of every admin operation. The
-    README of `feat(users)` warns about it, as for tags. The CLI sends what the user wrote; it does not block the
+  - So an owner update with `role` is harmless, and one without `role` locks the owner out of every admin operation
+    for good. The
+    `docs/known-limits.md` warns about it, as for tags. The CLI sends what the user wrote; it does not block the
     request, because refusing a valid API call is not the CLI's job. The e2e tests run it only on a user they
     created.
 - Data, export and destroy (1.4.12):
@@ -1844,16 +2172,17 @@ Checked against 6.7.23 on PostgreSQL; none of these is a CLI fix:
     amounts. The CLI passes the bytes unchanged.
   - `data destroy --unused` affects only account kinds; `data destroy --objects rules` also removes the rule
     groups.
-- `currencies list-available-budget`, `list-recurrence` and `list-rule` also answer 500, like `list-exchange-rates`.
-  Covered: kind `server`.
+- `currencies list-available-budget`, `list-recurrence` and `list-rule` answer 500 once such objects exist for the
+  currency (found by the developer), and 200 with an empty list before (checked live, 1.4.15). Covered: kind
+  `server` with the objects, and an empty list without.
 - `piggy-banks store` answers with type `piggy_banks`, while get and list answer `piggy-banks`. Output is passed
   through unchanged.
 - `release-notes get` needs no internet; an unknown version answers 200 with null notes.
 - `cron get` accepts `--force` (sends `force=true`), but the server rejects `force=1` with 422.
 - Tags (1.4.8):
   - The path value of `tags get`, `update` and `delete` is matched as a tag name first, then as an id. So
-    `tags delete 1` deletes a tag named `1` if one exists, not the tag with id 1. The README of the feature commit
-    `feat(tags)` warns about it. The help text is not changed, because it comes from the spec and per-operation help
+    `tags delete 1` deletes a tag named `1` if one exists, not the tag with id 1. `docs/known-limits.md` warns
+    about it. The help text is not changed, because it comes from the spec and per-operation help
     notes would be hand-written per operation.
   - A tag whose name contains `/` is reachable only by its id.
 - Chart, insight and summary (1.4.8):
@@ -1891,7 +2220,7 @@ Checked against 6.7.23 on PostgreSQL; none of these is a CLI fix:
   which the `Content-Type` rule of section 10 covers.
 - `rule-groups test` ignores `limit` like `rules test` (`per_page` 31337), although the spec lists `limit` and
   `page`. Covered: the own transaction is contained.
-- `rules validate-expression --expression <x>` answered `{"valid":true}` for every expression tried; without
+- `rules validate-action-expression --expression <x>` answered `{"valid":true}` for every expression tried; without
   `--expression` (required in the spec) `LoadOperation` reports the missing flag, and the server would answer 422.
 - A rule stored without triggers is rejected with its error on the field `title`, not on `triggers`.
 - Deleting a rule group deletes its rules. Deleting a link type leaves its transaction links in place.
@@ -2022,7 +2351,7 @@ but must keep the action list and order.
 | a batch partly applied before a failing line | Certain | Low | per-line `result`, documented |
 | a timed-out batch request was applied | Low | Medium | `unknown` result, documented |
 | domain errors hide a status a user needs | Low | Low | status logged at debug level |
-| `--token` leaks through the process list | Medium | Medium | README recommends env or config file |
+| `--token` leaks through the process list | Medium | Medium | `docs/reference.md` recommends env or file |
 | a stalled upload hangs | Low | Low | SIGINT, documented |
 
 - The oapi-codegen template data (`OperationDefinition`) is not a stable API. The template is small, and
@@ -2051,6 +2380,20 @@ Migration paths:
 
 All decisions are taken by the user; no escalation is open.
 
+### E8: Duplicate Keys Inside a Body (Decided, 1.4.16)
+
+The user decided: duplicate keys inside a JSON body are refused, at every level, like every other duplicate.
+
+- Single run: exit 2, nothing sent. Example: `echo '{"name":"A","name":"B"}' | firefly accounts update 42` gives
+  `error: usage error: -: invalid request: duplicate fields: name`.
+- Batch: the line is `invalid` with `"error":"duplicate fields: name"`; the other lines are still sent.
+- Reason text and path form as for unknown fields (section 5): all duplicate keys of one input, sorted, in one
+  error, for example `duplicate fields: name, transactions[0].amount`. Duplicates are reported before unknown
+  fields, wrong types and enum values.
+- Why: the strict check promises that the checked body is the sent body. With a duplicate key the server (PHP's
+  `json_decode`, last value wins) may apply a value the input's reader did not expect.
+- It ships as a bug fix, together with the non-JSON answers (section 13). v0.1.0 rejects no duplicate key anywhere.
+
 ### E7: Proxy Support (Decided, 1.4.13)
 
 The user decided: no proxy support.
@@ -2059,7 +2402,7 @@ The user decided: no proxy support.
   (`http.ProxyFromEnvironment`). A Firefly III server that is reachable only through a proxy cannot be used.
 - Reason: the template principle "only the main reads the process environment"; reading the variables in the
   adapter would bend it in substance, and a proxy setting was not wanted.
-- The README says so in its settings section.
+- `docs/reference.md` says so in its settings section.
 - Code: none to change; the implemented transport sets no `Proxy`.
 
 ### Decided
@@ -2078,7 +2421,8 @@ The user decided: no proxy support.
 | commit order | harness, all e2e tests, client, plumbing, one `feat` per group |
 | upstream spec (1.4.12) | never fixed or altered for lint or style; byte-identical to a pinned commit |
 | overlay scope (1.4.12) | only what the CLI needs to work; no `vacuum` gate; one yamllint ignore for `v1.yaml` |
-| E7: proxy support (1.4.13) | none; `HTTPS_PROXY` and similar variables are ignored, and the README says so |
+| E8: duplicate keys inside a body (1.4.16) | refused at every level; exit 2, or an `invalid` batch line |
+| E7: proxy support (1.4.13) | none; `HTTPS_PROXY` and similar variables are ignored; `docs/reference.md` says so |
 
 What E1 option A means:
 
