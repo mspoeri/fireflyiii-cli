@@ -3,6 +3,7 @@
 package e2e_test
 
 import (
+	"fmt"
 	"regexp"
 )
 
@@ -56,12 +57,6 @@ func (s *AboutSuite) TestGet() {
 
 		s.requireUsage(res, "error: invalid configuration: firefly not configured: timeout is negative; "+
 			"set FIREFLY_TIMEOUT or --timeout (0 for no limit)")
-	})
-
-	s.Run("a timeout of 0 sets no limit", func() {
-		res := s.runWith(shared, cliInput{env: map[string]string{"FIREFLY_TIMEOUT": "0s"}}, "about", "get")
-
-		s.Equal("pgsql", s.str(s.requireJSON(res), "data", "driver"))
 	})
 
 	s.Run("an unreachable server is a transport error", func() {
@@ -158,6 +153,51 @@ func (s *AboutSuite) TestLoginPage() {
 			s.Empty(line.Body)
 		}
 	})
+}
+
+// TestTimeout covers the timeout from its three sources: the flag, the environment variable and the config file.
+func (s *AboutSuite) TestTimeout() {
+	shared := s.env.shared
+	const (
+		config = "config.yaml"
+		hint   = "give a unit, for example 30s or 2m"
+	)
+
+	for source, tc := range map[string]struct {
+		run func(value string) dockerResult
+		// problem is the message about the value %q, up to the hint.
+		problem string
+	}{
+		"the flag": {
+			run: func(value string) dockerResult {
+				return s.run(shared, "--timeout", value, "about", "get")
+			},
+			problem: `invalid flag: invalid value %q for flag -timeout: missing unit; `,
+		},
+		"the environment": {
+			run: func(value string) dockerResult {
+				return s.runWith(shared, cliInput{env: map[string]string{"FIREFLY_TIMEOUT": value}}, "about", "get")
+			},
+			problem: `invalid value: env FIREFLY_TIMEOUT: %q: missing unit; `,
+		},
+		"the config file": {
+			run: func(value string) dockerResult {
+				return s.runWith(shared, cliInput{files: map[string]string{config: "timeout: " + value + "\n"}},
+					"--config", inputPath(config), "about", "get")
+			},
+			problem: "config file " + inputPath(config) + ": invalid value: timeout: %q: missing unit; ",
+		},
+	} {
+		for _, value := range []string{"5", "1m30"} {
+			s.Run("the timeout "+value+" from "+source+" is a configuration error that asks for a unit", func() {
+				s.requireUsage(tc.run(value), "error: load configuration: "+fmt.Sprintf(tc.problem, value)+hint)
+			})
+		}
+
+		s.Run("a bare timeout of 0 from "+source+" sets no limit", func() {
+			s.Equal("pgsql", s.str(s.requireJSON(tc.run("0")), "data", "driver"))
+		})
+	}
 }
 
 func (s *AboutSuite) TestGetCurrentUser() {

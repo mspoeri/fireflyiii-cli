@@ -348,11 +348,11 @@ func (s *RecurrencesSuite) TestTrigger() {
 		s.requireNotFound(s.run(shared, "recurrences", "trigger", "--date", "2030-02-01", unknownID))
 	})
 
-	s.Run("a flag after the id counts as an unexpected argument", func() {
+	s.Run("a flag after the id is an unexpected argument with a hint at the order", func() {
 		id, _ := s.storeRecurrence(shared)
 
 		s.requireUsage(s.run(shared, "recurrences", "trigger", id, "--date", "2030-02-01"),
-			`error: usage error: recurrences trigger: unexpected argument "--date", `+
+			`error: usage error: recurrences trigger: unexpected argument "--date"; flags go before arguments, `+
 				`see 'firefly help recurrences trigger'`)
 	})
 }

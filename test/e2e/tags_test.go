@@ -245,6 +245,12 @@ func (s *TagsSuite) TestGet() {
 			"error: usage error: tags get: missing argument <tag>, see 'firefly help tags get'")
 	})
 
+	// After --, a dash does not mark a flag, so the hint at the order of flags would be wrong.
+	s.Run("get with two tags after -- is a usage error without the hint at the order", func() {
+		s.requireUsage(s.run(shared, "tags", "get", "--", "-x", "-y"),
+			`error: usage error: tags get: unexpected argument "-y", see 'firefly help tags get'`)
+	})
+
 	s.Run("get with two tags is a usage error", func() {
 		s.requireUsage(s.run(shared, "tags", "get", "a", "b"),
 			`error: usage error: tags get: unexpected argument "b", see 'firefly help tags get'`)

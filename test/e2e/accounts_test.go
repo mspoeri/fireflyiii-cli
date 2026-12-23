@@ -271,11 +271,20 @@ func (s *AccountsSuite) TestGet() {
 			`error: usage error: accounts get: unexpected argument "extra", see 'firefly help accounts get'`)
 	})
 
-	s.Run("a flag after the id counts as a positional argument", func() {
+	s.Run("a flag after the id is an unexpected argument with a hint at the order", func() {
 		id := s.storeAccount(shared)
 
 		s.requireUsage(s.run(shared, "accounts", "get", id, "--date", "2026-01-31"),
-			`error: usage error: accounts get: unexpected argument "--date", see 'firefly help accounts get'`)
+			`error: usage error: accounts get: unexpected argument "--date"; flags go before arguments, `+
+				`see 'firefly help accounts get'`)
+	})
+
+	s.Run("a global flag after the id is an unexpected argument with a hint at its place", func() {
+		id := s.storeAccount(shared)
+
+		s.requireUsage(s.run(shared, "accounts", "get", id, "--timeout", "5s"),
+			`error: usage error: accounts get: unexpected argument "--timeout"; global flags go before the command, `+
+				`see 'firefly help'`)
 	})
 }
 
@@ -346,6 +355,13 @@ func (s *AccountsSuite) TestList() {
 		}
 
 		s.requireSecondPage(shared, "accounts")
+	})
+
+	// In batch mode the query of each envelope takes the place of the query flags, so no order would help.
+	s.Run("list --batch with a query flag after the file is an unexpected argument without a hint", func() {
+		s.requireUsage(s.runWith(shared, cliInput{files: map[string]string{"in.ndjson": "{}\n"}},
+			"accounts", "list", "--batch", inputPath("in.ndjson"), "--page", "2"),
+			`error: usage error: accounts list: unexpected argument "--page", see 'firefly help accounts list'`)
 	})
 
 	s.Run("a page that is not a number is a usage error and nothing is sent", func() {
@@ -461,6 +477,11 @@ func (s *AccountsSuite) TestUpdate() {
 
 		s.Equal(name, s.str(updated, "data", "attributes", "name"))
 		s.Equal(name, s.str(s.account(shared, id), "name"))
+	})
+
+	s.Run("update with --batch after the id is an unexpected argument", func() {
+		s.requireUsage(s.runWith(shared, cliInput{stdin: `{"name":"e2e"}`}, "accounts", "update", unknownID, "--batch"),
+			`error: usage error: accounts update: unexpected argument "--batch", see 'firefly help accounts update'`)
 	})
 
 	// Without the check, the server would apply the last value.

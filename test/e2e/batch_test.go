@@ -131,6 +131,13 @@ func (s *BatchSuite) TestFinish() {
 		s.Contains(res.stdout, "finish")
 	})
 
+	s.Run("help batch finish lists the flag with its batch query key", func() {
+		s.requireOperationHelp(s.run(fresh, "help", "batch", "finish"), operationHelp{
+			usage: "Usage: firefly [global flags] batch finish [flags]",
+			flags: []helpFlag{{entry: "--apply-rules", key: "apply_rules"}, batchFlag()},
+		})
+	})
+
 	s.Run("an unknown verb is a usage error that points to the help of the group", func() {
 		s.requireUsage(s.run(fresh, "batch", "start"),
 			`error: usage error: unknown command "batch start", see 'firefly help batch'`)

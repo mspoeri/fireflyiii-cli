@@ -282,11 +282,11 @@ func (s *SearchSuite) TestHelp() {
 		s.requireOperationHelp(s.run(shared, "help", "search", "count-transactions"), operationHelp{
 			usage: "Usage: firefly [global flags] search count-transactions [flags]",
 			flags: []helpFlag{
-				{entry: "--external-identifier string"},
-				{entry: "--internal-reference string"},
+				{entry: "--external-identifier string", key: "external_identifier"},
+				{entry: "--internal-reference string", key: "internal_reference"},
 				{entry: "--notes string"},
 				{entry: "--description string"},
-				{entry: "--include-deleted"},
+				{entry: "--include-deleted", key: "include_deleted"},
 				batchFlag(),
 			},
 		})

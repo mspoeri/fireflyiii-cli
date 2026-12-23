@@ -318,7 +318,7 @@ func (s *ChartSuite) TestHelp() {
 	selection := []helpFlag{
 		{entry: "--period string", oneOf: chartPeriods}, {entry: "--preselected string", oneOf: chartPreselected},
 	}
-	repeatable := []helpFlag{{entry: "--accounts integer (repeatable)"}}
+	repeatable := []helpFlag{accountsFlag()}
 	verbs := map[string][]helpFlag{
 		"get-account-overview":            slices.Concat(dates, selection, repeatable),
 		"get-balance":                     slices.Concat(dates, selection, repeatable),
