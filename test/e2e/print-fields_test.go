@@ -12,7 +12,7 @@ import (
 const (
 	printFields = "--print-fields"
 
-	// jqKeep are the functions that the jq programs of [PrintFieldsSuite.rewrite] start with, as section 7 of
+	// jqKeep defines the functions of the jq programs of [PrintFieldsSuite.rewrite], as section 7 of
 	// docs/architecture.md gives them to the users: keep drops every field that the shape $s lacks, at every level, and
 	// clean drops nulls and empty strings, which 6.7.23 rejects in several fields.
 	jqKeep = `def keep($s):
@@ -21,7 +21,9 @@ const (
   elif ($s | type) == "array" and type == "array" then map(keep($s[0]))
   else . end;
 def clean: del(..|nulls) | del(.. | select(. == ""));
-.data.attributes | keep($s) | clean`
+`
+	// jqBody is the start of the programs that send the whole object back.
+	jqBody = `.data.attributes | keep($s) | clean | `
 )
 
 // PrintFieldsSuite covers `--print-fields`, the flag of every operation with a JSON body, and the pipelines
@@ -42,15 +44,15 @@ func (s *PrintFieldsSuite) shape(group string) string {
 	return res.stdout
 }
 
-// rewrite runs the pipeline `firefly <group> get <id> | jq <jqKeep> | <change> | firefly <group> update <id>` on the
-// shared instance, with the shape of the update as $s, and requires that the update succeeds.
-func (s *PrintFieldsSuite) rewrite(group, id, change string) {
+// rewrite runs the pipeline `firefly <group> get <id> | jq <program> | firefly <group> update <id>` on the shared
+// instance, with the shape of the update as $s and the functions of [jqKeep], and requires that the update succeeds.
+func (s *PrintFieldsSuite) rewrite(group, id, program string) {
 	s.T().Helper()
 
 	got := s.run(s.env.shared, group, "get", id)
 	s.Require().Zero(got.exitCode, "exit code of get; stderr:\n%s", got.stderr)
 	body, err := execute(s.T().Context(), dockerTimeout, got.stdout, "jq", "--argjson", "s", s.shape(group),
-		jqKeep+" | "+change)
+		jqKeep+program)
 	s.Require().NoError(err, "the e2e tests need jq, see docs/development.md")
 	s.Require().Zero(body.exitCode, "exit code of jq; stderr:\n%s", body.stderr)
 	updated := s.runWith(s.env.shared, cliInput{stdin: body.stdout}, group, "update", id)
@@ -58,15 +60,35 @@ func (s *PrintFieldsSuite) rewrite(group, id, change string) {
 }
 
 // attributes returns the attributes of the object id of the group on the shared instance, read through the API,
-// without the time of the last change.
+// without the two times that differ between two reads: of the last change, and the balance date of an account, which
+// is the time of the read.
 func (s *PrintFieldsSuite) attributes(group, id string) map[string]any {
 	s.T().Helper()
 
 	attributes, ok := s.field(s.apiData(s.env.shared, "/v1/"+group+"/"+id), "attributes").(map[string]any)
 	s.Require().True(ok, "%s %s has no attributes", group, id)
 	delete(attributes, "updated_at")
+	delete(attributes, "current_balance_date")
 
 	return attributes
+}
+
+// ruleList returns the triggers or actions of a rule, the list key of its attributes, in their order and without what
+// the server renews when an update replaces the list: the ids and times. The number in the field order is left out too,
+// because 6.7.23 can renumber the triggers, but not reorder them, also when an update does not send them.
+func (s *PrintFieldsSuite) ruleList(attributes map[string]any, key string) []any {
+	s.T().Helper()
+
+	list := s.items(attributes, key)
+	for _, item := range list {
+		fields, ok := item.(map[string]any)
+		s.Require().True(ok, "%s: not an object: %v", key, item)
+		for _, field := range []string{"id", "created_at", "updated_at", "order"} {
+			delete(fields, field)
+		}
+	}
+
+	return list
 }
 
 // byKey returns the objects of items by the string value of their field key.
@@ -83,7 +105,10 @@ func (s *PrintFieldsSuite) byKey(items []any, key string) map[string]any {
 }
 
 func (s *PrintFieldsSuite) TestShape() {
-	const ruleItem = `{"active":true,"order":true,"stop_processing":true,"type":true,"value":true}`
+	const (
+		ruleAction  = `{"active":true,"order":true,"stop_processing":true,"type":true,"value":true}`
+		ruleTrigger = `{"active":true,"order":true,"prohibited":true,"stop_processing":true,"type":true,"value":true}`
+	)
 
 	for name, tc := range map[string]struct {
 		args []string
@@ -95,8 +120,8 @@ func (s *PrintFieldsSuite) TestShape() {
 		},
 		"arrays of objects": {
 			args: []string{"rules", "update"},
-			want: `{"actions":[` + ruleItem + `],"active":true,"description":true,"order":true,"rule_group_id":true,` +
-				`"stop_processing":true,"strict":true,"title":true,"trigger":true,"triggers":[` + ruleItem + `]}`,
+			want: `{"actions":[` + ruleAction + `],"active":true,"description":true,"order":true,"rule_group_id":true,` +
+				`"stop_processing":true,"strict":true,"title":true,"trigger":true,"triggers":[` + ruleTrigger + `]}`,
 		},
 		"a map with free keys": {
 			args: []string{"exchange-rates", "store-by-pair"},
@@ -183,7 +208,7 @@ func (s *PrintFieldsSuite) TestRewrite() {
 			want := s.attributes("accounts", id)
 			name := newAccountName()
 
-			s.rewrite("accounts", id, `if .virtual_balance == "0" then del(.virtual_balance) else . end | .name = "`+
+			s.rewrite("accounts", id, jqBody+`if .virtual_balance == "0" then del(.virtual_balance) else . end | .name = "`+
 				name+`"`)
 
 			want["name"] = name
@@ -213,7 +238,7 @@ func (s *PrintFieldsSuite) TestRewrite() {
 		}
 		s.Require().NotEmpty(journal, "no split 2 in %v", want)
 
-		s.rewrite("transactions", id, `.transactions |= map(if .transaction_journal_id == "`+journal+
+		s.rewrite("transactions", id, jqBody+`.transactions |= map(if .transaction_journal_id == "`+journal+
 			`" then .description = "Rent" else . end)`)
 
 		changed, ok := want[journal].(map[string]any)
@@ -224,30 +249,65 @@ func (s *PrintFieldsSuite) TestRewrite() {
 		s.Equal(want, s.byKey(s.items(after, "transactions"), "transaction_journal_id"))
 	})
 
-	s.Run("get | jq | update adds a trigger to a rule and keeps the others", func() {
-		marker := randomSuffix()
-		id := s.storeRule(shared, s.storeRuleGroup(shared), marker, "e2e notes")
-		before := s.attributes("rules", id)
+	// An ID wins over a name, so a new name alone changes nothing, and the server does not say so.
+	s.Run("get | jq | update sets the category of a transaction by name only without the old id", func() {
+		body := withdrawal(s.storeAccount(shared), "e2e category "+randomSuffix(), "2026-05-04", "1")
+		id, _ := s.storeTransaction(shared, body)
+		old, name := "e2e old category "+randomSuffix(), "e2e new category "+randomSuffix()
+		category := func() string {
+			splits := s.items(s.attributes("transactions", id), "transactions")
+			s.Require().Len(splits, 1)
 
-		s.rewrite("rules", id, `.triggers += [{"type":"amount_more","value":"1"}]`)
+			return s.str(splits[0], "category_name")
+		}
+		s.rewrite("transactions", id, jqBody+`.transactions |= map(.category_name = "`+old+`")`)
+		s.Require().Equal(old, category(), "a transaction without a category takes the name")
 
-		after := s.attributes("rules", id)
-		triggers := map[string]string{}
-		for _, trigger := range s.items(after, "triggers") {
-			triggers[s.str(trigger, "type")] = s.str(trigger, "value")
-		}
-		s.Equal(map[string]string{"description_contains": marker, "amount_more": "1"}, triggers)
-		// The update replaces triggers and actions, so they have new ids.
-		actions := s.items(after, "actions")
-		s.Require().Len(actions, 1)
-		s.Equal("set_notes", s.str(actions[0], "type"))
-		s.Equal("e2e notes", s.str(actions[0], "value"))
-		for _, attributes := range []map[string]any{before, after} {
-			delete(attributes, "triggers")
-			delete(attributes, "actions")
-		}
-		s.Equal(before, after)
+		s.rewrite("transactions", id, jqBody+`.transactions |= map(.category_name = "`+name+`")`)
+		s.Equal(old, category(), "the id must win over the name")
+
+		s.rewrite("transactions", id, jqBody+`.transactions |= map(del(.category_id) | .category_name = "`+name+`")`)
+		s.Equal(name, category())
 	})
+
+	// An action without a value needs its empty value, so the programs do not clean the actions.
+	for kind, program := range map[string]string{
+		"the whole rule": `.data.attributes | keep($s)
+			| if has("actions") then (del(.actions) | clean) + {actions} else clean end | `,
+		"the triggers": `.data.attributes | keep($s) | {triggers} | clean | `,
+	} {
+		s.Run("get | jq | update with "+kind+" adds a trigger and keeps a negated one and all actions", func() {
+			marker := randomSuffix()
+			body := rule(newRuleTitle(), s.storeRuleGroup(shared), "update-journal", marker, "e2e notes")
+			// A negated trigger matches almost every journal, so an active rule would change those of other tests.
+			body["active"] = false
+			// The fields of the first trigger and the first action differ from the defaults of the server, so that a
+			// field that gets lost shows. The second trigger is there because a rule needs an active one.
+			body["triggers"] = []any{
+				map[string]any{
+					"type": "description_contains", "value": marker, "prohibited": true, "active": false,
+					"stop_processing": true,
+				},
+				map[string]any{"type": "description_starts", "value": marker},
+			}
+			body["actions"] = []any{
+				map[string]any{"type": "set_category", "value": "e2e " + marker, "active": false, "stop_processing": true},
+				map[string]any{"type": "clear_notes", "value": ""},
+			}
+			id := s.str(s.apiStore(shared, "/v1/rules", s.jsonBody(body)), "id")
+			want := s.attributes("rules", id)
+
+			s.rewrite("rules", id, program+`.triggers += [{"type":"amount_more","value":"1"}]`)
+
+			want["triggers"] = append(s.ruleList(want, "triggers"), map[string]any{
+				"type": "amount_more", "value": "1", "prohibited": false, "active": true, "stop_processing": false,
+			})
+			want["actions"] = s.ruleList(want, "actions")
+			after := s.attributes("rules", id)
+			after["triggers"], after["actions"] = s.ruleList(after, "triggers"), s.ruleList(after, "actions")
+			s.Equal(want, after)
+		})
+	}
 
 	s.Run("get | jq | update changes the amount of a recurrence and keeps the rest", func() {
 		// The fields differ from the defaults of the server where they can, so that one that is set back shows. A field
@@ -266,7 +326,7 @@ func (s *PrintFieldsSuite) TestRewrite() {
 		})), "id")
 		want := s.attributes("recurrences", id)
 
-		s.rewrite("recurrences", id, `.transactions[0].amount = "4"`)
+		s.rewrite("recurrences", id, jqBody+`.transactions[0].amount = "4"`)
 
 		transactions := s.items(want, "transactions")
 		s.Require().Len(transactions, 1)
