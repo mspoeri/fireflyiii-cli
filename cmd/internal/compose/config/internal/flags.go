@@ -101,7 +101,8 @@ func Define[T SettingValue](s *Set, setting Setting[T]) {
 	case bool:
 		s.FS.Bool(setting.Flag, def, setting.Usage)
 	case time.Duration:
-		s.FS.Duration(setting.Flag, def, setting.Usage)
+		value := durationValue(def)
+		s.FS.Var(&value, setting.Flag, setting.Usage)
 		doc.Type = "duration"
 	default: // not reachable: SettingValue lists the cases above
 	}

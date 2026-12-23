@@ -42,8 +42,16 @@ func ParseFile(data []byte) (File, error) {
 		return File{}, fmt.Errorf("%w: %s", apperror.ErrUnknownKey, strings.Join(unknown, ", "))
 	}
 
+	var document yaml.Node
+	if err := yaml.Unmarshal(data, &document); err != nil {
+		return File{}, fmt.Errorf("%w: %w", apperror.ErrConfigFile, err)
+	}
+	if err := checkDurations(&document, reflect.TypeFor[File](), ""); err != nil {
+		return File{}, err
+	}
+
 	var f File
-	if err := yaml.Unmarshal(data, &f); err != nil {
+	if err := document.Decode(&f); err != nil {
 		if typeErr, ok := errors.AsType[*yaml.TypeError](err); ok {
 			return File{}, fmt.Errorf("%w: %s", apperror.ErrInvalidValue, strings.Join(typeErr.Errors, "; "))
 		}
