@@ -37,7 +37,8 @@ what belongs to one entry: `accounts list-transaction 1` lists the transactions 
   `--accounts 1 --accounts 2`.
 - The exception is `data export-transactions --accounts`, which takes one list: `--accounts 1,2`.
 - Write `--active` or `--active=false`, not `--active false`.
-- An empty value such as `--start ''` is an error, because Firefly III would silently ignore the filter.
+- An empty value such as `--start ''`, or one of only spaces, is an error, because Firefly III would silently ignore
+  the filter.
 
 **Arguments that begin with a dash** need `--` in front. `firefly tags get -- -x` reads the tag `-x`. For a file whose
 name begins with a dash, write `./-name`.
@@ -54,7 +55,7 @@ and you give none, it fails at once instead of waiting for you to type.
 | --- | --- | --- | --- | --- |
 | `--url` | `FIREFLY_URL` | `url` | none | Address of your Firefly III as in the browser, without `/api` |
 | `--token` | `FIREFLY_TOKEN` | `token` | none | Personal access token |
-| `--timeout` | `FIREFLY_TIMEOUT` | `timeout` | `30s` | How long to wait for the server, with a unit: `30s`, `2m`; `0` for no limit |
+| `--timeout` | `FIREFLY_TIMEOUT` | `timeout` | `30s` | How long to wait for the server, with a unit: `30s`, `2m`; `0` for no limit (`0s` in the config file) |
 | `--config` | `FIREFLY_CONFIG` | | none | Path of the config file |
 | `--log-level` | `FIREFLY_LOG_LEVEL` | `log-level` | `info` | `debug`, `info`, `warn` or `error` |
 | `--log-format` | `FIREFLY_LOG_FORMAT` | `log-format` | `text` | `text` or `json` |
@@ -119,6 +120,7 @@ Connecting:
 | `unauthorized: Unauthenticated.; check FIREFLY_TOKEN` | The token is wrong or has expired. A [webhook ID that does not exist](known-limits.md#answers-that-mislead) gives the same message |
 | `not found: Resource not found`, for every command | The address has a path too many, such as `/api` |
 | `redirected; check FIREFLY_URL` | Often `http` instead of `https` in the address |
+| `unexpected response: the server answered in a format this command does not return` | Something other than Firefly III answered, often with a web page: the wrong address, or a login page in front of Firefly III |
 
 Running a command:
 
@@ -127,6 +129,7 @@ Running a command:
 | `unknown command` | The spelling; the message names the matching help |
 | `unexpected argument "--limit"` | Flags must come before the arguments: `accounts list-transaction --limit 5 1` |
 | `unknown fields: ...` | The command does not accept these JSON fields. See [Change things](scripting.md#change-things) |
+| `duplicate fields: ...` | The JSON contains these fields twice. Remove one of each |
 | `not found: Resource not found` | The ID does not exist |
 | `rejected: ...` | Firefly III refused the data. The lines below name the fields |
 | `server error: ...` | A failure in Firefly III. See [What does not work](known-limits.md#what-does-not-work) |
@@ -145,7 +148,7 @@ To see each request with its route, status and duration, use `firefly --log-leve
 | Code | Meaning |
 | --- | --- |
 | 0 | Success. With `--batch`: every line is `ok` |
-| 1 | Firefly III refused a request or did not answer, a file cannot be read, a batch line is not `ok`, or a batch was interrupted |
+| 1 | Firefly III refused a request or did not answer, something else answered in its place, a file cannot be read, a batch line is not `ok`, or a batch was interrupted |
 | 2 | Wrong command, flag, input or setting. Nothing was sent |
 
 After code 1, earlier requests of the same call may have been carried out. In a pipe you only see the code of the last
@@ -156,7 +159,8 @@ command, see [Notice errors in a pipe](scripting.md#notice-errors-in-a-pipe).
 Standard output contains the answer of Firefly III and nothing else. Errors and log lines go to standard error. Commands
 without an answer, such as `delete`, print nothing.
 
-`attachments download` and the `data export-*` commands write the file to standard output, unchanged.
+`attachments download` and the `data export-*` commands write the file to standard output, unchanged. If such a command
+fails, `> july.csv` leaves an empty file behind, because the shell creates it before `firefly` starts.
 
 A JSON answer of more than 64 MiB is not printed. The command then fails with exit code 1, although the request was
 carried out.
@@ -180,8 +184,9 @@ echo '{"query": {"start": "2026-07-01", "end": "2026-07-31", "accounts[]": [1, 2
   | firefly insight expense-asset --batch
 ```
 
-If a name is wrong, the result says so and nothing is sent. Also wrong are an empty list, an empty value in `query`, and
-a key that appears twice. A line may be up to 10 MiB, and there is no limit on the number of lines.
+If a name is wrong, the result says so and nothing is sent. Also wrong are an empty list, an empty value in `query` (or
+one of only spaces), and a key that appears twice, in `body` too. A line may be up to 10 MiB, and there is no limit on
+the number of lines.
 
 Flags and arguments belong into the lines, not on the command line: after `--batch`, `firefly` expects only file names.
 
@@ -219,7 +224,8 @@ Each line that was read gives one line of output, in the same order:
 | `failed` | `unauthorized`, `forbidden`, `not-found`, `rejected`, `redirected`, `server`, `unexpected` |
 | `unknown` | `transport` |
 
-After `server` and `unexpected`, the change may have been made. After the other kinds of `failed`, it was not.
+After `server` and `unexpected`, the change may have been made. After the other kinds of `failed`, it was not. If the
+error of `unexpected` ends with `check FIREFLY_URL`, probably another server answered.
 
 An `ok` line can have an `error` too: the request was carried out, but its answer was too large to show. The exit code
 is then 1.

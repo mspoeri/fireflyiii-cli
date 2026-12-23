@@ -34,6 +34,12 @@ tag with the ID 1. Look first with `firefly tags get 1`. A tag with a `/` in its
 - `search accounts` ignores `--limit` and `--page`.
 - `search count-transactions --description` only counts descriptions that match exactly.
 
+**Some fields are accepted but change nothing.** The command reports success all the same:
+
+- `primary` in `currencies store` and `currencies update`. Use `currencies set-primary` instead.
+- `editable` in `link-types store`.
+- `currency_id` and `currency_code` in `piggy-banks update`.
+
 **Some checks tell you nothing:**
 
 - `rules validate-action-expression` answered "valid" to every expression we tried.

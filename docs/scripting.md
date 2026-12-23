@@ -91,8 +91,8 @@ echo '{"name": "Gifts"}' | firefly categories store rent.json - holiday.json | j
 6
 ```
 
-`firefly help categories store` lists the fields you can send. A misspelled field, a value of the wrong type or a value
-that is not allowed is found before anything is sent:
+`firefly help categories store` lists the fields you can send. A misspelled field, a field that appears twice, a value
+of the wrong type or a value that is not allowed is found before anything is sent:
 
 ```sh
 echo '{"nmae": "Food"}' | firefly categories store
@@ -236,7 +236,7 @@ What to do depends on `result`:
 | --- | --- | --- |
 | `ok` | Firefly III accepted the line | Nothing. `body` contains its answer |
 | `invalid` | The line has a mistake and was not sent | Correct it and send it again |
-| `failed` | Firefly III answered with an error | Correct it and send it again. If `kind` is `server` or `unexpected`, first check whether the change was made |
+| `failed` | The server answered with an error | If the error says `check FIREFLY_URL`, check the address first: probably another server answered. Otherwise correct the line and send it again. If `kind` is `server` or `unexpected`, first check whether the change was made |
 | `unknown` | No answer arrived, for example because of a timeout | **Check in Firefly III whether the change was made** before you send it again |
 
 Send only the corrected lines again, not the whole file, or you get duplicates. For transactions, the field
