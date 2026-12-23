@@ -192,6 +192,19 @@ func (s *FireflyCommandsSuite) TestNames() {
 	})
 }
 
+// TestGlobalFlags keeps the names of the global flags free: behind the arguments, a global flag gets a hint of its own,
+// which a flag of the operation with the same name would hide.
+func (s *FireflyCommandsSuite) TestGlobalFlags() {
+	global := config.GlobalFlags()
+	s.Equal([]string{"config", "log-level", "log-format", "url", "token", "timeout"}, global)
+	for i := range s.specs {
+		spec := &s.specs[i]
+		for _, param := range spec.Params {
+			s.NotContains(global, param.Flag, "%s %s", spec.Group, spec.Verb)
+		}
+	}
+}
+
 func (s *FireflyCommandsSuite) TestCompleteness() {
 	s.Run("every operation is either a command or pending", func() {
 		enabled := make([]string, 0, len(s.specs))

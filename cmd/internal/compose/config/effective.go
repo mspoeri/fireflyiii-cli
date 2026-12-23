@@ -133,6 +133,17 @@ func cliSet() *internal.Set {
 	return set
 }
 
+// GlobalFlags returns the names of the global flags of the CLI, in the order of the help.
+func GlobalFlags() []string {
+	docs := cliSet().Docs()
+	names := make([]string, 0, len(docs))
+	for _, doc := range docs {
+		names = append(names, doc.Flag)
+	}
+
+	return names
+}
+
 func versionSet() *internal.Set {
 	set := internal.NewSet(commandVersion)
 	internal.RegisterVersion(set)

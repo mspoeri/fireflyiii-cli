@@ -5,6 +5,7 @@ package config_test
 import (
 	"bytes"
 	"flag"
+	"slices"
 	"testing"
 
 	"github.com/stretchr/testify/suite"
@@ -131,7 +132,7 @@ func (s *OperationSuite) TestErrors() {
 		"accounts update: unexpected argument \"-x\", see 'firefly help accounts update'": {
 			"accounts", "update", "--batch", "a", "-x",
 		},
-		"accounts update: unexpected argument \"--token=\", see 'firefly help accounts update'": {
+		"accounts update: unexpected argument \"--token=\"; global flags go before the command, see 'firefly help'": {
 			"accounts", "update", "42", "--token=a",
 		},
 		"attachments upload: unexpected argument \"b\", see 'firefly help attachments upload'": {
@@ -183,6 +184,53 @@ func (s *OperationSuite) TestErrors() {
 		inv, err := s.load("accounts", "update", "--", "---token=a")
 		s.Require().NoError(err)
 		s.Equal([]string{"---token=a"}, inv.Args, "after -- it is an argument")
+	})
+
+	s.Run("an argument with a dash gets the hint that is true for it", func() {
+		const (
+			plain  = `, see 'firefly help accounts list'`
+			order  = `; flags go before arguments, see 'firefly help accounts list'`
+			global = `; global flags go before the command, see 'firefly help'`
+		)
+		for _, in := range []struct {
+			before []string
+			arg    string
+			shown  string
+			hint   string
+		}{
+			{[]string{"in"}, "--limit", "--limit", order},
+			{[]string{"in"}, "-limit=2", "-limit=", order},
+			{[]string{"in"}, "--batch", "--batch", plain},
+			{[]string{"in"}, "-h", "-h", order},
+			{[]string{"in"}, "--help", "--help", order},
+			{[]string{"in"}, "--timeout", "--timeout", global},
+			{[]string{"in"}, "--timeout=5s", "--timeout=", global},
+			{[]string{"in"}, "-url", "-url", global},
+			{[]string{"in"}, "--bogus", "--bogus", plain},
+			{[]string{"in"}, "-5", "-5", plain},
+			{[]string{"in"}, "-neg.csv", "-neg.csv", plain},
+			{[]string{"in"}, "--", "--", plain},
+			{[]string{"in"}, "--=x", "--=", plain},
+			{[]string{"in"}, "---limit", "---limit", plain},
+			{[]string{"--batch", "in"}, "--limit", "--limit", plain},
+			{[]string{"--batch", "in"}, "--batch", "--batch", plain},
+			{[]string{"--batch", "in"}, "--help", "--help", order},
+			{[]string{"--batch", "in"}, "--timeout", "--timeout", global},
+			{[]string{"--batch", "in"}, "--bogus", "--bogus", plain},
+		} {
+			args := slices.Concat([]string{"accounts", "list"}, in.before, []string{in.arg, "2"})
+			_, err := s.load(args...)
+
+			s.Require().ErrorIs(err, apperror.ErrUsage, args)
+			s.Require().EqualError(err, `usage error: accounts list: unexpected argument "`+in.shown+`"`+in.hint)
+		}
+	})
+
+	s.Run("behind -- there is no hint at the order of flags", func() {
+		_, err := s.load("attachments", "upload", "--", "1", "a", "-b")
+
+		s.Require().EqualError(err,
+			`usage error: attachments upload: unexpected argument "-b", see 'firefly help attachments upload'`)
 	})
 
 	s.Run("a flag of a single value is given once, whatever its values", func() {
