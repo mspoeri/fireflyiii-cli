@@ -77,6 +77,17 @@ func (s *AboutSuite) TestGet() {
 		s.NotRegexp(`^-: `, lines[1].Error)
 		s.Empty(lines[1].Body)
 	})
+
+	s.Run("batch interrupted while it waits for input keeps the printed line and exits 1", func() {
+		res := interruptContainer(s.T(), image(s.T(), envCLIImage),
+			containerOptions{network: s.env.network, env: shared.cliEnv(), stdin: "{}\n"}, "about", "get", "--batch")
+
+		s.Equal(1, res.exitCode, "exit code; stderr:\n%s", res.stderr)
+		lines := s.batch(res)
+		s.Require().Len(lines, 1, res.stdout)
+		s.Equal("ok", lines[0].Result)
+		s.Regexp(`(?m)^error: batch interrupted: the remaining input was not read$`, res.stderr)
+	})
 }
 
 func (s *AboutSuite) TestGetCurrentUser() {
