@@ -69,6 +69,35 @@ func (s *RulesSuite) first(body map[string]any, key string) map[string]any {
 	return item
 }
 
+// negatedRule returns the body of [RulesSuite.cliRule] with a first trigger that is negated and a second one that is
+// not. A negated trigger matches almost every journal, so the rule is inactive: an active one would change the
+// journals of other tests.
+func (s *RulesSuite) negatedRule(f *firefly, title string) map[string]any {
+	s.T().Helper()
+
+	body := s.cliRule(f, title)
+	body["active"] = false
+	s.first(body, "triggers")["prohibited"] = true
+	triggers, ok := body["triggers"].([]any)
+	s.Require().True(ok)
+	body["triggers"] = append(triggers, map[string]any{"type": "amount_more", "value": "5"})
+
+	return body
+}
+
+// negations returns for every trigger of the rule id on f, read through the API, whether it is negated, by the type
+// and value of the trigger.
+func (s *RulesSuite) negations(f *firefly, id string) map[string]any {
+	s.T().Helper()
+
+	negations := map[string]any{}
+	for _, trigger := range s.items(s.ruleAttributes(f, id), "triggers") {
+		negations[s.str(trigger, "type")+" "+s.str(trigger, "value")] = s.field(trigger, "prohibited")
+	}
+
+	return negations
+}
+
 // ruleMatch is a rule of the test and the own transaction that it matches.
 type ruleMatch struct {
 	// rule is the rule id.
@@ -118,6 +147,16 @@ func (s *RulesSuite) TestStore() {
 		}
 		s.Contains(values, s.first(body, "triggers")["value"])
 		s.Equal(title, s.str(s.ruleAttributes(shared, s.str(stored, "data", "id")), "title"), "the rule must exist")
+	})
+
+	s.Run("store takes a negated trigger", func() {
+		body := s.negatedRule(shared, newRuleTitle())
+		marker := s.str(s.first(body, "triggers"), "value")
+
+		stored := s.requireJSON(s.runWith(shared, cliInput{stdin: s.jsonBody(body)}, "rules", "store"))
+
+		s.Equal(map[string]any{"description_contains " + marker: true, "amount_more 5": false},
+			s.negations(shared, s.str(stored, "data", "id")))
 	})
 
 	s.Run("store rejects an unknown nested body field with exit code 2 and sends nothing", func() {
@@ -267,6 +306,29 @@ func (s *RulesSuite) TestUpdate() {
 		s.Equal(title, s.str(updated, "data", "attributes", "title"))
 		s.Equal(title, s.str(s.ruleAttributes(shared, id), "title"))
 		s.Equal(false, s.field(s.ruleAttributes(shared, id), "active"))
+	})
+
+	// The spec lacks the field on update, and the server negates only the triggers that carry it.
+	s.Run("update takes a negated trigger", func() {
+		id := s.str(s.apiStore(shared, "/v1/rules", s.jsonBody(s.negatedRule(shared, newRuleTitle()))), "id")
+		body := `{"triggers":[{"type":"description_contains","value":"e2e new","prohibited":true},` +
+			`{"type":"amount_more","value":"7","prohibited":false}]}`
+
+		res := s.runWith(shared, cliInput{stdin: body}, "rules", "update", id)
+
+		s.Require().Zero(res.exitCode, "exit code; stderr:\n%s", res.stderr)
+		s.Equal(map[string]any{"description_contains e2e new": true, "amount_more 7": false}, s.negations(shared, id))
+	})
+
+	s.Run("update of the title keeps the triggers and their negation", func() {
+		id := s.str(s.apiStore(shared, "/v1/rules", s.jsonBody(s.negatedRule(shared, newRuleTitle()))), "id")
+		before, title := s.negations(shared, id), newRuleTitle()
+
+		res := s.runWith(shared, cliInput{stdin: `{"title":"` + title + `"}`}, "rules", "update", id)
+
+		s.Equal(title, s.str(s.requireJSON(res), "data", "attributes", "title"))
+		s.Require().Len(before, 2)
+		s.Equal(before, s.negations(shared, id))
 	})
 
 	s.Run("update rejects a trigger outside the enum with exit code 2 and sends nothing", func() {
