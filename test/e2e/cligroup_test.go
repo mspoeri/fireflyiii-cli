@@ -190,9 +190,10 @@ type operationHelp struct {
 	usage string
 	// args are the path arguments as `<name>`, in path order.
 	args []string
-	// flags are the entries of the Flags section in order.
+	// flags are the entries of the Flags section in order, without `--print-fields`.
 	flags []helpFlag
-	// body are the top-level body fields of a JSON body in spec order; nil for an operation without a JSON body.
+	// body are the top-level body fields of a JSON body in spec order; nil for an operation without a JSON body. An
+	// operation with a JSON body must list `--print-fields` as its last flag, any other must not list it.
 	body []string
 	// rawBody tells whether the operation takes a binary body.
 	rawBody bool
@@ -211,6 +212,9 @@ func (s *groupSuite) requireOperationHelp(res dockerResult, want operationHelp) 
 	s.Require().NotEmpty(lines[2], "summary; help:\n%s", res.stdout)
 	s.Require().Empty(lines[3], "line after the summary; help:\n%s", res.stdout)
 
+	if want.body != nil {
+		want.flags = append(slices.Clone(want.flags), helpFlag{entry: printFields})
+	}
 	headers, sections := s.helpSections(lines[4:])
 	var wantHeaders []string
 	if len(want.args) > 0 {

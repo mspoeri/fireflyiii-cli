@@ -388,6 +388,10 @@ func TestFirefly(t *testing.T) {
 		drift.SetT(t)
 		drift.specParams()
 	})
+	// The flag belongs to operations of many groups, so it has a subtest of its own.
+	t.Run("print-fields", func(t *testing.T) {
+		suite.Run(t, &PrintFieldsSuite{env: env})
+	})
 	// One subtest per command group, named exactly like the group (section 12 of docs/architecture.md).
 	t.Run("about", func(t *testing.T) {
 		suite.Run(t, &AboutSuite{env: env})
