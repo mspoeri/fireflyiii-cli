@@ -154,6 +154,8 @@ docker rm -f $(docker ps -aq --filter label=e2e=fireflyiii-cli)
 docker network prune -f --filter label=e2e=fireflyiii-cli
 ```
 
+**On CI** they run only on pull requests that are ready for review, see [Pull requests](maintenance.md#pull-requests).
+
 **Duration.** The suites run one after another. Two CI runs of practically the same tests took 678 and 927 seconds,
 depending on the runner. On CI a fresh instance starts in about 15 seconds, the first one in about 36, and a CLI
 container takes about 0.3 seconds. Locally a start takes about 9 seconds with the images present. `make e2e-test`
