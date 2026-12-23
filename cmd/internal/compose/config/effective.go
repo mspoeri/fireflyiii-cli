@@ -247,6 +247,9 @@ func parseEnv(raw string, dst any) error {
 	case *bool:
 		*p, err = strconv.ParseBool(raw)
 	case *time.Duration:
+		if internal.MissesUnit(raw) {
+			return fmt.Errorf("%q: %w", raw, internal.ErrMissingUnit)
+		}
 		*p, err = time.ParseDuration(raw)
 	default:
 		err = fmt.Errorf("%w %T", errUnsupportedType, dst)

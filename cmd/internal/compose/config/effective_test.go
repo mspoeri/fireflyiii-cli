@@ -139,6 +139,26 @@ func (s *CLISuite) TestGlobalSettings() {
 	})
 }
 
+func (s *CLISuite) TestZeroDuration() {
+	for name, in := range map[string]inputs{
+		"flag":        {args: []string{"--timeout", "0", "version"}},
+		"environment": {args: []string{"version"}, vars: map[string]string{internal.EnvTimeout: "0"}},
+		"file": {
+			args: []string{flagConfig, appPath, "version"}, files: map[string]string{appPath: "timeout: 0\n"},
+		},
+		"file, as a string": {
+			args: []string{flagConfig, appPath, "version"}, files: map[string]string{appPath: "timeout: \"0\"\n"},
+		},
+	} {
+		s.Run("a bare 0 needs no unit: "+name, func() {
+			cfg, err := s.load(in)
+
+			s.Require().NoError(err)
+			s.Zero(cfg.Firefly.Timeout)
+		})
+	}
+}
+
 func (s *CLISuite) TestPrecedence() {
 	files := map[string]string{appPath: "log-level: warn\nversion:\n  short: true\n"}
 	cfgArgs := []string{flagConfig, appPath}
@@ -276,6 +296,35 @@ func (s *CLISuite) TestInvalidInput() {
 
 		s.Require().ErrorIs(err, apperror.ErrInvalidFlag)
 		s.Require().ErrorIs(err, apperror.ErrUsage)
+	})
+
+	s.Run("a duration without a unit asks for one, whatever its source", func() {
+		const reason = ": missing unit; give a unit, for example 30s or 2m"
+		for _, value := range []string{"5", "1m30"} {
+			_, err := s.load(inputs{args: []string{"--timeout", value, "version"}})
+			s.Require().ErrorIs(err, apperror.ErrInvalidFlag)
+			s.Require().EqualError(err, `invalid flag: invalid value "`+value+`" for flag -timeout`+reason)
+
+			_, err = s.load(inputs{args: []string{"version"}, vars: map[string]string{internal.EnvTimeout: value}})
+			s.Require().ErrorIs(err, apperror.ErrInvalidValue)
+			s.Require().EqualError(err, `invalid value: env FIREFLY_TIMEOUT: "`+value+`"`+reason)
+
+			err = fromFile("timeout: " + value + "\n")
+			s.Require().ErrorIs(err, apperror.ErrInvalidValue)
+			s.Require().EqualError(err, "config file "+appPath+`: invalid value: timeout: "`+value+`"`+reason)
+		}
+	})
+
+	s.Run("any other invalid duration keeps its text", func() {
+		_, err := s.load(inputs{args: []string{"--timeout", "abc", "version"}})
+		s.Require().EqualError(err, `invalid flag: invalid value "abc" for flag -timeout: parse error`)
+
+		_, err = s.load(inputs{args: []string{"version"}, vars: map[string]string{internal.EnvTimeout: "abc"}})
+		s.Require().EqualError(err,
+			`invalid value: env FIREFLY_TIMEOUT: parse "abc": time: invalid duration "abc"`)
+
+		s.Require().EqualError(fromFile("log-level: info\ntimeout: abc\n"), "config file "+appPath+
+			": invalid value: line 2: cannot unmarshal !!str `abc` into time.Duration")
 	})
 
 	s.Run("flag value of the wrong type", func() {
