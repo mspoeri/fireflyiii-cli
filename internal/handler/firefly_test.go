@@ -401,6 +401,22 @@ func (s *FireflySuite) TestUpload() {
 		s.Equal([]string{"validate"}, s.api.calls)
 	})
 
+	s.Run("an input that cannot be read sends nothing", func() {
+		streams := s.streams("")
+		streams.In = brokenReader{errBroken}
+
+		err := s.runIO(s.T().Context(), streams, upload())
+
+		s.Require().EqualError(err, "read -: read input: broken")
+		s.Require().NotErrorIs(err, apperror.ErrUsage)
+		s.Equal([]string{"validate"}, s.api.calls)
+	})
+
+	s.Run("an empty input is sent", func() {
+		s.Require().NoError(s.run("", upload()))
+		s.Equal([]string{"validate", "call"}, s.api.calls)
+	})
+
 	s.Run("a failed call is no error of the input", func() {
 		s.api.respond = func(int, string) (port.FireflyResult, error) {
 			return port.FireflyResult{}, &port.ResponseError{Kind: port.ErrRejected}
