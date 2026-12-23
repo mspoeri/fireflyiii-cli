@@ -32,6 +32,7 @@ func fireflySpec(operation *port.FireflyOperation) cli.OperationSpec {
 		Summary:     operation.Summary,
 		Body:        bodyKind(operation.Body),
 		BodyFields:  operation.BodyFields,
+		BodyShape:   operation.BodyShape,
 	}
 	for _, arg := range operation.Args {
 		spec.Args = append(spec.Args, cli.ArgSpec{Name: arg.Name, Usage: arg.Usage})

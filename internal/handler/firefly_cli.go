@@ -2,6 +2,7 @@ package handler
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
 
 	"github.com/mspoeri/fireflyiii-cli/internal/cli"
@@ -45,8 +46,15 @@ type fireflyRun struct {
 	inv     cli.Invocation
 }
 
-// run checks the settings before it reads any input.
+// run checks the settings before it reads any input. Printing the fields of the body needs neither.
 func (r *fireflyRun) run(ctx context.Context) error {
+	if r.inv.PrintFields {
+		if _, err := fmt.Fprintln(r.streams.Out, r.spec.BodyShape); err != nil {
+			return outputError(err)
+		}
+
+		return nil
+	}
 	if err := r.svc.Check(); err != nil {
 		return settingsError(err)
 	}

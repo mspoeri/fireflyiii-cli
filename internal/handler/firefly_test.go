@@ -46,7 +46,10 @@ func (*fakeAPI) Operations() []port.FireflyOperation {
 			ID: "listAccount", Resource: "accounts", Results: []port.ResultKind{port.ResultJSON},
 			Params: []port.FireflyParam{{Name: "accounts[]", List: true}, {Name: "page", Kind: port.ValueInteger}},
 		},
-		{ID: "storeAccount", Resource: "accounts", Body: port.BodyJSON, Results: []port.ResultKind{port.ResultJSON}},
+		{
+			ID: "storeAccount", Resource: "accounts", Body: port.BodyJSON, BodyShape: `{"name":true}`,
+			Results: []port.ResultKind{port.ResultJSON},
+		},
 		{ID: "deleteAccount", Resource: "accounts", Args: id, Results: []port.ResultKind{port.ResultEmpty}},
 		{ID: "uploadAttachment", Resource: "attachments", Args: id, Body: port.BodyBinary},
 	}
@@ -378,6 +381,27 @@ func (s *FireflySuite) TestSingleValues() {
 
 		s.Require().ErrorIs(err, apperror.ErrUsage)
 		s.Require().EqualError(err, "usage error: accounts delete: <id>: no id")
+	})
+}
+
+func (s *FireflySuite) TestPrintFields() {
+	inv := cli.Invocation{Group: "accounts", Verb: "store", PrintFields: true}
+
+	s.Run("needs no settings, reads no input and sends nothing", func() {
+		s.api.checkErr = port.ErrNotConfigured
+		streams := s.streams("")
+		streams.In = endReader(func() { s.Fail("the input must not be read") })
+
+		s.Require().NoError(s.runIO(s.T().Context(), streams, inv))
+		s.Equal(`{"name":true}`+"\n", s.out.String())
+		s.Empty(s.api.calls)
+	})
+
+	s.Run("reports a failed write", func() {
+		streams := s.streams("")
+		streams.Out = brokenWriter{}
+
+		s.Require().EqualError(s.runIO(s.T().Context(), streams, inv), "write output: broken")
 	})
 }
 

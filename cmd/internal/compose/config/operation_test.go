@@ -33,6 +33,11 @@ func operationSpecs() []cli.OperationSpec {
 			Body: cli.BodyJSON, BodyFields: []string{"active", "name"}, Results: []cli.ResultKind{cli.ResultJSON},
 		},
 		{
+			Group: "accounts", Verb: "write", Summary: "No real operation: a JSON body, a flag and bytes as its answer.",
+			Params: []cli.ParamSpec{{Flag: "limit", Name: "limit", Type: "integer", Required: true}},
+			Body:   cli.BodyJSON, Results: []cli.ResultKind{cli.ResultBinary},
+		},
+		{
 			Group: "attachments", Verb: "upload", Summary: "Upload an attachment.",
 			Args: []cli.ArgSpec{{Name: "id"}}, Body: cli.BodyBinary, Results: []cli.ResultKind{cli.ResultEmpty},
 		},
@@ -94,6 +99,14 @@ func (s *OperationSuite) TestInvocation() {
 		"batch takes inputs only": {
 			[]string{"accounts", "update", "--batch", "a.ndjson"},
 			cli.Invocation{Group: "accounts", Verb: "update", Query: none, Inputs: []string{"a.ndjson"}, Batch: true},
+		},
+		"the fields need no argument and no required flag": {
+			[]string{"accounts", "write", "--print-fields"},
+			cli.Invocation{Group: "accounts", Verb: "write", Query: none, PrintFields: true},
+		},
+		"the fields are not asked for": {
+			[]string{"accounts", "update", "--print-fields=false", "42"},
+			cli.Invocation{Group: "accounts", Verb: "update", Query: none, Args: []string{"42"}},
 		},
 		"batch needs no required flag": {
 			[]string{"insight", "asset", "--batch"},
@@ -234,6 +247,50 @@ func (s *OperationSuite) TestErrors() {
 			`usage error: attachments upload: unexpected argument "-b", see 'firefly help attachments upload'`)
 	})
 
+	s.Run("--print-fields stands alone", func() {
+		for name, args := range map[string][]string{
+			"an argument":          {"update", "--print-fields", "42"},
+			"stdin":                {"update", "--print-fields", "-"},
+			"an argument after --": {"update", "--print-fields", "--", "-x"},
+			"--batch":              {"update", "--print-fields", "--batch"},
+			"--batch before it":    {"update", "--batch", "--print-fields"},
+			"a query flag":         {"write", "--limit", "1", "--print-fields"},
+			"a repeated flag":      {"write", "--limit", "1", "--limit", "2", "--print-fields"},
+		} {
+			_, err := s.load(append([]string{"accounts"}, args...)...)
+
+			s.Require().ErrorIs(err, apperror.ErrUsage, name)
+			s.Require().EqualError(err, "usage error: accounts "+args[0]+": --print-fields takes no other flags or "+
+				"arguments, see 'firefly help accounts "+args[0]+"'", name)
+		}
+	})
+
+	s.Run("--print-fields behind an argument gets no hint, because it would not work before it either", func() {
+		for _, in := range []struct {
+			args []string
+			arg  string
+		}{
+			{[]string{"42", "--print-fields"}, "--print-fields"},
+			{[]string{"42", "in.json", "--print-fields"}, "--print-fields"},
+			{[]string{"--batch", "in.ndjson", "--print-fields"}, "--print-fields"},
+			{[]string{"42", "--batch", "--print-fields"}, "--batch"},
+		} {
+			_, err := s.load(append([]string{"accounts", "update"}, in.args...)...)
+
+			s.Require().ErrorIs(err, apperror.ErrUsage, in.args)
+			s.Require().EqualError(err, `usage error: accounts update: unexpected argument "`+in.arg+`", `+
+				`see 'firefly help accounts update'`)
+		}
+	})
+
+	s.Run("--print-fields is unknown without a JSON body", func() {
+		for _, args := range [][]string{{"accounts", "list"}, {"attachments", "upload"}} {
+			_, err := s.load(append(args, "--print-fields")...)
+
+			s.Require().EqualError(err, "invalid flag: flag provided but not defined: -print-fields")
+		}
+	})
+
 	s.Run("a flag of a single value is given once, whatever its values", func() {
 		for name, in := range map[string]struct {
 			args []string
@@ -287,10 +344,14 @@ func (s *OperationSuite) usage(command, verb string) string {
 }
 
 func (s *OperationSuite) TestUsage() {
-	const batch = "  --batch\n        read NDJSON request envelopes from the inputs, one request per line\n"
+	const (
+		batch       = "  --batch\n        read NDJSON request envelopes from the inputs, one request per line\n"
+		printFields = "  --print-fields\n        print the fields the body accepts as JSON, send nothing and exit\n"
+	)
 
 	s.Run("a group lists its verbs", func() {
-		s.Equal("\nVerbs:\n  list   List all accounts.\n  update Update existing account.\n", s.usage("accounts", ""))
+		s.Equal("\nVerbs:\n  list   List all accounts.\n  update Update existing account.\n"+
+			"  write  No real operation: a JSON body, a flag and bytes as its answer.\n", s.usage("accounts", ""))
 		s.Empty(s.usage("nope", ""))
 		s.Empty(s.usage("accounts", "nope"))
 	})
@@ -311,8 +372,15 @@ func (s *OperationSuite) TestUsage() {
 
 	s.Run("a verb shows its arguments and body fields", func() {
 		s.Equal("Usage: firefly [global flags] accounts update [flags] <id> [input...]\n\nUpdate existing account.\n\n"+
-			"Arguments:\n  <id>\n        The ID of the account.\n\nFlags:\n"+batch+
+			"Arguments:\n  <id>\n        The ID of the account.\n\nFlags:\n"+batch+printFields+
 			"\nBody fields (JSON from stdin or files):\n  active\n  name\n", s.usage("accounts", "update"))
+	})
+
+	s.Run("a verb with a JSON body and no batch mode shows --print-fields only", func() {
+		usage := s.usage("accounts", "write")
+
+		s.Contains(usage, "\n        (required)\n"+printFields)
+		s.NotContains(usage, "--batch")
 	})
 
 	s.Run("an upload has no batch flag", func() {
