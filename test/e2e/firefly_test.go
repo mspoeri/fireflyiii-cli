@@ -36,6 +36,9 @@ const (
 	// fireflyLogLines is the number of lines of the Firefly III and the PostgreSQL log printed for a failed test.
 	fireflyLogLines = "200"
 
+	// loginPageHTML is the answer of [fireflyEnv.loginPage].
+	loginPageHTML = "<!DOCTYPE html><title>Login</title>"
+
 	fireflyMediaType = "application/vnd.api+json"
 	httpTimeout      = 30 * time.Second
 
@@ -187,6 +190,31 @@ func (e *fireflyEnv) start(t *testing.T) *firefly {
 		time.Since(started).Round(time.Millisecond))
 
 	return ff
+}
+
+// loginPage starts a web server on the test network that is not Firefly III: like a login page in front of a server, it
+// answers every method and path with 200 and [loginPageHTML]. It is the web server of PHP in the Firefly III image, so
+// the tests need no further image. The function returns its base URL for the CLI under test; the container is removed
+// when t ends.
+func (e *fireflyEnv) loginPage(t *testing.T) string {
+	t.Helper()
+
+	name := e.network + "-page-" + randomSuffix()
+	t.Cleanup(func() {
+		res, err := docker(context.WithoutCancel(t.Context()), "rm", "--force", name)
+		if err != nil || res.exitCode != 0 {
+			t.Errorf("remove web server %s: %v %s", name, err, res.stderr)
+		}
+	})
+	// For a path that does not exist, the web server of PHP runs the index.php of the directory.
+	mustDocker(t, "run", "--detach", "--name", name, "--network", e.network, "--label", e2eLabel,
+		"--env", "PAGE="+loginPageHTML, "--entrypoint", "sh", image(t, envFireflyImage), "-c",
+		`mkdir /tmp/page && printf %s "$PAGE" >/tmp/page/index.php && exec php -S 0.0.0.0:8080 -t /tmp/page`)
+	page := mustDocker(t, "exec", name, "curl", "--silent", "--show-error", "--fail", "--retry", "30",
+		"--retry-connrefused", "--retry-delay", "1", "--write-out", " %{content_type}", "http://localhost:8080/api/v1/about")
+	require.Regexp(t, `^`+loginPageHTML+` text/html\b`, page, "answer of the web server %s", name)
+
+	return "http://" + name + ":8080"
 }
 
 // randomSuffix returns a short random lower-case string for unique container and network names.
