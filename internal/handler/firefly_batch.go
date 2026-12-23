@@ -30,7 +30,7 @@ type batchLine struct {
 }
 
 // batch sends one request per input line, one after another, and writes one line per request. A failed line does not
-// stop the others; it makes the run fail at the end.
+// stop the others; it makes the run fail at the end. An interruption fails the run even if every line so far is ok.
 func (r *fireflyRun) batch(ctx context.Context) error {
 	out := json.NewEncoder(r.streams.Out)
 	out.SetEscapeHTML(false)
@@ -39,7 +39,7 @@ func (r *fireflyRun) batch(ctx context.Context) error {
 	err := cli.ForEachInput(r.streams, r.inv.Inputs, func(name string, in io.Reader) error {
 		return forEachLine(in, func(number int, line []byte, lineErr error) error {
 			if ctx.Err() != nil {
-				stop = errBatchFailed
+				stop = errBatchInterrupted
 
 				return stop
 			}
@@ -65,6 +65,10 @@ func (r *fireflyRun) batch(ctx context.Context) error {
 		return stop
 	case err != nil:
 		return err
+	case ctx.Err() != nil:
+		// The interruption may have ended the program that writes the input, too: its end does not show that it was
+		// complete.
+		return errBatchInterrupted
 	case failed:
 		return errBatchFailed
 	default:

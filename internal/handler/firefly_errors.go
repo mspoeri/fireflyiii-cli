@@ -14,6 +14,7 @@ import (
 
 var (
 	errBatchFailed      = errors.New("batch failed: at least one line is not ok, see the output")
+	errBatchInterrupted = errors.New("batch interrupted: the remaining input was not read")
 	errResponseTooLarge = errors.New("response too large")
 	errInvalidJSON      = errors.New("response body is not valid JSON, not shown")
 )
