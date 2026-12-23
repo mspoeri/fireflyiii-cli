@@ -14,13 +14,17 @@ import (
 	"github.com/mspoeri/fireflyiii-cli/internal/port"
 )
 
-// checkBody checks that data is exactly one JSON value of the generated type t. All unknown fields are reported
-// together; without any, the first value of a wrong JSON type is, and then the first invalid enum value. The required
-// lists of the spec are not enforced, because several are wrong; the server enforces its own.
+// checkBody checks that data is exactly one JSON value of the generated type t. All duplicate fields are reported
+// together, because the server would silently apply only one of the values; without any, all unknown fields are, then
+// the first value of a wrong JSON type, and then the first invalid enum value. The required lists of the spec are not
+// enforced, because several are wrong; the server enforces its own.
 func checkBody(data []byte, t reflect.Type) error {
 	raw, err := singleValue(data)
 	if err != nil {
 		return err
+	}
+	if twice := duplicateFields(raw); len(twice) > 0 {
+		return &port.InvalidRequestError{Reason: "duplicate fields: " + strings.Join(twice, ", ")}
 	}
 
 	var c bodyCheck
@@ -142,7 +146,7 @@ func (c *bodyCheck) array(path string, raw json.RawMessage, t reflect.Type) {
 		return // not reachable: raw is a valid array
 	}
 	for i, item := range items {
-		c.value(path+"["+strconv.Itoa(i)+"]", item, t.Elem())
+		c.value(itemPath(path, i), item, t.Elem())
 	}
 }
 
@@ -163,8 +167,7 @@ func (c *bodyCheck) wrongType(path string, t reflect.Type, raw json.RawMessage) 
 	c.types = append(c.types, prefixed(path, "expected "+jsonTypeFor(t)+", got "+jsonTypeOf(raw)))
 }
 
-// members calls fn for every member of the JSON object raw, in input order and with duplicates, which a map would
-// lose.
+// members calls fn for every member of the JSON object raw, in input order, which a map would lose.
 func members(raw json.RawMessage, fn func(key string, value json.RawMessage)) {
 	dec := json.NewDecoder(bytes.NewReader(raw))
 	if _, err := dec.Token(); err != nil {
@@ -239,6 +242,8 @@ func fieldPath(path, key string) string {
 
 	return path + "." + key
 }
+
+func itemPath(path string, index int) string { return path + "[" + strconv.Itoa(index) + "]" }
 
 func prefixed(path, reason string) string {
 	if path == rootPath {
