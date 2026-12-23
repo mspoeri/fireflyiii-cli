@@ -6,12 +6,20 @@ import (
 	"encoding/json"
 	"net/http"
 	"strings"
+	"time"
 )
 
 // webhookURL is the URL of every webhook of the tests: a port of the Firefly III container on which nothing listens.
 // Firefly III delivers a message right after the answer that created it; the connection is refused at once, so no
 // delivery leaves the container and every delivery adds a failed attempt.
 const webhookURL = "https://127.0.0.1:9/e2e-hook"
+
+const (
+	// deliveryTimeout is the longest wait for the attempt of a delivery, which is refused at once.
+	deliveryTimeout = 10 * time.Second
+	// deliveryInterval is the wait between two looks for the attempt.
+	deliveryInterval = 200 * time.Millisecond
+)
 
 // webhookStoreFields returns the body fields of `webhooks store`, the properties of WebhookStore in the spec, sorted
 // by name as the operation help prints them (section 7 of docs/architecture.md).
@@ -31,10 +39,9 @@ const unauthenticatedLine = `(?m)^error: firefly api: unauthorized: Unauthentica
 
 // WebhooksSuite covers the webhooks group. Webhooks belong to the owner, whom all suites share, so every test works
 // only on webhooks it created itself. They are inactive, so the transactions of other suites do not fire them, and
-// they point at [webhookURL]. `webhooks trigger-transaction` creates a message for an inactive webhook too; whether
-// a message or an attempt exists when a test reads it is not part of the contract (section 12 of
-// docs/architecture.md), so the message and attempt tests use an id from the list and fall back to a not-found case
-// for an empty list. Transactions are booked in December 2026 on the test's own accounts.
+// they point at [webhookURL]. `webhooks trigger-transaction` creates a message for an inactive webhook too, before it
+// answers, and delivers it right after the answer, which adds an attempt. The message and attempt tests require both.
+// Transactions are booked in December 2026 on the test's own accounts.
 type WebhooksSuite struct {
 	groupSuite
 }
@@ -127,52 +134,45 @@ func (s *WebhooksSuite) triggered(f *firefly) string {
 	return id
 }
 
-// messageIDs returns the ids of the messages of the webhook id on f, read through the API; possibly none.
+// messageIDs returns the ids of the messages of the webhook id on f, read through the API.
 func (s *WebhooksSuite) messageIDs(f *firefly, id string) []string {
 	s.T().Helper()
 
 	return s.ids(s.apiAll(f, "/v1/webhooks/"+id+"/messages", nil))
 }
 
-// attemptIDs returns the ids of the attempts of the message messageID of the webhook id on f, read through the API;
-// possibly none.
+// attemptIDs returns the ids of the attempts of the message messageID of the webhook id on f, read through the API.
 func (s *WebhooksSuite) attemptIDs(f *firefly, id, messageID string) []string {
 	s.T().Helper()
 
 	return s.ids(s.apiAll(f, "/v1/webhooks/"+id+"/messages/"+messageID+"/attempts", nil))
 }
 
-// message returns the id of a message of the triggered own webhook id on f, from its list, or "" if the list is empty.
+// message returns the id of a message of the triggered own webhook id on f and fails the test if there is none.
 func (s *WebhooksSuite) message(f *firefly, id string) string {
 	s.T().Helper()
 
 	messages := s.messageIDs(f, id)
-	if len(messages) == 0 {
-		s.T().Logf("webhook %s has no message", id)
-
-		return ""
-	}
+	s.Require().NotEmpty(messages, "webhook %s has no message", id)
 
 	return messages[0]
 }
 
-// attempt returns the id of a message of the triggered own webhook id on f and the id of an attempt of that message,
-// both from their lists. The attempt is "" if no message has an attempt, and both are "" if there is no message.
+// attempt returns the id of a message of the triggered own webhook id on f and the id of an attempt of that message.
+// The delivery that adds the attempt runs after the answer to the trigger, so attempt waits for it, and fails the
+// test if there is no attempt after [deliveryTimeout].
 func (s *WebhooksSuite) attempt(f *firefly, id string) (string, string) {
 	s.T().Helper()
 
-	messages := s.messageIDs(f, id)
-	for _, messageID := range messages {
-		if attempts := s.attemptIDs(f, id, messageID); len(attempts) > 0 {
-			return messageID, attempts[0]
-		}
+	messageID := s.message(f, id)
+	attempts := s.attemptIDs(f, id, messageID)
+	for deadline := time.Now().Add(deliveryTimeout); len(attempts) == 0 && time.Now().Before(deadline); {
+		time.Sleep(deliveryInterval)
+		attempts = s.attemptIDs(f, id, messageID)
 	}
-	s.T().Logf("webhook %s has no attempt in messages %v", id, messages)
-	if len(messages) == 0 {
-		return "", ""
-	}
+	s.Require().NotEmpty(attempts, "message %s of webhook %s has no attempt after %s", messageID, id, deliveryTimeout)
 
-	return messages[0], ""
+	return messageID, attempts[0]
 }
 
 // apiStatus returns the status code of GET /api+path on f, read through the API.
@@ -506,6 +506,7 @@ func (s *WebhooksSuite) TestTriggerTransaction() {
 
 		s.Require().Zero(res.exitCode, res.stderr)
 		s.Empty(res.stdout)
+		s.Len(s.messageIDs(shared, id), 1, "the trigger must create one message")
 	})
 
 	s.Run("trigger-transaction for an unknown transaction is not found", func() {
@@ -528,9 +529,12 @@ func (s *WebhooksSuite) TestGetMessages() {
 	id := s.triggered(shared)
 
 	s.Run("get-messages prints a JSON list of the messages of the own webhook", func() {
-		list := s.requireJSON(s.run(shared, "webhooks", "get-messages", id))
+		messageID := s.message(shared, id)
 
-		for _, item := range s.items(list, "data") {
+		messages := s.items(s.requireJSON(s.run(shared, "webhooks", "get-messages", id)), "data")
+
+		s.Contains(s.ids(messages), messageID)
+		for _, item := range messages {
 			s.Equal("webhook_messages", s.str(item, "type"))
 			s.Equal(id, s.str(item, "attributes", "webhook_id"))
 		}
@@ -559,13 +563,8 @@ func (s *WebhooksSuite) TestGetSingleMessage() {
 	shared := s.env.shared
 	id := s.triggered(shared)
 
-	s.Run("get-single-message prints a message of the own webhook from its list, or not found without one", func() {
+	s.Run("get-single-message prints a message of the own webhook", func() {
 		messageID := s.message(shared, id)
-		if messageID == "" {
-			s.requireNotFound(s.run(shared, "webhooks", "get-single-message", id, unknownID))
-
-			return
-		}
 
 		got := s.requireJSON(s.run(shared, "webhooks", "get-single-message", id, messageID))
 
@@ -577,9 +576,6 @@ func (s *WebhooksSuite) TestGetSingleMessage() {
 	// 6.7.23 answers a message of another webhook with a server error, not with 404.
 	s.Run("get-single-message of a message of another own webhook is a server error on 6.7.23", func() {
 		messageID := s.message(shared, id)
-		if messageID == "" {
-			s.T().Skip("the own webhook has no message")
-		}
 		other, _ := s.storeWebhook(shared)
 
 		s.requireFailure(s.run(shared, "webhooks", "get-single-message", other, messageID), 1,
@@ -606,14 +602,9 @@ func (s *WebhooksSuite) TestGetSingleMessage() {
 func (s *WebhooksSuite) TestDeleteMessage() {
 	shared := s.env.shared
 
-	s.Run("delete-message removes a message of the own webhook from its list, or is not found without one", func() {
+	s.Run("delete-message removes a message of the own webhook", func() {
 		id := s.triggered(shared)
 		messageID := s.message(shared, id)
-		if messageID == "" {
-			s.requireNotFound(s.run(shared, "webhooks", "delete-message", id, unknownID))
-
-			return
-		}
 
 		res := s.run(shared, "webhooks", "delete-message", id, messageID)
 
@@ -634,17 +625,13 @@ func (s *WebhooksSuite) TestGetMessageAttempts() {
 	shared := s.env.shared
 	id := s.triggered(shared)
 
-	s.Run("get-message-attempts prints a JSON list of the attempts of an own message, or not found without one", func() {
-		messageID := s.message(shared, id)
-		if messageID == "" {
-			s.requireNotFound(s.run(shared, "webhooks", "get-message-attempts", id, unknownID))
+	s.Run("get-message-attempts prints a JSON list of the attempts of an own message", func() {
+		messageID, attemptID := s.attempt(shared, id)
 
-			return
-		}
+		attempts := s.items(s.requireJSON(s.run(shared, "webhooks", "get-message-attempts", id, messageID)), "data")
 
-		list := s.requireJSON(s.run(shared, "webhooks", "get-message-attempts", id, messageID))
-
-		for _, item := range s.items(list, "data") {
+		s.Contains(s.ids(attempts), attemptID)
+		for _, item := range attempts {
 			s.Equal("webhook_attempts", s.str(item, "type"))
 			s.Equal(messageID, s.str(item, "attributes", "webhook_message_id"))
 		}
@@ -652,9 +639,6 @@ func (s *WebhooksSuite) TestGetMessageAttempts() {
 
 	s.Run("get-message-attempts passes the paging flags", func() {
 		messageID := s.message(shared, id)
-		if messageID == "" {
-			s.T().Skip("the own webhook has no message")
-		}
 
 		list := s.requireJSON(s.run(shared, "webhooks", "get-message-attempts", "--limit", "1", "--page", "2", id,
 			messageID))
@@ -678,16 +662,8 @@ func (s *WebhooksSuite) TestGetSingleMessageAttempt() {
 	shared := s.env.shared
 	id := s.triggered(shared)
 
-	s.Run("get-single-message-attempt prints an attempt of an own message from its list, or not found", func() {
+	s.Run("get-single-message-attempt prints an attempt of an own message", func() {
 		messageID, attemptID := s.attempt(shared, id)
-		if attemptID == "" {
-			if messageID == "" {
-				messageID = unknownID
-			}
-			s.requireNotFound(s.run(shared, "webhooks", "get-single-message-attempt", id, messageID, unknownID))
-
-			return
-		}
 
 		got := s.requireJSON(s.run(shared, "webhooks", "get-single-message-attempt", id, messageID, attemptID))
 
@@ -712,17 +688,9 @@ func (s *WebhooksSuite) TestGetSingleMessageAttempt() {
 func (s *WebhooksSuite) TestDeleteMessageAttempt() {
 	shared := s.env.shared
 
-	s.Run("delete-message-attempt removes an attempt of an own message from its list, or is not found", func() {
+	s.Run("delete-message-attempt removes an attempt of an own message", func() {
 		id := s.triggered(shared)
 		messageID, attemptID := s.attempt(shared, id)
-		if attemptID == "" {
-			if messageID == "" {
-				messageID = unknownID
-			}
-			s.requireNotFound(s.run(shared, "webhooks", "delete-message-attempt", id, messageID, unknownID))
-
-			return
-		}
 
 		res := s.run(shared, "webhooks", "delete-message-attempt", id, messageID, attemptID)
 
