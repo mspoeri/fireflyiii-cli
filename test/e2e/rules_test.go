@@ -390,6 +390,42 @@ func (s *RulesSuite) TestFire() {
 		s.Nil(s.splitNotes(fresh, out.transaction), "a transaction outside the range must not change")
 	})
 
+	// Without the check, an empty filter would be no filter: the rule would change the transactions of every account or
+	// of every day.
+	s.Run("fire --batch reports an empty filter as an invalid line, fires nothing for it and goes on", func() {
+		allAccounts, allDays := s.matched(fresh, "2026-07-15"), s.matched(fresh, "2026-07-15")
+		first, last := s.matched(fresh, "2026-07-15"), s.matched(fresh, "2026-07-15")
+		envelope := func(rule, start, accounts string) string {
+			return `{"path":{"id":"` + rule + `"},"query":{"start":"` + start + `","end":"2026-07-31","accounts[]":[` +
+				accounts + `]}}` + "\n"
+		}
+		stdin := envelope(first.rule, "2026-07-01", first.account) + envelope(allAccounts.rule, "2026-07-01", "") +
+			envelope(allDays.rule, "", allDays.account) + envelope(last.rule, "2026-07-01", last.account)
+
+		res := s.runWith(fresh, cliInput{stdin: stdin}, "rules", "fire", "--batch")
+
+		s.Equal(1, res.exitCode, "exit code; stderr:\n%s", res.stderr)
+		lines := s.batch(res)
+		s.Require().Len(lines, 4, res.stdout)
+		for i, want := range map[int]string{
+			1: "query accounts[]: empty list; leave the key out to send no filter",
+			2: "query start: empty value; leave it out to send no filter",
+		} {
+			s.Equal("invalid", lines[i].Result)
+			s.Equal("invalid-request", lines[i].Kind)
+			s.Equal(want, lines[i].Error)
+		}
+		for _, match := range []ruleMatch{allAccounts, allDays} {
+			s.Nil(s.splitNotes(fresh, match.transaction), "an invalid line must not be sent")
+			s.Nil(s.splitNotes(fresh, match.elsewhere), "an invalid line must not be sent")
+		}
+		for i, match := range map[int]ruleMatch{0: first, 3: last} {
+			s.Equal("ok", lines[i].Result)
+			s.Equal("empty", lines[i].Kind)
+			s.Equal(match.notes, s.splitNotes(fresh, match.transaction), "a valid line must be sent")
+		}
+	})
+
 	s.Run("fire of an unknown id is not found", func() {
 		s.requireNotFound(s.run(fresh, "rules", "fire", unknownID))
 	})
