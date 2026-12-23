@@ -118,7 +118,7 @@ CLI handlers return `cli.Command` values for `CLICommands`. To forbid a further 
 | `unit-test` | Unit tests with race detector; `build/reports/unit-tests.xml`, `build/reports/unit-coverage.out` |
 | `coverage` | Per-function coverage of the last `unit-test` run |
 | `integration-test` | Integration tests with race detector; `build/reports/integration-tests.xml` |
-| `e2e-test` | End-to-end tests against the existing `<prefix>/firefly:local` image, without building it, `go test -timeout` from `E2E_TIMEOUT` (default `20m`); `build/reports/e2e-tests.xml`, see [End-to-End Tests](#end-to-end-tests) |
+| `e2e-test` | End-to-end tests against the existing `<prefix>/firefly:local` image, without building it, `go test -timeout` from `E2E_TIMEOUT` (default `30m`); `build/reports/e2e-tests.xml`, see [End-to-End Tests](#end-to-end-tests) |
 | `firefly-up`, `firefly-down` | Start the e2e Firefly III with its PostgreSQL on `FIREFLY_PORT` (default 8080) and print `FIREFLY_URL`, `FIREFLY_TOKEN` and `FIREFLY_CRON_TOKEN` exports; remove both containers and their network |
 | `vuln` | govulncheck |
 | `build` | Host binaries in `build/bin` |
@@ -154,13 +154,14 @@ docker rm -f $(docker ps -aq --filter label=e2e=fireflyiii-cli)
 docker network prune -f --filter label=e2e=fireflyiii-cli
 ```
 
-**Duration.** The suites run one after another and are expected to take 13 to 18 minutes. On CI a fresh instance starts
-in about 15 seconds, the first one in about 36, and a CLI container takes about 0.3 seconds. Locally a start takes about
-9 seconds with the images present. `make e2e-test` prints the start-up time of every instance.
+**Duration.** The suites run one after another. Two CI runs of practically the same tests took 678 and 927 seconds,
+depending on the runner. On CI a fresh instance starts in about 15 seconds, the first one in about 36, and a CLI
+container takes about 0.3 seconds. Locally a start takes about 9 seconds with the images present. `make e2e-test`
+prints the start-up time of every instance.
 
-**Timeout.** `E2E_TIMEOUT` (default `20m`) is the `go test -timeout` of the run, because Go's default of 10 minutes is
+**Timeout.** `E2E_TIMEOUT` (default `30m`) is the `go test -timeout` of the run, because Go's default of 10 minutes is
 too short. When it fires, the test binary panics with a goroutine dump. The reports are still written, but nothing is
-cleaned up. The e2e job in `.github/workflows/pull-request.yaml` has a `timeout-minutes` of 25, above `E2E_TIMEOUT` plus
+cleaned up. The e2e job in `.github/workflows/pull-request.yaml` has a `timeout-minutes` of 35, above `E2E_TIMEOUT` plus
 the setup, because a cancelled job uploads no reports. Raise both together.
 
 #### The Firefly III Under Test
