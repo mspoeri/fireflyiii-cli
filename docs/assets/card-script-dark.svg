@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="412" height="252" viewBox="0 0 412 252" role="img" aria-labelledby="t d">
+  <title id="t">The scripter: Can my scripts talk to Firefly III?</title>
+  <desc id="d">A person with a headscarf and glasses works at a terminal that is built into a copper pipe.</desc>
+  <style>
+    text { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "DejaVu Sans Mono", "Liberation Mono", monospace; fill: #ecf1ea; }
+    .soft { fill: #9db3b1; }
+    .cu { fill: #f0a274; }
+    .ok { fill: #86dcae; }
+    .b { font-weight: 700; }
+  </style>
+  <g transform="translate(6 6)">
+    <rect x="1" y="1" width="398" height="238" rx="12" fill="#0d1b20" stroke="#2c454a" stroke-width="2"/>
+    <circle cx="302" cy="112" r="86" fill="#28504f"/>
+    <text x="24" y="38" font-size="14" class="soft">The scripter</text>
+    <text x="24" y="78" font-size="20" class="b">Can my scripts</text>
+    <text x="24" y="105" font-size="20" class="b">talk to</text>
+    <text x="24" y="132" font-size="20" class="b">Firefly III?</text>
+    <text x="24" y="170" font-size="14" class="cu b">See the answer ↓</text>
+
+    <path d="M346 56C320 56 312 76 314 98C315 116 316 128 312 140H380C376 128 377 116 378 98C380 76 372 56 346 56Z" fill="#f0a274"/>
+    <path d="M300 200V174a46 42 0 0 1 92 0V200Z" fill="#35596b"/>
+    <path d="M316 118C320 146 372 146 376 118L382 146C366 160 326 160 310 146Z" fill="#dd8452"/>
+    <ellipse cx="346" cy="93" rx="20" ry="24" fill="#c98a62"/>
+    <g fill="none" stroke="#12282d" stroke-width="3"><circle cx="337" cy="92" r="7.500"/><circle cx="356" cy="92" r="7.500"/></g>
+    <!-- the terminal in the pipe -->
+    <rect x="206" y="114" width="92" height="84" rx="8" fill="#12282d" stroke="#3d5a5e" stroke-width="2"/>
+    <path d="M222 136L236 148L222 160" fill="none" stroke="#86dcae" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M244 162H264" stroke="#f0a274" stroke-width="6" stroke-linecap="round"/>
+    <path d="M322 176L300 184" fill="none" stroke="#284655" stroke-width="15" stroke-linecap="round"/>
+    <circle cx="292" cy="185" r="9" fill="#c98a62"/>
+    <!-- the pipe leaves the card on both sides and goes on in the next one -->
+    <path d="M-6 206H406" stroke="#dd8452" stroke-width="16"/>
+    <path d="M4 202H396" stroke="#f8c4a2" stroke-width="3"/>
+    <path d="M2 194V218M398 194V218" stroke="#f0a274" stroke-width="8"/>
+  </g>
+</svg>

@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="412" height="252" viewBox="0 0 412 252" role="img" aria-labelledby="t">
+  <title id="t">Code quality: @LINT_ISSUES@ lint issues. All linters are on unless an exception is explained.</title>
+  <style>
+    text { font-family: "DejaVu Sans Mono", "Liberation Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fill: #12282d; }
+    .soft { fill: #456060; }
+    .cu { fill: #9c4514; }
+    .ok { fill: #0c6b47; }
+    .b { font-weight: 700; }
+  </style>
+  <g transform="translate(6 6)">
+    <rect x="1" y="1" width="398" height="238" rx="12" fill="#e6f1eb" stroke="#b3cec3" stroke-width="2"/>
+    <text x="24" y="38" font-size="15"><tspan class="ok">$</tspan> make lint</text>
+    <text x="22" y="98" font-size="56" class="b ok">@LINT_ISSUES@<tspan font-size="22" dx="12" fill="#12282d">issues</tspan></text>
+    <path d="M24 122H376" stroke="#b3cec3" stroke-width="2"/>
+    <text x="24" y="149" font-size="14" class="soft">linters</text>
+    <text x="152" y="149" font-size="14">all on unless explained</text>
+    <text x="24" y="172" font-size="14" class="soft">race detector</text>
+    <text x="152" y="172" font-size="14">on in unit and integration</text>
+    <text x="24" y="195" font-size="14" class="soft">govulncheck</text>
+    <text x="152" y="195" font-size="14">on every pull request</text>
+    <text x="24" y="218" font-size="14" class="soft">actions</text>
+    <text x="152" y="218" font-size="14">pinned by commit SHA</text>
+  </g>
+</svg>

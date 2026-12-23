@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="412" height="252" viewBox="0 0 412 252" role="img" aria-labelledby="t d">
+  <title id="t">The self-hoster: Who saves a copy while I sleep?</title>
+  <desc id="d">A person sleeps on a copper pipe next to a small server. The moon shines.</desc>
+  <style>
+    text { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "DejaVu Sans Mono", "Liberation Mono", monospace; fill: #12282d; }
+    .soft { fill: #456060; }
+    .cu { fill: #9c4514; }
+    .ok { fill: #0c6b47; }
+    .b { font-weight: 700; }
+  </style>
+  <g transform="translate(6 6)">
+    <rect x="1" y="1" width="398" height="238" rx="12" fill="#e6f1eb" stroke="#b3cec3" stroke-width="2"/>
+    <circle cx="302" cy="112" r="86" fill="#c3ddd1"/>
+    <text x="24" y="38" font-size="14" class="soft">The self-hoster</text>
+    <text x="24" y="78" font-size="20" class="b">Who saves</text>
+    <text x="24" y="105" font-size="20" class="b">a copy while</text>
+    <text x="24" y="132" font-size="20" class="b">I sleep?</text>
+    <text x="24" y="170" font-size="14" class="cu b">See the answer ↓</text>
+
+    <path d="M330 34a27 27 0 1 0 25 38a23 23 0 0 1 -25 -38Z" fill="#f3cf7a" stroke="#a87a1c" stroke-width="1.500"/>
+    <!-- the server on the pipe -->
+    <rect x="210" y="102" width="48" height="104" rx="6" fill="#12282d" stroke="#8fb3a6" stroke-width="2"/>
+    <path d="M220 122H248M220 146H248M220 170H248" stroke="#3d5a5e" stroke-width="12" stroke-linecap="round"/>
+    <g fill="#86dcae"><circle cx="246" cy="122" r="3.500"/><circle cx="246" cy="146" r="3.500"/><circle cx="246" cy="170" r="3.500"/></g>
+    <!-- the sleeper -->
+    <rect x="268" y="176" width="58" height="23" rx="11" fill="#ffffff"/>
+    <circle cx="300" cy="163" r="21" fill="#6e4229"/>
+    <path d="M279 165a21 21 0 0 1 38 -14C306 150 296 156 292 170C288 172 282 171 279 165Z" fill="#1d1412"/>
+    <path d="M300 170q5 4 10 0" fill="none" stroke="#1d1412" stroke-width="2.500" stroke-linecap="round"/>
+    <path d="M314 200V180a30 30 0 0 1 30-30H376a14 14 0 0 1 14 14V200Z" fill="#b5512b"/>
+    <path d="M332 200V152" stroke="#f0a274" stroke-width="8"/>
+    <text x="322" y="138" font-size="15" class="b">z</text>
+    <text x="336" y="122" font-size="19" class="b">z</text>
+    <!-- the pipe leaves the card on both sides and goes on in the next one -->
+    <path d="M-6 206H406" stroke="#c9692f" stroke-width="16"/>
+    <path d="M4 202H396" stroke="#f4bb95" stroke-width="3"/>
+    <path d="M2 194V218M398 194V218" stroke="#9c4514" stroke-width="8"/>
+  </g>
+</svg>

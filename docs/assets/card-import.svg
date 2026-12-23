@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="412" height="252" viewBox="0 0 412 252" role="img" aria-labelledby="t d">
+  <title id="t">The importer: How do I add 200 bank transactions?</title>
+  <desc id="d">A person with a white beard drops sheets of paper into a funnel on a copper pipe.</desc>
+  <style>
+    text { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "DejaVu Sans Mono", "Liberation Mono", monospace; fill: #12282d; }
+    .soft { fill: #456060; }
+    .cu { fill: #9c4514; }
+    .ok { fill: #0c6b47; }
+    .b { font-weight: 700; }
+  </style>
+  <g transform="translate(6 6)">
+    <rect x="1" y="1" width="398" height="238" rx="12" fill="#e6f1eb" stroke="#b3cec3" stroke-width="2"/>
+    <circle cx="302" cy="112" r="86" fill="#c3ddd1"/>
+    <text x="24" y="38" font-size="14" class="soft">The importer</text>
+    <text x="24" y="78" font-size="20" class="b">How do I add</text>
+    <text x="24" y="105" font-size="20" class="b">200 bank</text>
+    <text x="24" y="132" font-size="20" class="b">transactions?</text>
+    <text x="24" y="170" font-size="14" class="cu b">See the answer ↓</text>
+
+    <!-- sheets fall into the funnel -->
+    <g fill="#ffffff" stroke="#12282d" stroke-width="2.500"><rect x="222" y="98" width="38" height="48" rx="2" transform="rotate(-9 241 122)"/></g>
+    <path d="M230 113L250 110M232 122L252 119" stroke="#12282d" stroke-width="2.500"/>
+    <path d="M206 134H276L254 172V206H228V172Z" fill="#c9692f"/>
+    <path d="M202 134H280" stroke="#9c4514" stroke-width="8"/>
+    <path d="M233 176V198" stroke="#f4bb95" stroke-width="3"/>
+    <path d="M300 200V174a46 42 0 0 1 92 0V200Z" fill="#b5512b"/>
+    <path d="M346 108V136" stroke="#d99a78" stroke-width="18" stroke-linecap="round"/>
+    <ellipse cx="346" cy="88" rx="22" ry="25" fill="#efb796"/>
+    <path d="M324 90C326 98 336 98 346 97C356 98 366 98 368 90V102C368 118 358 126 346 126C334 126 324 118 324 102Z" fill="#f4f4ef"/>
+    <g fill="#ffffff" stroke="#12282d" stroke-width="2.500"><rect x="256" y="44" width="38" height="48" rx="2" transform="rotate(10 275 68)"/></g>
+    <path d="M266 59L286 62M265 68L285 71" stroke="#12282d" stroke-width="2.500"/>
+    <path d="M316 172L292 100" fill="none" stroke="#8f3d1e" stroke-width="15" stroke-linecap="round"/>
+    <circle cx="290" cy="90" r="9" fill="#efb796"/>
+    <!-- the pipe leaves the card on both sides and goes on in the next one -->
+    <path d="M-6 206H406" stroke="#c9692f" stroke-width="16"/>
+    <path d="M4 202H396" stroke="#f4bb95" stroke-width="3"/>
+    <path d="M2 194V218M398 194V218" stroke="#9c4514" stroke-width="8"/>
+  </g>
+</svg>

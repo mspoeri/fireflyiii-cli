@@ -1,0 +1,78 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-9 0 1298 620" role="img" aria-labelledby="t d">
+  <title id="t">firefly: pipe data in, pipe answers out</title>
+  <desc id="d">A copper pipe leads from the file bank.csv through jq, forms the word firefly, and ends in your Firefly III. Below it is the same pipe as a shell command, with the output ok for two lines.</desc>
+  <style>
+    text { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "DejaVu Sans Mono", "Liberation Mono", monospace; fill: #12282d; }
+    .soft { fill: #456060; }
+    .cu { fill: #9c4514; }
+    .ok { fill: #0c6b47; }
+    .b { font-weight: 700; }
+    .pipe { fill: none; stroke: #c9692f; stroke-width: 22; stroke-linejoin: round; }
+    .shine { fill: none; stroke: #f4bb95; stroke-width: 4; stroke-linecap: round; }
+    .flange { fill: #9c4514; }
+    .box { fill: #ffffff; stroke: #8fb3a6; stroke-width: 2; }
+    .flow { fill: none; stroke: #fff1e6; stroke-width: 6; stroke-linecap: round; stroke-dasharray: 0 20; }
+    @media (prefers-reduced-motion: no-preference) {
+      .flow { animation: flow 1.6s linear infinite; }
+      @keyframes flow { to { stroke-dashoffset: -20; } }
+    }
+  </style>
+  <rect x="1" y="1" width="1278" height="618" rx="19" fill="#e6f1eb" stroke="#b3cec3" stroke-width="2"/>
+
+  <text x="48" y="80" font-size="40" class="b">Pipe data in. Pipe answers out.</text>
+  <text x="48" y="120" font-size="23" class="soft">One line in the terminal, and it is in your books.</text>
+
+  <!-- pipes: file to jq, jq to the f -->
+  <path class="pipe" d="M240 262H284M352 262H456"/>
+  <path class="flow" d="M250 262H284M364 262H394"/>
+
+  <!-- the word firefly, bent from one kind of pipe; the y leads to the server -->
+  <g transform="translate(-22 0)">
+    <g class="pipe">
+      <path d="M430 352V232a40 40 0 0 1 40-40H484"/>
+      <path d="M524 251V352"/>
+      <path d="M574 251V352M574 312a50 50 0 0 1 50-50H634"/>
+      <path d="M656 307H746A45 45 0 1 0 730 341.500"/>
+      <path d="M798 352V232a40 40 0 0 1 40-40H852M770 262H846"/>
+      <path d="M888 181V352"/>
+      <path d="M928 251V307a45 45 0 0 0 90 0M1018 251V376a32 32 0 0 0 32 32H1104a32 32 0 0 0 32 -32V332"/>
+    </g>
+    <circle cx="524" cy="203" r="14" fill="#0c6b47"/>
+    <g class="shine">
+      <path d="M425 344V232a45 45 0 0 1 45-45H476"/>
+      <path d="M519 258V344M569 258V344M883 188V344"/>
+      <path d="M793 344V232a45 45 0 0 1 45-45H844"/>
+      <path d="M923 258V307M1013 258V300"/>
+      <path d="M656 296a46 46 0 0 1 40-39"/>
+    </g>
+    <path class="flow" d="M1018 330V376a32 32 0 0 0 32 32H1104a32 32 0 0 0 32 -32V342"/>
+  </g>
+  <rect class="flange" x="236" y="244" width="10" height="36" rx="2"/>
+  <rect class="flange" x="1096" y="326" width="36" height="10" rx="2"/>
+
+  <!-- bank.csv -->
+  <path class="box" d="M48 182H212L236 206V326H48Z"/>
+  <path d="M212 182V206H236" fill="none" stroke="#8fb3a6" stroke-width="2"/>
+  <text x="59" y="216" font-size="21" class="b">bank.csv</text>
+  <text x="59" y="258" font-size="16.500" class="soft">2026-07-08,3.80</text>
+  <text x="59" y="290" font-size="16.500" class="soft">2026-07-09,38.90</text>
+
+  <!-- jq -->
+  <rect x="284" y="230" width="68" height="64" rx="8" fill="#ffffff" stroke="#9c4514" stroke-width="4"/>
+  <text x="318" y="271" font-size="28" text-anchor="middle" class="b">jq</text>
+
+  <!-- Firefly III -->
+  <rect class="box" x="1044" y="182" width="188" height="144" rx="8"/>
+  <text x="1058" y="216" font-size="21" class="b">Firefly III</text>
+  <text x="1058" y="258" font-size="18" class="soft">Coffee</text>
+  <text x="1218" y="258" font-size="18" text-anchor="end">-3.80</text>
+  <text x="1058" y="290" font-size="18" class="soft">Train</text>
+  <text x="1218" y="290" font-size="18" text-anchor="end">-38.90</text>
+
+  <!-- the same pipe, typed -->
+  <path d="M2 452H1278" stroke="#b3cec3" stroke-width="2"/>
+  <text x="48" y="506" font-size="23" xml:space="preserve"><tspan class="ok">$</tspan> jq -Rc -f bank.jq bank.csv <tspan class="cu b">|</tspan> <tspan class="b">firefly transactions store --batch</tspan> <tspan class="cu b">|</tspan> jq -r .result</text>
+  <text x="48" y="546" font-size="23" class="ok">ok</text>
+  <text x="48" y="582" font-size="23" class="ok">ok</text>
+  <text x="1232" y="582" font-size="20" text-anchor="end" class="soft">one line in, one result out</text>
+</svg>

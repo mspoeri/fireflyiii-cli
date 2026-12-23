@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="412" height="252" viewBox="0 0 412 252" role="img" aria-labelledby="t">
+  <title id="t">Tests: @UNIT_TESTS@ unit, @INTEGRATION_TESTS@ integration and @E2E_TESTS@ end-to-end</title>
+  <style>
+    text { font-family: "DejaVu Sans Mono", "Liberation Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fill: #ecf1ea; }
+    .soft { fill: #9db3b1; }
+    .cu { fill: #f0a274; }
+    .ok { fill: #86dcae; }
+    .b { font-weight: 700; }
+  </style>
+  <g transform="translate(6 6)">
+    <rect x="1" y="1" width="398" height="238" rx="12" fill="#0d1b20" stroke="#2c454a" stroke-width="2"/>
+    <text x="24" y="44" font-size="22" class="b">Tests passed</text>
+    <path d="M24 68H376" stroke="#2c454a" stroke-width="2"/>
+    <text x="24" y="105" font-size="18" class="ok b">ok</text>
+    <text x="172" y="106" font-size="30" text-anchor="end" class="b">@UNIT_TESTS@</text>
+    <text x="192" y="105" font-size="18" class="soft">unit</text>
+    <path d="M24 122H376" stroke="#2c454a" stroke-width="2"/>
+    <text x="24" y="159" font-size="18" class="ok b">ok</text>
+    <text x="172" y="160" font-size="30" text-anchor="end" class="b">@INTEGRATION_TESTS@</text>
+    <text x="192" y="159" font-size="18" class="soft">integration</text>
+    <path d="M24 176H376" stroke="#2c454a" stroke-width="2"/>
+    <text x="24" y="213" font-size="18" class="ok b">ok</text>
+    <text x="172" y="214" font-size="30" text-anchor="end" class="b">@E2E_TESTS@</text>
+    <text x="192" y="213" font-size="18" class="soft">end-to-end</text>
+  </g>
+</svg>

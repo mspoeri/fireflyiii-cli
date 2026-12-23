@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="412" height="252" viewBox="0 0 412 252" role="img" aria-labelledby="t">
+  <title id="t">Unit test coverage: @COVERAGE@ percent of the statements, generated code not counted</title>
+  <style>
+    text { font-family: "DejaVu Sans Mono", "Liberation Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fill: #ecf1ea; }
+    .soft { fill: #9db3b1; }
+    .cu { fill: #f0a274; }
+    .ok { fill: #86dcae; }
+    .b { font-weight: 700; }
+  </style>
+  <g transform="translate(6 6)">
+    <rect x="1" y="1" width="398" height="238" rx="12" fill="#0d1b20" stroke="#2c454a" stroke-width="2"/>
+    <!-- A pressure gauge. The dial is an arc of 270 degrees that is 100 units long before it is scaled, so the
+         filled part is the coverage itself and nothing has to be calculated. -->
+    <g transform="translate(122.100 124) scale(4.0526)" fill="none" stroke-width="3.950">
+      <path d="M-15.0053 15.0053A21.2207 21.2207 0 1 1 15.0053 15.0053" stroke="#2c454a"/>
+      <path d="M-15.0053 15.0053A21.2207 21.2207 0 1 1 15.0053 15.0053" stroke="#dd8452" stroke-dasharray="@COVERAGE@ 100"/>
+    </g>
+    <path d="M72.600 173.400A70 70 0 1 1 171.600 173.400" fill="none" stroke="#9db3b1" stroke-width="6" stroke-dasharray="2 30.787"/>
+    <text x="122" y="136" font-size="36" text-anchor="middle" class="b">@COVERAGE@</text>
+    <text x="122" y="162" font-size="16" text-anchor="middle" class="soft">percent</text>
+    <text x="61" y="216" font-size="14" text-anchor="middle" class="soft">0</text>
+    <text x="183" y="216" font-size="14" text-anchor="middle" class="soft">100</text>
+    <text x="234" y="66" font-size="22" class="b">Coverage</text>
+    <text x="234" y="100" font-size="14" class="soft">Statements run</text>
+    <text x="234" y="120" font-size="14" class="soft">by unit tests.</text>
+    <text x="234" y="156" font-size="14" class="soft">Generated code</text>
+    <text x="234" y="176" font-size="14" class="soft">is not counted.</text>
+  </g>
+</svg>
