@@ -4,8 +4,9 @@
 
 - Go changes (including `go.mod` and `test/e2e`) are done when `make generate fmt lint unit-test integration-test
   vuln build` passes, `make generate` changes no file, and `make docker e2e-test` passes; the last one also applies
-  to `Dockerfile` changes. CI runs e2e only on pull requests that are ready for review, not on drafts. The local run
-  needs Docker; without Docker, say that e2e did not run instead of reporting done.
+  to `Dockerfile` changes. CI runs e2e only on pull requests that are ready for review, not on drafts, and
+  turns the pull request back into a draft when they fail. The local run needs Docker; without Docker, say that e2e
+  did not run instead of reporting done.
 - Changes to workflows, YAML, Markdown or shell scripts also need `make lint-files`, the CI file linters (needs
   `npm`, `yamllint` and `shellcheck`). It lints only tracked YAML and shell files, so `git add` new ones first; new
   Markdown files are linted untracked.

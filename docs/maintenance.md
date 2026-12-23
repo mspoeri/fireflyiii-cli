@@ -140,6 +140,11 @@ only refuses to merge drafts. So wait for a green "PR Passed" before merging.
 "Ready for review" starts a complete new run on the same commit. Running an old draft run again does not help, because
 it still counts as a draft.
 
+If the end-to-end job fails or times out for any reason, the "Back to Draft" job turns the pull request back into a
+draft. Push the fix if one is needed, mark the pull request ready again, and wait for the new run before merging. Do not
+re-run the failed jobs instead, and never re-run an older run: it is expected to cancel the current one. A cancelled run
+changes nothing. Pull requests from forks stay as they are, because their token is read-only.
+
 **Commit messages.** Every commit needs a Conventional Commit subject, `type(scope)!: subject`, with type feat, fix,
 docs, style, refactor, perf, test, build, ci, chore or revert. The "Commit Messages" job lists the commits that break
 the rule. It also rejects merge commits. The title of the pull request does not matter.
