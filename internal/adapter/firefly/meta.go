@@ -67,6 +67,11 @@ func (m *operationMeta) resultKinds() []port.ResultKind {
 	return kinds
 }
 
+// declares tells whether the operation declares answers of the type of contentType.
+func (m *operationMeta) declares(contentType string) bool {
+	return slices.Contains(m.Responses, mediaType(contentType))
+}
+
 // transportError names the operation instead of the URL, which net/http puts into its errors: the URL can hold a
 // password or, for the cron operation, a token.
 func (m *operationMeta) transportError(err error) error {

@@ -19,6 +19,10 @@ var (
 	errInvalidJSON      = errors.New("response body is not valid JSON, not shown")
 )
 
+// unexpectedFormat describes an answer that probably comes from another server than Firefly III.
+const unexpectedFormat = "the server answered in a format this command does not return (for example a web page); " +
+	"check FIREFLY_URL"
+
 // settingsError adds the exit class to an error of the settings check.
 func settingsError(err error) error {
 	if errors.Is(err, port.ErrNotConfigured) {
@@ -61,6 +65,8 @@ func callError(err error) error {
 		details.WriteString("; check FIREFLY_TOKEN")
 	case errors.Is(err, port.ErrRedirected):
 		details.WriteString("; check FIREFLY_URL (for example http against https)")
+	case answer.UnexpectedFormat:
+		details.WriteString(": " + unexpectedFormat)
 	default:
 		for _, field := range slices.Sorted(maps.Keys(answer.Fields)) {
 			for _, message := range answer.Fields[field] {
@@ -83,8 +89,12 @@ func batchError(err error) batchLine {
 	line := batchLine{Result: "failed", Kind: "unexpected", Error: err.Error()}
 	if answer, ok := errors.AsType[*port.ResponseError](err); ok {
 		line.Kind, line.Fields = answerKind(answer), answer.Fields
-		if answer.Message != "" {
+		switch {
+		case answer.UnexpectedFormat:
+			line.Error = unexpectedFormat
+		case answer.Message != "":
 			line.Error = answer.Message
+		default: // the kind is all there is
 		}
 	}
 

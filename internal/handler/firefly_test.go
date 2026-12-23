@@ -542,6 +542,13 @@ func (s *FireflySuite) TestErrors() {
 			"firefly api: unexpected response: slow down",
 			`"result":"failed","kind":"unexpected","error":"slow down"`,
 		},
+		"unexpected format": {
+			&port.ResponseError{Kind: port.ErrUnexpected, UnexpectedFormat: true},
+			"firefly api: unexpected response: the server answered in a format this command does not return " +
+				"(for example a web page); check FIREFLY_URL",
+			`"result":"failed","kind":"unexpected","error":"the server answered in a format this command does not ` +
+				`return (for example a web page); check FIREFLY_URL"`,
+		},
 		"transport": {
 			&port.TransportError{Cause: errBroken},
 			"transport: broken", `"result":"unknown","kind":"transport","error":"broken"`,

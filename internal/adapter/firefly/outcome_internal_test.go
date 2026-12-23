@@ -12,6 +12,7 @@ import (
 
 	"github.com/stretchr/testify/suite"
 
+	"github.com/mspoeri/fireflyiii-cli/internal/adapter/firefly/client"
 	"github.com/mspoeri/fireflyiii-cli/internal/port"
 )
 
@@ -21,35 +22,70 @@ type OutcomeSuite struct {
 
 func text(body string) io.ReadCloser { return io.NopCloser(strings.NewReader(body)) }
 
-// call runs an operation that is answered with status, contentType and body.
+// The sample operations that declare no answer, a JSON answer, a binary answer, and JSON or form-encoded text.
+const (
+	declaresNothing = "deleteAccount"
+	declaresJSON    = "getCron"
+	declaresBytes   = "downloadAttachment"
+	declaresForm    = "getConfiguration"
+
+	typeForm = "application/x-www-form-urlencoded"
+)
+
+// call runs an operation that declares no answer and is answered with status, contentType and body.
 func (s *OutcomeSuite) call(status int, contentType string, body io.ReadCloser) (port.FireflyResult, error) {
 	s.T().Helper()
-	transport := roundTrip(func(*http.Request) (*http.Response, error) {
-		return &http.Response{StatusCode: status, Header: http.Header{"Content-Type": {contentType}}, Body: body}, nil
-	})
-	api := newAPI(slog.New(slog.DiscardHandler), Options{URL: testURL, Token: testToken}, transport, sampleBindings())
 
-	return api.Call(s.T().Context(), port.FireflyRequest{OperationID: "deleteAccount", Args: []string{"1"}})
+	return s.callOperation(declaresNothing, status, contentType, body)
+}
+
+func (s *OutcomeSuite) callOperation(
+	id string, status int, contentType string, body io.ReadCloser,
+) (port.FireflyResult, error) {
+	s.T().Helper()
+	transport := roundTrip(func(*http.Request) (*http.Response, error) {
+		header := http.Header{}
+		if contentType != "" {
+			header.Set("Content-Type", contentType)
+		}
+
+		return &http.Response{StatusCode: status, Header: header, Body: body}, nil
+	})
+	table := sampleBindings()
+	table[declaresForm] = func() client.Binding {
+		b := sampleBindings()[declaresJSON]()
+		b.Meta.Responses = []string{typeJSON, typeForm}
+
+		return b
+	}
+	api := newAPI(slog.New(slog.DiscardHandler), Options{URL: testURL, Token: testToken}, transport, table)
+
+	return api.Call(s.T().Context(), port.FireflyRequest{OperationID: id, Args: []string{"1"}})
 }
 
 func (s *OutcomeSuite) TestSuccess() {
 	for name, in := range map[string]struct {
-		status      int
+		operation   string
 		contentType string
 		body        string
 		want        port.ResultKind
 	}{
-		"JSON":                         {http.StatusOK, "application/json; charset=utf-8", `{"a":1}`, port.ResultJSON},
-		"JSON with a vendor type":      {http.StatusCreated, "application/vnd.api+json", `{}`, port.ResultJSON},
-		"form-encoded text":            {http.StatusOK, "application/x-www-form-urlencoded", "a=1", port.ResultBinary},
-		"bytes":                        {http.StatusOK, "application/octet-stream", "\x00\x01", port.ResultBinary},
-		"text without a content type":  {http.StatusOK, "", "x", port.ResultBinary},
-		"no content":                   {http.StatusNoContent, "", "", port.ResultEmpty},
-		"200 without a body":           {http.StatusOK, "text/html", "", port.ResultEmpty},
-		"200 with JSON type, no bytes": {http.StatusOK, "application/json", "", port.ResultEmpty},
+		"JSON":                        {declaresJSON, "application/json; charset=utf-8", `{"a":1}`, port.ResultJSON},
+		"JSON with a vendor type":     {declaresJSON, "application/vnd.api+json", `{}`, port.ResultJSON},
+		"JSON without a content type": {declaresJSON, "", " {\"a\":1}\n", port.ResultJSON},
+		"JSON that is not declared":   {declaresNothing, "application/json", `{}`, port.ResultJSON},
+		"JSON instead of bytes":       {declaresBytes, "application/json", `{}`, port.ResultJSON},
+		"form-encoded text":           {declaresForm, typeForm, "a=1", port.ResultBinary},
+		"bytes":                       {declaresBytes, "application/octet-stream", "\x00\x01", port.ResultBinary},
+		"bytes in another spelling":   {declaresBytes, "Application/Octet-Stream; x=1", "\x00", port.ResultBinary},
+		"bytes, broken parameter":     {declaresBytes, "application/octet-stream; =", "\x00", port.ResultBinary},
+		"JSON for bytes, no type":     {declaresBytes, "", "{}", port.ResultJSON},
+		"nothing":                     {declaresNothing, "", "", port.ResultEmpty},
+		"nothing, typed as a page":    {declaresJSON, "text/html", "", port.ResultEmpty},
+		"nothing, typed as JSON":      {declaresJSON, "application/json", "", port.ResultEmpty},
 	} {
 		s.Run(name, func() {
-			result, err := s.call(in.status, in.contentType, text(in.body))
+			result, err := s.callOperation(in.operation, http.StatusOK, in.contentType, text(in.body))
 			s.Require().NoError(err)
 
 			data, err := io.ReadAll(result.Body)
@@ -59,6 +95,50 @@ func (s *OutcomeSuite) TestSuccess() {
 			s.Equal(in.body, string(data))
 		})
 	}
+}
+
+func (s *OutcomeSuite) TestUnexpectedFormat() {
+	for name, in := range map[string]struct {
+		operation   string
+		contentType string
+		body        string
+	}{
+		"a page instead of JSON":         {declaresJSON, "text/html; charset=UTF-8", "<html>"},
+		"a page instead of nothing":      {declaresNothing, "text/html", "<html>"},
+		"a page without a content type":  {declaresJSON, "", "<html>"},
+		"JSON with something after it":   {declaresJSON, "", "{} x"},
+		"JSON text with another type":    {declaresJSON, "text/html", "{}"},
+		"JSON text with a broken type":   {declaresJSON, "json/", "{}"},
+		"a page instead of a download":   {declaresBytes, "text/html", "<html>"},
+		"a download without a type":      {declaresBytes, "", "\x00"},
+		"a page instead of form text":    {declaresForm, "text/html", "<html>"},
+		"form-encoded text for JSON":     {declaresJSON, typeForm, "a=1"},
+		"space only, no content type":    {declaresNothing, "", "\n"},
+		"bytes for an undeclared answer": {declaresNothing, typeBinary, "\x00"},
+	} {
+		s.Run(name, func() {
+			body := &closeRecorder{Reader: strings.NewReader(in.body)}
+
+			result, err := s.callOperation(in.operation, http.StatusOK, in.contentType, body)
+
+			s.Require().ErrorIs(err, port.ErrUnexpected)
+			respErr, ok := errors.AsType[*port.ResponseError](err)
+			s.Require().True(ok)
+			s.Equal(&port.ResponseError{Kind: port.ErrUnexpected, UnexpectedFormat: true}, respErr)
+			s.Empty(result)
+			s.True(body.closed)
+		})
+	}
+
+	s.Run("an answer without a content type that breaks off is a transport error", func() {
+		body := &closeRecorder{Reader: io.MultiReader(strings.NewReader("{"), failingReader{})}
+
+		_, err := s.callOperation(declaresJSON, http.StatusOK, "", body)
+
+		s.Require().ErrorIs(err, port.ErrTransport)
+		s.Require().ErrorIs(err, errRead)
+		s.True(body.closed)
+	})
 }
 
 func (s *OutcomeSuite) TestFailure() {
@@ -110,6 +190,23 @@ func (s *OutcomeSuite) TestFailure() {
 			s.Equal(in.message, respErr.Message)
 			s.Equal(in.fields, respErr.Fields)
 			s.Equal(name == "unauthorized", respErr.Unauthenticated)
+			s.False(respErr.UnexpectedFormat)
+		})
+	}
+}
+
+// TestLongAnswerWithoutType leaves the report of an answer over the limit to the caller, which has the message for it.
+func (s *OutcomeSuite) TestLongAnswerWithoutType() {
+	for name, size := range map[string]int{"at the limit": maxUntypedBody, "over the limit": maxUntypedBody + 10} {
+		s.Run(name, func() {
+			result, err := s.callOperation(declaresJSON, http.StatusOK, "", text("["+strings.Repeat(" ", size-2)+"]"))
+			s.Require().NoError(err)
+
+			length, err := io.Copy(io.Discard, result.Body)
+			s.Require().NoError(err)
+			s.Require().NoError(result.Body.Close())
+			s.Equal(port.ResultJSON, result.Kind)
+			s.Equal(int64(size), length)
 		})
 	}
 }
