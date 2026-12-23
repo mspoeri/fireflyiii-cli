@@ -104,6 +104,36 @@ func (s *PrintFieldsSuite) byKey(items []any, key string) map[string]any {
 	return objects
 }
 
+// storeSplits stores a transaction with three splits, each with a category of its own, from a new own account on the
+// shared instance. It returns the id of the transaction, its splits by their journal id, and the journal id of the
+// second split.
+func (s *PrintFieldsSuite) storeSplits() (string, map[string]any, string) {
+	s.T().Helper()
+
+	account := s.storeAccount(s.env.shared)
+	splits := make([]any, 0, 3)
+	for i := range 3 {
+		splits = append(splits, map[string]any{
+			"type": "withdrawal", "date": "2026-05-04", "amount": strconv.Itoa(i + 1), "source_id": account,
+			"description": fmt.Sprintf("e2e split %d", i+1), "destination_name": "e2e shop " + randomSuffix(),
+			"category_name": "e2e category " + randomSuffix(), "notes": "e2e notes",
+			"tags": []string{"e2e " + randomSuffix()},
+		})
+	}
+	id, _ := s.storeTransaction(s.env.shared, map[string]any{"group_title": "e2e splits", "transactions": splits})
+	stored := s.byKey(s.items(s.attributes("transactions", id), "transactions"), "transaction_journal_id")
+	s.Require().Len(stored, 3)
+	var journal string
+	for key, split := range stored {
+		if s.str(split, "description") == "e2e split 2" {
+			journal = key
+		}
+	}
+	s.Require().NotEmpty(journal, "no split 2 in %v", stored)
+
+	return id, stored, journal
+}
+
 func (s *PrintFieldsSuite) TestShape() {
 	const (
 		ruleAction  = `{"active":true,"order":true,"stop_processing":true,"type":true,"value":true}`
@@ -217,26 +247,7 @@ func (s *PrintFieldsSuite) TestRewrite() {
 	}
 
 	s.Run("get | jq | update changes one split of a transaction and keeps the others", func() {
-		account := s.storeAccount(shared)
-		splits := make([]any, 0, 3)
-		for i := range 3 {
-			splits = append(splits, map[string]any{
-				"type": "withdrawal", "date": "2026-05-04", "amount": strconv.Itoa(i + 1), "source_id": account,
-				"description": fmt.Sprintf("e2e split %d", i+1), "destination_name": "e2e shop " + randomSuffix(),
-				"notes": "e2e notes", "tags": []string{"e2e " + randomSuffix()},
-			})
-		}
-		id, _ := s.storeTransaction(shared, map[string]any{"group_title": "e2e splits", "transactions": splits})
-		before := s.attributes("transactions", id)
-		want := s.byKey(s.items(before, "transactions"), "transaction_journal_id")
-		s.Require().Len(want, 3)
-		var journal string
-		for key, split := range want {
-			if s.str(split, "description") == "e2e split 2" {
-				journal = key
-			}
-		}
-		s.Require().NotEmpty(journal, "no split 2 in %v", want)
+		id, want, journal := s.storeSplits()
 
 		s.rewrite("transactions", id, jqBody+`.transactions |= map(if .transaction_journal_id == "`+journal+
 			`" then .description = "Rent" else . end)`)
@@ -247,6 +258,26 @@ func (s *PrintFieldsSuite) TestRewrite() {
 		after := s.attributes("transactions", id)
 		s.Equal("e2e splits", s.str(after, "group_title"))
 		s.Equal(want, s.byKey(s.items(after, "transactions"), "transaction_journal_id"))
+	})
+
+	// This is the program of the user guide, which sends the splits and the title only.
+	s.Run("get | jq | update with the splits only gives one split another category by name", func() {
+		id, want, journal := s.storeSplits()
+		name := "e2e groceries " + randomSuffix()
+
+		s.rewrite("transactions", id, `.data.attributes | keep($s) | {group_title, transactions} | clean
+			| .transactions |= map(if .transaction_journal_id == "`+journal+`"
+			then del(.category_id) | .category_name = "`+name+`" else . end)`)
+
+		after := s.attributes("transactions", id)
+		s.Equal("e2e splits", s.str(after, "group_title"))
+		splits := s.byKey(s.items(after, "transactions"), "transaction_journal_id")
+		s.Require().Contains(splits, journal)
+		changed, ok := want[journal].(map[string]any)
+		s.Require().True(ok)
+		s.NotEqual(changed["category_id"], s.field(splits[journal], "category_id"))
+		changed["category_id"], changed["category_name"] = s.field(splits[journal], "category_id"), name
+		s.Equal(want, splits)
 	})
 
 	// An ID wins over a name, so a new name alone changes nothing, and the server does not say so.
@@ -305,6 +336,46 @@ func (s *PrintFieldsSuite) TestRewrite() {
 			want["actions"] = s.ruleList(want, "actions")
 			after := s.attributes("rules", id)
 			after["triggers"], after["actions"] = s.ruleList(after, "triggers"), s.ruleList(after, "actions")
+			s.Equal(want, after)
+		})
+	}
+
+	// These are the programs of the user guide: they send one list, and its items go back exactly as returned.
+	for key, added := range map[string]map[string]any{
+		"triggers": {"type": "amount_more", "value": "10"},
+		"actions":  {"type": "set_description", "value": "e2e description"},
+	} {
+		s.Run("get | jq | update with only the "+key+" as returned adds one and keeps the rest of the rule", func() {
+			body := rule(newRuleTitle(), s.storeRuleGroup(shared), "update-journal", randomSuffix(), "e2e notes")
+			body["active"] = false
+			// The server returns the value "true" for a trigger without a value, and "" for such an action. The fields of
+			// the first trigger and the first action differ from its defaults, so that a field that gets lost shows.
+			body["triggers"] = []any{
+				map[string]any{
+					"type": "description_contains", "value": randomSuffix(), "prohibited": true, "active": false,
+					"stop_processing": true,
+				},
+				map[string]any{"type": "has_no_category"},
+			}
+			body["actions"] = []any{
+				map[string]any{"type": "clear_notes", "value": "", "active": false, "stop_processing": true},
+				map[string]any{"type": "set_category", "value": "e2e category"},
+			}
+			id := s.str(s.apiStore(shared, "/v1/rules", s.jsonBody(body)), "id")
+			want := s.attributes("rules", id)
+
+			s.rewrite("rules", id, `.data.attributes | keep($s) | {`+key+`} | .`+key+` += [`+s.jsonBody(added)+`]`)
+
+			stored := map[string]any{"active": true, "stop_processing": false}
+			if key == "triggers" {
+				stored["prohibited"] = false
+			}
+			maps.Copy(stored, added)
+			after := s.attributes("rules", id)
+			for _, list := range []string{"triggers", "actions"} {
+				want[list], after[list] = s.ruleList(want, list), s.ruleList(after, list)
+			}
+			want[key] = append(s.items(want, key), stored)
 			s.Equal(want, after)
 		})
 	}
