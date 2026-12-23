@@ -55,7 +55,7 @@ and you give none, it fails at once instead of waiting for you to type.
 | --- | --- | --- | --- | --- |
 | `--url` | `FIREFLY_URL` | `url` | none | Address of your Firefly III as in the browser, without `/api` |
 | `--token` | `FIREFLY_TOKEN` | `token` | none | Personal access token |
-| `--timeout` | `FIREFLY_TIMEOUT` | `timeout` | `30s` | How long to wait for the server, with a unit: `30s`, `2m`; `0` for no limit (`0s` in the config file) |
+| `--timeout` | `FIREFLY_TIMEOUT` | `timeout` | `30s` | How long to wait for the server, with a unit: `30s`, `2m`; `0` for no limit |
 | `--config` | `FIREFLY_CONFIG` | | none | Path of the config file |
 | `--log-level` | `FIREFLY_LOG_LEVEL` | `log-level` | `info` | `debug`, `info`, `warn` or `error` |
 | `--log-format` | `FIREFLY_LOG_FORMAT` | `log-format` | `text` | `text` or `json` |
@@ -116,6 +116,7 @@ Connecting:
 | --- | --- |
 | `url is empty` or `token is empty` | `FIREFLY_URL` or `FIREFLY_TOKEN` is not set, or not exported |
 | `url is not an http or https URL` | The address must start with `http://` or `https://` |
+| `missing unit; give a unit, for example 30s or 2m` | Every number in a timeout needs a unit: `30s`, not `30`, and `1m30s`, not `1m30` |
 | `transport: ...` | No answer: wrong host or port, server down, or [timeout](#settings) too short |
 | `unauthorized: Unauthenticated.; check FIREFLY_TOKEN` | The token is wrong or has expired. A [webhook ID that does not exist](known-limits.md#answers-that-mislead) gives the same message |
 | `not found: Resource not found`, for every command | The address has a path too many, such as `/api` |
@@ -127,11 +128,13 @@ Running a command:
 | Message | What to check |
 | --- | --- |
 | `unknown command` | The spelling; the message names the matching help |
-| `unexpected argument "--limit"` | Flags must come before the arguments: `accounts list-transaction --limit 5 1` |
+| `unexpected argument "--limit"; flags go before arguments` | Write `accounts list-transaction --limit 5 1`, not `accounts list-transaction 1 --limit 5` |
+| `unexpected argument "--timeout"; global flags go before the command` | Write `firefly --timeout 5s accounts get 1`, not `firefly accounts get 1 --timeout 5s` |
 | `unknown fields: ...` | The command does not accept these JSON fields. See [Change things](scripting.md#change-things) |
 | `duplicate fields: ...` | The JSON contains these fields twice. Remove one of each |
 | `not found: Resource not found` | The ID does not exist |
 | `rejected: ...` | Firefly III refused the data. The lines below name the fields |
+| `rejected; the server gives no reason` | Only for uploads: the file is empty, or Firefly III does not accept its type |
 | `server error: ...` | A failure in Firefly III. See [What does not work](known-limits.md#what-does-not-work) |
 
 If Firefly III refuses single fields, each has a line of its own:
@@ -176,8 +179,9 @@ once](scripting.md#many-changes-at-once) introduces it. Uploads, downloads and e
 | `query` | The flags, with their names in the API |
 | `body` | The JSON to send |
 
-The name in the API is mostly the name of the flag. Names of several words have an underscore instead of the dash, and
-some lists end in `[]`:
+The name in the API is mostly the name of the flag. Where it differs, the help shows it as `batch query key`. In
+`firefly help insight expense-asset`, for example, `--accounts` has the line `batch query key: accounts[]`. So write
+that name inside `query`:
 
 ```sh
 echo '{"query": {"start": "2026-07-01", "end": "2026-07-31", "accounts[]": [1, 2]}}' \

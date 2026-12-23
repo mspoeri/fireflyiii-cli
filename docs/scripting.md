@@ -192,7 +192,8 @@ Each line is an object with up to three parts. Leave out what the command does n
 | `query` | The options | `{"query": {"type": "asset"}}` |
 | `body` | The JSON you would otherwise pipe in | `{"body": {"name": "Food"}}` |
 
-[Batch input](reference.md#batch-input) explains how the names in `path` and `query` are formed.
+The names in `path` and `query` are those of the help. If the help shows a `batch query key` for an option, use that
+name in `query`. [Batch input](reference.md#batch-input) has an example.
 
 ### Import a CSV file
 
@@ -274,8 +275,8 @@ firefly attachments upload "$id" receipt.txt
 
 The ID to use is the `transaction_journal_id` of a split, not the ID of the transaction.
 
-Firefly III decides by the content which files it takes. It refuses CSV and gzip files, for example, and gives no
-reason: you only see `error: firefly api: rejected`.
+Firefly III decides by the content which files it takes. It refuses empty files, CSV and gzip files, for example, and
+does not say why. You then see `error: firefly api: rejected; the server gives no reason, ...`.
 
 To get the file back:
 
