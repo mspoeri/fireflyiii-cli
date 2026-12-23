@@ -193,7 +193,7 @@ func endedExplicitly(fs *flag.FlagSet, parsed []string) bool {
 }
 
 func unexpectedArgument(spec *cli.OperationSpec, arg string) error {
-	return operationError(spec, fmt.Sprintf("unexpected argument %q", arg))
+	return operationError(spec, fmt.Sprintf("unexpected argument %q", cli.ShownArg(arg)))
 }
 
 func operationError(spec *cli.OperationSpec, detail string) error {

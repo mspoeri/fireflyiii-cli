@@ -98,6 +98,14 @@ func (s *CLISuite) TestRun() {
 		s.Require().ErrorIs(err, apperror.ErrUsage)
 		s.Contains(err.Error(), `"nope"`)
 	})
+
+	s.Run("the value of a flag in place of a command is not shown", func() {
+		err := newFixture().dispatcher.Run(s.T().Context(), cmdHelp, []string{"--token=a"})
+
+		s.Require().EqualError(err, `usage error: unknown command "--token=", see 'firefly help'`)
+		s.Require().EqualError(cli.UnknownVerbError("accounts", "--token=a"),
+			`usage error: unknown command "accounts --token=", see 'firefly help accounts'`)
+	})
 }
 
 func (s *CLISuite) TestVersion() {
@@ -218,6 +226,15 @@ func (s *CLISuite) TestOperationSpec() {
 		s.Run("batch mode: "+name, func() {
 			s.Equal(in.want, (&cli.OperationSpec{Body: in.body, Results: in.results}).Batch())
 		})
+	}
+}
+
+func (s *CLISuite) TestShownArg() {
+	for arg, want := range map[string]string{
+		"--token=a": "--token=", "-token=a": "-token=", "--=x": "--=", "--a=b=c": "--a=",
+		"--x": "--x", "-5": "-5", "-": "-", "--": "--", "a=b": "a=b", "": "",
+	} {
+		s.Equal(want, cli.ShownArg(arg), arg)
 	}
 }
 

@@ -131,6 +131,9 @@ func (s *OperationSuite) TestErrors() {
 		"accounts update: unexpected argument \"-x\", see 'firefly help accounts update'": {
 			"accounts", "update", "--batch", "a", "-x",
 		},
+		"accounts update: unexpected argument \"--token=\", see 'firefly help accounts update'": {
+			"accounts", "update", "42", "--token=a",
+		},
 		"attachments upload: unexpected argument \"b\", see 'firefly help attachments upload'": {
 			"attachments", "upload", "1", "a", "b",
 		},
@@ -164,6 +167,22 @@ func (s *OperationSuite) TestErrors() {
 
 		_, err = s.load("accounts", "list", "--active", "--type", "--", "x", "-y")
 		s.Require().EqualError(err, `usage error: accounts list: unexpected argument "-y", see 'firefly help accounts list'`)
+	})
+
+	s.Run("a flag with a bad syntax is shown without its value", func() {
+		for _, args := range [][]string{
+			{"accounts", "update", "---token=a", "42"},
+			{"accounts", "list", "--batch", "--limit", "1", "--limit", "2", "---token=a"},
+		} {
+			_, err := s.load(args...)
+
+			s.Require().ErrorIs(err, apperror.ErrInvalidFlag)
+			s.Require().EqualError(err, "invalid flag: bad flag syntax: ---token=")
+		}
+
+		inv, err := s.load("accounts", "update", "--", "---token=a")
+		s.Require().NoError(err)
+		s.Equal([]string{"---token=a"}, inv.Args, "after -- it is an argument")
 	})
 
 	s.Run("a flag of a single value is given once, whatever its values", func() {
