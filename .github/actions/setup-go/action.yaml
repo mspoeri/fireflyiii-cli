@@ -1,0 +1,64 @@
+---
+name: Setup Go with Cache
+description: >-
+  Installs Go and restores the modules, the build cache and the golangci-lint cache that push-main-cache.yaml saved on
+  the main branch. Never saves: GitHub keeps a cache of a pull request to that pull request, so each one would store its
+  own copy. Not for the job that builds the release binaries, which must not depend on a cache.
+
+inputs:
+  cache:
+    description: >-
+      Set of caches to restore. "lint" has what the static analysis builds, "test" what the unit, integration and e2e
+      tests build.
+    required: true
+
+outputs:
+  cache-paths:
+    description: Paths of the caches
+    value: ${{ steps.cache.outputs.paths }}
+  cache-key:
+    description: Key for the current Go version, dependencies, Go files and build flags
+    value: ${{ steps.restore.outputs.cache-primary-key }}
+  cache-hit:
+    description: Whether a cache with exactly this key was restored, "true" or anything else
+    value: ${{ steps.restore.outputs.cache-hit }}
+
+runs:
+  using: composite
+  steps:
+    - name: Setup Go
+      uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+      with:
+        go-version-file: go.mod
+        cache: false   # Restored below; its own cache would be saved per pull request
+    - name: Determine Caches
+      id: cache
+      shell: bash
+      env:
+        PREFIX: ${{ inputs.cache }}-${{ runner.os }}-${{ runner.arch }}-
+        DEPENDENCIES: ${{ hashFiles('go.mod', 'go.sum', 'tools/go.mod', 'tools/go.sum') }}
+      run: |
+        {
+          # go.mod names no patch version of Go. ImageOS is set by the runner image, for example ubuntu26.
+          echo "prefix=${PREFIX}${ImageOS:-unknown}-$(go env GOVERSION)-${DEPENDENCIES}-"
+          # Other dependencies are better than nothing for a pull request. On main they would pile up in the cache.
+          if [[ "${GITHUB_EVENT_NAME}" == "pull_request" ]]; then
+            echo "fallback=${PREFIX}"
+          fi
+          echo "paths<<EOF"
+          go env GOMODCACHE GOCACHE
+          echo "${HOME}/.cache/golangci-lint"
+          echo "EOF"
+        } >> "${GITHUB_OUTPUT}"
+    - name: Restore Caches
+      id: restore
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ steps.cache.outputs.paths }}
+        # The Makefile and the workflow have the build flags
+        key: >-
+          ${{ steps.cache.outputs.prefix }}${{
+          hashFiles('**/*.go', '.golangci.yaml', 'Makefile', '.github/workflows/push-main-cache.yaml') }}
+        restore-keys: |
+          ${{ steps.cache.outputs.prefix }}
+          ${{ steps.cache.outputs.fallback }}

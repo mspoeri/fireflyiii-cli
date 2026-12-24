@@ -1,0 +1,52 @@
+---
+name: Build Caches
+# Saves the Go caches that the jobs of a pull request restore. Only a cache saved on the default branch can be read by
+# every pull request. A workflow of its own, so that a failure here does not look like a failed release.
+
+on:
+  push:
+    branches: [main]
+
+# Only the caches of the newest commit are of use
+concurrency:
+  group: push-main-cache
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  cache:
+    name: Cache (${{ matrix.cache }})
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # The build and test commands of the pull request, because other flags would fill the cache with other
+          # results. Without `make vuln`: a newly published vulnerability would keep the cache from being saved.
+          - cache: lint
+            command: make generate build lint
+          - cache: test
+            command: make unit-test integration-test && go test -tags e2e -count=1 -run '^$' ./test/e2e/...
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Setup Go
+        id: go
+        uses: ./.github/actions/setup-go
+        with:
+          cache: ${{ matrix.cache }}
+      - name: Fill Caches
+        # Nothing to do if nothing in the key changed: Go version, runner image, dependencies, Go files, build flags
+        if: ${{ steps.go.outputs.cache-hit != 'true' }}
+        run: ${{ matrix.command }}
+      - name: Save Caches
+        if: ${{ steps.go.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.go.outputs.cache-paths }}
+          key: ${{ steps.go.outputs.cache-key }}

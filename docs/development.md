@@ -65,6 +65,7 @@ Three ideas explain most of the code:
 | `internal/handler` | Driving adapters of domain components: CLI commands, see [Layer Rules](#layer-rules) |
 | `tools` | golangci-lint, gotestsum, govulncheck, oapi-codegen |
 | `.github/tools` | CI lint tools: `go.mod` for actionlint (separate because its `go.yaml.in/yaml/v4` version conflicts with oapi-codegen) and `package.json` with its lockfile for markdownlint-cli2 |
+| `.github/actions` | Local action that installs Go and restores the caches of the main branch, see [Build caches](maintenance.md#build-caches) |
 | `.github/configs` | Configuration of the CI linters only, one file per tool: `actionlint.yaml`, `markdownlint.yaml`, `yamllint.yaml` |
 
 ### Layer Rules

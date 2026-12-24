@@ -2,8 +2,7 @@
 name: Verify Code
 # Static analysis, unit tests and integration tests. Only unit tests feed the coverage summary.
 # The token permissions are granted by the calling job.
-# Only the static analysis job caches Go modules and builds: all jobs would share one cache key and only the first
-# saver wins.
+# The jobs restore the caches of the main branch. Test results never come from a cache (-count=1 in the Makefile).
 
 on:
   workflow_call:
@@ -19,10 +18,9 @@ jobs:
         with:
           persist-credentials: false
       - name: Setup Go
-        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        uses: ./.github/actions/setup-go
         with:
-          go-version-file: go.mod
-          cache-dependency-path: "**/go.sum"
+          cache: lint
       - name: Generate
         run: make generate
       - name: Verify Generated Files Are Committed
@@ -50,10 +48,9 @@ jobs:
         with:
           persist-credentials: false
       - name: Setup Go
-        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        uses: ./.github/actions/setup-go
         with:
-          go-version-file: go.mod
-          cache: false
+          cache: test
       - name: Run Unit Tests
         run: make unit-test
       - name: Coverage Summary
@@ -88,10 +85,9 @@ jobs:
         with:
           persist-credentials: false
       - name: Setup Go
-        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        uses: ./.github/actions/setup-go
         with:
-          go-version-file: go.mod
-          cache: false
+          cache: test
       - name: Run Integration Tests
         run: make integration-test
       - name: Upload Integration Test Reports
