@@ -86,7 +86,9 @@ func (a *API) content(
 	default: // refused below
 	}
 	a.close(ctx, body)
-	a.logger.DebugContext(ctx, "unexpected format of the answer", slog.String("content_type", mediaType(contentType)))
+	// Not the content type itself: it is text of the server, which can hold a token, here even in lower case.
+	a.logger.DebugContext(ctx, "unexpected format of the answer",
+		slog.Bool("html", mediaType(contentType) == "text/html"))
 
 	return port.FireflyResult{}, &port.ResponseError{Kind: port.ErrUnexpected, UnexpectedFormat: true}
 }

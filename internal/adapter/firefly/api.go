@@ -25,10 +25,6 @@ import (
 const (
 	typeJSON   = "application/json"
 	typeBinary = "application/octet-stream"
-
-	// cronTokenArg is the only path argument of the API that is a secret.
-	cronTokenArg = "cliToken"
-	cronMask     = "[cron token]"
 )
 
 var errIdle = errors.New("no data within the timeout")
@@ -143,13 +139,14 @@ func (a *API) Call(ctx context.Context, req port.FireflyRequest) (port.FireflyRe
 		return port.FireflyResult{}, err
 	}
 
+	secrets := newRedactor(a.opts.Token, b.meta(), req.Args)
 	ctx, cancel := context.WithCancelCause(ctx)
 	started := time.Now()
 	resp, err := b.Call(ctx, a.client(b.meta()), b.meta().contentType(), body)
 	if err != nil {
 		cancel(nil)
 
-		return port.FireflyResult{}, b.meta().transportError(err)
+		return port.FireflyResult{}, b.meta().transportError(secrets.transport(err))
 	}
 	// The path is logged as in the spec, because its values can be secrets, like the token of the cron operation.
 	a.logger.DebugContext(ctx, "firefly api call", slog.String("method", b.Meta.Method),
@@ -158,10 +155,11 @@ func (a *API) Call(ctx context.Context, req port.FireflyRequest) (port.FireflyRe
 
 	result, err := a.outcome(ctx, b.meta(), resp, &idleBody{
 		body: resp.Body, timeout: a.opts.Timeout, cancel: cancel,
-		cause: func() error { return context.Cause(ctx) },
+		cause:  func() error { return context.Cause(ctx) },
+		redact: secrets.transport,
 	})
 	if respErr, ok := errors.AsType[*port.ResponseError](err); ok {
-		a.redact(respErr, b.meta(), req.Args)
+		secrets.response(respErr)
 	}
 
 	return result, err
@@ -237,38 +235,6 @@ func (a *API) headers(meta *operationMeta) client.RequestEditorFn {
 	}
 }
 
-// redact removes the access token and the cron token from the texts of an error answer, in case a server or proxy
-// echoes the request. It works on the decoded texts, because JSON can write the same token in several ways.
-func (a *API) redact(respErr *port.ResponseError, meta *operationMeta, args []string) {
-	masks := map[string]string{a.opts.Token: "[token]"}
-	for i, arg := range meta.Args {
-		if arg.Name == cronTokenArg {
-			masks[args[i]], masks[url.PathEscape(args[i])] = cronMask, cronMask
-		}
-	}
-	// The longest first: a secret that starts with another one must not keep its rest.
-	secrets := slices.SortedFunc(maps.Keys(masks), func(x, y string) int { return len(y) - len(x) })
-	pairs := make([]string, 0, 2*len(secrets))
-	for _, secret := range secrets {
-		pairs = append(pairs, secret, masks[secret])
-	}
-	replacer := strings.NewReplacer(pairs...)
-
-	respErr.Message = replacer.Replace(respErr.Message)
-	if respErr.Fields == nil {
-		return
-	}
-	fields := make(map[string][]string, len(respErr.Fields))
-	for name, messages := range respErr.Fields {
-		redacted := make([]string, 0, len(messages))
-		for _, message := range messages {
-			redacted = append(redacted, replacer.Replace(message))
-		}
-		fields[replacer.Replace(name)] = redacted
-	}
-	respErr.Fields = fields
-}
-
 func (a *API) close(ctx context.Context, body io.Closer) {
 	if err := body.Close(); err != nil {
 		a.logger.DebugContext(ctx, "close answer", slog.Any("error", err))
@@ -276,12 +242,13 @@ func (a *API) close(ctx context.Context, body io.Closer) {
 }
 
 // idleBody reads the body of an answer. A pause longer than the timeout cancels the request, and closing the body
-// ends it.
+// ends it. Its errors are redacted here, because they reach the log as well as the caller.
 type idleBody struct {
 	body    io.ReadCloser
 	timeout time.Duration
 	cancel  context.CancelCauseFunc
 	cause   func() error
+	redact  func(error) error
 }
 
 func (b *idleBody) Read(p []byte) (int, error) {
@@ -300,13 +267,13 @@ func (b *idleBody) Read(p []byte) (int, error) {
 		return n, errIdle
 	}
 
-	return n, fmt.Errorf("read answer: %w", err)
+	return n, fmt.Errorf("read answer: %w", b.redact(err))
 }
 
 func (b *idleBody) Close() error {
 	defer b.cancel(nil)
 	if err := b.body.Close(); err != nil {
-		return fmt.Errorf("close answer: %w", err)
+		return fmt.Errorf("close answer: %w", b.redact(err))
 	}
 
 	return nil

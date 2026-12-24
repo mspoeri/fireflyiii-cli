@@ -1,9 +1,7 @@
 package firefly
 
 import (
-	"errors"
 	"fmt"
-	"net/url"
 	"slices"
 	"strings"
 
@@ -72,13 +70,8 @@ func (m *operationMeta) declares(contentType string) bool {
 	return slices.Contains(m.Responses, mediaType(contentType))
 }
 
-// transportError names the operation instead of the URL, which net/http puts into its errors: the URL can hold a
-// password or, for the cron operation, a token.
+// transportError names the operation in an error that [redactor.transport] has redacted.
 func (m *operationMeta) transportError(err error) error {
-	if urlErr, ok := errors.AsType[*url.Error](err); ok {
-		err = urlErr.Err
-	}
-
 	return &port.TransportError{Cause: fmt.Errorf("%s %s: %w", strings.ToLower(m.Method), m.Path, err)}
 }
 
