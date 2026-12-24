@@ -3,6 +3,7 @@
 package main_test
 
 import (
+	"crypto/sha256"
 	"fmt"
 	"io"
 	"log"
@@ -188,6 +189,59 @@ func (s *ProcessSuite) hidesTokens(output string) {
 	s.T().Helper()
 	s.NotContains(output, token)
 	s.NotContains(output, cronToken)
+}
+
+// TestTokensInSurplusAnswer covers a server that sends a valid answer and then the request back. The run succeeds, but
+// net/http finds data on a connection that it keeps for later, and reports it through the standard logger.
+//
+// It does so before it closes the connection. Therefore the program is kept from ending until the server sees that:
+// a single run by an output that no one reads yet and that no pipe can hold, a batch by its open input.
+func (s *ProcessSuite) TestTokensInSurplusAnswer() {
+	body := `{"data":"` + strings.Repeat("x", mebibyte) + `"}`
+	closed := make(chan struct{}, 1)
+	t := s.T()
+	env := settings("http://" + s.serveRaw(func(conn net.Conn, first []byte) {
+		answer := fmt.Sprintf("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: %d\r\n\r\n%s",
+			len(body), body)
+		if _, err := conn.Write(append([]byte(answer), first...)); err != nil {
+			t.Errorf("answer: %v", err)
+		}
+		// The client may reset the connection instead of ending it, so an error is an end as well.
+		if n, err := io.Copy(io.Discard, conn); n > 0 {
+			t.Errorf("the client sent %d further bytes: %v", n, err)
+		}
+		closed <- struct{}{}
+	}))
+	quiet := func(p *process) {
+		s.hidesTokens(p.stderr.String())
+		s.Empty(p.stderr.String())
+	}
+
+	s.Run("a single run is quiet about it", func() {
+		p := s.start(env, "cron", "get", cronToken)
+
+		await(s, closed, "the end of the connection")
+		stdout, code := s.finish(p)
+
+		s.Zero(code)
+		s.Equal(sha256.Sum256([]byte(body+"\n")), sha256.Sum256([]byte(stdout)), "the output is the answer")
+		quiet(p)
+	})
+
+	s.Run("a batch is quiet about it", func() {
+		p := s.start(env, "cron", "get", "--batch")
+		s.send(p, `{"path":{"cliToken":"`+cronToken+`"}}`)
+
+		line := s.line(p)
+		await(s, closed, "the end of the connection")
+		rest, code := s.finish(p)
+
+		s.Zero(code)
+		s.Equal(sha256.Sum256([]byte(`{"input":"-","line":1,"result":"ok","kind":"json","body":`+body+`}`)),
+			sha256.Sum256([]byte(line)), "the output is the answer")
+		s.Empty(rest)
+		quiet(p)
+	})
 }
 
 // TestInputFiles covers files that the program opens itself. The first one is fine, but nothing may be sent for it when
