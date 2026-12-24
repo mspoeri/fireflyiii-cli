@@ -5,6 +5,7 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"log"
 	"os"
 	"os/signal"
 	"path/filepath"
@@ -15,6 +16,11 @@ import (
 )
 
 func main() {
+	// net/http reports surplus data of a server through the standard logger and quotes it. If a server sends the request
+	// back, that line shows the tokens, and nothing else can keep it off stderr. The messages of this program are not
+	// affected: its slog handler, see internal/logging, writes to stderr itself and not through the standard logger.
+	log.SetOutput(io.Discard)
+
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	// After the first signal, restore default handling so a second one terminates the process.
 	context.AfterFunc(ctx, stop)
