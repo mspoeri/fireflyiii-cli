@@ -1,12 +1,14 @@
 # firefly CLI Architecture
 
-> Version: 1.4.30
+> Version: 1.4.31
 > Status: 1.4.0 approved in architecture review round 5; amendments 1.4.1 to 1.4.29 approved in amendment
-> reviews; 1.4.30 not yet reviewed; v0.1.0 contains 1.4.14
-> Last Updated: 2026-12-24
+> reviews; 1.4.30 and 1.4.31 not yet reviewed; v0.1.0 contains 1.4.14
+> Last Updated: 2026-12-25
 
 Revision history:
 
+- 1.4.31 states the limits of hiding the tokens (review of 1.4.30): what the server sends and what the program
+  logs, not a secret typed in the wrong place; the two echo cases apart; where the standard logger is silenced.
 - 1.4.30 describes the two integration suites (section 12), records that a batch reports a JSON answer that does
   not parse while a single run prints it (section 7), and widens the secrets rule to transport errors that quote
   the server's answer (section 10).
@@ -272,7 +274,8 @@ api/firefly-iii/
   operations.yaml                oapi-codegen config: binding table -> operations.gen.go; pending list
   operations.tmpl                user template that renders the binding table
   no-client-with-responses.tmpl  one-line override that drops the unused ClientWithResponses
-cmd/firefly/main.go              reads the process, calls compose.RunCLI, maps the error to the exit code
+cmd/firefly/main.go              silences the standard logger, reads the process, calls compose.RunCLI, maps
+                                 the error to the exit code
 cmd/internal/compose/            factories and RunCLI; testdata/commands.golden
 cmd/internal/compose/config/     settings; LoadOperation for the flag-only operation parameters
 cmd/internal/exitcode/           unchanged
@@ -1879,13 +1882,20 @@ The directory case reads: `error: read <input>: read input: read <input>: is a d
 - Secrets in requests (1.4.12): the access token travels only in the `Authorization` header, and the cron token
   is a path argument (`cron get <cliToken>`). No other operation carries a secret in its path or query (checked in
   the spec: `cliToken` is the only such parameter).
-  - No complete token appears in error messages, logs or anything else on stderr; the body of a successful answer
-    is not covered (second limit below). Logs and transport errors use the path
+  - No complete token from what the server sends, and none from what the program logs, appears in error messages,
+    logs or anything else on stderr; the body of a successful answer is not covered (second limit below).
+    Exception: a secret typed in the wrong place on the command line is printed as typed, for example
+    `accounts get 42 token=SECRET`, `cron get X X`, `cron get --batch X` (the input file name) or `cron X`
+    (section 7 "Flag Values in Usage Errors"). Logs and transport errors use the path
     template (`/v1/cron/{cliToken}`), never the real URL. A transport error is built from the cause inside
     `*url.Error`, whose own text holds the full URL: `error: transport: get /v1/cron/{cliToken}: dial tcp ...`.
-  - Transport errors are redacted too (1.4.30): `net/http` quotes the start of an answer that is no HTTP
-    (`malformed HTTP response "..."`), and a service that sends back what it gets, such as an echo on the wrong
-    port, returns the request line with the cron token and the `Authorization` header with the access token.
+  - Transport errors are redacted too (1.4.30, cases worded in 1.4.31): `net/http` quotes parts of an answer it
+    cannot parse, and these parts can hold a token.
+    - A plain echo on the wrong port sends back the request. `net/http` reads its first line as a status line and
+      quotes only the status code field, which is the path: `malformed HTTP status code "/api/v1/cron/[cron
+      token]"` after redaction. The `Authorization` header is never shown in this case.
+    - The access token gets into a transport error only if it stands in a part that `net/http` quotes, for example
+      an answer with `Content-Length: <token>` (`bad Content-Length "[token]"` after redaction).
     - The adapter's redactor (`redact.go`) replaces both tokens as written and in the form `%q` writes them, the
       cron token also path-escaped, longest first, with the same masks as for error answers.
     - It covers every transport error of a call, also those while the answer is read or closed (the idle-read
@@ -1893,9 +1903,11 @@ The directory case reads: `error: read <input>: read input: read <input>: is a d
     - The redacted error keeps its cause: `errors.Is` and `errors.As` still find it, so the kind stays
       `transport`.
   - `net/http` also logs on its own, through the standard `log` package, when a server sends data after a valid
-    answer (`Unsolicited response received on idle HTTP channel starting with ...`), quoting both tokens. The
-    program discards the output of the standard logger; its own logger is `slog` on the injected stderr and does
-    not use it. So that line never appears.
+    answer (`Unsolicited response received on idle HTTP channel starting with ...`), quoting both tokens.
+    `cmd/firefly/main.go` discards the output of the standard logger (`log.SetOutput(io.Discard)`) before anything
+    else; the program's own logger is `slog` on the injected stderr and does not use it. So that line never
+    appears, and every other message through the standard logger is lost too. `RunCLI` called in process, as
+    `WireSuite` does, does not have this protection.
   - Known limits, accepted:
     - if the connection breaks off in the middle of an echoed token, the part received so far can appear in the
       error, because only complete tokens are recognised;
@@ -1903,8 +1915,8 @@ The directory case reads: `error: read <input>: read input: read <input>: is a d
       token and the cron token in full, the exit code is 0, and a batch puts the same body into its line. The body
       of a successful answer is printed as received (Output Rules), and that contract stays.
   - Tests in `ProcessSuite`, each for the access token and the cron token, in a single run and in a batch:
-    `TestTokensInBrokenAnswer` (an echo server) and `TestTokensInSurplusAnswer` (surplus data after a valid
-    answer).
+    `TestTokensInBrokenAnswer` (the plain echo for the cron token, the `Content-Length` answer for the access
+    token) and `TestTokensInSurplusAnswer` (surplus data after a valid answer).
   - Error answers are redacted, in case a server or proxy echoes the request: the access token becomes `[token]`,
     and the value of a `cliToken` argument becomes `[cron token]`, also in its URL-escaped form. The redaction runs
     on the decoded texts of the parsed answer (message and field messages), not on the raw bytes, so every
@@ -1991,12 +2003,14 @@ The directory case reads: `error: read <input>: read input: read <input>: is a d
     purpose: it fails, stalls, answers something other than HTTP, breaks off, or has an untrusted certificate. It
     checks settings from the file, the environment and flags in the request that arrives (and that a proxy in the
     environment is not used); batches, uploads and downloads while they run; SIGINT and SIGTERM, closed pipes and
-    exit codes; and that no token reaches stderr or the output of a failed run, also at debug level. Both sides
-    wait for each other through channels instead of sleeping.
-  - `WireSuite` calls each of the 248 operations with every parameter the spec knows, in a single run and as a
-    batch line, and compares the request with `v1.yaml` plus `overlay.yaml`. It reads the two files on its own,
-    sharing no code with the generated client, so it finds what the generator, its template or the adapter get
-    wrong. It also covers an upload file that fails to read halfway, which a real process cannot produce.
+    exit codes; and that no token reaches stderr or the output of a failed run (`TestFailures` checks the access
+    token also at debug level). Both sides wait for each other through channels instead of sleeping; only a test
+    about a timeout lets time pass.
+  - `WireSuite` calls each of the 248 operations with every parameter the spec knows, in a single run and, for the
+    operations that have a batch mode, as a batch line, and compares the request with `v1.yaml` plus
+    `overlay.yaml`. It reads the two files on its own, sharing no code with the generated client, so it finds what
+    the generator, its template or the adapter get wrong. It also covers an upload file that fails to read
+    halfway, which a real process cannot produce.
 - Compose unit tests use the adapter's descriptors, because handler tests may not import the adapter.
   - Golden list: `testdata/commands.golden` holds every command with path arguments, flags, operation ID, method
     and path (Appendix A); `-update` rewrites it. The test also fails on any duplicate `group verb`.
