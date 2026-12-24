@@ -1,0 +1,280 @@
+//go:build integration
+
+package main_test
+
+import (
+	"fmt"
+	"io"
+	"log"
+	"net"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
+	"time"
+)
+
+// answer returns a handler for a fixed answer.
+func answer(status int, contentType, body string) http.HandlerFunc {
+	return func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", contentType)
+		w.WriteHeader(status)
+		fmt.Fprint(w, body)
+	}
+}
+
+// failure is a run that must fail.
+type failure struct {
+	url string
+	// timeout is the setting of the run, the default if empty.
+	timeout string
+	// want is a pattern for everything on stderr but the log.
+	want string
+}
+
+// TestFailures covers servers that fail in ways Firefly III itself does not show in the e2e tests. Every one must end
+// as exit code 1 with its reason on stderr, nothing on stdout, and the token nowhere, even with the debug log.
+func (s *ProcessSuite) TestFailures() {
+	// A login page can be on another host, where the token must not get.
+	other := s.refuse("the redirect was followed")
+	t := s.T() // for the handlers
+	hang := make(chan struct{})
+	defer close(hang)
+	page := "<html>Sign in, " + token + "</html>"
+
+	for name, tc := range map[string]failure{
+		"nothing listens": {
+			url:  s.closedAddress(),
+			want: `transport: get /v1/about: dial tcp 127\.0\.0\.1:\d+: connect: connection refused`,
+		},
+		"the server hangs up without an answer": {
+			url:  "http://" + s.serveRaw(func(net.Conn, []byte) {}),
+			want: `transport: get /v1/about: EOF`,
+		},
+		"the headers do not come": {
+			url:     s.serve(func(http.ResponseWriter, *http.Request) { <-hang }).URL,
+			timeout: "300ms",
+			want:    `transport: get /v1/about: net/http: timeout awaiting response headers`,
+		},
+		"the TLS handshake does not come": {
+			url:     "https://" + s.serveRaw(func(net.Conn, []byte) { <-hang }),
+			timeout: "300ms",
+			want:    `transport: get /v1/about: net/http: TLS handshake timeout`,
+		},
+		"the answer stalls": {
+			url: s.serve(func(w http.ResponseWriter, r *http.Request) {
+				answer(http.StatusOK, "application/json", `{"data":`)(w, r)
+				flush(t, w)
+				<-hang
+			}).URL,
+			timeout: "300ms",
+			want:    `transport: get /v1/about: no data within the timeout`,
+		},
+		"the answer breaks off": {
+			url: s.serve(func(w http.ResponseWriter, r *http.Request) {
+				w.Header().Set("Content-Length", "100")
+				answer(http.StatusOK, "application/json", `{"data":{}}`)(w, r)
+			}).URL,
+			want: `transport: get /v1/about: read answer: unexpected EOF`,
+		},
+		"the certificate is unknown": {
+			url:  s.serveTLS(func(http.ResponseWriter, *http.Request) { t.Error("a request was sent") }).URL,
+			want: `transport: get /v1/about: tls: failed to verify certificate: .*`,
+		},
+		"https is given for an http server": {
+			url:  strings.Replace(other.URL, "http:", "https:", 1),
+			want: `transport: get /v1/about: http: server gave HTTP response to HTTPS client`,
+		},
+		"http is given for an https server": {
+			url:  strings.Replace(s.serveTLS(nil).URL, "https:", "http:", 1),
+			want: `firefly api: rejected`,
+		},
+		"a redirect leads to another host": {
+			url:  s.serve(http.RedirectHandler(other.URL+"/login?t="+token, http.StatusFound).ServeHTTP).URL,
+			want: `firefly api: redirected; check FIREFLY_URL \(for example http against https\)`,
+		},
+		"a login page answers with 200": {
+			url: s.serve(answer(http.StatusOK, "text/html; charset=utf-8", page)).URL,
+			want: `firefly api: unexpected response: the server answered in a format this command does not return ` +
+				`\(for example a web page\); check FIREFLY_URL`,
+		},
+		"a login page answers with 401": {
+			url:  s.serve(answer(http.StatusUnauthorized, "text/html", page)).URL,
+			want: `firefly api: unauthorized`,
+		},
+		"a proxy limits the rate": {
+			url:  s.serve(answer(http.StatusTooManyRequests, "application/json", `{"message":"Too Many Attempts."}`)).URL,
+			want: `firefly api: unexpected response: Too Many Attempts\.`,
+		},
+		"a gateway shows an error page": {
+			url:  s.serve(answer(http.StatusBadGateway, "text/html", page)).URL,
+			want: `firefly api: server error`,
+		},
+		"the error answer never ends": {
+			url: s.serve(func(w http.ResponseWriter, r *http.Request) {
+				answer(http.StatusInternalServerError, "application/json", `{"message":"`)(w, r)
+				flush(t, w)
+				<-hang
+			}).URL,
+			timeout: "300ms",
+			want:    `firefly api: server error`,
+		},
+		"a rejection repeats the request": {
+			url: s.serve(answer(http.StatusUnprocessableEntity, "application/json",
+				`{"message":"Bad \u00733cret-t0ken","errors":{"b":["two","three"],"a":["Bearer `+token+`"]}}`)).URL,
+			want: `firefly api: rejected: Bad \[token\]\n  a: Bearer \[token\]\n  b: two\n  b: three`,
+		},
+	} {
+		s.Run(name, func() {
+			env := settings(tc.url)
+			if tc.timeout != "" {
+				env = append(env, "FIREFLY_TIMEOUT="+tc.timeout)
+			}
+			p := s.start(env, "--log-level", "debug", "about", "get")
+
+			stdout, code := s.finish(p)
+
+			logged, message, found := strings.Cut(p.stderr.String(), "error: ")
+			s.Require().True(found, p.stderr)
+			s.Regexp(`^(?s:`+tc.want+`)\n$`, message)
+			s.Contains(logged, `msg="run operation"`)
+			s.NotContains(p.stderr.String(), token)
+			s.Empty(stdout)
+			s.Equal(1, code)
+		})
+	}
+}
+
+// TestInputFiles covers files that the program opens itself. The first one is fine, but nothing may be sent for it when
+// a later one is not.
+func (s *ProcessSuite) TestInputFiles() {
+	server := s.refuse("a request was sent")
+	file := func(name, content string) string {
+		path := filepath.Join(s.T().TempDir(), name)
+		s.Require().NoError(os.WriteFile(path, []byte(content), 0o600))
+
+		return path
+	}
+	good, bad, missing := file("good.json", `{"name":"A"}`), file("bad.json", `{"title":"B"}`), file("gone.json", "")
+	s.Require().NoError(os.Remove(missing))
+
+	for name, tc := range map[string]struct {
+		file, want string
+		code       int
+	}{
+		"an invalid one is a usage error": {bad, "error: usage error: " + bad + ": invalid request: unknown fields: ", 2},
+		"a missing one is a failure":      {missing, "error: open input: open " + missing + ": ", 1},
+	} {
+		s.Run(name, func() {
+			p := s.start(settings(server.URL), "categories", "store", good, tc.file)
+
+			stdout, code := s.finish(p)
+
+			s.Empty(stdout)
+			s.Contains(p.stderr.String(), tc.want)
+			s.Equal(tc.code, code)
+		})
+	}
+}
+
+// closedAddress returns the URL of a server that has ended.
+func (s *ProcessSuite) closedAddress() string {
+	s.T().Helper()
+	server := httptest.NewServer(nil)
+	server.Close()
+
+	return server.URL
+}
+
+// serveTLS starts a server with a certificate that no one trusts.
+func (s *ProcessSuite) serveTLS(handler http.HandlerFunc) *httptest.Server {
+	s.T().Helper()
+	server := httptest.NewUnstartedServer(handler)
+	server.Config.ErrorLog = log.New(io.Discard, "", 0) // it reports every failed handshake
+	server.StartTLS()
+	s.T().Cleanup(server.Close)
+
+	return server
+}
+
+// TestSettings checks in the request that arrives which source of a setting counts.
+func (s *ProcessSuite) TestSettings() {
+	arrived := make(chan string, 1)
+	named := func(name string) string {
+		return s.serve(func(w http.ResponseWriter, r *http.Request) {
+			arrived <- name + r.URL.EscapedPath() + " " + r.Header.Get("Authorization")
+			answer(http.StatusOK, "application/json", "{}")(w, r)
+		}).URL
+	}
+	config := filepath.Join(s.T().TempDir(), "firefly.yaml")
+	s.Require().NoError(os.WriteFile(config, []byte("url: "+named("file")+"\ntoken: of-file\n"), 0o600))
+	env, flag := named("env"), named("flag")
+
+	for name, tc := range map[string]struct {
+		env  []string
+		args []string
+		want string
+	}{
+		"the file alone": {
+			want: "file/api/v1/about Bearer of-file",
+		},
+		"the environment over the file, each setting on its own": {
+			env:  []string{"FIREFLY_URL=" + env},
+			want: "env/api/v1/about Bearer of-file",
+		},
+		"a flag over both, with the path of the installation kept": {
+			env:  []string{"FIREFLY_URL=" + env, "FIREFLY_TOKEN=of-env"},
+			args: []string{"--url", flag + "/my%2Fmoney/"},
+			want: "flag/my%2Fmoney/api/v1/about Bearer of-env",
+		},
+	} {
+		s.Run(name, func() {
+			p := s.start(tc.env, append([]string{"--config", config}, append(tc.args, "about", "get")...)...)
+
+			stdout, code := s.finish(p)
+
+			s.Equal("{}\n", stdout)
+			s.Zero(code, p.stderr)
+			s.Equal(tc.want, <-await(s, arrived, "the request"))
+		})
+	}
+
+	// The CLI supports no proxy, on purpose; one from the environment would get the token.
+	s.Run("a proxy in the environment is not used", func() {
+		proxy := s.refuse("the proxy got a request").URL
+		// Go never uses a proxy for a loopback address, but 0.0.0.0 is none, and it reaches this machine too.
+		direct := strings.Replace(named("direct"), "127.0.0.1", "0.0.0.0", 1)
+
+		_, code := s.finish(s.start(append(settings(direct), "HTTP_PROXY="+proxy, "http_proxy="+proxy), "about", "get"))
+
+		s.Zero(code)
+		s.Equal("direct/api/v1/about Bearer "+token, <-await(s, arrived, "the request"))
+	})
+}
+
+// TestSlowServer covers a server that needs longer than the timeout in total but never pauses that long.
+func (s *ProcessSuite) TestSlowServer() {
+	const timeout, pause, parts = time.Second, 250 * time.Millisecond, 6
+	t := s.T()
+	server := s.serve(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		tick := time.NewTicker(pause)
+		defer tick.Stop()
+		for i := range parts {
+			fmt.Fprint(w, i)
+			flush(t, w)
+			select {
+			case <-tick.C:
+			case <-r.Context().Done():
+				return
+			}
+		}
+	})
+
+	p := s.start(append(settings(server.URL), "FIREFLY_TIMEOUT="+timeout.String()), "about", "get")
+	stdout, code := s.finish(p)
+
+	s.Equal("012345\n", stdout, p.stderr)
+	s.Zero(code)
+}
