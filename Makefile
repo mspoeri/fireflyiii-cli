@@ -28,6 +28,9 @@ E2E_POSTGRES_IMAGE ?= postgres:18.7-alpine@sha256:8b91ad9fee480dd9c050dd82285299
 # .github/workflows/pull-request.yaml, so that the test binary panics with a goroutine dump and the reports are
 # uploaded before the job is cancelled.
 E2E_TIMEOUT ?= 30m
+# Lowest unit test coverage in percent that `make unit-test` accepts. It is compared with the figure that
+# `make coverage` shows, which is rounded to one decimal: 94.95 is shown as 95.0% and passes.
+COVERAGE_MIN := 95
 # Host port of `make firefly-up`.
 FIREFLY_PORT      ?= 8080
 FIREFLY_SCRIPT    := test/e2e/firefly/firefly.sh
@@ -106,13 +109,25 @@ run-firefly: ## Run the CLI with ARGS="version".
 ##@ Testing
 
 .PHONY: unit-test
-unit-test: ## Run unit tests with race detector and write reports to build/reports.
+unit-test: ## Run unit tests with race detector, write reports to build/reports and check the coverage.
 	@mkdir -p $(REPORTS_DIR)
 	$(GOTESTSUM) --junitfile $(REPORTS_DIR)/unit-tests.xml -- \
-		-tags unit -race -count=1 -coverprofile $(REPORTS_DIR)/unit-coverage.out ./...
-	@# Generated code is not production code of this project; it is left out of the coverage figure.
-	@grep -v '\.gen\.go:' $(REPORTS_DIR)/unit-coverage.out > $(REPORTS_DIR)/unit-coverage.filtered && \
-		mv $(REPORTS_DIR)/unit-coverage.filtered $(REPORTS_DIR)/unit-coverage.out
+		-tags unit -race -count=1 -coverprofile $(BUILD_DIR)/unit-coverage.raw ./...
+	@# Generated code is not production code of this project; it is left out of the coverage figure. The report is
+	@# written only after a run without failed tests.
+	@grep -v '\.gen\.go:' $(BUILD_DIR)/unit-coverage.raw > $(REPORTS_DIR)/unit-coverage.out || \
+		{ echo "Error: the coverage profile $(BUILD_DIR)/unit-coverage.raw is missing or empty" >&2; exit 1; }
+	@total=$$(go tool cover -func=$(REPORTS_DIR)/unit-coverage.out | awk '/^total:/ { print $$NF }'); \
+	case "$$total" in \
+		[0-9]*%) ;; \
+		*) echo "Error: no coverage figure in $(REPORTS_DIR)/unit-coverage.out" >&2; exit 1 ;; \
+	esac; \
+	if awk -v total="$$total" -v min="$(COVERAGE_MIN)" 'BEGIN { exit !(total + 0 < min + 0) }'; then \
+		echo "Error: unit test coverage is $$total, the threshold is $(COVERAGE_MIN)%;" \
+			"'make coverage' shows the gaps" >&2; \
+		exit 1; \
+	fi; \
+	echo "Unit test coverage: $$total (threshold $(COVERAGE_MIN)%)"
 
 .PHONY: coverage
 coverage: ## Print the unit test coverage per function (run unit-test first).
