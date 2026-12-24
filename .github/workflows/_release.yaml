@@ -3,6 +3,7 @@ name: Release
 # Promotes the build of the merged pull request: creates the tag and the GitHub release with the binaries built in
 # the pull request run, and retags the container images built there. Nothing is rebuilt, so the released binaries
 # and images are exactly what was verified on the pull request. The version is the one baked in on the pull request.
+# The values of the README badges from that run are attached too; a release without them is better than none.
 # Pull requests are merged with "Rebase and merge": all their commits land on the base branch in one push, and one
 # push is one release. A pull request is only released if the tree of the pushed commit equals the tree that was built,
 # so a base branch that moved after the build, or a merge that changed the result, is rejected. Pull requests from forks
@@ -133,6 +134,7 @@ jobs:
             exit 1
           fi
           {
+            echo "run_id=${run_id}"
             echo "version=${version}"
             echo "tree=${merged_tree}"
           } >> "${GITHUB_OUTPUT}"
@@ -150,6 +152,17 @@ jobs:
                 "${latest}: the base branch moved after the pull request was built. ${RECOVERY}"
               exit 1
             fi
+          fi
+      - name: Download Badge Values
+        if: ${{ steps.pr.outputs.release == 'true' }}
+        env:
+          RUN_ID: ${{ steps.build.outputs.run_id }}
+        run: |
+          # shields.io reads badges.json from the latest release. Without it the badges show an error until the next
+          # release; the file of an older release would show old values as current ones.
+          if ! gh run download "${RUN_ID}" --name badges --dir release/badges; then
+            rm -rf release/badges
+            echo "::warning::Pull request run ${RUN_ID} has no badges.json; the README badges fail until the next one"
           fi
       - name: Login to GHCR
         if: ${{ steps.pr.outputs.release == 'true' }}
@@ -180,7 +193,11 @@ jobs:
           if [[ "$(gh release view "${VERSION}" --json isDraft --jq .isDraft 2>/dev/null || true)" == "true" ]]; then
             gh release delete "${VERSION}" --yes
           fi
-          gh release create "${VERSION}" release/dist/* \
+          files=(release/dist/*)
+          if [[ -f release/badges/badges.json ]]; then
+            files+=(release/badges/badges.json)   # Not in SHA256SUMS, which covers the programs
+          fi
+          gh release create "${VERSION}" "${files[@]}" \
             --target "${GITHUB_SHA}" \
             --title "${VERSION}" \
             --generate-notes \
