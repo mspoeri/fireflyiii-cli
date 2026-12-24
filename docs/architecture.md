@@ -1,12 +1,15 @@
 # firefly CLI Architecture
 
-> Version: 1.4.29
+> Version: 1.4.30
 > Status: 1.4.0 approved in architecture review round 5; amendments 1.4.1 to 1.4.29 approved in amendment
-> reviews; v0.1.0 contains 1.4.14
-> Last Updated: 2026-12-23
+> reviews; 1.4.30 not yet reviewed; v0.1.0 contains 1.4.14
+> Last Updated: 2026-12-24
 
 Revision history:
 
+- 1.4.30 describes the two integration suites (section 12), records that a batch reports a JSON answer that does
+  not parse while a single run prints it (section 7), and widens the secrets rule to transport errors that quote
+  the server's answer (section 10).
 - 1.4.29 extends the 1.4.28 rule to `invalid flag: bad flag syntax:`, which printed `---token=<token>` (code
   reviewer).
 - 1.4.28 stops usage errors from printing flag values: an argument that starts with `-` is shown only up to its
@@ -1090,7 +1093,7 @@ Batch mode: `--print-fields` with `--batch` is the usage error above. A batch pi
 
 | Result kind (from the port) | stdout |
 | --- | --- |
-| JSON | the body as received, plus a newline if missing |
+| JSON | the body as received, plus a newline if missing; not checked to parse (1.4.30) |
 | binary (download, `data export-*`, a declared non-JSON type) | the body bytes unchanged |
 | empty | nothing |
 | any error | nothing |
@@ -1149,8 +1152,9 @@ number:
     format this command does not return (for example a web page); check FIREFLY_URL"}`.
   - Who words it: the adapter sets a domain fact, `port.ResponseError.UnexpectedFormat` (kind `ErrUnexpected`), and
     leaves `Message` empty; `Message` stays the text of the API. The handler words the line, as for the
-    `check FIREFLY_TOKEN` hint. No content type crosses the port (C6). The status and the content type are logged at
-    debug level.
+    `check FIREFLY_TOKEN` hint. No content type crosses the port (C6). The status, and whether the answer is an
+    HTML page, are logged at debug level; the content type itself is not, because it is text of the server and can
+    hold a token.
   - No exception is needed (checked live on 6.7.23 in 1.4.17):
     - all 10 exports answer `application/octet-stream`;
     - `attachments download` answers `application/octet-stream` for every uploaded file, also for an HTML file (and
@@ -1665,6 +1669,9 @@ lines change, because `--token=` and `--url=` after the arguments get the global
     name, because the line already carries `input` and `line` (for example `unknown fields: nmae`);
   - `unknown`: the wrapped transport error, the same text a single run prints after `error: transport:`.
 - `fields` appears for `rejected` only: the field errors of the server's answer.
+- A JSON answer whose body does not parse (1.4.30, as implemented): the line is `result: "ok"`, kind `json`,
+  `body: null` and `error: "response body is not valid JSON, not shown"`, and it counts as failed for the exit code,
+  because `body` must hold JSON. A single run prints such a body as received and exits 0 (Output Rules).
 - `body` appears for `ok` only. It holds parsed JSON for kind `json`, a JSON string of the raw bytes for kind
   `binary` (for example the form-encoded answer of `getConfiguration`; read fully, at most 10 MiB), and `null` for
   kind `empty`. Bytes that are not valid UTF-8 are replaced in that string (1.4.15), so binary output belongs in
@@ -1821,8 +1828,15 @@ The directory case reads: `error: read <input>: read input: read <input>: is a d
     upload needs SIGINT.
 - Token handling: the template requires a flag for every setting; `--token` is visible in the process list and the
   shell history, so `docs/reference.md` recommends `FIREFLY_TOKEN` or the config file.
-  - No log line contains the `Authorization` header or the token, at any level; debug logs carry method, path,
-    status and duration only.
+  - No log line contains the `Authorization` header or the token, at any level. The debug lines and what they
+    carry:
+    - `run command`: the command group;
+    - `run operation`: the operation ID and whether it runs in batch mode;
+    - `firefly api call`: method, path template, status and duration;
+    - `unexpected format of the answer`: only whether the answer is an HTML page (`html=true`), not its content
+      type;
+    - `read error answer`, `close answer` (adapter) and `close response` (handler): the error, redacted as in
+      section 10.
   - A unit test in the adapter runs a request with debug logging and asserts that the token never appears.
 
 ## 10. Component Inventory
@@ -1865,9 +1879,32 @@ The directory case reads: `error: read <input>: read input: read <input>: is a d
 - Secrets in requests (1.4.12): the access token travels only in the `Authorization` header, and the cron token
   is a path argument (`cron get <cliToken>`). No other operation carries a secret in its path or query (checked in
   the spec: `cliToken` is the only such parameter).
-  - Neither token appears in logs, transport errors or messages. Logs and transport errors use the path template
-    (`/v1/cron/{cliToken}`), never the real URL. A transport error is built from the cause inside `*url.Error`,
-    whose own text holds the full URL: `error: transport: get /v1/cron/{cliToken}: dial tcp ...`.
+  - No complete token appears in error messages, logs or anything else on stderr; the body of a successful answer
+    is not covered (second limit below). Logs and transport errors use the path
+    template (`/v1/cron/{cliToken}`), never the real URL. A transport error is built from the cause inside
+    `*url.Error`, whose own text holds the full URL: `error: transport: get /v1/cron/{cliToken}: dial tcp ...`.
+  - Transport errors are redacted too (1.4.30): `net/http` quotes the start of an answer that is no HTTP
+    (`malformed HTTP response "..."`), and a service that sends back what it gets, such as an echo on the wrong
+    port, returns the request line with the cron token and the `Authorization` header with the access token.
+    - The adapter's redactor (`redact.go`) replaces both tokens as written and in the form `%q` writes them, the
+      cron token also path-escaped, longest first, with the same masks as for error answers.
+    - It covers every transport error of a call, also those while the answer is read or closed (the idle-read
+      body), and with them the debug log lines `read error answer` and `close answer`.
+    - The redacted error keeps its cause: `errors.Is` and `errors.As` still find it, so the kind stays
+      `transport`.
+  - `net/http` also logs on its own, through the standard `log` package, when a server sends data after a valid
+    answer (`Unsolicited response received on idle HTTP channel starting with ...`), quoting both tokens. The
+    program discards the output of the standard logger; its own logger is `slog` on the injected stderr and does
+    not use it. So that line never appears.
+  - Known limits, accepted:
+    - if the connection breaks off in the middle of an echoed token, the part received so far can appear in the
+      error, because only complete tokens are recognised;
+    - an HTTP echo service that answers 200 with the request as JSON is a normal answer: stdout shows the access
+      token and the cron token in full, the exit code is 0, and a batch puts the same body into its line. The body
+      of a successful answer is printed as received (Output Rules), and that contract stays.
+  - Tests in `ProcessSuite`, each for the access token and the cron token, in a single run and in a batch:
+    `TestTokensInBrokenAnswer` (an echo server) and `TestTokensInSurplusAnswer` (surplus data after a valid
+    answer).
   - Error answers are redacted, in case a server or proxy echoes the request: the access token becomes `[token]`,
     and the value of a `cliToken` argument becomes `[cron token]`, also in its URL-escaped form. The redaction runs
     on the decoded texts of the parsed answer (message and field messages), not on the raw bytes, so every
@@ -1945,9 +1982,21 @@ The directory case reads: `error: read <input>: read input: read <input>: is a d
 | unit | naming rules, overrides, golden list with flags, completeness | `cmd/internal/compose` |
 | unit | `binding.go`, `body.go`, `outcome.go`, `api.go` via a fake transport; generated files | `adapter/firefly` |
 | unit | single and batch runs, `Validate` before `Call`, error mapping, against a fake port | `internal/handler` |
-| integration | `RunCLI` with real flags and env against an `httptest.Server` | `cmd/internal/compose` |
+| integration | `ProcessSuite`: the race-built binary as a process, against local servers | `cmd/firefly` |
+| integration | `WireSuite`: `RunCLI` in process, every request against the spec | `cmd/internal/compose` |
 | e2e | CLI image against `fireflyiii/core:version-6.7.23` | `test/e2e` |
 
+- Integration tests (1.4.30) need no Docker; `docs/development.md` "Integration Tests" has the rules for new ones.
+  - `ProcessSuite` runs the real program with real pipes, signals and environment. The server misbehaves on
+    purpose: it fails, stalls, answers something other than HTTP, breaks off, or has an untrusted certificate. It
+    checks settings from the file, the environment and flags in the request that arrives (and that a proxy in the
+    environment is not used); batches, uploads and downloads while they run; SIGINT and SIGTERM, closed pipes and
+    exit codes; and that no token reaches stderr or the output of a failed run, also at debug level. Both sides
+    wait for each other through channels instead of sleeping.
+  - `WireSuite` calls each of the 248 operations with every parameter the spec knows, in a single run and as a
+    batch line, and compares the request with `v1.yaml` plus `overlay.yaml`. It reads the two files on its own,
+    sharing no code with the generated client, so it finds what the generator, its template or the adapter get
+    wrong. It also covers an upload file that fails to read halfway, which a real process cannot produce.
 - Compose unit tests use the adapter's descriptors, because handler tests may not import the adapter.
   - Golden list: `testdata/commands.golden` holds every command with path arguments, flags, operation ID, method
     and path (Appendix A); `-update` rewrites it. The test also fails on any duplicate `group verb`.
