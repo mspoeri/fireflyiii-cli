@@ -195,7 +195,8 @@ A push to main releases only if it comes from a merged pull request of this repo
 was built. So rebase the branch onto main before merging, and wait for the new run. Commits pushed directly to main
 release nothing. Pull requests from forks are built, but not pushed or released.
 
-A push to main runs only the release, because the pull request run has already verified the same tree.
+A push to main verifies nothing again, because the pull request run has already verified the same tree. It runs the
+release and "Build Caches".
 
 The commit shown by `firefly version` and in the image label `org.opencontainers.image.revision` is the head commit of
 the pull request. After a rebase merge it does not exist on main, but its tree is identical.
@@ -210,6 +211,16 @@ The badges update themselves; nobody edits the README for a new number.
   `https://github.com/mspoeri/fireflyiii-cli/releases/latest/download/badges.json` and draws the badges. It cannot read
   a private repository, so they work only once the repository is public.
 - If the file is missing, the "Release" job warns, and the badges show an error until the next release.
+
+### Build caches
+
+"Build Caches" saves the Go modules, the build cache and the golangci-lint cache on main, one set for the static
+analysis and one for the tests. Pull requests read the newest set, but never save one: GitHub would keep it for that
+pull request only. The release binaries are built without a cache, and test results are never taken from one.
+
+Without a cache the checks only take longer. A damaged one, for example half extracted, can fail a check with a strange
+build error. Then delete the caches of `main` under Actions, Caches, and run the check again. The next merge, or a
+re-run of the latest "Build Caches", writes new ones.
 
 ### If the release fails
 

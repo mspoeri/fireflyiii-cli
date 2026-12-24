@@ -29,7 +29,7 @@ jobs:
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
-          cache: false
+          cache: false   # The released binaries must not contain anything from a cache, which others can write
       - name: Build Binaries
         env:
           VERSION: ${{ inputs.version }}

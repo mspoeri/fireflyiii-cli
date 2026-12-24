@@ -102,10 +102,9 @@ jobs:
           name: release-dist
           path: build
       - name: Setup Go
-        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        uses: ./.github/actions/setup-go
         with:
-          go-version-file: go.mod
-          cache: false
+          cache: test
       - name: Run E2E Tests
         # Packages the binaries that get released into images for the runner platform, then runs the tests
         run: make images e2e-test
