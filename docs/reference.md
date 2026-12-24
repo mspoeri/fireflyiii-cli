@@ -75,8 +75,9 @@ If a setting is given in several places, the flag wins, then the environment var
 environment variable counts as not set.
 
 **Token.** Prefer the config file or `FIREFLY_TOKEN` to `--token`: other users of the computer can see flags in the
-process list, and your shell keeps them in its history. `firefly` never writes the token into logs or error messages,
-and sends it only to the address in `url`, because it does not follow redirects.
+process list, and your shell keeps them in its history. `firefly` sends the token only to the address in `url`,
+because it does not follow redirects. It hides the token in its logs and in error messages about the server's
+answers, but it prints a token that you type in the wrong place on the command line, so put it into `FIREFLY_TOKEN`.
 
 **Timeout.** The limit applies separately to connecting, to the TLS handshake, to the wait for an answer and to each
 pause while the answer arrives. A long download that keeps moving is not cut off. Sending an upload has no limit.
