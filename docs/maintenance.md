@@ -131,6 +131,9 @@ Every pull request runs these checks, a draft all but the last. "PR Passed" sums
 - the end-to-end tests (`make images e2e-test`) against exactly this build. The reports are in the artifact
   `e2e-test-reports`.
 
+When all of them have passed, "PR Passed" also writes the values of the README badges, see
+[README badges](#readme-badges).
+
 **Nothing enforces the checks.** GitHub offers no branch protection for this private repository on its current plan. A
 pull request that is ready can be merged while "PR Passed" is red or still running; it is then not released. GitHub
 only refuses to merge drafts. So wait for a green "PR Passed" before merging.
@@ -196,6 +199,17 @@ A push to main runs only the release, because the pull request run has already v
 
 The commit shown by `firefly version` and in the image label `org.opencontainers.image.revision` is the head commit of
 the pull request. After a rebase merge it does not exist on main, but its tree is identical.
+
+### README badges
+
+The badges update themselves; nobody edits the README for a new number.
+
+- "PR Passed" runs `.github/scripts/badges.sh`, which reads coverage, passed tests and commands from the reports of the
+  run and writes them to `badges.json`. A report that is missing, incomplete or has failures turns the check red.
+- The release attaches `badges.json`. shields.io reads it from
+  `https://github.com/mspoeri/fireflyiii-cli/releases/latest/download/badges.json` and draws the badges. It cannot read
+  a private repository, so they work only once the repository is public.
+- If the file is missing, the "Release" job warns, and the badges show an error until the next release.
 
 ### If the release fails
 
