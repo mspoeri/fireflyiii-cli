@@ -115,8 +115,8 @@ CLI handlers return `cli.Command` values for `CLICommands`. To forbid a further 
 | `lint-fix` | golangci-lint with `--fix` |
 | `lint-files` | All file linters below, as in CI |
 | `lint-actions`, `lint-yaml`, `lint-markdown`, `lint-shell` | actionlint, yamllint, markdownlint-cli2 and shellcheck; the last three need `yamllint`, `npm` and `shellcheck` installed |
-| `unit-test` | Unit tests with race detector; `build/reports/unit-tests.xml`, `build/reports/unit-coverage.out` |
-| `coverage` | Per-function coverage of the last `unit-test` run |
+| `unit-test` | Unit tests with race detector; `build/reports/unit-tests.xml`, `build/reports/unit-coverage.out`; fails if the coverage is below 95% (`COVERAGE_MIN` in the `Makefile`) |
+| `coverage` | Per-function coverage of the last `unit-test` run without failed tests |
 | `integration-test` | Integration tests with race detector; `build/reports/integration-tests.xml` |
 | `e2e-test` | End-to-end tests against the existing `<prefix>/firefly:local` image, without building it, `go test -timeout` from `E2E_TIMEOUT` (default `30m`); `build/reports/e2e-tests.xml`; needs `jq`, see [End-to-End Tests](#end-to-end-tests) |
 | `firefly-up`, `firefly-down` | Start the e2e Firefly III with its PostgreSQL on `FIREFLY_PORT` (default 8080) and print `FIREFLY_URL`, `FIREFLY_TOKEN` and `FIREFLY_CRON_TOKEN` exports; remove both containers and their network |

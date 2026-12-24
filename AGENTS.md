@@ -32,7 +32,8 @@
   only) and `domain` (also denies `net/http`, `database/sql` and the other layers, in tests too); docs/development.md
   "Layer Rules" lists them. A library the domain needs goes into the `allow` list of `domain-allow`, after asking.
 - Only unit tests count toward coverage: never add `-coverpkg` to an integration or e2e run, never feed their
-  coverage into a report or gate, never exclude production code from coverage.
+  coverage into a report or gate, never exclude production code from coverage. `make unit-test` fails below
+  `COVERAGE_MIN` (95%, `Makefile`): add tests instead of lowering it.
 - Settings are resolved only in `cmd`; only the main reads the process environment.
   Components (`logging`, `cli`, the hexagonal layers) receive plain structs that compose factories fill.
 - Environment variable names are written out in full in `config/internal/env.go`, not derived from flag names.

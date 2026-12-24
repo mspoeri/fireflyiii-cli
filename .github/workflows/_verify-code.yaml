@@ -57,6 +57,8 @@ jobs:
       - name: Run Unit Tests
         run: make unit-test
       - name: Coverage Summary
+        # Also if the coverage is below the threshold; the profile does not exist if a test failed
+        if: ${{ !cancelled() && hashFiles('build/reports/unit-coverage.out') != '' }}
         run: |
           make --silent coverage > build/reports/unit-coverage.txt
           total=$(awk '/^total:/ {print $NF}' build/reports/unit-coverage.txt)
