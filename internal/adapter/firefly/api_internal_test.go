@@ -6,9 +6,11 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"maps"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -600,6 +602,36 @@ func (s *APISuite) TestStreaming() {
 		s.Require().ErrorIs(err, port.ErrTransport)
 		s.Require().ErrorIs(err, context.Canceled)
 		s.Require().NoError(result.Body.Close())
+	})
+}
+
+// TestTimeLimits checks the limits of a connection. Those of an answer are part of TestStreaming.
+func (s *APISuite) TestTimeLimits() {
+	server := httptest.NewServer(http.NotFoundHandler())
+	defer server.Close()
+	connect := func(timeout time.Duration) error {
+		conn, err := newTransport(timeout).DialContext(s.T().Context(), "tcp", server.Listener.Addr().String())
+		if err != nil {
+			return fmt.Errorf("connect: %w", err)
+		}
+		s.Require().NoError(conn.Close())
+
+		return nil
+	}
+
+	s.Run("connecting", func() {
+		// The limit is over before the connection starts, so the test does not depend on the speed of the network.
+		netErr, ok := errors.AsType[net.Error](connect(time.Nanosecond))
+		s.Require().True(ok)
+		s.True(netErr.Timeout())
+		s.Require().NoError(connect(0), "no limit")
+	})
+
+	s.Run("the TLS handshake and the wait for an answer", func() {
+		transport := newTransport(time.Minute)
+
+		s.Equal(time.Minute, transport.TLSHandshakeTimeout)
+		s.Equal(time.Minute, transport.ResponseHeaderTimeout)
 	})
 }
 
