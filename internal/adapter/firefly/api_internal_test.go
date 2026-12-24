@@ -503,14 +503,25 @@ func (s *APISuite) TestBinaryError() {
 }
 
 func (s *APISuite) TestUnexpectedFormatIsLogged() {
-	_, err := s.api(roundTrip(func(*http.Request) (*http.Response, error) {
-		return answer(http.StatusOK, "text/html; charset=UTF-8", "<html>secret</html>"), nil
-	})).Call(s.T().Context(), port.FireflyRequest{OperationID: "downloadAttachment", Args: []string{"1"}})
+	const token = "S3cret-T0ken"
+	for contentType, html := range map[string]string{
+		"text/html; charset=UTF-8": "html=true\n",
+		"x/" + token:               "html=false\n",
+		"text/html; x=" + token:    "html=true\n",
+	} {
+		s.Run(contentType, func() {
+			api := s.api(roundTrip(func(*http.Request) (*http.Response, error) {
+				return answer(http.StatusOK, contentType, "<html>"+token+"</html>"), nil
+			}))
+			api.opts.Token = token
+			_, err := api.Call(s.T().Context(), port.FireflyRequest{OperationID: "downloadAttachment", Args: []string{"1"}})
 
-	s.Require().EqualError(err, "unexpected response")
-	s.Contains(s.logs.String(), "status=200")
-	s.Contains(s.logs.String(), "content_type=text/html\n")
-	s.NotContains(s.logs.String(), "secret")
+			s.Require().EqualError(err, "unexpected response")
+			s.Contains(s.logs.String(), "status=200")
+			s.Contains(s.logs.String(), html)
+			s.NotContains(strings.ToLower(s.logs.String()), strings.ToLower(token))
+		})
+	}
 }
 
 func (s *APISuite) TestStreaming() {
