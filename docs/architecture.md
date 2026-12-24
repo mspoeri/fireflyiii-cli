@@ -1,8 +1,8 @@
 # firefly CLI Architecture
 
 > Version: 1.4.31
-> Status: 1.4.0 approved in architecture review round 5; amendments 1.4.1 to 1.4.29 approved in amendment
-> reviews; 1.4.30 and 1.4.31 not yet reviewed; v0.1.0 contains 1.4.14
+> Status: 1.4.0 approved in architecture review round 5; amendments 1.4.1 to 1.4.31 approved in amendment
+> reviews; v0.1.0 contains 1.4.14
 > Last Updated: 2026-12-25
 
 Revision history:
