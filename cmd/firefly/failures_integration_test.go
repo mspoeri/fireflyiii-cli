@@ -146,6 +146,50 @@ func (s *ProcessSuite) TestFailures() {
 	}
 }
 
+// cronToken is the secret in the path of the cron operation.
+const cronToken = "cr0n-s3cret-0123456789abcdef0123"
+
+// TestTokensInBrokenAnswer covers a server that is no HTTP server and sends back what it gets, such as an echo service
+// on the wrong port. The Go client quotes a part of such an answer in its error.
+func (s *ProcessSuite) TestTokensInBrokenAnswer() {
+	for name, broken := range map[string]func(request []byte) string{
+		"the request, whose path holds the cron token": func(request []byte) string { return string(request) },
+		"the access token in a header": func([]byte) string {
+			return "HTTP/1.1 200 OK\r\nContent-Length: " + token + "\r\n\r\n"
+		},
+	} {
+		s.Run(name, func() {
+			t := s.T()
+			env := settings("http://" + s.serveRaw(func(conn net.Conn, first []byte) {
+				if _, err := io.WriteString(conn, broken(first)); err != nil {
+					t.Errorf("answer: %v", err)
+				}
+			}))
+
+			single := s.start(env, "cron", "get", cronToken)
+			stdout, code := s.finish(single)
+			s.Empty(stdout)
+			s.Equal(1, code)
+			s.Contains(single.stderr.String(), "error: transport: get /v1/cron/{cliToken}: ")
+			s.hidesTokens(single.stderr.String())
+
+			batch := s.start(env, "cron", "get", "--batch")
+			s.send(batch, `{"path":{"cliToken":"`+cronToken+`"}}`)
+			stdout, code = s.finish(batch)
+			s.Equal(1, code)
+			s.Contains(stdout, `"kind":"transport"`)
+			s.hidesTokens(stdout + batch.stderr.String())
+		})
+	}
+}
+
+// hidesTokens checks that an output holds none of the two secrets.
+func (s *ProcessSuite) hidesTokens(output string) {
+	s.T().Helper()
+	s.NotContains(output, token)
+	s.NotContains(output, cronToken)
+}
+
 // TestInputFiles covers files that the program opens itself. The first one is fine, but nothing may be sent for it when
 // a later one is not.
 func (s *ProcessSuite) TestInputFiles() {
