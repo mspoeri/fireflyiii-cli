@@ -135,6 +135,25 @@ CLI handlers return `cli.Command` values for `CLICommands`. To forbid a further 
 Every test file has a build tag: `unit`, `integration` or `e2e`. Plain `go test` therefore finds no tests. Only unit
 tests count towards coverage; integration and e2e tests never feed a coverage report or gate.
 
+### Integration Tests
+
+The integration tests check what unit tests and end-to-end tests cannot: the real parts together, against local servers
+that the test controls and that can fail in every way. They need no Docker and take a few seconds.
+
+`ProcessSuite` builds the program itself, so the test cache of Go does not notice changed production code. Always run
+it with `-count=1`: `go test -tags integration -race -count=1 ./cmd/firefly/`.
+
+| Suite | Runs | Checks |
+| --- | --- | --- |
+| `ProcessSuite` in `cmd/firefly` | the program as a process, built with the race detector | servers that fail, stall or send something else; settings from file, environment and flags; batches, uploads and downloads while they run; signals, closed pipes and exit codes |
+| `WireSuite` in `cmd/internal/compose` | `RunCLI` in the test process | every request against `v1.yaml` and `overlay.yaml`, read without the generated code |
+
+Rules for a new test:
+
+- It must be able to fail for a reason that a unit test cannot see. Break the production code once to prove it.
+- Let the program and the server wait for each other, for example through a channel. Do not sleep; only a test about a
+  timeout may let time pass.
+
 ### End-to-End Tests
 
 The e2e tests start the container image with the docker CLI and check it from the outside: the commands and their exit
