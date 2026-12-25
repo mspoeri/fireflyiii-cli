@@ -22,20 +22,20 @@ DOCKER_FLAGS ?= --load
 E2E_FIREFLY_IMAGE ?= fireflyiii/core:version-6.7.23@sha256:7dcdf25e2cbed5370c4e42ddd641835f04e30fd11818befc88a3831b08214613
 # PostgreSQL of every Firefly III instance, one container per instance; pinned the same way (postgres:18.7-alpine).
 E2E_POSTGRES_IMAGE ?= postgres:18.7-alpine@sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5
-# `go test -timeout` of the e2e run; Go's default of 10m is too short for every command group with its Firefly III
-# instances. Two CI runs of practically the same tests took 678 s and 927 s, depending on the runner; 30m is about
-# twice the slower one, which leaves room for more tests. Keep it below `timeout-minutes` of the e2e job in
-# .github/workflows/pull-request.yaml, so that the test binary panics with a goroutine dump and the reports are
-# uploaded before the job is cancelled.
+# `go test -timeout` of the e2e run; Go's default of 10m is too short on a slow runner, because the run covers every
+# command group and starts several Firefly III instances. 30m leaves room for slow runners and for more tests.
+# Keep it below `timeout-minutes` of the e2e job in .github/workflows/pull-request.yaml, so that the test binary panics
+# with a goroutine dump and the reports are uploaded before the job is cancelled.
 E2E_TIMEOUT ?= 30m
 # Lowest unit test coverage in percent that `make unit-test` accepts. It is compared with the figure that
 # `make coverage` shows, which is rounded to one decimal: 94.95 is shown as 95.0% and passes.
 COVERAGE_MIN := 95
 # Lowest test efficacy in percent that `make mutation-test` accepts: the killed mutants among the killed and survived
-# ones. 100 is not a goal, because some mutants change nothing that a test could see; it was 94.3 in December 2026.
+# ones. 100 is not a goal, because some mutants change nothing that a test could see. The limit is a few points
+# below what the tests reach, so that a single new survivor does not fail the run.
 MUTATION_EFFICACY_MIN := 90
-# Fewest mutants that `make mutation-test` must have tested; it was 463 in December 2026. Gremlins also succeeds if it
-# finds none, for example because a pattern excludes too much.
+# Fewest mutants that `make mutation-test` must have tested. Gremlins also succeeds if it finds none, for example
+# because a pattern excludes too much. The limit is well below the real number, which changes with the code.
 MUTATION_TESTED_MIN := 300
 # Mutants tested at the same time, each on one CPU. Half of the CPUs, so that a developer can go on working and no
 # mutant times out only because the machine is busy. CI uses all CPUs, because its runner does nothing else.
