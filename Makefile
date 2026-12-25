@@ -31,6 +31,15 @@ E2E_TIMEOUT ?= 30m
 # Lowest unit test coverage in percent that `make unit-test` accepts. It is compared with the figure that
 # `make coverage` shows, which is rounded to one decimal: 94.95 is shown as 95.0% and passes.
 COVERAGE_MIN := 95
+# Lowest test efficacy in percent that `make mutation-test` accepts: the killed mutants among the killed and survived
+# ones. 100 is not a goal, because some mutants change nothing that a test could see; it was 94.3 in December 2026.
+MUTATION_EFFICACY_MIN := 90
+# Fewest mutants that `make mutation-test` must have tested; it was 463 in December 2026. Gremlins also succeeds if it
+# finds none, for example because a pattern excludes too much.
+MUTATION_TESTED_MIN := 300
+# Mutants tested at the same time, each on one CPU. Half of the CPUs, so that a developer can go on working and no
+# mutant times out only because the machine is busy. CI uses all CPUs, because its runner does nothing else.
+MUTATION_WORKERS ?= $(shell echo $$((($$(getconf _NPROCESSORS_ONLN) + 1) / 2)))
 # Host port of `make firefly-up`.
 FIREFLY_PORT      ?= 8080
 FIREFLY_SCRIPT    := test/e2e/firefly/firefly.sh
@@ -132,6 +141,28 @@ unit-test: ## Run unit tests with race detector, write reports to build/reports 
 .PHONY: coverage
 coverage: ## Print the unit test coverage per function (run unit-test first).
 	go tool cover -func=$(REPORTS_DIR)/unit-coverage.out
+
+.PHONY: mutation-test
+mutation-test: ## Change the code in small ways, check that the unit tests notice, write a report (needs jq).
+	@command -v jq >/dev/null || { echo "jq is not installed"; exit 1; }
+	@mkdir -p $(REPORTS_DIR)
+	@# --cross-package also runs the tests of the packages that use the changed one. The limits stop mutants that loop
+	@# or allocate without end, before a test could kill some of them; these count neither as killed nor as survived.
+	@# The unchanged tests of a package need at most about 330 MiB, and the slowest kill on CI took 6 s.
+	$(GO_TOOL) github.com/go-gremlins/gremlins/cmd/gremlins unleash . --tags unit --schemata --cross-package \
+		--exclude-files '\.gen\.go$$' --exclude-files '^test/' \
+		--workers $(MUTATION_WORKERS) --test-cpu 1 --test-memory-limit 1G --timeout-max 30s \
+		--threshold-efficacy $(MUTATION_EFFICACY_MIN) \
+		--output-statuses lctvsref --output-diff-statuses l --output $(REPORTS_DIR)/mutation.json
+	@tested=$$(jq -r '.verdict.tested' $(REPORTS_DIR)/mutation.json) || exit 1; \
+	case "$$tested" in \
+		''|*[!0-9]*) echo "Error: no count of tested mutants in $(REPORTS_DIR)/mutation.json" >&2; exit 1 ;; \
+	esac; \
+	if [ "$$tested" -lt "$(MUTATION_TESTED_MIN)" ]; then \
+		echo "Error: only $$tested mutants were tested, the minimum is $(MUTATION_TESTED_MIN)" >&2; \
+		exit 1; \
+	fi; \
+	echo "Tested mutants: $$tested (minimum $(MUTATION_TESTED_MIN))"
 
 .PHONY: integration-test
 integration-test: ## Run integration tests with race detector and write the report to build/reports.
