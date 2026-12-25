@@ -1,24 +1,24 @@
 # Development
 
-How to build, test and extend `ff3`. Upgrading the Firefly III version and making releases is described in
-[Maintenance](maintenance.md).
+How to build, test and extend `ff3`. For Firefly III upgrades and releases, see [Maintenance](maintenance.md).
 
 - [Start](#start)
-- [How the code is organized](#how-the-code-is-organized): [Layout](#layout), [Layer Rules](#layer-rules)
-- [Checks and tests](#checks-and-tests): [Make Targets](#make-targets), [Mutation Tests](#mutation-tests),
-  [End-to-End Tests](#end-to-end-tests), [Linting](#linting), [Container Images](#container-images)
-- [Extending the CLI](#extending-the-cli): [Adding a Setting](#adding-a-setting),
-  [Adding a Command That Reads Input](#adding-a-command-that-reads-input),
-  [Adding a CLI Command with Settings](#adding-a-cli-command-with-settings), [Adding Mocks](#adding-mocks)
+- [How the code is organized](#how-the-code-is-organized): [layout](#layout), [layer rules](#layer-rules)
+- [Checks and tests](#checks-and-tests): [make targets](#make-targets), [mutation tests](#mutation-tests),
+  [integration tests](#integration-tests), [end-to-end tests](#end-to-end-tests), [linting](#linting),
+  [container images](#container-images)
+- [Extending the CLI](#extending-the-cli): [a setting](#adding-a-setting),
+  [a command that reads input](#adding-a-command-that-reads-input),
+  [a CLI command with settings](#adding-a-cli-command-with-settings), [mocks](#adding-mocks)
 
-Two more documents matter: [AGENTS.md](../AGENTS.md) has the conventions and the list of checks a change must pass,
-written for coding agents but valid for everybody (`CLAUDE.md` imports it). [architecture.md](architecture.md) is the
-specification; its section 7 is the full contract of the commands.
+[AGENTS.md](../AGENTS.md) has the conventions and the checks that every change must pass. It is written for coding
+agents and applies to everybody; `CLAUDE.md` imports it. [reference.md](reference.md) describes what users can rely on,
+[architecture.md](architecture.md) how the program does it.
 
 ## Start
 
-You need Git, Make, Docker and the Go version of [go.mod](../go.mod). The end-to-end tests and the
-mutation tests also need `jq`, the file linters `npm`, `yamllint` and `shellcheck`.
+You need Git, Make, Docker and the Go version of [go.mod](../go.mod). The end-to-end tests and the mutation tests also
+need `jq`, the file linters `npm`, `yamllint` and `shellcheck`.
 
 ```sh
 make hooks                        # once per clone: activates the pre-commit hook
@@ -50,14 +50,14 @@ make firefly-down                 # removes it with all its data
 
 ## How the code is organized
 
-Three ideas explain most of the code:
+Every operation of the Firefly III API is a command. The names, flags and body fields are generated from the API
+description in `api/firefly-iii`; no Go code is written per operation.
 
-- **The commands are generated.** Every operation of the Firefly III API is a command. Names, flags and body fields come
-  from the API description in `api/firefly-iii`; no Go code is written per operation.
-- **Layers.** The core (`internal/domain`) does not know the command line or the API. It talks to the outside through
-  interfaces (`internal/port`). Handlers call it from the command line, adapters connect it to Firefly III.
-- **One place for settings.** Flags, environment variables and the config file are read only in
-  `cmd/internal/compose/config`. Everything else receives plain structs.
+The core (`internal/domain`) knows neither the command line nor the API. It uses interfaces (`internal/port`). Handlers
+call it from the command line, adapters connect it to Firefly III.
+
+Flags, environment variables and the config file are read only in `cmd/internal/compose/config`. Everything else
+receives plain structs.
 
 ### Layout
 
@@ -71,18 +71,18 @@ Three ideas explain most of the code:
 | `internal/logging` | `slog` setup from plain options |
 | `internal/cli` | Dispatcher, input handling and commands |
 | `internal/version` | `Version` and `Commit`, set at link time |
-| `internal/port`, `internal/domain`, `internal/adapter` | Hexagonal layers, see [Layer Rules](#layer-rules) |
+| `internal/port`, `internal/domain`, `internal/adapter` | Hexagonal layers, see [Layer rules](#layer-rules) |
 | `internal/adapter/firefly` | Adapter for the Firefly III API: parses values, checks bodies, sends requests and maps the answers |
 | `internal/adapter/firefly/client` | Firefly III API client and table of operations: generated code only, written by `make generate` |
-| `api/firefly-iii` | Vendored Firefly III API spec, never edited; `overlay.yaml` holds our fixes, `client.yaml` and `operations.yaml` configure oapi-codegen |
-| `internal/handler` | Driving adapters of domain components: CLI commands, see [Layer Rules](#layer-rules) |
+| `api/firefly-iii` | Vendored Firefly III API spec, never edited; `overlay.yaml` holds the corrections, `client.yaml` and `operations.yaml` configure oapi-codegen |
+| `internal/handler` | Driving adapters of domain components: CLI commands, see [Layer rules](#layer-rules) |
 | `tools` | golangci-lint, gotestsum, govulncheck, gremlins, oapi-codegen |
 | `.github/tools` | CI lint tools: `go.mod` for actionlint (separate because its `go.yaml.in/yaml/v4` version conflicts with oapi-codegen) and `package.json` with its lockfile for markdownlint-cli2 |
 | `.github/actions` | Local action that installs Go and restores the caches of the main branch, see [Build caches](maintenance.md#build-caches) |
 | `.github/configs` | Configuration of the CI linters only, one file per tool: `actionlint.yaml`, `markdownlint.yaml`, `yamllint.yaml` |
 | `.githooks` | Git hooks, activated by `make hooks` |
 
-### Layer Rules
+### Layer rules
 
 `make lint` checks who may import whom, with `depguard`:
 
@@ -94,7 +94,7 @@ Three ideas explain most of the code:
 | `internal/handler` | `internal/adapter` | Translates command lines into domain calls. May import `internal/domain`, `internal/port` and `internal/cli` (for the `Command` type) |
 | `internal/cli` | `internal/handler` | Infrastructure |
 
-**The domain** has two rules in `.golangci.yaml`:
+The domain has two rules in `.golangci.yaml`:
 
 - `domain-allow` checks the production files against an allow list. To use a library in the domain, add its import path
   there.
@@ -102,7 +102,7 @@ Three ideas explain most of the code:
   `internal/handler`, `internal/cli`, `internal/apperror`, `internal/logging`, `net/http` and `database/sql`. Tests may
   use test libraries.
 
-**Settings** stay in `cmd/internal/compose/config`:
+Settings stay in `cmd/internal/compose/config`:
 
 - `internal/logging`, `internal/cli`, `internal/domain`, `internal/adapter`, `internal/handler` and `internal/port` must
   not import `flag`. Handlers receive options as plain structs.
@@ -111,14 +111,14 @@ Three ideas explain most of the code:
 - Only the main (`cmd/ff3/main.go`) may call `os.Getenv`, `os.LookupEnv` or `os.Environ` (`forbidigo`). It passes
   the environment on.
 
-**Packages under `cmd/internal`** can only be imported from below `cmd/`; the Go compiler enforces this.
+Packages under `cmd/internal` can only be imported from below `cmd/`; the Go compiler enforces this.
 
 CLI handlers return `cli.Command` values for `CLICommands`. To forbid a further import, add a `deny` entry to the
 `depguard` rules of `.golangci.yaml`.
 
 ## Checks and tests
 
-### Make Targets
+### Make targets
 
 `make help` lists all targets.
 
@@ -133,14 +133,14 @@ CLI handlers return `cli.Command` values for `CLICommands`. To forbid a further 
 | `lint-actions`, `lint-yaml`, `lint-markdown`, `lint-shell` | actionlint, yamllint, markdownlint-cli2 and shellcheck; the last three need `yamllint`, `npm` and `shellcheck` installed |
 | `unit-test` | Unit tests with race detector; `build/reports/unit-tests.xml`, `build/reports/unit-coverage.out`; fails if the coverage is below 95% (`COVERAGE_MIN` in the `Makefile`) |
 | `coverage` | Per-function coverage of the last `unit-test` run without failed tests |
-| `mutation-test` | Mutation tests of the unit tests with Gremlins, see [Mutation Tests](#mutation-tests); `build/reports/mutation.json`; fails if the efficacy is below 90% or fewer than 300 mutants were tested (`MUTATION_EFFICACY_MIN` and `MUTATION_TESTED_MIN` in the `Makefile`); needs `jq` |
+| `mutation-test` | Mutation tests of the unit tests with Gremlins, see [Mutation tests](#mutation-tests); `build/reports/mutation.json`; fails if the efficacy is below 90% or fewer than 300 mutants were tested (`MUTATION_EFFICACY_MIN` and `MUTATION_TESTED_MIN` in the `Makefile`); needs `jq` |
 | `integration-test` | Integration tests with race detector; `build/reports/integration-tests.xml` |
-| `e2e-test` | End-to-end tests against the existing `<prefix>/ff3:local` image, without building it, `go test -timeout` from `E2E_TIMEOUT` (default `30m`); `build/reports/e2e-tests.xml`; needs `jq`, see [End-to-End Tests](#end-to-end-tests) |
+| `e2e-test` | End-to-end tests against the existing `<prefix>/ff3:local` image, without building it, `go test -timeout` from `E2E_TIMEOUT` (default `30m`); `build/reports/e2e-tests.xml`; needs `jq`, see [End-to-end tests](#end-to-end-tests) |
 | `firefly-up`, `firefly-down` | Start the e2e Firefly III with its PostgreSQL on `FIREFLY_PORT` (default 8080) and print `FIREFLY_URL`, `FIREFLY_TOKEN` and `FIREFLY_CRON_TOKEN` exports; remove both containers and their network |
 | `vuln` | govulncheck |
 | `build` | Host binaries in `build/bin` |
 | `dist` | linux and darwin on amd64 and arm64 in `build/dist/<app>_<os>_<arch>` |
-| `images` | Container image from the existing linux binaries in `build/dist`, see [Container Images](#container-images) |
+| `images` | Container image from the existing linux binaries in `build/dist`, see [Container images](#container-images) |
 | `docker` | `dist` for the requested platform, then `images` |
 | `run-ff3` | `go run` with `ARGS="..."` |
 | `clean` | Remove `build` |
@@ -151,29 +151,29 @@ CLI handlers return `cli.Command` values for `CLICommands`. To forbid a further 
 Every test file has a build tag: `unit`, `integration` or `e2e`. Plain `go test` therefore finds no tests. Only unit
 tests count towards coverage; integration and e2e tests never feed a coverage report or gate.
 
-### Mutation Tests
+### Mutation tests
 
 Coverage shows which code the unit tests run, not whether they would notice a mistake in it. `make mutation-test` checks
 that with [Gremlins](https://github.com/go-gremlins/gremlins): it changes one operator at a time, for example `<` to
 `<=`, and runs the unit tests that reach it. A mutant that no test notices has survived. The efficacy is the share of
 killed mutants among the killed and survived ones. Generated code and `test` are left out.
 
-- **A survivor is a question, not always a gap.** Some changes make no difference that a test could see. Look at the
-  code, and add a test if the change would be a bug. Mutants that time out or are
-  stopped at the memory limit count neither as killed nor as survived.
-- **It does not find everything.** Gremlins does not delete statements and does not force conditions to true or false.
-  An ignored error or wiring that is dropped escapes it, so a high efficacy does not prove that these are tested.
-- **"ERROR ... ended by --test-memory-limit" is not a fault** of the code or the run. The mutant used more memory than
-  the limit, usually because it loops, and was stopped.
-- **Workers.** `MUTATION_WORKERS` defaults to half of the CPUs. Do not write a log into the repository during the run:
-  Gremlins then takes the tests for the writer and tests one mutant at a time.
+- Not every survivor is a gap: some changes make no difference that a test could see. Add a test if the change would be
+  a bug.
+- Mutants that time out or are stopped at the memory limit count neither as killed nor as survived. The line
+  `ERROR ... ended by --test-memory-limit` is not a failure of the run: the mutant used too much memory, usually because
+  it loops.
+- Gremlins does not delete statements and does not force conditions to true or false. It does not notice an untested
+  ignored error or dropped wiring, whatever the efficacy.
+- `MUTATION_WORKERS` defaults to half of the CPUs. Do not write a log into the repository during the run: Gremlins then
+  takes the tests for the writer and tests one mutant at a time.
 
 On CI it runs completely on every pull request, and the summary of the job lists the survivors.
 
-### Integration Tests
+### Integration tests
 
-The integration tests check what unit tests and end-to-end tests cannot: the real parts together, against local servers
-that the test controls and that can fail in every way. They need no Docker and take a few seconds.
+The integration tests run the real parts together against local servers that the test controls and that can fail in
+every way. They need no Docker and take a few seconds.
 
 `ProcessSuite` builds the program itself, so the test cache of Go does not notice changed production code. Always run
 it with `-count=1`: `go test -tags integration -race -count=1 ./cmd/ff3/`.
@@ -189,21 +189,21 @@ Rules for a new test:
 - Let the program and the server wait for each other, for example through a channel. Do not sleep; only a test about a
   timeout may let time pass.
 
-### End-to-End Tests
+### End-to-end tests
 
 The e2e tests start the container image with the docker CLI and check it from the outside: the commands and their exit
-codes, the configuration through `FIREFLY_*` variables, logs on standard error only, and the non-root user. They also
-run the `jq` recipes for `--print-fields` of the [scripting guide](scripting.md#change-one-entry-of-a-list), so `jq`
+codes, the configuration through `FIREFLY_*` variables, logs on stderr only, and the non-root user. They also
+run the `jq` recipes for `--print-fields` of the [scripting guide](scripting.md#change-a-list-inside-an-entry), so `jq`
 must be installed.
 
-**Always run `make docker e2e-test` together.** `make docker` builds the image and tags it `<prefix>/ff3:local`.
+Always run `make docker e2e-test` together. `make docker` builds the image and tags it `<prefix>/ff3:local`.
 `make e2e-test` alone does not build anything: it tests whatever `:local` points to, which can be out of date. Set
 `E2E_CLI_IMAGE` to test another image.
 
 Reports are written to `build/reports`: `e2e-tests.xml` (JUnit) and `e2e-tests.json` (events with the log of every
 test).
 
-**Leftovers.** Every test container and network has the label `e2e=fireflyiii-cli`. If a run was killed, remove what is
+Every test container and network has the label `e2e=fireflyiii-cli`. If a run was killed, remove what is
 left. This also hits a test run that is still active:
 
 ```sh
@@ -211,19 +211,16 @@ docker rm -f $(docker ps -aq --filter label=e2e=fireflyiii-cli)
 docker network prune -f --filter label=e2e=fireflyiii-cli
 ```
 
-**On CI** they run only on pull requests that are ready for review, see [Pull requests](maintenance.md#pull-requests).
+On CI they run only on pull requests that are ready for review, see [Drafts](maintenance.md#drafts).
 
-**Duration.** The suites run one after another. Two CI runs of practically the same tests took 678 and 927 seconds,
-depending on the runner. On CI a fresh instance starts in about 15 seconds, the first one in about 36, and a CLI
-container takes about 0.3 seconds. Locally a start takes about 9 seconds with the images present. `make e2e-test`
-prints the start-up time of every instance.
+The suites run one after another. `make e2e-test` prints the start-up time of every Firefly III instance.
 
-**Timeout.** `E2E_TIMEOUT` (default `30m`) is the `go test -timeout` of the run, because Go's default of 10 minutes is
-too short. When it fires, the test binary panics with a goroutine dump. The reports are still written, but nothing is
-cleaned up. The e2e job in `.github/workflows/pull-request.yaml` has a `timeout-minutes` of 35, above `E2E_TIMEOUT` plus
-the setup, because a cancelled job uploads no reports. Raise both together.
+`E2E_TIMEOUT` (default `30m`) is the `go test -timeout` of the run, because Go's default of 10 minutes is too short.
+When it fires, the test binary panics with a goroutine dump. The reports are still written, but nothing is cleaned up.
+The e2e job in `.github/workflows/pull-request.yaml` has a `timeout-minutes` of 35, above `E2E_TIMEOUT` plus the setup,
+because a cancelled job uploads no reports. Raise both together.
 
-#### The Firefly III Under Test
+#### The Firefly III under test
 
 The API tests run against a real Firefly III on PostgreSQL. `E2E_FIREFLY_IMAGE` and `E2E_POSTGRES_IMAGE` in the
 `Makefile` pin both images by digest (`fireflyiii/core:version-6.7.23`, `postgres:18.7-alpine`), for CI and local runs
@@ -241,10 +238,10 @@ own. Every suite that needs Firefly III runs inside `TestFirefly` and gets the i
 | `cliEnv()` | `FIREFLY_URL` and `FIREFLY_TOKEN` for a CLI container |
 
 Tests that change global state (users, cron jobs, data purge) start an instance of their own with `fresh(t)`.
-`runContainer` runs a container on the network with environment variables and piped standard input. For a failed test,
+`runContainer` runs a container on the network with environment variables and piped stdin. For a failed test,
 the end of the Firefly III and PostgreSQL logs is printed.
 
-#### How an Instance Starts
+#### How an instance starts
 
 `test/e2e/firefly/firefly.sh` starts an instance. The tests and `make firefly-up` both call it. It
 
@@ -280,7 +277,7 @@ Exceptions:
 Lint compiles the `unit`, `integration` and `e2e` tag sets together, so test files of different kinds in one package
 must not declare the same identifiers.
 
-### Container Images
+### Container images
 
 The `Dockerfile` copies a prebuilt binary from `build/dist/<app>_<os>_<arch>` into a distroless image. There is no Go
 toolchain in the image build.
@@ -303,9 +300,9 @@ for the platform of the host from `build/dist`.
 ## Extending the CLI
 
 A new operation of the Firefly III API needs no Go code; see
-[Adding Firefly III Operations](maintenance.md#adding-firefly-iii-operations).
+[Adding Firefly III operations](maintenance.md#adding-firefly-iii-operations).
 
-### Adding a Setting
+### Adding a setting
 
 `cmd/internal/compose/config` declares all settings and loads them once at start-up. A new one touches these places:
 
@@ -321,25 +318,25 @@ A new operation of the Firefly III API needs no Go code; see
 
 Then add a row to the table in the [reference](reference.md#settings).
 
-The unit tests fail until every setting of the CLI and its commands is wired through flag, environment
-variable and file, and until flag, env name and YAML key follow the naming convention.
+The unit tests fail until every setting is wired through flag, environment variable and file, and until flag, env name
+and YAML key follow the naming convention.
 
-### Adding a Command That Reads Input
+### Adding a command that reads input
 
 1. Write the constructor in `internal/cli` (or in `internal/handler`, if the command calls a domain service) with the
    signature `NewXxxCommand(streams cli.IO, logger *slog.Logger, ...)`. `cli.IO` holds `In`, `Out`, `Err`, whether `In`
    is a terminal and the function that opens files.
 2. Read the inputs with `cli.ForEachInput(streams, args, func(name string, r io.Reader) error { ... })`. It treats
-   standard input, files and `-` as described in the [reference](reference.md#command-line), closes the files and guards
+   stdin, files and `-` as described in the [reference](reference.md#command-line), closes the files and guards
    the terminal case. A command that holds a whole input in memory adds `cli.WithMaxBytes(n)`; an input that is larger
    fails with `cli.ErrInputTooLarge` (exit code 1).
 3. Write results to `streams.Out` only, and log through the logger the constructor receives, which writes to stderr.
 4. Append the command to `CLICommands` in `cmd/internal/compose/factories.go`, which passes the streams. The first
    command there that logs adds a `logger *slog.Logger` parameter to `CLICommands`; `RunCLI` already creates the logger.
-5. Test it with fake streams: standard input, file arguments, `-`, the terminal guard, a missing file and the output
+5. Test it with fake streams: stdin, file arguments, `-`, the terminal guard, a missing file and the output
    separation, as in `internal/cli/io_test.go`.
 
-### Adding a CLI Command with Settings
+### Adding a CLI command with settings
 
 A command without settings needs only its constructor in `internal/cli` (or `internal/handler`) and an entry in
 `CLICommands`; `LoadCLI` hands it the raw arguments. A command with settings of its own, using `version` as the
@@ -347,7 +344,7 @@ example, needs these steps in `cmd/internal/compose/config`:
 
 1. `cmd/internal/compose/config/internal/const.go`, `cmd/internal/compose/config/internal/env.go`,
    `cmd/internal/compose/config/internal/flags.go`: the default, the env name (`FIREFLY_VERSION_SHORT`) and a
-   descriptor (`VersionShort()`) for each setting, as in [Adding a Setting](#adding-a-setting).
+   descriptor (`VersionShort()`) for each setting, as in [Adding a setting](#adding-a-setting).
 2. `cmd/internal/compose/config/internal/flags.go`: a `RegisterVersion(s *Set)` function that calls `Define` for each
    descriptor of the command.
 3. `cmd/internal/compose/config/internal/file.go`: a section struct (`FileVersion`) and a field of that type in `File`,
@@ -365,7 +362,7 @@ example, needs these steps in `cmd/internal/compose/config`:
    `cmd/internal/compose/config/effective_test.go`, add a `check` call for its register function in
    `TestEverySettingThroughEverySource` of `CLISuite` with a case for each of its settings.
 
-### Adding Mocks
+### Adding mocks
 
 There are no mocks yet. To generate them with mockery v3:
 
