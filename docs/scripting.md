@@ -1,7 +1,7 @@
 # Scripting guide
 
-This page shows how to combine `firefly` with `jq` and the shell. It assumes that `firefly about get` works, as set up
-in the [README](../README.md#connect).
+The examples use [`jq`](https://jqlang.org/) and need a working `firefly about get`, see
+[Connect](../README.md#connect).
 
 - [Pick values from an answer](#pick-values-from-an-answer)
 - [Read all pages of a list](#read-all-pages-of-a-list)
@@ -18,25 +18,22 @@ in the [README](../README.md#connect).
 
 ## Pick values from an answer
 
-`firefly` prints the answer of Firefly III unchanged, as JSON. Most answers have the same shape: the things you asked
-for are in `data`, and each has an `id` and its values in `attributes`.
-
-A list has several entries in `data`, a `get` has one:
+`firefly` prints the answer of Firefly III unchanged, as JSON. In most answers, `data` holds the entries, each with an
+`id` and its values in `attributes`. For a list, `data` is an array, for a `get` a single entry:
 
 ```sh
 firefly accounts list | jq -r '.data[] | "\(.id) \(.attributes.name)"'
 firefly accounts get 1 | jq -r '.data.attributes.name'
 ```
 
-A transaction has one level more. It consists of one or more splits, and the amount and description belong to the
-split:
+A transaction consists of one or more splits. The amount and description belong to the split:
 
 ```sh
 firefly transactions list --start 2026-07-01 --end 2026-07-31 \
   | jq -r '.data[].attributes.transactions[] | "\(.date[:10]) \(.amount) \(.description)"'
 ```
 
-If you are unsure what an answer contains, look at it with `firefly accounts get 1 | jq`.
+`firefly accounts get 1 | jq` shows a whole answer.
 
 ## Read all pages of a list
 
@@ -69,9 +66,8 @@ the result before you use it for changes.
 
 ## Notice errors in a pipe
 
-`firefly` ends with exit code 0 if all went well, and with 1 or 2 if not. In a pipe, however, the shell only reports the
-last command, so `firefly ... | jq ...` looks successful even if `firefly` failed. In bash and zsh, one line at the top
-of your script changes that:
+A pipe returns the exit code of its last command, so `firefly ... | jq ...` returns 0 even if `firefly` failed. In bash
+and zsh, `pipefail` changes that:
 
 ```sh
 set -o pipefail
@@ -84,7 +80,7 @@ error: firefly api: not found: Resource not found
 exit code 1
 ```
 
-Errors go to standard error, never into the pipe. [Exit codes](reference.md#exit-codes) lists what 1 and 2 mean.
+Errors go to standard error, not into the pipe. For the meaning of 1 and 2, see [Exit codes](reference.md#exit-codes).
 
 ## Create things
 
@@ -108,8 +104,8 @@ echo '{"name": "Gifts"}' | firefly categories store rent.json - holiday.json | j
 6
 ```
 
-`firefly help categories store` lists the fields you can send. A misspelled field, a field that appears twice, a value
-of the wrong type or a value that is not allowed is found before anything is sent:
+`firefly help categories store` lists the fields you can send. Unknown and duplicate fields, values of the wrong type
+and values that are not allowed are reported before anything is sent:
 
 ```sh
 echo '{"nmae": "Food"}' | firefly categories store
@@ -119,20 +115,20 @@ echo '{"nmae": "Food"}' | firefly categories store
 error: usage error: -: invalid request: unknown fields: nmae
 ```
 
-The `-` in this message means that the mistake is in the standard input.
+`-` stands for standard input.
 
-Only Firefly III itself notices missing fields, wrong dates and duplicate names. If it refuses one of several files,
+Missing fields, wrong dates and duplicate names are reported by Firefly III. If it refuses one of several files,
 `firefly` stops there: what came before has been created, what comes after has not been sent.
 
 ## Change things
 
-**To set a new value**, send only what should change. Fields that you do not send usually keep their value:
+Send only the fields that change. The others usually keep their value:
 
 ```sh
 echo '{"notes": "shared with Alex"}' | firefly accounts update 1
 ```
 
-**To build on the old value**, read it first and send back only the field you change:
+To add to the old value, read it first and send back only the field you change:
 
 ```sh
 firefly accounts get 1 \
@@ -146,19 +142,19 @@ For some commands, the changed value alone is not enough:
 
 | Command | Also send |
 | --- | --- |
-| `transactions update`, if the transaction has several splits | all splits, see [below](#split-transactions) |
-| `rules update`, if you change `triggers` or `actions` | the whole list, see [below](#change-one-entry-of-a-list) |
-| `users update` | `role` and `blocked`, see [below](#users) |
+| `transactions update`, if the transaction has several splits | all splits, see [Split transactions](#split-transactions) |
+| `rules update`, if you change `triggers` or `actions` | the whole list, see [Change one entry of a list](#change-one-entry-of-a-list) |
+| `users update` | `role` and `blocked`, see [Users](#users) |
 | `recurrences update` | `transactions`, a list with the `id` of each |
 | `webhooks update` | `triggers`, `responses` and `deliveries` |
 
 ### Change one entry of a list
 
 Some things contain a list, such as the triggers of a rule or the splits of a transaction. Firefly III replaces the
-whole list: entries that you leave out are deleted. So read the list, change it, and send all of it back.
+whole list and deletes the entries that you leave out. Read the list, change it, and send all of it back.
 
-There is one obstacle: `get` returns fields that `update` refuses. `--print-fields` prints the fields that a command
-accepts, and sends nothing:
+`get` returns fields that `update` refuses. `--print-fields` prints the fields that a command accepts, and sends
+nothing:
 
 ```sh
 firefly categories update --print-fields
@@ -168,8 +164,7 @@ firefly categories update --print-fields
 {"color":true,"name":true,"notes":true}
 ```
 
-You do not need to read this yourself. It is made for these two `jq` functions. Paste the block once into your terminal
-or at the top of your script:
+The `jq` function `keep` uses this output. Paste the block into your terminal or at the top of your script:
 
 ```sh
 KEEP='def keep($s):
@@ -183,8 +178,8 @@ def clean: del(..|nulls) | del(.. | select(. == ""));'
 `keep($s)` keeps only the fields that the command accepts. In our tests, the fields it removes kept their value on the
 server. Not tested: the object group of a budget, `original_source` of a transaction and `members` of a user group.
 
-`clean` removes empty values, because Firefly III refuses many of them; the next section uses
-it.
+`clean` removes empty values, because Firefly III refuses many of them. It is used for
+[split transactions](#split-transactions).
 
 This adds a trigger to rule 1 and keeps the others:
 
@@ -204,8 +199,7 @@ action type, for example `{type: "set_description", value: "Rent"}`.
 > [!WARNING]
 > If you send some of the splits of a transaction with their IDs, **Firefly III deletes the splits you left out**.
 
-First find the ID of the split you want to change. Do not go by its position, because the splits do not come in the
-order in which they were created:
+Find the ID of the split you want to change. The splits are not listed in the order in which they were created:
 
 ```sh
 firefly transactions get 8 \
@@ -217,7 +211,8 @@ firefly transactions get 8 \
 8 Bread
 ```
 
-Then change this split and send all of them back, with `KEEP` from [above](#change-one-entry-of-a-list):
+Change this split and send all of them back, with `KEEP` from
+[Change one entry of a list](#change-one-entry-of-a-list):
 
 ```sh
 firefly transactions get 8 \
@@ -241,14 +236,12 @@ single split needs neither the ID nor `group_title`.
 
 ### What these functions do not solve
 
-`keep` and `clean` only remove what would be refused. They do not check whether your change makes sense, and:
-
-- **Emptying a field** does not work before `clean`, which removes the empty value. Set it after `clean`, for example
+- `clean` also removes a value that you have emptied. Empty the field after `clean`, for example with
   `.transactions |= map(if .transaction_journal_id == "8" then .notes = "" else . end)`.
-- **Whole accounts** are refused because of `"virtual_balance": "0"`. Send only the fields you change, as at the top of
-  this section.
-- **Not every answer matches.** The functions fit where `get` and `update` use the same names. A field with another name
-  is dropped without a message. Look at the result of `jq` before you send it.
+- Firefly III refuses a whole account because of `"virtual_balance": "0"`. Send only the fields you change, as in
+  [Change things](#change-things).
+- `keep` drops a field without a message if `get` and `update` use different names for it. Look at the result of `jq`
+  before you send it.
 
 ### Users
 
@@ -268,10 +261,10 @@ You cannot change a role this way: whatever `role` you send, the user keeps the 
 
 ## Many changes at once
 
-With `--batch`, a command reads one request per line and reports one result per line. A mistake in one line does not
-stop the others. (JSON with one value per line is also called NDJSON.)
+With `--batch`, a command reads NDJSON, one request per line, and writes one result per line. A mistake in one line does
+not stop the others.
 
-Each line is an object with up to three parts. Leave out what the command does not need:
+Each line is an object with up to three parts, depending on what the command needs:
 
 | Part | Contains | Example |
 | --- | --- | --- |
@@ -330,7 +323,7 @@ line 3: The transaction amount must be a number.
 
 ### Check the results
 
-Look at the lines that did not work:
+This prints the lines that did not work:
 
 ```sh
 jq -c 'select(.result != "ok") | {line, result, error}' results.ndjson
@@ -347,11 +340,11 @@ What to do depends on `result`:
 | `ok` | Firefly III accepted the line | Nothing. `body` contains its answer |
 | `invalid` | The line has a mistake and was not sent | Correct it and send it again |
 | `failed` | The server answered with an error | If the error says `check FIREFLY_URL`, check the address first: probably another server answered. Otherwise correct the line and send it again. If `kind` is `server` or `unexpected`, first check whether the change was made |
-| `unknown` | No answer arrived, for example because of a timeout | **Check in Firefly III whether the change was made** before you send it again |
+| `unknown` | No answer arrived, for example because of a timeout | Check in Firefly III whether the change was made before you send it again |
 
 Send only the corrected lines again, not the whole file, or you get duplicates. For transactions, the field
-`error_if_duplicate_hash` in the example above makes Firefly III refuse an exact copy of an existing transaction. It also
-refuses a copy of a transaction that you have deleted, and the second of two identical purchases on the same day.
+`error_if_duplicate_hash` in the example above makes Firefly III refuse an exact copy of an existing transaction. It
+also refuses a copy of a transaction that you have deleted, and the second of two identical purchases on the same day.
 
 If you stop a batch with Ctrl-C, the error is `batch interrupted: the remaining input was not read`. The line that was
 being sent is reported as `unknown`. The lines after the last one in the results were not sent.
@@ -371,7 +364,7 @@ Run it without the last two lines first, to see what would be sent.
 
 ## Attach files
 
-An attachment takes two steps: create it, then upload the content. To attach a receipt to transaction 1:
+Create the attachment, then upload its content. To attach a receipt to transaction 1:
 
 ```sh
 echo 'Total 12.50' > receipt.txt
@@ -384,8 +377,8 @@ firefly attachments upload "$id" receipt.txt
 
 The ID to use is the `transaction_journal_id` of a split, not the ID of the transaction.
 
-Firefly III decides by the content which files it takes. It refuses empty files, CSV and gzip files, for example, and
-does not say why. You then see `error: firefly api: rejected; the server gives no reason, ...`.
+Firefly III decides by the content which files it takes. It refuses, for example, empty files, CSV files and gzip files
+without giving a reason. The message is then `error: firefly api: rejected; the server gives no reason, ...`.
 
 `book.sh` books an invoice and attaches the PDF:
 
