@@ -374,7 +374,31 @@ The ID to use is the `transaction_journal_id` of a split, not the ID of the tran
 Firefly III decides by the content which files it takes. It refuses empty files, CSV and gzip files, for example, and
 does not say why. You then see `error: firefly api: rejected; the server gives no reason, ...`.
 
-To get the file back:
+`book.sh` books an invoice and attaches the PDF:
+
+```bash
+#!/usr/bin/env bash
+# ./book.sh 49.90 "Electricity July" invoice.pdf
+set -euo pipefail
+[ -s "$3" ] || { echo "no such file or empty: $3" >&2; exit 2; }
+
+journal=$(jq -n --arg date "$(date +%F)" --arg amount "$1" --arg text "$2" '{transactions: [{
+    type: "withdrawal", date: $date, amount: $amount, description: $text,
+    source_name: "Checking", destination_name: "Power company"}]}' \
+  | firefly transactions store \
+  | jq -r '.data.attributes.transactions[0].transaction_journal_id')
+
+attachment=$(jq -n --arg id "$journal" --arg file "$(basename "$3")" \
+    '{filename: $file, attachable_type: "TransactionJournal", attachable_id: $id}' \
+  | firefly attachments store | jq -r '.data.id')
+
+firefly attachments upload "$attachment" "$3"
+```
+
+The script checks the file first, because the transaction is already booked when the upload fails. Running it again
+then books the invoice twice.
+
+To get a file back:
 
 ```sh
 firefly attachments download "$id" > copy.txt
