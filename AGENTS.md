@@ -2,7 +2,11 @@
 
 ## Commands
 
-- Go changes (including `go.mod` and `test/e2e`) are done when `make generate fmt lint unit-test integration-test
+- Run `make hooks` once per clone: the pre-commit hook then runs `make lint unit-test` for every commit that affects
+  them. Never bypass it with `--no-verify`. It checks the working tree, not the index. Git does not run it for the
+  commits of `git rebase`, `git cherry-pick` and `git revert`: run both once afterwards, and also when you report
+  changes as done without committing.
+- Go changes (including `go.mod` and `test/e2e`) are done when the hook passes, `make generate fmt integration-test
   vuln build` passes, `make generate` changes no file, and `make docker e2e-test` passes; the last one also applies
   to `Dockerfile` changes. CI runs e2e only on pull requests that are ready for review, not on drafts, and
   turns the pull request back into a draft when they fail. The local run needs Docker; without Docker, say that e2e

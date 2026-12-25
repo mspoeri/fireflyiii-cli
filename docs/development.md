@@ -21,11 +21,24 @@ You need Git, Make, Docker and the Go version of [go.mod](../go.mod). The end-to
 mutation tests also need `jq`, the file linters `npm`, `yamllint` and `shellcheck`.
 
 ```sh
+make hooks                        # once per clone: activates the pre-commit hook
 make build                        # build/bin/ff3
 make unit-test integration-test   # fast, without Docker
 make lint
 make docker e2e-test              # builds the image and tests it against a real Firefly III, about 20 minutes
 ```
+
+The [pre-commit hook](../.githooks/pre-commit) runs `make lint unit-test`, about 10 seconds, if the commit changes
+something that these two read: Go files, `go.mod`, `go.sum`, `tools`, `Makefile`, `.golangci.yaml`, `api` or `testdata`.
+Other commits, for example documentation, are not delayed. Three limits:
+
+- It checks the files in the working tree, not the staged ones. Changes that you leave out of the commit can hide or
+  cause an error.
+- Git does not run it for the commits of `git rebase`, `git cherry-pick` and `git revert`. Run `make lint unit-test`
+  once afterwards.
+- A branch from before the hook has no `.githooks`, so nothing runs there and nothing warns. Rebase it onto main first.
+
+CI runs both again on every pull request.
 
 To try commands by hand, start a disposable Firefly III. Port 8080 must be free, or set `FIREFLY_PORT`:
 
@@ -67,6 +80,7 @@ Three ideas explain most of the code:
 | `.github/tools` | CI lint tools: `go.mod` for actionlint (separate because its `go.yaml.in/yaml/v4` version conflicts with oapi-codegen) and `package.json` with its lockfile for markdownlint-cli2 |
 | `.github/actions` | Local action that installs Go and restores the caches of the main branch, see [Build caches](maintenance.md#build-caches) |
 | `.github/configs` | Configuration of the CI linters only, one file per tool: `actionlint.yaml`, `markdownlint.yaml`, `yamllint.yaml` |
+| `.githooks` | Git hooks, activated by `make hooks` |
 
 ### Layer Rules
 
@@ -110,6 +124,7 @@ CLI handlers return `cli.Command` values for `CLICommands`. To forbid a further 
 
 | Target | Purpose |
 | --- | --- |
+| `hooks` | Activate the pre-commit hook for this clone and its worktrees, see [Start](#start) |
 | `generate` | `go generate ./...` |
 | `fmt` | Format with golangci-lint (gofmt, gofumpt, goimports) |
 | `lint` | golangci-lint, see [Linting](#linting) |
