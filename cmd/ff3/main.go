@@ -1,4 +1,4 @@
-// Command firefly is the command-line interface; see internal/cli for the commands.
+// Command ff3 is the command-line interface; see internal/cli for the commands.
 package main
 
 import (

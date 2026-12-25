@@ -15,7 +15,7 @@ import (
 var errUnsupportedType = errors.New("unsupported setting type")
 
 // programCLI is the program name, used as the flag set name.
-const programCLI = "firefly"
+const programCLI = "ff3"
 
 // Names of CLI commands the configuration knows. They must match the names of the commands in package cli.
 const (

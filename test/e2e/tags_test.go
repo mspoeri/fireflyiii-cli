@@ -242,18 +242,18 @@ func (s *TagsSuite) TestGet() {
 
 	s.Run("get without the tag is a usage error", func() {
 		s.requireUsage(s.run(shared, "tags", "get"),
-			"error: usage error: tags get: missing argument <tag>, see 'firefly help tags get'")
+			"error: usage error: tags get: missing argument <tag>, see 'ff3 help tags get'")
 	})
 
 	// After --, a dash does not mark a flag, so the hint at the order of flags would be wrong.
 	s.Run("get with two tags after -- is a usage error without the hint at the order", func() {
 		s.requireUsage(s.run(shared, "tags", "get", "--", "-x", "-y"),
-			`error: usage error: tags get: unexpected argument "-y", see 'firefly help tags get'`)
+			`error: usage error: tags get: unexpected argument "-y", see 'ff3 help tags get'`)
 	})
 
 	s.Run("get with two tags is a usage error", func() {
 		s.requireUsage(s.run(shared, "tags", "get", "a", "b"),
-			`error: usage error: tags get: unexpected argument "b", see 'firefly help tags get'`)
+			`error: usage error: tags get: unexpected argument "b", see 'ff3 help tags get'`)
 	})
 }
 
@@ -502,7 +502,7 @@ func (s *TagsSuite) TestHelp() {
 
 	s.Run("help tags store lists the body fields", func() {
 		s.requireOperationHelp(s.run(shared, "help", "tags", "store"), operationHelp{
-			usage: "Usage: firefly [global flags] tags store [flags] [input...]",
+			usage: "Usage: ff3 [global flags] tags store [flags] [input...]",
 			flags: []helpFlag{batchFlag()},
 			body:  tagFields(),
 		})
@@ -510,7 +510,7 @@ func (s *TagsSuite) TestHelp() {
 
 	s.Run("tags update -h lists the path argument and the body fields", func() {
 		s.requireOperationHelp(s.run(shared, "tags", "update", "-h"), operationHelp{
-			usage: "Usage: firefly [global flags] tags update [flags] <tag> [input...]",
+			usage: "Usage: ff3 [global flags] tags update [flags] <tag> [input...]",
 			args:  []string{"<tag>"},
 			flags: []helpFlag{batchFlag()},
 			body:  tagFields(),
@@ -519,7 +519,7 @@ func (s *TagsSuite) TestHelp() {
 
 	s.Run("help tags delete lists the path argument", func() {
 		s.requireOperationHelp(s.run(shared, "help", "tags", "delete"), operationHelp{
-			usage: "Usage: firefly [global flags] tags delete [flags] <tag>",
+			usage: "Usage: ff3 [global flags] tags delete [flags] <tag>",
 			args:  []string{"<tag>"},
 			flags: []helpFlag{batchFlag()},
 		})
@@ -527,7 +527,7 @@ func (s *TagsSuite) TestHelp() {
 
 	s.Run("help tags list lists the paging flags", func() {
 		s.requireOperationHelp(s.run(shared, "help", "tags", "list"), operationHelp{
-			usage: "Usage: firefly [global flags] tags list [flags]",
+			usage: "Usage: ff3 [global flags] tags list [flags]",
 			flags: []helpFlag{{entry: "--limit integer"}, {entry: "--page integer"}, batchFlag()},
 		})
 	})
@@ -535,7 +535,7 @@ func (s *TagsSuite) TestHelp() {
 	for _, verb := range []string{"get", "list-attachment"} {
 		s.Run("help tags "+verb+" lists the path argument and the paging flags", func() {
 			s.requireOperationHelp(s.run(shared, "help", "tags", verb), operationHelp{
-				usage: "Usage: firefly [global flags] tags " + verb + " [flags] <tag>",
+				usage: "Usage: ff3 [global flags] tags " + verb + " [flags] <tag>",
 				args:  []string{"<tag>"},
 				flags: []helpFlag{{entry: "--limit integer"}, {entry: "--page integer"}, batchFlag()},
 			})
@@ -544,7 +544,7 @@ func (s *TagsSuite) TestHelp() {
 
 	s.Run("help tags list-transaction lists the flags with the values of the type enum", func() {
 		s.requireOperationHelp(s.run(shared, "help", "tags", "list-transaction"), operationHelp{
-			usage: "Usage: firefly [global flags] tags list-transaction [flags] <tag>",
+			usage: "Usage: ff3 [global flags] tags list-transaction [flags] <tag>",
 			args:  []string{"<tag>"},
 			flags: []helpFlag{
 				{entry: "--limit integer"},
@@ -559,10 +559,10 @@ func (s *TagsSuite) TestHelp() {
 
 	s.Run("an unknown verb is a usage error that points to the help of the group", func() {
 		s.requireUsage(s.run(shared, "tags", "frob"),
-			`error: usage error: unknown command "tags frob", see 'firefly help tags'`)
+			`error: usage error: unknown command "tags frob", see 'ff3 help tags'`)
 	})
 
 	s.Run("the group without a verb is a usage error that points to the help of the group", func() {
-		s.requireUsage(s.run(shared, "tags"), "error: usage error: no command given, see 'firefly help tags'")
+		s.requireUsage(s.run(shared, "tags"), "error: usage error: no command given, see 'ff3 help tags'")
 	})
 }

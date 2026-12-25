@@ -232,7 +232,7 @@ func (s *RecurrencesSuite) TestGet() {
 
 	s.Run("get without the id is a usage error", func() {
 		s.requireUsage(s.run(shared, "recurrences", "get"),
-			"error: usage error: recurrences get: missing argument <id>, see 'firefly help recurrences get'")
+			"error: usage error: recurrences get: missing argument <id>, see 'ff3 help recurrences get'")
 	})
 }
 
@@ -341,7 +341,7 @@ func (s *RecurrencesSuite) TestTrigger() {
 		id, _ := s.storeRecurrence(shared)
 
 		s.requireUsage(s.run(shared, "recurrences", "trigger", id),
-			"error: usage error: recurrences trigger: missing flag --date, see 'firefly help recurrences trigger'")
+			"error: usage error: recurrences trigger: missing flag --date, see 'ff3 help recurrences trigger'")
 	})
 
 	s.Run("trigger of an unknown id is not found", func() {
@@ -353,7 +353,7 @@ func (s *RecurrencesSuite) TestTrigger() {
 
 		s.requireUsage(s.run(shared, "recurrences", "trigger", id, "--date", "2030-02-01"),
 			`error: usage error: recurrences trigger: unexpected argument "--date"; flags go before arguments, `+
-				`see 'firefly help recurrences trigger'`)
+				`see 'ff3 help recurrences trigger'`)
 	})
 }
 
@@ -462,7 +462,7 @@ func (s *RecurrencesSuite) TestHelp() {
 
 	s.Run("help recurrences trigger lists the path argument and the required date flag", func() {
 		s.requireOperationHelp(s.run(shared, "help", "recurrences", "trigger"), operationHelp{
-			usage: "Usage: firefly [global flags] recurrences trigger [flags] <id>",
+			usage: "Usage: ff3 [global flags] recurrences trigger [flags] <id>",
 			args:  []string{"<id>"},
 			flags: []helpFlag{{entry: "--date string", required: true}, batchFlag()},
 		})
@@ -470,7 +470,7 @@ func (s *RecurrencesSuite) TestHelp() {
 
 	s.Run("help recurrences list-transaction lists the flags with the values of the type enum", func() {
 		s.requireOperationHelp(s.run(shared, "help", "recurrences", "list-transaction"), operationHelp{
-			usage: "Usage: firefly [global flags] recurrences list-transaction [flags] <id>",
+			usage: "Usage: ff3 [global flags] recurrences list-transaction [flags] <id>",
 			args:  []string{"<id>"},
 			flags: []helpFlag{
 				{entry: "--limit integer"},
@@ -485,7 +485,7 @@ func (s *RecurrencesSuite) TestHelp() {
 
 	s.Run("help recurrences store lists the body fields", func() {
 		s.requireOperationHelp(s.run(shared, "help", "recurrences", "store"), operationHelp{
-			usage: "Usage: firefly [global flags] recurrences store [flags] [input...]",
+			usage: "Usage: ff3 [global flags] recurrences store [flags] [input...]",
 			flags: []helpFlag{batchFlag()},
 			body: []string{
 				"active", "apply_rules", "description", "first_date", "notes", "nr_of_repetitions", "repeat_until",
@@ -496,7 +496,7 @@ func (s *RecurrencesSuite) TestHelp() {
 
 	s.Run("help recurrences update lists the body fields", func() {
 		s.requireOperationHelp(s.run(shared, "help", "recurrences", "update"), operationHelp{
-			usage: "Usage: firefly [global flags] recurrences update [flags] <id> [input...]",
+			usage: "Usage: ff3 [global flags] recurrences update [flags] <id> [input...]",
 			args:  []string{"<id>"},
 			flags: []helpFlag{batchFlag()},
 			body:  recurrenceUpdateFields(),
@@ -505,11 +505,11 @@ func (s *RecurrencesSuite) TestHelp() {
 
 	s.Run("an unknown verb is a usage error that points to the help of the group", func() {
 		s.requireUsage(s.run(shared, "recurrences", "frob"),
-			`error: usage error: unknown command "recurrences frob", see 'firefly help recurrences'`)
+			`error: usage error: unknown command "recurrences frob", see 'ff3 help recurrences'`)
 	})
 
 	s.Run("the group without a verb is a usage error that points to the help of the group", func() {
 		s.requireUsage(s.run(shared, "recurrences"),
-			"error: usage error: no command given, see 'firefly help recurrences'")
+			"error: usage error: no command given, see 'ff3 help recurrences'")
 	})
 }

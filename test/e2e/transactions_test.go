@@ -198,7 +198,7 @@ func (s *TransactionsSuite) TestGet() {
 
 	s.Run("get without the id is a usage error", func() {
 		s.requireUsage(s.run(shared, "transactions", "get"),
-			"error: usage error: transactions get: missing argument <id>, see 'firefly help transactions get'")
+			"error: usage error: transactions get: missing argument <id>, see 'ff3 help transactions get'")
 	})
 }
 
@@ -319,7 +319,7 @@ func (s *TransactionsSuite) TestUpdate() {
 
 	s.Run("help lists the path argument, the flags and the body fields that update accepts", func() {
 		s.requireOperationHelp(s.run(shared, "help", "transactions", "update"), operationHelp{
-			usage: "Usage: firefly [global flags] transactions update [flags] <id> [input...]",
+			usage: "Usage: ff3 [global flags] transactions update [flags] <id> [input...]",
 			args:  []string{"<id>"},
 			flags: []helpFlag{batchFlag()},
 			// The fields of TransactionUpdate and batch_submission, which the overlay adds, sorted by name.
@@ -368,6 +368,6 @@ func (s *TransactionsSuite) TestHelp() {
 
 	s.Run("an unknown verb is a usage error that points to the help of the group", func() {
 		s.requireUsage(s.run(shared, "transactions", "frob"),
-			`error: usage error: unknown command "transactions frob", see 'firefly help transactions'`)
+			`error: usage error: unknown command "transactions frob", see 'ff3 help transactions'`)
 	})
 }

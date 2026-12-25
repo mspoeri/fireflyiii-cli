@@ -35,7 +35,7 @@ func (s *AvailableBudgetsSuite) TestList() {
 	s.Run("list takes no positional argument", func() {
 		s.requireUsage(s.run(shared, "available-budgets", "list", "x"),
 			`error: usage error: available-budgets list: unexpected argument "x", `+
-				`see 'firefly help available-budgets list'`)
+				`see 'ff3 help available-budgets list'`)
 	})
 }
 
@@ -61,7 +61,7 @@ func (s *AvailableBudgetsSuite) TestGet() {
 
 	s.Run("get without the id is a usage error", func() {
 		s.requireUsage(s.run(shared, "available-budgets", "get"),
-			"error: usage error: available-budgets get: missing argument <id>, see 'firefly help available-budgets get'")
+			"error: usage error: available-budgets get: missing argument <id>, see 'ff3 help available-budgets get'")
 	})
 }
 
@@ -79,11 +79,11 @@ func (s *AvailableBudgetsSuite) TestHelp() {
 
 	s.Run("an unknown verb is a usage error that points to the help of the group", func() {
 		s.requireUsage(s.run(shared, "available-budgets", "frob"),
-			`error: usage error: unknown command "available-budgets frob", see 'firefly help available-budgets'`)
+			`error: usage error: unknown command "available-budgets frob", see 'ff3 help available-budgets'`)
 	})
 
 	s.Run("the group without a verb is a usage error that points to the help of the group", func() {
 		s.requireUsage(s.run(shared, "available-budgets"),
-			"error: usage error: no command given, see 'firefly help available-budgets'")
+			"error: usage error: no command given, see 'ff3 help available-budgets'")
 	})
 }

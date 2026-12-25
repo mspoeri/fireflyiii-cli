@@ -9,7 +9,7 @@
 #   - An update merges and never removes, so replacing a node takes a remove before the update.
 overlay: 1.0.0
 info:
-  title: firefly CLI fixes for Firefly III 6.7.23
+  title: ff3 CLI fixes for Firefly III 6.7.23
   version: 1.0.0
 actions:
   - target: $.paths

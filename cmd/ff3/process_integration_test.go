@@ -61,7 +61,7 @@ type process struct {
 func (s *ProcessSuite) start(env []string, args ...string) *process {
 	s.T().Helper()
 	ctx, cancel := context.WithTimeout(s.T().Context(), patience)
-	p := &process{Cmd: exec.CommandContext(ctx, "./firefly"), stderr: &bytes.Buffer{}}
+	p := &process{Cmd: exec.CommandContext(ctx, "./ff3"), stderr: &bytes.Buffer{}}
 	p.Dir, p.Args = s.dir, append(p.Args, args...)
 	// The race detector would sleep a second at the end of every process.
 	p.Env = append([]string{"GORACE=atexit_sleep_ms=0"}, env...)

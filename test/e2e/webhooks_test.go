@@ -325,14 +325,14 @@ func (s *WebhooksSuite) TestGet() {
 
 	s.Run("get without the id is a usage error", func() {
 		s.requireUsage(s.run(shared, "webhooks", "get"),
-			"error: usage error: webhooks get: missing argument <id>, see 'firefly help webhooks get'")
+			"error: usage error: webhooks get: missing argument <id>, see 'ff3 help webhooks get'")
 	})
 
 	s.Run("a flag of another operation after the id is an unexpected argument without a hint", func() {
 		id, _ := s.storeWebhook(shared)
 
 		s.requireUsage(s.run(shared, "webhooks", "get", id, "--limit", "1"),
-			`error: usage error: webhooks get: unexpected argument "--limit", see 'firefly help webhooks get'`)
+			`error: usage error: webhooks get: unexpected argument "--limit", see 'ff3 help webhooks get'`)
 	})
 }
 
@@ -491,7 +491,7 @@ func (s *WebhooksSuite) TestSubmit() {
 		id, _ := s.storeWebhook(shared)
 
 		s.requireUsage(s.run(shared, "webhooks", "submit", id, "-"),
-			`error: usage error: webhooks submit: unexpected argument "-", see 'firefly help webhooks submit'`)
+			`error: usage error: webhooks submit: unexpected argument "-", see 'ff3 help webhooks submit'`)
 	})
 }
 
@@ -520,7 +520,7 @@ func (s *WebhooksSuite) TestTriggerTransaction() {
 
 		s.requireUsage(s.run(shared, "webhooks", "trigger-transaction", id),
 			"error: usage error: webhooks trigger-transaction: missing argument <transactionId>, "+
-				"see 'firefly help webhooks trigger-transaction'")
+				"see 'ff3 help webhooks trigger-transaction'")
 	})
 }
 
@@ -595,7 +595,7 @@ func (s *WebhooksSuite) TestGetSingleMessage() {
 	s.Run("get-single-message without the message id is a usage error", func() {
 		s.requireUsage(s.run(shared, "webhooks", "get-single-message", id),
 			"error: usage error: webhooks get-single-message: missing argument <messageId>, "+
-				"see 'firefly help webhooks get-single-message'")
+				"see 'ff3 help webhooks get-single-message'")
 	})
 }
 
@@ -681,7 +681,7 @@ func (s *WebhooksSuite) TestGetSingleMessageAttempt() {
 	s.Run("get-single-message-attempt without the attempt id is a usage error", func() {
 		s.requireUsage(s.run(shared, "webhooks", "get-single-message-attempt", id, "1"),
 			"error: usage error: webhooks get-single-message-attempt: missing argument <attemptId>, "+
-				"see 'firefly help webhooks get-single-message-attempt'")
+				"see 'ff3 help webhooks get-single-message-attempt'")
 	})
 }
 
@@ -726,7 +726,7 @@ func (s *WebhooksSuite) TestHelp() {
 
 	s.Run("help webhooks store lists the body fields sorted by name", func() {
 		s.requireOperationHelp(s.run(shared, "help", "webhooks", "store"), operationHelp{
-			usage: "Usage: firefly [global flags] webhooks store [flags] [input...]",
+			usage: "Usage: ff3 [global flags] webhooks store [flags] [input...]",
 			flags: []helpFlag{batchFlag()},
 			body:  webhookStoreFields(),
 		})
@@ -734,7 +734,7 @@ func (s *WebhooksSuite) TestHelp() {
 
 	s.Run("webhooks update -h lists the path argument and the body fields sorted by name", func() {
 		s.requireOperationHelp(s.run(shared, "webhooks", "update", "-h"), operationHelp{
-			usage: "Usage: firefly [global flags] webhooks update [flags] <id> [input...]",
+			usage: "Usage: ff3 [global flags] webhooks update [flags] <id> [input...]",
 			args:  []string{"<id>"},
 			flags: []helpFlag{batchFlag()},
 			body:  webhookUpdateFields(),
@@ -743,14 +743,14 @@ func (s *WebhooksSuite) TestHelp() {
 
 	s.Run("help webhooks list lists the paging flags", func() {
 		s.requireOperationHelp(s.run(shared, "help", "webhooks", "list"), operationHelp{
-			usage: "Usage: firefly [global flags] webhooks list [flags]",
+			usage: "Usage: ff3 [global flags] webhooks list [flags]",
 			flags: []helpFlag{{entry: "--limit integer"}, {entry: "--page integer"}, batchFlag()},
 		})
 	})
 
 	s.Run("help webhooks get-messages lists the paging flags of the overlay", func() {
 		s.requireOperationHelp(s.run(shared, "help", "webhooks", "get-messages"), operationHelp{
-			usage: "Usage: firefly [global flags] webhooks get-messages [flags] <id>",
+			usage: "Usage: ff3 [global flags] webhooks get-messages [flags] <id>",
 			args:  []string{"<id>"},
 			flags: []helpFlag{{entry: "--limit integer"}, {entry: "--page integer"}, batchFlag()},
 		})
@@ -758,7 +758,7 @@ func (s *WebhooksSuite) TestHelp() {
 
 	s.Run("help webhooks get-message-attempts lists both path arguments and the paging flags", func() {
 		s.requireOperationHelp(s.run(shared, "help", "webhooks", "get-message-attempts"), operationHelp{
-			usage: "Usage: firefly [global flags] webhooks get-message-attempts [flags] <id> <messageId>",
+			usage: "Usage: ff3 [global flags] webhooks get-message-attempts [flags] <id> <messageId>",
 			args:  []string{"<id>", "<messageId>"},
 			flags: []helpFlag{{entry: "--limit integer"}, {entry: "--page integer"}, batchFlag()},
 		})
@@ -766,7 +766,7 @@ func (s *WebhooksSuite) TestHelp() {
 
 	s.Run("help webhooks delete-message-attempt lists the three path arguments in path order", func() {
 		s.requireOperationHelp(s.run(shared, "help", "webhooks", "delete-message-attempt"), operationHelp{
-			usage: "Usage: firefly [global flags] webhooks delete-message-attempt [flags] <id> <messageId> " +
+			usage: "Usage: ff3 [global flags] webhooks delete-message-attempt [flags] <id> <messageId> " +
 				"<attemptId>",
 			args:  []string{"<id>", "<messageId>", "<attemptId>"},
 			flags: []helpFlag{batchFlag()},
@@ -775,7 +775,7 @@ func (s *WebhooksSuite) TestHelp() {
 
 	s.Run("help webhooks submit has no body", func() {
 		s.requireOperationHelp(s.run(shared, "help", "webhooks", "submit"), operationHelp{
-			usage: "Usage: firefly [global flags] webhooks submit [flags] <id>",
+			usage: "Usage: ff3 [global flags] webhooks submit [flags] <id>",
 			args:  []string{"<id>"},
 			flags: []helpFlag{batchFlag()},
 		})
@@ -783,7 +783,7 @@ func (s *WebhooksSuite) TestHelp() {
 
 	s.Run("help webhooks trigger-transaction lists both path arguments", func() {
 		s.requireOperationHelp(s.run(shared, "help", "webhooks", "trigger-transaction"), operationHelp{
-			usage: "Usage: firefly [global flags] webhooks trigger-transaction [flags] <id> <transactionId>",
+			usage: "Usage: ff3 [global flags] webhooks trigger-transaction [flags] <id> <transactionId>",
 			args:  []string{"<id>", "<transactionId>"},
 			flags: []helpFlag{batchFlag()},
 		})
@@ -791,10 +791,10 @@ func (s *WebhooksSuite) TestHelp() {
 
 	s.Run("an unknown verb is a usage error that points to the help of the group", func() {
 		s.requireUsage(s.run(shared, "webhooks", "frob"),
-			`error: usage error: unknown command "webhooks frob", see 'firefly help webhooks'`)
+			`error: usage error: unknown command "webhooks frob", see 'ff3 help webhooks'`)
 	})
 
 	s.Run("the group without a verb is a usage error that points to the help of the group", func() {
-		s.requireUsage(s.run(shared, "webhooks"), "error: usage error: no command given, see 'firefly help webhooks'")
+		s.requireUsage(s.run(shared, "webhooks"), "error: usage error: no command given, see 'ff3 help webhooks'")
 	})
 }

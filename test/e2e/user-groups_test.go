@@ -80,7 +80,7 @@ func (s *UserGroupsSuite) TestList() {
 
 	s.Run("list with a positional argument is a usage error", func() {
 		s.requireUsage(s.run(shared, "user-groups", "list", "extra"),
-			`error: usage error: user-groups list: unexpected argument "extra", see 'firefly help user-groups list'`)
+			`error: usage error: user-groups list: unexpected argument "extra", see 'ff3 help user-groups list'`)
 	})
 }
 
@@ -104,7 +104,7 @@ func (s *UserGroupsSuite) TestGet() {
 
 	s.Run("get without the id is a usage error", func() {
 		s.requireUsage(s.run(shared, "user-groups", "get"),
-			"error: usage error: user-groups get: missing argument <id>, see 'firefly help user-groups get'")
+			"error: usage error: user-groups get: missing argument <id>, see 'ff3 help user-groups get'")
 	})
 
 	s.Run("get --batch reports each envelope", func() {
@@ -255,7 +255,7 @@ func (s *UserGroupsSuite) TestUpdate() {
 
 	s.Run("update without the id is a usage error", func() {
 		s.requireUsage(s.run(fresh, "user-groups", "update"),
-			"error: usage error: user-groups update: missing argument <id>, see 'firefly help user-groups update'")
+			"error: usage error: user-groups update: missing argument <id>, see 'ff3 help user-groups update'")
 	})
 }
 
@@ -273,14 +273,14 @@ func (s *UserGroupsSuite) TestHelp() {
 
 	s.Run("help user-groups list prints the paging flags", func() {
 		s.requireOperationHelp(s.run(shared, "help", "user-groups", "list"), operationHelp{
-			usage: "Usage: firefly [global flags] user-groups list [flags]",
+			usage: "Usage: ff3 [global flags] user-groups list [flags]",
 			flags: []helpFlag{{entry: "--limit integer"}, {entry: "--page integer"}, batchFlag()},
 		})
 	})
 
 	s.Run("help user-groups get prints the argument", func() {
 		s.requireOperationHelp(s.run(shared, "help", "user-groups", "get"), operationHelp{
-			usage: "Usage: firefly [global flags] user-groups get [flags] <id>",
+			usage: "Usage: ff3 [global flags] user-groups get [flags] <id>",
 			args:  []string{"<id>"},
 			flags: []helpFlag{batchFlag()},
 		})
@@ -288,7 +288,7 @@ func (s *UserGroupsSuite) TestHelp() {
 
 	s.Run("help user-groups update prints the argument and the body fields", func() {
 		s.requireOperationHelp(s.run(shared, "help", "user-groups", "update"), operationHelp{
-			usage: "Usage: firefly [global flags] user-groups update [flags] <id> [input...]",
+			usage: "Usage: ff3 [global flags] user-groups update [flags] <id> [input...]",
 			args:  []string{"<id>"},
 			flags: []helpFlag{batchFlag()},
 			body:  userGroupUpdateFields(),
@@ -297,11 +297,11 @@ func (s *UserGroupsSuite) TestHelp() {
 
 	s.Run("an unknown verb is a usage error that points to the help of the group", func() {
 		s.requireUsage(s.run(shared, "user-groups", "store"),
-			`error: usage error: unknown command "user-groups store", see 'firefly help user-groups'`)
+			`error: usage error: unknown command "user-groups store", see 'ff3 help user-groups'`)
 	})
 
 	s.Run("the group without a verb is a usage error that points to the help of the group", func() {
 		s.requireUsage(s.run(shared, "user-groups"),
-			"error: usage error: no command given, see 'firefly help user-groups'")
+			"error: usage error: no command given, see 'ff3 help user-groups'")
 	})
 }

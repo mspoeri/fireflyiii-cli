@@ -85,7 +85,7 @@ func (s *ChartSuite) storeChartData(f *firefly) chartData {
 	return d
 }
 
-// chart runs `firefly chart verb` for March 2035 with the further flags on f and returns the entries of the data sets
+// chart runs `ff3 chart verb` for March 2035 with the further flags on f and returns the entries of the data sets
 // in the currency by their labels, with normalised amounts.
 func (s *ChartSuite) chart(f *firefly, currency ownCurrency, verb string,
 	flags ...string,
@@ -339,7 +339,7 @@ func (s *ChartSuite) TestHelp() {
 	for verb, flags := range verbs {
 		s.Run("help chart "+verb+" lists the flags", func() {
 			s.requireOperationHelp(s.run(shared, "help", "chart", verb), operationHelp{
-				usage: "Usage: firefly [global flags] chart " + verb + " [flags]",
+				usage: "Usage: ff3 [global flags] chart " + verb + " [flags]",
 				flags: slices.Concat(flags, []helpFlag{batchFlag()}),
 			})
 		})
@@ -347,10 +347,10 @@ func (s *ChartSuite) TestHelp() {
 
 	s.Run("an unknown verb is a usage error that points to the help of the group", func() {
 		s.requireUsage(s.run(shared, "chart", "frob"),
-			`error: usage error: unknown command "chart frob", see 'firefly help chart'`)
+			`error: usage error: unknown command "chart frob", see 'ff3 help chart'`)
 	})
 
 	s.Run("the group without a verb is a usage error that points to the help of the group", func() {
-		s.requireUsage(s.run(shared, "chart"), "error: usage error: no command given, see 'firefly help chart'")
+		s.requireUsage(s.run(shared, "chart"), "error: usage error: no command given, see 'ff3 help chart'")
 	})
 }

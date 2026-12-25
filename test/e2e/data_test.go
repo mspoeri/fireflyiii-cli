@@ -231,7 +231,7 @@ func (s *DataSuite) TestExports() {
 
 	s.Run("a positional argument is a usage error", func() {
 		s.requireUsage(s.run(shared, "data", "export-tags", "out.csv"),
-			`error: usage error: data export-tags: unexpected argument "out.csv", see 'firefly help data export-tags'`)
+			`error: usage error: data export-tags: unexpected argument "out.csv", see 'ff3 help data export-tags'`)
 	})
 
 	s.Run("a wrong token is unauthorized and prints nothing on stdout", func() {
@@ -243,7 +243,7 @@ func (s *DataSuite) TestExports() {
 	for _, verb := range exportVerbs() {
 		s.Run(verb+" --batch is a usage error", func() {
 			s.requireUsage(s.run(shared, "data", verb, "--batch"),
-				"error: usage error: data "+verb+": --batch not supported, see 'firefly help data "+verb+"'")
+				"error: usage error: data "+verb+": --batch not supported, see 'ff3 help data "+verb+"'")
 		})
 	}
 }
@@ -346,7 +346,7 @@ func (s *DataSuite) TestExportTransactions() {
 	s.Run("--accounts given twice is a usage error", func() {
 		s.requireUsage(export("2041-03-01", "2041-03-31", "--accounts", first, "--accounts", second),
 			"error: usage error: data export-transactions: --accounts given more than once, "+
-				"see 'firefly help data export-transactions'")
+				"see 'ff3 help data export-transactions'")
 	})
 }
 
@@ -637,9 +637,9 @@ func (s *DataSuite) destroy(fresh *firefly) {
 			`error: usage error: data destroy: --objects: invalid value "everything", expected one of `+destroyObjects)
 		s.requireUsage(s.run(fresh, "data", "destroy"), missingFlagsLine("data destroy", "flag --objects"))
 		s.requireUsage(s.run(fresh, "data", "destroy", "--objects", "tags", "--objects", "bills"),
-			"error: usage error: data destroy: --objects given more than once, see 'firefly help data destroy'")
+			"error: usage error: data destroy: --objects given more than once, see 'ff3 help data destroy'")
 		s.requireUsage(s.run(fresh, "data", "destroy", "--objects", "tags", "x"),
-			`error: usage error: data destroy: unexpected argument "x", see 'firefly help data destroy'`)
+			`error: usage error: data destroy: unexpected argument "x", see 'ff3 help data destroy'`)
 		s.Equal(before, s.objects(fresh))
 	})
 }
@@ -677,7 +677,7 @@ func (s *DataSuite) purge(fresh *firefly) {
 		deleted := storeDeleted()
 
 		s.requireUsage(s.run(fresh, "data", "purge", "x"),
-			`error: usage error: data purge: unexpected argument "x", see 'firefly help data purge'`)
+			`error: usage error: data purge: unexpected argument "x", see 'ff3 help data purge'`)
 		s.Equal("1", s.deletedCount(fresh, deleted))
 	})
 
@@ -734,7 +734,7 @@ func (s *DataSuite) TestHelp() {
 		}
 		s.Run("help data "+verb+" lists the flags without --batch", func() {
 			s.requireOperationHelp(s.run(shared, "help", "data", verb), operationHelp{
-				usage: "Usage: firefly [global flags] data " + verb + " [flags]",
+				usage: "Usage: ff3 [global flags] data " + verb + " [flags]",
 				flags: flags,
 			})
 		})
@@ -742,14 +742,14 @@ func (s *DataSuite) TestHelp() {
 
 	s.Run("help data bulk-update-transactions lists the query as required", func() {
 		s.requireOperationHelp(s.run(shared, "help", "data", "bulk-update-transactions"), operationHelp{
-			usage: "Usage: firefly [global flags] data bulk-update-transactions [flags]",
+			usage: "Usage: ff3 [global flags] data bulk-update-transactions [flags]",
 			flags: []helpFlag{{entry: "--query string", required: true}, batchFlag()},
 		})
 	})
 
 	s.Run("help data destroy lists the objects and the boolean without a type word", func() {
 		s.requireOperationHelp(s.run(shared, "help", "data", "destroy"), operationHelp{
-			usage: "Usage: firefly [global flags] data destroy [flags]",
+			usage: "Usage: ff3 [global flags] data destroy [flags]",
 			flags: []helpFlag{
 				{entry: "--objects string", oneOf: destroyObjects, required: true},
 				{entry: "--unused"},
@@ -760,17 +760,17 @@ func (s *DataSuite) TestHelp() {
 
 	s.Run("help data purge lists only --batch", func() {
 		s.requireOperationHelp(s.run(shared, "help", "data", "purge"), operationHelp{
-			usage: "Usage: firefly [global flags] data purge [flags]",
+			usage: "Usage: ff3 [global flags] data purge [flags]",
 			flags: []helpFlag{batchFlag()},
 		})
 	})
 
 	s.Run("an unknown verb is a usage error that points to the help of the group", func() {
 		s.requireUsage(s.run(shared, "data", "frob"),
-			`error: usage error: unknown command "data frob", see 'firefly help data'`)
+			`error: usage error: unknown command "data frob", see 'ff3 help data'`)
 	})
 
 	s.Run("the group without a verb is a usage error that points to the help of the group", func() {
-		s.requireUsage(s.run(shared, "data"), "error: usage error: no command given, see 'firefly help data'")
+		s.requireUsage(s.run(shared, "data"), "error: usage error: no command given, see 'ff3 help data'")
 	})
 }

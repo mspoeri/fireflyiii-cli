@@ -305,7 +305,7 @@ func (s *ProcessSuite) TestSettings() {
 			answer(http.StatusOK, "application/json", "{}")(w, r)
 		}).URL
 	}
-	config := filepath.Join(s.T().TempDir(), "firefly.yaml")
+	config := filepath.Join(s.T().TempDir(), "ff3.yaml")
 	s.Require().NoError(os.WriteFile(config, []byte("url: "+named("file")+"\ntoken: of-file\n"), 0o600))
 	env, flag := named("env"), named("flag")
 

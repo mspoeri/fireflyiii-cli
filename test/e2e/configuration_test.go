@@ -55,13 +55,13 @@ func (s *ConfigurationSuite) TestGetSingle() {
 	s.Run("get-single without the name is a usage error", func() {
 		s.requireUsage(s.run(s.env.shared, "configuration", "get-single"),
 			"error: usage error: configuration get-single: missing argument <name>, "+
-				"see 'firefly help configuration get-single'")
+				"see 'ff3 help configuration get-single'")
 	})
 
 	s.Run("get-single with an extra argument is a usage error", func() {
 		s.requireUsage(s.run(s.env.shared, "configuration", "get-single", configDemoSite, "x"),
 			`error: usage error: configuration get-single: unexpected argument "x", `+
-				`see 'firefly help configuration get-single'`)
+				`see 'ff3 help configuration get-single'`)
 	})
 }
 

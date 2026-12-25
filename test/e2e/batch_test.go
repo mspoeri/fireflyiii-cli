@@ -116,7 +116,7 @@ func (s *BatchSuite) TestFinish() {
 
 	s.Run("finish with a positional argument is a usage error", func() {
 		s.requireUsage(s.run(fresh, "batch", "finish", "extra"),
-			`error: usage error: batch finish: unexpected argument "extra", see 'firefly help batch finish'`)
+			`error: usage error: batch finish: unexpected argument "extra", see 'ff3 help batch finish'`)
 	})
 
 	s.Run("finish with an unknown flag is an invalid flag", func() {
@@ -133,17 +133,17 @@ func (s *BatchSuite) TestFinish() {
 
 	s.Run("help batch finish lists the flag with its batch query key", func() {
 		s.requireOperationHelp(s.run(fresh, "help", "batch", "finish"), operationHelp{
-			usage: "Usage: firefly [global flags] batch finish [flags]",
+			usage: "Usage: ff3 [global flags] batch finish [flags]",
 			flags: []helpFlag{{entry: "--apply-rules", key: "apply_rules"}, batchFlag()},
 		})
 	})
 
 	s.Run("an unknown verb is a usage error that points to the help of the group", func() {
 		s.requireUsage(s.run(fresh, "batch", "start"),
-			`error: usage error: unknown command "batch start", see 'firefly help batch'`)
+			`error: usage error: unknown command "batch start", see 'ff3 help batch'`)
 	})
 
 	s.Run("the group without a verb is a usage error that points to the help of the group", func() {
-		s.requireUsage(s.run(fresh, "batch"), "error: usage error: no command given, see 'firefly help batch'")
+		s.requireUsage(s.run(fresh, "batch"), "error: usage error: no command given, see 'ff3 help batch'")
 	})
 }

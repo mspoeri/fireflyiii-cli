@@ -75,7 +75,7 @@ func (s *RunCLISuite) TestRunCLI() {
 		out, err := s.run([]string{"version"}, nil, nil)
 
 		s.Require().NoError(err)
-		s.Contains(out, "firefly ")
+		s.Contains(out, "ff3 ")
 	})
 
 	s.Run("version settings reach the command from every source", func() {
@@ -94,7 +94,7 @@ func (s *RunCLISuite) TestRunCLI() {
 			out, err := s.run(in.args, in.vars, in.files)
 
 			s.Require().NoError(err, name)
-			s.NotContains(out, "firefly ", name)
+			s.NotContains(out, "ff3 ", name)
 		}
 	})
 
@@ -172,7 +172,7 @@ func (s *RunCLISuite) TestOperations() {
 		s.Run(spec.Group+" "+spec.Verb, func() {
 			help, err := s.run([]string{"help", spec.Group, spec.Verb}, nil, nil)
 			s.Require().NoError(err)
-			s.Contains(help, "Usage: firefly [global flags] "+spec.Group+" "+spec.Verb+" [flags]")
+			s.Contains(help, "Usage: ff3 [global flags] "+spec.Group+" "+spec.Verb+" [flags]")
 			s.Contains(help, "\n\n"+spec.Summary+"\n")
 
 			viaFlag, err := s.run([]string{spec.Group, spec.Verb, "-h"}, nil, nil)

@@ -175,12 +175,12 @@ func (s *UsersSuite) TestGet() {
 
 	s.Run("get without the id is a usage error", func() {
 		s.requireUsage(s.run(shared, "users", "get"),
-			"error: usage error: users get: missing argument <id>, see 'firefly help users get'")
+			"error: usage error: users get: missing argument <id>, see 'ff3 help users get'")
 	})
 
 	s.Run("get with an extra argument is a usage error", func() {
 		s.requireUsage(s.run(shared, "users", "get", unknownID, "x"),
-			`error: usage error: users get: unexpected argument "x", see 'firefly help users get'`)
+			`error: usage error: users get: unexpected argument "x", see 'ff3 help users get'`)
 	})
 }
 
@@ -316,7 +316,7 @@ func (s *UsersSuite) TestUpdate() {
 
 	s.Run("update without the id is a usage error", func() {
 		s.requireUsage(s.run(shared, "users", "update"),
-			"error: usage error: users update: missing argument <id>, see 'firefly help users update'")
+			"error: usage error: users update: missing argument <id>, see 'ff3 help users update'")
 	})
 }
 
@@ -340,7 +340,7 @@ func (s *UsersSuite) TestDelete() {
 
 	s.Run("delete without the id is a usage error", func() {
 		s.requireUsage(s.run(shared, "users", "delete"),
-			"error: usage error: users delete: missing argument <id>, see 'firefly help users delete'")
+			"error: usage error: users delete: missing argument <id>, see 'ff3 help users delete'")
 	})
 
 	s.Run("delete --batch takes the ids from the path of each envelope and reports each result", func() {
@@ -380,14 +380,14 @@ func (s *UsersSuite) TestHelp() {
 
 	s.Run("help users list prints the paging flags", func() {
 		s.requireOperationHelp(s.run(shared, "help", "users", "list"), operationHelp{
-			usage: "Usage: firefly [global flags] users list [flags]",
+			usage: "Usage: ff3 [global flags] users list [flags]",
 			flags: []helpFlag{{entry: "--limit integer"}, {entry: "--page integer"}, batchFlag()},
 		})
 	})
 
 	s.Run("help users store prints the body fields", func() {
 		s.requireOperationHelp(s.run(shared, "help", "users", "store"), operationHelp{
-			usage: "Usage: firefly [global flags] users store [flags] [input...]",
+			usage: "Usage: ff3 [global flags] users store [flags] [input...]",
 			flags: []helpFlag{batchFlag()},
 			body:  userFields(),
 		})
@@ -395,7 +395,7 @@ func (s *UsersSuite) TestHelp() {
 
 	s.Run("help users update prints the argument and the body fields", func() {
 		s.requireOperationHelp(s.run(shared, "help", "users", "update"), operationHelp{
-			usage: "Usage: firefly [global flags] users update [flags] <id> [input...]",
+			usage: "Usage: ff3 [global flags] users update [flags] <id> [input...]",
 			args:  []string{"<id>"},
 			flags: []helpFlag{batchFlag()},
 			body:  userFields(),
@@ -405,7 +405,7 @@ func (s *UsersSuite) TestHelp() {
 	for _, verb := range []string{"get", "delete"} {
 		s.Run("help users "+verb+" prints the argument", func() {
 			s.requireOperationHelp(s.run(shared, "help", "users", verb), operationHelp{
-				usage: "Usage: firefly [global flags] users " + verb + " [flags] <id>",
+				usage: "Usage: ff3 [global flags] users " + verb + " [flags] <id>",
 				args:  []string{"<id>"},
 				flags: []helpFlag{batchFlag()},
 			})
@@ -414,10 +414,10 @@ func (s *UsersSuite) TestHelp() {
 
 	s.Run("an unknown verb is a usage error that points to the help of the group", func() {
 		s.requireUsage(s.run(shared, "users", "frob"),
-			`error: usage error: unknown command "users frob", see 'firefly help users'`)
+			`error: usage error: unknown command "users frob", see 'ff3 help users'`)
 	})
 
 	s.Run("the group without a verb is a usage error that points to the help of the group", func() {
-		s.requireUsage(s.run(shared, "users"), "error: usage error: no command given, see 'firefly help users'")
+		s.requireUsage(s.run(shared, "users"), "error: usage error: no command given, see 'ff3 help users'")
 	})
 }

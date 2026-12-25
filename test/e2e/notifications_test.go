@@ -31,6 +31,6 @@ func (s *NotificationsSuite) TestTest() {
 
 	s.Run("test without the channel is a usage error", func() {
 		s.requireUsage(s.run(s.env.shared, "notifications", "test"),
-			"error: usage error: notifications test: missing argument <channel>, see 'firefly help notifications test'")
+			"error: usage error: notifications test: missing argument <channel>, see 'ff3 help notifications test'")
 	})
 }

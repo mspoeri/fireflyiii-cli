@@ -2,7 +2,7 @@ package cli
 
 import "slices"
 
-// The types of this file carry the operations of a command group, `firefly <group> <verb>`, between the packages that
+// The types of this file carry the operations of a command group, `ff3 <group> <verb>`, between the packages that
 // describe them, parse their arguments and run them. They hold data only; flags are parsed in the configuration
 // package.
 

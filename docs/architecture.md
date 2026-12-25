@@ -1,12 +1,16 @@
-# firefly CLI Architecture
+# ff3 CLI Architecture
 
-> Version: 1.4.31
+> Version: 1.4.32
 > Status: 1.4.0 approved in architecture review round 5; amendments 1.4.1 to 1.4.31 approved in amendment
-> reviews; v0.1.0 contains 1.4.14
+> reviews; 1.4.32 not yet reviewed; v0.1.0 contains 1.4.14
 > Last Updated: 2026-12-25
 
 Revision history:
 
+- 1.4.32 renames the command from `firefly` to `ff3` (decided by the user): binary, `cmd/ff3`, release files,
+  container image, help and error texts. The repository, the module path and the `FIREFLY_*` settings keep their
+  names, as does everything that means the server, for example `internal/adapter/firefly` and the error prefix
+  `firefly api:`. Older entries below keep the old name. Not yet reviewed.
 - 1.4.31 states the limits of hiding the tokens (review of 1.4.30): what the server sends and what the program
   logs, not a secret typed in the wrong place; the two echo cases apart; where the standard logger is silenced.
 - 1.4.30 describes the two integration suites (section 12), records that a batch reports a JSON answer that does
@@ -190,9 +194,9 @@ Revision history:
 - 1.1.0 answered review round 1.
 - 1.0.0 was the first draft.
 
-`firefly` is a command-line client for the complete Firefly III API v1. It is built on the go-template and keeps its
+`ff3` is a command-line client for the complete Firefly III API v1. It is built on the go-template and keeps its
 layers, its configuration mechanism, its lint configuration and its I/O conventions. This document describes the end
-state after the template adoption: module `github.com/mspoeri/fireflyiii-cli`, binary `firefly` in `cmd/firefly`,
+state after the template adoption: module `github.com/mspoeri/fireflyiii-cli`, binary `ff3` in `cmd/ff3`,
 environment prefix `FIREFLY_`, no server binary.
 
 ## 1. Requirements Summary
@@ -201,7 +205,7 @@ environment prefix `FIREFLY_`, no server binary.
 
 - R1: every operation the server 6.7.23 serves is a command. That is the 244 operations of the vendored spec plus
   the 4 server-only routes added through the overlay (section 14), 248 commands in 37 groups.
-- R2: command shape `firefly <group> <verb> [params] [input...]`; names by the rules of section 7.
+- R2: command shape `ff3 <group> <verb> [params] [input...]`; names by the rules of section 7.
 - R3: typed client generated with oapi-codegen from the vendored spec.
 - R4: request bodies are JSON from stdin or file arguments (`cat` convention), checked strictly against the
   generated request type before sending: known fields are type-checked and unknown fields are rejected.
@@ -249,7 +253,7 @@ prompts, shell completion, the HTTP server of the template.
 
 ```mermaid
 graph LR
-    User[User or shell pipeline] -->|args, stdin, files| CLI[firefly]
+    User[User or shell pipeline] -->|args, stdin, files| CLI[ff3]
     CLI -->|stdout: response JSON or bytes| User
     CLI -->|stderr: logs, errors| User
     CLI -->|HTTPS, Bearer token| FF[Firefly III API v1]
@@ -258,7 +262,7 @@ graph LR
 
 | Interface | Description | Technology |
 | --- | --- | --- |
-| Command line | `firefly [global flags] <group> <verb> [flags] [args]` | `flag`, in `cmd` only |
+| Command line | `ff3 [global flags] <group> <verb> [flags] [args]` | `flag`, in `cmd` only |
 | stdin, files | one JSON document per input, NDJSON in batch mode, bytes for upload | `cli.ForEachInput` |
 | stdout | response body as received, batch result lines | injected `io.Writer` |
 | stderr | slog output and the final `error: ...` line of the main | `log/slog` |
@@ -274,7 +278,7 @@ api/firefly-iii/
   operations.yaml                oapi-codegen config: binding table -> operations.gen.go; pending list
   operations.tmpl                user template that renders the binding table
   no-client-with-responses.tmpl  one-line override that drops the unused ClientWithResponses
-cmd/firefly/main.go              silences the standard logger, reads the process, calls compose.RunCLI, maps
+cmd/ff3/main.go                  silences the standard logger, reads the process, calls compose.RunCLI, maps
                                  the error to the exit code
 cmd/internal/compose/            factories and RunCLI; testdata/commands.golden
 cmd/internal/compose/config/     settings; LoadOperation for the flag-only operation parameters
@@ -302,7 +306,7 @@ Changes to the template's `internal/cli`:
 
 ```mermaid
 graph TD
-    main[cmd/firefly main] --> compose[cmd/internal/compose]
+    main[cmd/ff3 main] --> compose[cmd/internal/compose]
     main --> exitcode[cmd/internal/exitcode]
     compose --> config[compose/config]
     compose --> handler[internal/handler]
@@ -599,7 +603,7 @@ The hand-written adapter code does the same for every operation:
 
 The descriptor also gets the top-level body field names (from the `json` tags, filled at run time by `body.go`,
 sorted by name in byte order, because oapi-codegen emits struct fields sorted and not in spec order), so
-`firefly help <group> <verb>` lists the fields an update accepts. Read-modify-write pipes need that list to strip a
+`ff3 help <group> <verb>` lists the fields an update accepts. Read-modify-write pipes need that list to strip a
 `get` response down to the update schema.
 
 ## 6. Per-Invocation Parameters: The Key Decision
@@ -618,7 +622,7 @@ Problem: 248 operations take path ids and query parameters (`page`, `limit`, `st
 
 - a': about 1,100 names like `FIREFLY_ACCOUNTS_LIST_PAGE`; a forgotten exported variable would silently change
   requests.
-- b: `firefly transactions list --start ...` becomes impossible and every filtered GET needs a pipe. It contradicts
+- b: `ff3 transactions list --start ...` becomes impossible and every filtered GET needs a pipe. It contradicts
   `[params]` in the decided command shape. Batch mode uses this envelope.
 - b': a hand-written parser of named arguments in `internal/*`, which the constraint forbids in substance.
 - c: the handler triggers flag parsing at run time, which bends more than a.
@@ -651,7 +655,7 @@ sequenceDiagram
 - `LoadOperation(command, args, specs)` returns `(cli.Invocation, error)`. It does nothing for commands that are not
   groups. Otherwise:
   - `args[0]` is the verb; a missing or unknown verb is `apperror.ErrUsage`, worded as in "Usage-Class Errors on
-    stderr" (section 7), without a verb list; `firefly help <group>` lists the verbs.
+    stderr" (section 7), without a verb list; `ff3 help <group>` lists the verbs.
   - `-h`/`--help` after the verb returns an error wrapping `flag.ErrHelp`; compose then runs `help <group> <verb>`.
   - The flag set is built from the spec: `flag.Func` per string parameter (last value wins), an appending
     `flag.Func` per list parameter, `flag.BoolFunc` per bool parameter, and `--batch`. Values go into a
@@ -760,7 +764,7 @@ The 37 groups: `about`, `accounts`, `attachments`, `autocomplete`, `available-bu
 ### Syntax
 
 ```text
-firefly [global flags] <group> <verb> [flags] [path args...] [inputs...]
+ff3 [global flags] <group> <verb> [flags] [path args...] [inputs...]
 ```
 
 Global flags (`--url`, `--token`, `--timeout`, `--config`, `--log-level`, `--log-format`) come before the group.
@@ -774,63 +778,63 @@ export FIREFLY_URL=http://firefly:8080       # base URL as in the browser; the C
 export FIREFLY_TOKEN=<personal access token>
 
 # list, with query parameters
-firefly accounts list
-firefly accounts list --type asset --page 2 --limit 10
-firefly transactions list --start 2026-01-01 --end 2026-01-31 --type withdrawal
-firefly insight expense-asset --start 2026-01-01 --end 2026-01-31 --accounts 1 --accounts 2
-firefly accounts list --active                # bool: --active, --active=false
+ff3 accounts list
+ff3 accounts list --type asset --page 2 --limit 10
+ff3 transactions list --start 2026-01-01 --end 2026-01-31 --type withdrawal
+ff3 insight expense-asset --start 2026-01-01 --end 2026-01-31 --accounts 1 --accounts 2
+ff3 accounts list --active                # bool: --active, --active=false
 
 # get
-firefly accounts get 42
-firefly budgets get-limit 3 7
-firefly accounts list-transaction --limit 5 42
+ff3 accounts get 42
+ff3 budgets get-limit 3 7
+ff3 accounts list-transaction --limit 5 42
 
 # create (store): JSON body from stdin or files
-echo '{"name":"Checking","type":"asset","account_role":"defaultAsset"}' | firefly accounts store
-firefly accounts store checking.json savings.json      # one request per file, in order
-firefly accounts store checking.json - savings.json    # "-" is stdin
+echo '{"name":"Checking","type":"asset","account_role":"defaultAsset"}' | ff3 accounts store
+ff3 accounts store checking.json savings.json      # one request per file, in order
+ff3 accounts store checking.json - savings.json    # "-" is stdin
 
 # update
-echo '{"name":"Main checking"}' | firefly accounts update 42
+echo '{"name":"Main checking"}' | ff3 accounts update 42
 
-# read-modify-write: strip the get response to the update schema (field list: firefly help accounts update)
-firefly accounts get 42 \
+# read-modify-write: strip the get response to the update schema (field list: ff3 help accounts update)
+ff3 accounts get 42 \
   | jq '.data.attributes | {name, iban, notes, active} | del(..|nulls) | .name = "Main"' \
-  | firefly accounts update 42
+  | ff3 accounts update 42
 # without stripping: exit 2, nothing sent, stderr names every unknown field
-firefly accounts get 42 | jq '.data.attributes' | firefly accounts update 42
+ff3 accounts get 42 | jq '.data.attributes' | ff3 accounts update 42
 
 # delete
-firefly accounts delete 42
+ff3 accounts delete 42
 
 # a JSON-valued query parameter
-firefly data bulk-update-transactions --query '{"where":{"account_id":1},"update":{"account_id":2}}'
+ff3 data bulk-update-transactions --query '{"where":{"account_id":1},"update":{"account_id":2}}'
 
 # batch: NDJSON envelopes, one request per line
-jq -c '{body: .}' accounts.ndjson | firefly accounts store --batch
-printf '%s\n' '{"path":{"id":"42"}}' '{"path":{"id":"43"}}' | firefly accounts delete --batch
-printf '%s\n' '{"query":{"type":"asset","page":1}}' | firefly accounts list --batch
+jq -c '{body: .}' accounts.ndjson | ff3 accounts store --batch
+printf '%s\n' '{"path":{"id":"42"}}' '{"path":{"id":"43"}}' | ff3 accounts delete --batch
+printf '%s\n' '{"query":{"type":"asset","page":1}}' | ff3 accounts list --batch
 
 # attachments: create the record, upload raw bytes, download raw bytes
 echo '{"filename":"r.pdf","attachable_type":"TransactionJournal","attachable_id":"5"}' \
-  | firefly attachments store
-firefly attachments upload 7 < r.pdf
-firefly attachments download 7 > copy.pdf
+  | ff3 attachments store
+ff3 attachments upload 7 < r.pdf
+ff3 attachments download 7 > copy.pdf
 
 # all pages of a list: loop until meta.pagination.total_pages
 page=1
 while :; do
-  out=$(firefly transactions list --page "$page")
+  out=$(ff3 transactions list --page "$page")
   echo "$out" | jq -c '.data[]'
   [ "$page" -ge "$(echo "$out" | jq '.meta.pagination.total_pages')" ] && break
   page=$((page + 1))
 done
 
 # help (stdout, exit 0)
-firefly help
-firefly help accounts
-firefly help accounts update
-firefly accounts update -h
+ff3 help
+ff3 help accounts
+ff3 help accounts update
+ff3 accounts update -h
 ```
 
 The read-modify-write strip is verified against 6.7.23: `PUT /v1/accounts/{id}` with `name`, `iban`, `notes` and
@@ -838,10 +842,10 @@ The read-modify-write strip is verified against 6.7.23: `PUT /v1/accounts/{id}` 
 
 ### Operation Help (1.4.5)
 
-`firefly help <group> <verb>` and `firefly <group> <verb> -h` print to stdout and exit 0, in this layout:
+`ff3 help <group> <verb>` and `ff3 <group> <verb> -h` print to stdout and exit 0, in this layout:
 
 ```text
-Usage: firefly [global flags] insight expense-asset [flags]
+Usage: ff3 [global flags] insight expense-asset [flags]
 
 Insight into expenses, grouped by asset account.
 
@@ -857,7 +861,7 @@ Flags:
 ```
 
 ```text
-Usage: firefly [global flags] accounts update [flags] <id> [input...]
+Usage: ff3 [global flags] accounts update [flags] <id> [input...]
 
 Update existing account.
 
@@ -878,7 +882,7 @@ Body fields (JSON from stdin or files):
 
 Rules:
 
-- Usage line: `Usage: firefly [global flags] <group> <verb> [flags]`, then the path arguments as `<name>` in path
+- Usage line: `Usage: ff3 [global flags] <group> <verb> [flags]`, then the path arguments as `<name>` in path
   order, then `[input...]` for a JSON body or `[input]` for a binary body. Then a blank line, the summary, and a
   blank line.
 - `Arguments:` only when the operation has path arguments: one entry per argument: two spaces and `<name>`, then its
@@ -927,9 +931,9 @@ operation without a body or with a binary body has no such flag; there the flag 
 
 Command and rules:
 
-- `firefly <group> <verb> --print-fields`, for example `firefly accounts update --print-fields`.
+- `ff3 <group> <verb> --print-fields`, for example `ff3 accounts update --print-fields`.
 - It takes no path argument, no input, no `--batch` and no query flag. Anything else is a usage error, exit 2:
-  `error: usage error: accounts update: --print-fields takes no other flags or arguments, see 'firefly help
+  `error: usage error: accounts update: --print-fields takes no other flags or arguments, see 'ff3 help
   accounts update'`. `--print-fields=false` counts as absent: the operation runs normally.
 - Global flags and the `FIREFLY_*` settings are loaded as usual and can fail as usual (for example an invalid
   `FIREFLY_TIMEOUT`). Only `url` and `token` may be absent: nothing is sent.
@@ -951,7 +955,7 @@ Output format, the field shape of the body type:
   added by the overlay are included. The adapter renders it once into the descriptor (`BodyShape`, JSON text).
 
 ```text
-$ firefly rules update --print-fields
+$ ff3 rules update --print-fields
 {"actions":[{"active":true,"order":true,"stop_processing":true,"type":true,"value":true}],"active":true,...}
 ```
 
@@ -970,48 +974,48 @@ KEEP='def keep($s):
 def clean: del(..|nulls) | del(.. | select(. == ""));'
 
 # accounts: the server refuses virtual_balance "0", so drop it in that case
-firefly accounts get 42 \
-  | jq --argjson s "$(firefly accounts update --print-fields)" "$KEEP"'
+ff3 accounts get 42 \
+  | jq --argjson s "$(ff3 accounts update --print-fields)" "$KEEP"'
       .data.attributes | keep($s) | clean
       | if .virtual_balance == "0" then del(.virtual_balance) else . end
       | .name = "Main"' \
-  | firefly accounts update 42
+  | ff3 accounts update 42
 
 # transactions: choose a split by its journal id, never by its index
-firefly transactions get 7 \
-  | jq --argjson s "$(firefly transactions update --print-fields)" "$KEEP"'
+ff3 transactions get 7 \
+  | jq --argjson s "$(ff3 transactions update --print-fields)" "$KEEP"'
       .data.attributes | keep($s) | clean
       | .transactions |= map(if .transaction_journal_id == "12" then .description = "Rent" else . end)' \
-  | firefly transactions update 7
+  | ff3 transactions update 7
 
 # transactions, a new category by name for one split: drop its ID first, or the ID wins
-firefly transactions get 7 \
-  | jq --argjson s "$(firefly transactions update --print-fields)" "$KEEP"'
+ff3 transactions get 7 \
+  | jq --argjson s "$(ff3 transactions update --print-fields)" "$KEEP"'
       .data.attributes | keep($s) | clean
       | .transactions |= map(if .transaction_journal_id == "12"
           then del(.category_id) | .category_name = "Rent" else . end)' \
-  | firefly transactions update 7
+  | ff3 transactions update 7
 
 # rules: triggers and actions are replaced by the update; their ids are not part of the body.
 # An action without a value (clear_notes) needs the key "value", so the actions go back exactly as returned.
-firefly rules get 3 \
-  | jq --argjson s "$(firefly rules update --print-fields)" "$KEEP"'
+ff3 rules get 3 \
+  | jq --argjson s "$(ff3 rules update --print-fields)" "$KEEP"'
       .data.attributes | keep($s)
       | if has("actions") then (del(.actions) | clean) + {actions} else clean end
       | .triggers += [{"type":"amount_more","value":"1"}]' \
-  | firefly rules update 3
+  | ff3 rules update 3
 
 # rules, only the triggers: an update with just {triggers} leaves everything else as it is
-firefly rules get 3 \
-  | jq --argjson s "$(firefly rules update --print-fields)" "$KEEP"'
+ff3 rules get 3 \
+  | jq --argjson s "$(ff3 rules update --print-fields)" "$KEEP"'
       .data.attributes | keep($s) | {triggers} | clean | .triggers += [{"type":"amount_more","value":"1"}]' \
-  | firefly rules update 3
+  | ff3 rules update 3
 
 # recurrences: the transactions keep their ids, which the update needs
-firefly recurrences get 5 \
-  | jq --argjson s "$(firefly recurrences update --print-fields)" "$KEEP"'
+ff3 recurrences get 5 \
+  | jq --argjson s "$(ff3 recurrences update --print-fields)" "$KEEP"'
       .data.attributes | keep($s) | clean | .transactions[0].amount = "4"' \
-  | firefly recurrences update 5
+  | ff3 recurrences update 5
 ```
 
 What the shape cannot solve, found live and kept in section 14:
@@ -1137,7 +1141,7 @@ number:
 - Rejected uploads (1.4.16): for an operation with a binary body, a rejection without a message gets a hint. The
   server answers a literal `[]` and writes the reason only to its log (checked in its code), so nothing is dropped:
   `error: firefly api: rejected; the server gives no reason, for example an empty file or a file type it does not
-  accept` (exit 1, for `firefly attachments upload 7 < /dev/null`). Uploads have no batch mode, so there is no
+  accept` (exit 1, for `ff3 attachments upload 7 < /dev/null`). Uploads have no batch mode, so there is no
   batch form.
 - Answers in a format the operation does not return (1.4.16, widened in 1.4.17): a 2xx answer with a body is
   accepted only when it is JSON, or when its content type is one of the operation's declared non-JSON 2xx types.
@@ -1149,7 +1153,7 @@ number:
     `application/json`, and `text/html; charset=utf-8` is `text/html`.
   - Single run, exit 1: `error: firefly api: unexpected response: the server answered in a format this command
     does not return (for example a web page); check FIREFLY_URL`. Examples: `FIREFLY_URL=https://example.com
-    firefly about get`, and `firefly data export-transactions --start 2026-07-01 --end 2026-07-31 > july.csv`
+    ff3 about get`, and `ff3 data export-transactions --start 2026-07-01 --end 2026-07-31 > july.csv`
     against a login page, which no longer saves the page and exits 0.
   - Batch line: `{"input":"-","line":1,"result":"failed","kind":"unexpected","error":"the server answered in a
     format this command does not return (for example a web page); check FIREFLY_URL"}`.
@@ -1219,11 +1223,11 @@ JSON input, invalid parameter value. The wordings (the order below is not a prec
 order further down):
 
 ```text
-error: usage error: configuration get-single: missing argument <name>, see 'firefly help configuration get-single'
-error: usage error: configuration get-single: unexpected argument "x", see 'firefly help configuration get-single'
+error: usage error: configuration get-single: missing argument <name>, see 'ff3 help configuration get-single'
+error: usage error: configuration get-single: unexpected argument "x", see 'ff3 help configuration get-single'
 error: invalid flag: flag provided but not defined: -bogus
-error: usage error: unknown command "accounts frob", see 'firefly help accounts'
-error: usage error: no command given, see 'firefly help accounts'
+error: usage error: unknown command "accounts frob", see 'ff3 help accounts'
+error: usage error: no command given, see 'ff3 help accounts'
 error: load configuration: invalid flag: flag provided but not defined: -bogus
 error: invalid configuration: firefly not configured: token is empty; set FIREFLY_TOKEN or --token
 error: invalid configuration: firefly not configured: url is empty; set FIREFLY_URL or --url
@@ -1231,19 +1235,19 @@ error: usage error: <input>: invalid request: <reason>
 error: usage error: accounts list: --type: invalid value "bogus", expected one of all, asset, cash, expense, ...
 error: usage error: autocomplete get-accounts: --types: invalid value "bogus", expected one of all, asset, ...
 error: usage error: accounts list: --page: invalid value "abc", expected integer
-error: usage error: insight expense-asset: missing flag --end, see 'firefly help insight expense-asset'
-error: usage error: insight expense-asset: missing flags --start, --end, see 'firefly help insight expense-asset'
+error: usage error: insight expense-asset: missing flag --end, see 'ff3 help insight expense-asset'
+error: usage error: insight expense-asset: missing flags --start, --end, see 'ff3 help insight expense-asset'
 error: usage error: <input>: invalid request: no JSON value
 ```
 
 More usage wordings (1.4.4), also built in `LoadOperation`, which knows the operation's body and result kinds:
 
 ```text
-error: usage error: attachments upload: --batch not supported, see 'firefly help attachments upload'
-error: usage error: attachments upload: unexpected argument "b.bin", see 'firefly help attachments upload'
-error: usage error: accounts get: unexpected argument "--date", see 'firefly help accounts get'
-error: usage error: accounts list: --type not supported with --batch, see 'firefly help accounts list'
-error: usage error: accounts list: --type given more than once, see 'firefly help accounts list'
+error: usage error: attachments upload: --batch not supported, see 'ff3 help attachments upload'
+error: usage error: attachments upload: unexpected argument "b.bin", see 'ff3 help attachments upload'
+error: usage error: accounts get: unexpected argument "--date", see 'ff3 help accounts get'
+error: usage error: accounts list: --type not supported with --batch, see 'ff3 help accounts list'
+error: usage error: accounts list: --type given more than once, see 'ff3 help accounts list'
 ```
 
 - `--batch` given twice is accepted (1.4.13, as implemented): it is our own boolean flag, not a scalar parameter of
@@ -1308,14 +1312,14 @@ error: usage error: accounts list: --type given more than once, see 'firefly hel
     is plain, so `--batch` and `--print-fields` need no exclusion. `flag` stays under `cmd`, and no layer gains an
     import.
   - After `--` nothing changes: every argument is literal, and an extra one gets the plain text
-    (`firefly tags get -- -x -y`: `unexpected argument "-y"`).
+    (`ff3 tags get -- -x -y`: `unexpected argument "-y"`).
   - Not changed: a flag that is not defined, given before the arguments
-    (`firefly accounts get --timeout 5s 42`), keeps the flag package's text
+    (`ff3 accounts get --timeout 5s 42`), keeps the flag package's text
     `error: invalid flag: flag provided but not defined: -timeout`. It is true, and adding the hint there would mean
     parsing the flag package's error text.
 - After `--` (1.4.9), every argument is positional and taken literally, even one that starts with `-`: Go's
   `flag` package stops at `--` and drops it. `LoadOperation` sees whether flag parsing ended at `--` and then skips
-  the leading-dash rule. So `firefly tags get -- -x` reads the tag named `-x`.
+  the leading-dash rule. So `ff3 tags get -- -x` reads the tag named `-x`.
 - Boolean flags (1.4.9): `--unused` sends `unused=true`, `--unused=false` sends `unused=false`, and leaving the flag
   out sends nothing. The same holds for `--apply-rules`, `--active` and every other boolean query flag. The server
   then decides: `batch finish` applies rules only for the value `true`.
@@ -1353,8 +1357,8 @@ error: usage error: accounts list: --type given more than once, see 'firefly hel
      its unknown fields.
   So an extra positional argument together with a missing flag reports the unexpected argument.
 - `-bogus` is how Go's `flag` package names the flag, whatever the number of dashes typed.
-- The unknown-verb and missing-verb wordings mirror the dispatcher's `unknown command "nope", see 'firefly help'`
-  and `no command given, see 'firefly help'`.
+- The unknown-verb and missing-verb wordings mirror the dispatcher's `unknown command "nope", see 'ff3 help'`
+  and `no command given, see 'ff3 help'`.
 - Test patterns: assert the full line for the fixed cases, and the prefix up to `invalid request:` plus the field
   names for the JSON cases.
 
@@ -1376,17 +1380,17 @@ Help line of a flag whose API name differs, eight spaces deep, after the descrip
 Argument after the arguments (exit 2), for the three cases of "Input Rules":
 
 ```text
-$ firefly accounts get 42 --date 2026-01-01
+$ ff3 accounts get 42 --date 2026-01-01
 error: usage error: accounts get: unexpected argument "--date"; flags go before arguments,
-    see 'firefly help accounts get'
-$ firefly accounts get 42 --timeout 5s
+    see 'ff3 help accounts get'
+$ ff3 accounts get 42 --timeout 5s
 error: usage error: accounts get: unexpected argument "--timeout"; global flags go before the command,
-    see 'firefly help'
-$ firefly accounts get 42 --x
-error: usage error: accounts get: unexpected argument "--x", see 'firefly help accounts get'
+    see 'ff3 help'
+$ ff3 accounts get 42 --x
+error: usage error: accounts get: unexpected argument "--x", see 'ff3 help accounts get'
 ```
 
-- The global case points to `firefly help`, because that help lists the global flags and the operation's help does
+- The global case points to `ff3 help`, because that help lists the global flags and the operation's help does
   not.
 - Further plain cases: `-5`, `-neg.csv`, `--` after an argument, and every extra argument after `--`.
 - `--help` and `-h` after an argument get the first text; `--batch` and `--print-fields` always the plain text.
@@ -1395,12 +1399,12 @@ error: usage error: accounts get: unexpected argument "--x", see 'firefly help a
   the second:
 
 ```text
-$ firefly accounts list --batch in.ndjson --page 2
-error: usage error: accounts list: unexpected argument "--page", see 'firefly help accounts list'
+$ ff3 accounts list --batch in.ndjson --page 2
+error: usage error: accounts list: unexpected argument "--page", see 'ff3 help accounts list'
 ```
 
 `--print-fields` after an argument (1.4.25), with its neighbours. Before 1.4.25 the first three rows got
-`unexpected argument "--print-fields"; flags go before arguments, see 'firefly help accounts update'`:
+`unexpected argument "--print-fields"; flags go before arguments, see 'ff3 help accounts update'`:
 
 | Command line | Text from 1.4.25 on |
 | --- | --- |
@@ -1411,7 +1415,7 @@ error: usage error: accounts list: unexpected argument "--page", see 'firefly he
 | `accounts update --print-fields 42` | `--print-fields takes no other flags or arguments, see ...` (unchanged) |
 
 - New text in full:
-  `error: usage error: accounts update: unexpected argument "--print-fields", see 'firefly help accounts update'`.
+  `error: usage error: accounts update: unexpected argument "--print-fields", see 'ff3 help accounts update'`.
 - The fourth row names `--batch`, the first argument with a dash, which gets the plain text since 1.4.27.
 - Where: nothing in `misplacedFlag` names `--print-fields`; it is plain because the function checks only `h`,
   `help`, the query flags and the global flags ("Input Rules"). The tests go with the commit
@@ -1426,13 +1430,13 @@ error: usage error: accounts list: unexpected argument "--page", see 'firefly he
 Duration without a unit (exit 2), the same reason from all three sources; `5` and `1m30` alike:
 
 ```text
-$ firefly --timeout 1m30 about get
+$ ff3 --timeout 1m30 about get
 error: load configuration: invalid flag: invalid value "1m30" for flag -timeout: missing unit;
     give a unit, for example 30s or 2m
-$ FIREFLY_TIMEOUT=1m30 firefly about get
+$ FIREFLY_TIMEOUT=1m30 ff3 about get
 error: load configuration: invalid value: env FIREFLY_TIMEOUT: "1m30": missing unit;
     give a unit, for example 30s or 2m
-$ firefly --config <path> about get          # with timeout: 1m30
+$ ff3 --config <path> about get          # with timeout: 1m30
 error: load configuration: config file <path>: invalid value: timeout: "1m30": missing unit;
     give a unit, for example 30s or 2m
 ```
@@ -1440,7 +1444,7 @@ error: load configuration: config file <path>: invalid value: timeout: "1m30": m
 Rejected upload without a reason (exit 1, unchanged since 1.4.16):
 
 ```text
-$ firefly attachments upload 7 < /dev/null
+$ ff3 attachments upload 7 < /dev/null
 error: firefly api: rejected; the server gives no reason, for example an empty file or a file type
     it does not accept
 ```
@@ -1476,7 +1480,7 @@ complete list):
 | `test/e2e/webhooks_test.go` | 335 | plain text: `webhooks get` has no `--limit` |
 
 - The other flag-order assertions use a query flag of their operation in a single run (checked with
-  `firefly help` on the branch build) and stay: `accounts_test.go` 278 (`accounts get --date`),
+  `ff3 help` on the branch build) and stay: `accounts_test.go` 278 (`accounts get --date`),
   `bills_test.go` 451 (`bills get` and `subscriptions get --start`), `object-groups_test.go` 384
   (`list-bill --limit`), `recurrences_test.go` 355 (`trigger --date`), `rule-groups_test.go` 458
   (`list-rule --limit`). `accounts_test.go` 469 (`accounts update <id> --batch`) changes in 1.4.27 (below).
@@ -1490,7 +1494,7 @@ complete list):
   text); `1m30` for each duration source in `about_test.go`.
 
 `--batch` after an argument (1.4.27): always the plain text, for example
-`error: usage error: accounts update: unexpected argument "--batch", see 'firefly help accounts update'`
+`error: usage error: accounts update: unexpected argument "--batch", see 'ff3 help accounts update'`
 (before: `...; flags go before arguments, see ...`). Changes, each in the commit that introduced what it corrects:
 
 - Code: `misplacedFlag` checks only `h`, `help` and the query flags of the spec instead of the flag set, so
@@ -1506,20 +1510,20 @@ complete list):
 
 ### Flag Values in Usage Errors (1.4.28)
 
-`firefly accounts get 42 --token=SECRET` printed the token on stderr, in v0.1.0 and in every hint variant since;
-`--url=` with a password in it likewise. Rule:
+`accounts get 42 --token=SECRET` printed the token on stderr, in v0.1.0 (then as `firefly`) and in every hint
+variant since; `--url=` with a password in it likewise. Rule:
 
 - A usage error that quotes a command-line argument shows an argument that starts with `-` only up to and including
   its first `=`. Other arguments are shown as they are.
 - It applies to the two messages that quote an argument: `unexpected argument "<arg>"` (plain text, order hint,
   global hint; in a single run and in batch mode, also after `--`) and `unknown command "<group> <verb>"` (the
-  verb, also via `firefly help`). After `--` the same cut applies: it is one rule in the formatting, and a literal
+  verb, also via `ff3 help`). After `--` the same cut applies: it is one rule in the formatting, and a literal
   `-a=b` is still recognisable as `-a=`.
 - Implementation: one function in `internal/cli`, which the `cli` and `config` packages already share, used by
   `UnknownVerbError`, the unknown-command error of `Run` and every `unexpected argument` text of `LoadOperation`.
 - Bad flag syntax (1.4.29): the flag package rejects `---token=SECRET` and `--=SECRET` with `bad flag syntax:` and
-  the whole argument, before the command (`firefly ---token=SECRET accounts get 42`) and before the arguments
-  (`firefly accounts get ---token=SECRET 42`). The CLI words this error itself:
+  the whole argument, before the command (`ff3 ---token=SECRET accounts get 42`) and before the arguments
+  (`ff3 accounts get ---token=SECRET 42`). The CLI words this error itself:
   - the shared `parse` in `cmd/internal/compose/config/effective.go`, used for the global flags, the `version`
     flags and the operation flags, works after a failed parse. The flag package takes an argument off its list
     before it reports any problem except bad syntax. So if the parse fails, leaves arguments, and everything
@@ -1534,18 +1538,18 @@ complete list):
 Texts (exit 2):
 
 ```text
-$ firefly accounts get 42 --token=SECRET
-error: usage error: accounts get: unexpected argument "--token=", see 'firefly help accounts get'
-$ firefly accounts get 42 --url=http://u:PASS@host
-error: usage error: accounts get: unexpected argument "--url=", see 'firefly help accounts get'
-$ firefly accounts --token=SECRET get 42
-error: usage error: unknown command "accounts --token=", see 'firefly help accounts'
-$ firefly help --token=SECRET
-error: usage error: unknown command "--token=", see 'firefly help'
+$ ff3 accounts get 42 --token=SECRET
+error: usage error: accounts get: unexpected argument "--token=", see 'ff3 help accounts get'
+$ ff3 accounts get 42 --url=http://u:PASS@host
+error: usage error: accounts get: unexpected argument "--url=", see 'ff3 help accounts get'
+$ ff3 accounts --token=SECRET get 42
+error: usage error: unknown command "accounts --token=", see 'ff3 help accounts'
+$ ff3 help --token=SECRET
+error: usage error: unknown command "--token=", see 'ff3 help'
 ```
 
 - With the usage hints (`feat/usage-hints`), the same cut: `unexpected argument "--token="; global flags go before
-  the command, see 'firefly help'`, and `unexpected argument "-limit="; flags go before arguments, see ...`.
+  the command, see 'ff3 help'`, and `unexpected argument "-limit="; flags go before arguments, see ...`.
 - Checked with the binaries of `fix/strict-input-and-answers` and `feat/print-fields` (1.4.28); nothing else prints
   a token or a password of the url:
   - a wrong flag before the command or the verb (`--tokn=`, `accounts get --token=X 42`): the flag package names
@@ -1564,19 +1568,19 @@ error: usage error: unknown command "--token=", see 'firefly help'
   (also after `--`), an invalid value of a query flag (`--type: invalid value "..."`), an unknown command word
   without a dash, and an invalid `FIREFLY_TIMEOUT`, which shows the duration.
 - An unexpected argument without a dash is printed in full, also with an `=` in it:
-  `firefly accounts get 42 token=SECRET` gives `unexpected argument "token=SECRET"`. A file name may contain `=`,
+  `ff3 accounts get 42 token=SECRET` gives `unexpected argument "token=SECRET"`. A file name may contain `=`,
   so cutting there would hide which input is meant.
 
 Commits on `fix/strict-input-and-answers`, before `feat/usage-hints`, which builds on it:
 
 - `test(e2e): keep flag values out of usage errors`: the four command lines above, and two more, each asserting
   the exact text and that stderr does not contain `SECRET` or `PASS`:
-  - `firefly accounts list --batch in.ndjson --token=SECRET`:
-    `error: usage error: accounts list: unexpected argument "--token=", see 'firefly help accounts list'`
-    (with the usage hints: `...; global flags go before the command, see 'firefly help'`);
-  - `firefly -- --token=SECRET`: `error: usage error: unknown command "--token=", see 'firefly help'` (the
+  - `ff3 accounts list --batch in.ndjson --token=SECRET`:
+    `error: usage error: accounts list: unexpected argument "--token=", see 'ff3 help accounts list'`
+    (with the usage hints: `...; global flags go before the command, see 'ff3 help'`);
+  - `ff3 -- --token=SECRET`: `error: usage error: unknown command "--token=", see 'ff3 help'` (the
     unknown-command error of `Run`);
-  - 1.4.29: `firefly ---token=SECRET accounts get 42` and `firefly accounts get ---token=SECRET 42`, with the texts
+  - 1.4.29: `ff3 ---token=SECRET accounts get 42` and `ff3 accounts get ---token=SECRET 42`, with the texts
     of "Bad flag syntax" above.
 - `fix: keep flag values out of usage errors`: the function and its unit test in `internal/cli` (`--token=a`,
   `-token=a`, `--=x`, `--x`, `-5`, `-`, `a=b`, `--a=b=c`); a case in `cli_test.go` for both unknown-command
@@ -1593,11 +1597,11 @@ the text from the argument; the rows `-limit=2`, `--timeout=5s` and `--=x` then 
 lines change, because `--token=` and `--url=` after the arguments get the global hint there:
 
 - `accounts list --batch in.ndjson --token=SECRET`:
-  `accounts list: unexpected argument "--token="; global flags go before the command, see 'firefly help'`;
+  `accounts list: unexpected argument "--token="; global flags go before the command, see 'ff3 help'`;
 - `accounts get 42 --token=SECRET`:
-  `accounts get: unexpected argument "--token="; global flags go before the command, see 'firefly help'`;
+  `accounts get: unexpected argument "--token="; global flags go before the command, see 'ff3 help'`;
 - `accounts get 42 --url=http://u:PASS@host`:
-  `accounts get: unexpected argument "--url="; global flags go before the command, see 'firefly help'`.
+  `accounts get: unexpected argument "--url="; global flags go before the command, see 'ff3 help'`.
 
 ### Batch Mode
 
@@ -1904,7 +1908,7 @@ The directory case reads: `error: read <input>: read input: read <input>: is a d
       `transport`.
   - `net/http` also logs on its own, through the standard `log` package, when a server sends data after a valid
     answer (`Unsolicited response received on idle HTTP channel starting with ...`), quoting both tokens.
-    `cmd/firefly/main.go` discards the output of the standard logger (`log.SetOutput(io.Discard)`) before anything
+    `cmd/ff3/main.go` discards the output of the standard logger (`log.SetOutput(io.Discard)`) before anything
     else; the program's own logger is `slog` on the injected stderr and does not use it. So that line never
     appears, and every other message through the standard logger is lost too. `RunCLI` called in process, as
     `WireSuite` does, does not have this protection.
@@ -1966,7 +1970,7 @@ The directory case reads: `error: read <input>: read input: read <input>: is a d
 
 | Choice | Simpler alternative rejected | Why rejected |
 | --- | --- | --- |
-| oapi-codegen client, raw `*http.Response` | generic `firefly call GET /v1/...` | not typed; decided against |
+| oapi-codegen client, raw `*http.Response` | generic `ff3 call GET /v1/...` | not typed; decided against |
 | binding table from a user template | hand-written Go per operation | fails `dupl` and `funlen`, measured |
 | | reflection over the client plus embedded spec | needs a merge tool; run-time errors |
 | | custom generator program | more code than one template |
@@ -1994,7 +1998,7 @@ The directory case reads: `error: read <input>: read input: read <input>: is a d
 | unit | naming rules, overrides, golden list with flags, completeness | `cmd/internal/compose` |
 | unit | `binding.go`, `body.go`, `outcome.go`, `api.go` via a fake transport; generated files | `adapter/firefly` |
 | unit | single and batch runs, `Validate` before `Call`, error mapping, against a fake port | `internal/handler` |
-| integration | `ProcessSuite`: the race-built binary as a process, against local servers | `cmd/firefly` |
+| integration | `ProcessSuite`: the race-built binary as a process, against local servers | `cmd/ff3` |
 | integration | `WireSuite`: `RunCLI` in process, every request against the spec | `cmd/internal/compose` |
 | e2e | CLI image against `fireflyiii/core:version-6.7.23` | `test/e2e` |
 
@@ -2977,7 +2981,7 @@ All decisions are taken by the user; no escalation is open.
 
 The user decided: duplicate keys inside a JSON body are refused, at every level, like every other duplicate.
 
-- Single run: exit 2, nothing sent. Example: `echo '{"name":"A","name":"B"}' | firefly accounts update 42` gives
+- Single run: exit 2, nothing sent. Example: `echo '{"name":"A","name":"B"}' | ff3 accounts update 42` gives
   `error: usage error: -: invalid request: duplicate fields: name`.
 - Batch: the line is `invalid` with `"error":"duplicate fields: name"`; the other lines are still sent.
 - Reason text and path form as for unknown fields (section 5): all duplicate keys of one input, sorted, in one

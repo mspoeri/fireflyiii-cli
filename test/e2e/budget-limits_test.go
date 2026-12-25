@@ -39,12 +39,12 @@ func (s *BudgetLimitsSuite) TestList() {
 	// --start and --end are required query parameters in the spec.
 	s.Run("list without --start is a usage error", func() {
 		s.requireUsage(s.run(shared, "budget-limits", "list", "--end", "2031-04-30"),
-			"error: usage error: budget-limits list: missing flag --start, see 'firefly help budget-limits list'")
+			"error: usage error: budget-limits list: missing flag --start, see 'ff3 help budget-limits list'")
 	})
 
 	s.Run("list takes no positional argument", func() {
 		s.requireUsage(s.run(shared, "budget-limits", "list", "x"),
-			`error: usage error: budget-limits list: unexpected argument "x", see 'firefly help budget-limits list'`)
+			`error: usage error: budget-limits list: unexpected argument "x", see 'ff3 help budget-limits list'`)
 	})
 
 	s.Run("list --page --limit pages through the own limits of the range", func() {
@@ -62,13 +62,13 @@ func (s *BudgetLimitsSuite) TestList() {
 
 	s.Run("list without --end is a usage error", func() {
 		s.requireUsage(s.run(shared, "budget-limits", "list", "--start", "2031-06-01"),
-			"error: usage error: budget-limits list: missing flag --end, see 'firefly help budget-limits list'")
+			"error: usage error: budget-limits list: missing flag --end, see 'ff3 help budget-limits list'")
 	})
 
 	s.Run("list without --start and --end is one usage error that names both in spec order", func() {
 		s.requireUsage(s.run(shared, "budget-limits", "list"),
 			"error: usage error: budget-limits list: missing flags --start, --end, "+
-				"see 'firefly help budget-limits list'")
+				"see 'ff3 help budget-limits list'")
 	})
 }
 
@@ -84,11 +84,11 @@ func (s *BudgetLimitsSuite) TestHelp() {
 
 	s.Run("an unknown verb is a usage error that points to the help of the group", func() {
 		s.requireUsage(s.run(shared, "budget-limits", "frob"),
-			`error: usage error: unknown command "budget-limits frob", see 'firefly help budget-limits'`)
+			`error: usage error: unknown command "budget-limits frob", see 'ff3 help budget-limits'`)
 	})
 
 	s.Run("the group without a verb is a usage error that points to the help of the group", func() {
 		s.requireUsage(s.run(shared, "budget-limits"),
-			"error: usage error: no command given, see 'firefly help budget-limits'")
+			"error: usage error: no command given, see 'ff3 help budget-limits'")
 	})
 }

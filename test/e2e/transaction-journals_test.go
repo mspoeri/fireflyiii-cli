@@ -69,7 +69,7 @@ func (s *TransactionJournalsSuite) TestGetTransaction() {
 	s.Run("get-transaction without the id is a usage error", func() {
 		s.requireUsage(s.run(shared, "transaction-journals", "get-transaction"),
 			"error: usage error: transaction-journals get-transaction: missing argument <id>, "+
-				"see 'firefly help transaction-journals get-transaction'")
+				"see 'ff3 help transaction-journals get-transaction'")
 	})
 }
 
@@ -151,6 +151,6 @@ func (s *TransactionJournalsSuite) TestHelp() {
 
 	s.Run("an unknown verb is a usage error that points to the help of the group", func() {
 		s.requireUsage(s.run(shared, "transaction-journals", "get"),
-			`error: usage error: unknown command "transaction-journals get", see 'firefly help transaction-journals'`)
+			`error: usage error: unknown command "transaction-journals get", see 'ff3 help transaction-journals'`)
 	})
 }

@@ -261,14 +261,14 @@ func (s *AccountsSuite) TestGet() {
 
 	s.Run("get without the id is a usage error", func() {
 		s.requireUsage(s.run(shared, "accounts", "get"),
-			"error: usage error: accounts get: missing argument <id>, see 'firefly help accounts get'")
+			"error: usage error: accounts get: missing argument <id>, see 'ff3 help accounts get'")
 	})
 
 	s.Run("get with a second positional argument is a usage error", func() {
 		id := s.storeAccount(shared)
 
 		s.requireUsage(s.run(shared, "accounts", "get", id, "extra"),
-			`error: usage error: accounts get: unexpected argument "extra", see 'firefly help accounts get'`)
+			`error: usage error: accounts get: unexpected argument "extra", see 'ff3 help accounts get'`)
 	})
 
 	s.Run("a flag after the id is an unexpected argument with a hint at the order", func() {
@@ -276,7 +276,7 @@ func (s *AccountsSuite) TestGet() {
 
 		s.requireUsage(s.run(shared, "accounts", "get", id, "--date", "2026-01-31"),
 			`error: usage error: accounts get: unexpected argument "--date"; flags go before arguments, `+
-				`see 'firefly help accounts get'`)
+				`see 'ff3 help accounts get'`)
 	})
 
 	s.Run("a global flag after the id is an unexpected argument with a hint at its place", func() {
@@ -284,7 +284,7 @@ func (s *AccountsSuite) TestGet() {
 
 		s.requireUsage(s.run(shared, "accounts", "get", id, "--timeout", "5s"),
 			`error: usage error: accounts get: unexpected argument "--timeout"; global flags go before the command, `+
-				`see 'firefly help'`)
+				`see 'ff3 help'`)
 	})
 }
 
@@ -315,7 +315,7 @@ func (s *AccountsSuite) TestList() {
 
 	s.Run("list with a flag for one value given twice is a usage error", func() {
 		s.requireUsage(s.run(shared, "accounts", "list", "--type", "asset", "--type", "cash"),
-			"error: usage error: accounts list: --type given more than once, see 'firefly help accounts list'")
+			"error: usage error: accounts list: --type given more than once, see 'ff3 help accounts list'")
 	})
 
 	s.Run("list --batch reports an array for a parameter with one value as an invalid line", func() {
@@ -361,7 +361,7 @@ func (s *AccountsSuite) TestList() {
 	s.Run("list --batch with a query flag after the file is an unexpected argument without a hint", func() {
 		s.requireUsage(s.runWith(shared, cliInput{files: map[string]string{"in.ndjson": "{}\n"}},
 			"accounts", "list", "--batch", inputPath("in.ndjson"), "--page", "2"),
-			`error: usage error: accounts list: unexpected argument "--page", see 'firefly help accounts list'`)
+			`error: usage error: accounts list: unexpected argument "--page", see 'ff3 help accounts list'`)
 	})
 
 	s.Run("a page that is not a number is a usage error and nothing is sent", func() {
@@ -481,7 +481,7 @@ func (s *AccountsSuite) TestUpdate() {
 
 	s.Run("update with --batch after the id is an unexpected argument", func() {
 		s.requireUsage(s.runWith(shared, cliInput{stdin: `{"name":"e2e"}`}, "accounts", "update", unknownID, "--batch"),
-			`error: usage error: accounts update: unexpected argument "--batch", see 'firefly help accounts update'`)
+			`error: usage error: accounts update: unexpected argument "--batch", see 'ff3 help accounts update'`)
 	})
 
 	// Without the check, the server would apply the last value.
@@ -568,7 +568,7 @@ func (s *AccountsSuite) TestUpdate() {
 
 	s.Run("help lists the path argument, the flags and the body fields that update accepts", func() {
 		s.requireOperationHelp(s.run(shared, "help", "accounts", "update"), operationHelp{
-			usage: "Usage: firefly [global flags] accounts update [flags] <id> [input...]",
+			usage: "Usage: ff3 [global flags] accounts update [flags] <id> [input...]",
 			args:  []string{"<id>"},
 			flags: []helpFlag{batchFlag()},
 			// The fields of AccountUpdate and liability_direction, which the overlay adds, sorted by name.
@@ -681,10 +681,10 @@ func (s *AccountsSuite) TestHelp() {
 
 	s.Run("an unknown verb is a usage error that points to the help of the group", func() {
 		s.requireUsage(s.run(shared, "accounts", "frob"),
-			`error: usage error: unknown command "accounts frob", see 'firefly help accounts'`)
+			`error: usage error: unknown command "accounts frob", see 'ff3 help accounts'`)
 	})
 
 	s.Run("the group without a verb is a usage error that points to the help of the group", func() {
-		s.requireUsage(s.run(shared, "accounts"), "error: usage error: no command given, see 'firefly help accounts'")
+		s.requireUsage(s.run(shared, "accounts"), "error: usage error: no command given, see 'ff3 help accounts'")
 	})
 }

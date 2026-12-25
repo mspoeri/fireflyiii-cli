@@ -15,7 +15,7 @@ const stdinName = "-"
 // ErrInputTooLarge is returned when an input exceeds the limit set with WithMaxBytes.
 var ErrInputTooLarge = errors.New("input too large")
 
-// IO holds the streams of a command. cmd/firefly fills it from the process, tests fill it with fakes.
+// IO holds the streams of a command. cmd/ff3 fills it from the process, tests fill it with fakes.
 //
 // Output belongs on Out. Err is for diagnostics and the logger; a command never writes results to it and never
 // writes log lines to Out, so that the output of a command can be piped.

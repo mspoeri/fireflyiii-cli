@@ -269,7 +269,7 @@ func (s *CategoriesSuite) TestUpdate() {
 
 	s.Run("help lists the path argument, the flags and the body fields that update accepts", func() {
 		s.requireOperationHelp(s.run(shared, "help", "categories", "update"), operationHelp{
-			usage: "Usage: firefly [global flags] categories update [flags] <id> [input...]",
+			usage: "Usage: ff3 [global flags] categories update [flags] <id> [input...]",
 			args:  []string{"<id>"},
 			flags: []helpFlag{batchFlag()},
 			body:  []string{"color", "name", "notes"},
@@ -318,11 +318,11 @@ func (s *CategoriesSuite) TestHelp() {
 
 	s.Run("an unknown verb is a usage error that points to the help of the group", func() {
 		s.requireUsage(s.run(shared, "categories", "frob"),
-			`error: usage error: unknown command "categories frob", see 'firefly help categories'`)
+			`error: usage error: unknown command "categories frob", see 'ff3 help categories'`)
 	})
 
 	s.Run("the group without a verb is a usage error that points to the help of the group", func() {
 		s.requireUsage(s.run(shared, "categories"),
-			"error: usage error: no command given, see 'firefly help categories'")
+			"error: usage error: no command given, see 'ff3 help categories'")
 	})
 }

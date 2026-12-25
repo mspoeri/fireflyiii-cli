@@ -8,7 +8,7 @@ Everything on this page was checked with Firefly III 6.7.23. No command asks for
   permanently removes what was deleted before. Make a backup of your Firefly III first.
 - Deleting a rule group deletes its rules. `data destroy --objects rules` also deletes the rule groups.
 - `tags get`, `tags update` and `tags delete` first look for a tag with the given name, and only then for the ID. If
-  there is a tag *named* `1`, `tags delete 1` deletes it and not the tag with the ID 1. Check with `firefly tags get 1`.
+  there is a tag *named* `1`, `tags delete 1` deletes it and not the tag with the ID 1. Check with `ff3 tags get 1`.
   A tag with a `/` in its name can only be reached by its ID.
 - An update of a transaction can delete splits, see [Split transactions](scripting.md#split-transactions).
 - An update of a user can remove their role, and the API cannot give it back, see [Users](scripting.md#users).
@@ -52,7 +52,7 @@ The command reports success, but these fields change nothing:
 
 ## What does not work
 
-In `firefly`:
+In `ff3`:
 
 - `HTTPS_PROXY` and similar variables are ignored. A Firefly III that you can only reach through a proxy cannot be used.
 - A list command returns one page. To read a long list, use a [loop](scripting.md#read-all-pages-of-a-list).

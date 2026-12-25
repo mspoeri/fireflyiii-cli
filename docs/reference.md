@@ -11,10 +11,10 @@
 ## Command line
 
 ```text
-firefly [global flags] <group> <verb> [flags] [arguments] [inputs]
+ff3 [global flags] <group> <verb> [flags] [arguments] [inputs]
 ```
 
-For example, `firefly --timeout 1m accounts update 1 changes.json`:
+For example, `ff3 --timeout 1m accounts update 1 changes.json`:
 
 | Part | In the example | Meaning |
 | --- | --- | --- |
@@ -44,7 +44,7 @@ what belongs to one entry: `accounts list-transaction 1` lists the transactions 
 
 ### Arguments and inputs
 
-An argument that begins with a dash needs `--` in front. `firefly tags get -- -x` reads the tag `-x`. For a file whose
+An argument that begins with a dash needs `--` in front. `ff3 tags get -- -x` reads the tag `-x`. For a file whose
 name begins with a dash, write `./-name`.
 
 JSON inputs are checked before anything is sent. An input may be up to 10 MiB. If a required input is missing, the
@@ -52,14 +52,14 @@ command fails; it does not wait for input from the terminal.
 
 ### Accepted fields
 
-`firefly <group> <verb> --print-fields` prints the JSON fields that a command accepts, sends
+`ff3 <group> <verb> --print-fields` prints the JSON fields that a command accepts, sends
 nothing and needs no connection. It exists for every command that reads JSON, and takes no other flags or arguments. In
 the output, `true` stands for a value, and a list contains the fields of one entry. For its use with `jq`, see
 [Change one entry of a list](scripting.md#change-one-entry-of-a-list).
 
 ### List of commands
 
-`firefly help` shows the groups. All 248 commands are listed in
+`ff3 help` shows the groups. All 248 commands are listed in
 [commands.golden](../cmd/internal/compose/testdata/commands.golden), with their flags and the API routes they use.
 
 ## Settings
@@ -83,7 +83,7 @@ If a setting is given in several places, the flag wins, then the environment var
 environment variable counts as not set.
 
 **Token.** Prefer the config file or `FIREFLY_TOKEN` to `--token`: other users of the computer can see flags in the
-process list, and your shell keeps them in its history. `firefly` sends the token only to the address in `url`,
+process list, and your shell keeps them in its history. `ff3` sends the token only to the address in `url`,
 because it does not follow redirects. It hides the token in its logs and in error messages about the server's
 answers, but it prints a token that you type in the wrong place on the command line, so put it into `FIREFLY_TOKEN`.
 
@@ -94,7 +94,7 @@ pause while the answer arrives. The total duration of a download is not limited,
 
 ## Config file
 
-For example `~/.config/firefly.yaml`:
+For example `~/.config/ff3.yaml`:
 
 ```yaml
 ---
@@ -106,9 +106,9 @@ timeout: 1m
 The file contains your token, so make it readable only for you. `FIREFLY_CONFIG` names it:
 
 ```sh
-chmod 600 ~/.config/firefly.yaml
-export FIREFLY_CONFIG=~/.config/firefly.yaml
-firefly about get
+chmod 600 ~/.config/ff3.yaml
+export FIREFLY_CONFIG=~/.config/ff3.yaml
+ff3 about get
 ```
 
 To keep the setting, put the `export` line into the start-up file of your shell (`~/.zshrc` or `~/.bashrc`). There is no
@@ -143,7 +143,7 @@ Running a command:
 | --- | --- |
 | `unknown command` | The spelling; the message names the matching help |
 | `unexpected argument "--limit"; flags go before arguments` | Write `accounts list-transaction --limit 5 1`, not `accounts list-transaction 1 --limit 5` |
-| `unexpected argument "--timeout"; global flags go before the command` | Write `firefly --timeout 5s accounts get 1`, not `firefly accounts get 1 --timeout 5s` |
+| `unexpected argument "--timeout"; global flags go before the command` | Write `ff3 --timeout 5s accounts get 1`, not `ff3 accounts get 1 --timeout 5s` |
 | `unknown fields: ...` | The command does not accept these JSON fields. See [Change things](scripting.md#change-things) |
 | `duplicate fields: ...` | The JSON contains these fields twice. Remove one of each |
 | `not found: Resource not found` | The ID does not exist |
@@ -158,7 +158,7 @@ error: firefly api: rejected: This account name is already in use.
   name: This account name is already in use.
 ```
 
-To see each request with its route, status and duration, use `firefly --log-level debug ...`.
+To see each request with its route, status and duration, use `ff3 --log-level debug ...`.
 
 ## Exit codes
 
@@ -177,7 +177,7 @@ Standard output contains only the answer of Firefly III. Errors and log lines go
 without an answer, such as `delete`, print nothing.
 
 `attachments download` and the `data export-*` commands write the file to standard output, unchanged. If such a command
-fails, `> july.csv` leaves an empty file behind, because the shell creates it before `firefly` starts.
+fails, `> july.csv` leaves an empty file behind, because the shell creates it before `ff3` starts.
 
 A JSON answer of more than 64 MiB is not printed. The command then fails with exit code 1, although the request was
 carried out.
@@ -194,19 +194,19 @@ once](scripting.md#many-changes-at-once) introduces it. Uploads, downloads and e
 | `body` | The JSON to send |
 
 The name in the API is mostly the name of the flag. Where it differs, the help shows it as `batch query key`. In
-`firefly help insight expense-asset`, for example, `--accounts` has the line `batch query key: accounts[]`. So write
+`ff3 help insight expense-asset`, for example, `--accounts` has the line `batch query key: accounts[]`. So write
 that name inside `query`:
 
 ```sh
 echo '{"query": {"start": "2026-07-01", "end": "2026-07-31", "accounts[]": [1, 2]}}' \
-  | firefly insight expense-asset --batch
+  | ff3 insight expense-asset --batch
 ```
 
 If a name is wrong, the result says so and nothing is sent. Also wrong are an empty list, an empty value in `query` (or
 one of only spaces), and a key that appears twice, in `body` too. A line may be up to 10 MiB, and there is no limit on
 the number of lines.
 
-Flags and arguments belong into the lines, not on the command line: after `--batch`, `firefly` expects only file names.
+Flags and arguments belong into the lines, not on the command line: after `--batch`, `ff3` expects only file names.
 
 Differences from a normal call:
 
@@ -257,22 +257,22 @@ For the download with the GitHub CLI, see [Install](../README.md#install).
 Every release contains the checksums of its files:
 
 ```sh
-gh release download --repo mspoeri/fireflyiii-cli --pattern firefly_darwin_arm64 --pattern SHA256SUMS
+gh release download --repo mspoeri/fireflyiii-cli --pattern ff3_darwin_arm64 --pattern SHA256SUMS
 shasum -a 256 --check --ignore-missing SHA256SUMS
 ```
 
 ```text
-firefly_darwin_arm64: OK
+ff3_darwin_arm64: OK
 ```
 
 On Linux, use `sha256sum` instead of `shasum -a 256`.
 
 If you download with a browser on a Mac, macOS refuses to run the file. Remove the mark that the browser has set:
-`xattr -d com.apple.quarantine firefly_darwin_arm64`.
+`xattr -d com.apple.quarantine ff3_darwin_arm64`.
 
 ### Container
 
-The image is `ghcr.io/mspoeri/fireflyiii-cli/firefly`, for amd64 and arm64. It is private too, so log in first. The
+The image is `ghcr.io/mspoeri/fireflyiii-cli/ff3`, for amd64 and arm64. It is private too, so log in first. The
 GitHub CLI needs an additional permission for it, once:
 
 ```sh
@@ -283,9 +283,9 @@ gh auth token | docker login ghcr.io --username <your GitHub name> --password-st
 Pass the settings as environment variables, and use `-i` if you pipe data in:
 
 ```sh
-docker run --rm -e FIREFLY_URL -e FIREFLY_TOKEN ghcr.io/mspoeri/fireflyiii-cli/firefly:latest about get
+docker run --rm -e FIREFLY_URL -e FIREFLY_TOKEN ghcr.io/mspoeri/fireflyiii-cli/ff3:latest about get
 echo '{"name": "Books"}' \
-  | docker run --rm -i -e FIREFLY_URL -e FIREFLY_TOKEN ghcr.io/mspoeri/fireflyiii-cli/firefly:latest categories store
+  | docker run --rm -i -e FIREFLY_URL -e FIREFLY_TOKEN ghcr.io/mspoeri/fireflyiii-cli/ff3:latest categories store
 ```
 
 The container does not see your files, so use standard input instead of file names. `localhost` in `FIREFLY_URL` means
@@ -299,5 +299,5 @@ You need Git, Make and the Go version named in [go.mod](../go.mod):
 git clone git@github.com:mspoeri/fireflyiii-cli.git
 cd fireflyiii-cli
 make build
-build/bin/firefly version
+build/bin/ff3 version
 ```

@@ -34,7 +34,7 @@ type PrintFieldsSuite struct {
 	groupSuite
 }
 
-// shape returns the output of `firefly <group> update --print-fields`. The CLI gets neither URL nor token.
+// shape returns the output of `ff3 <group> update --print-fields`. The CLI gets neither URL nor token.
 func (s *PrintFieldsSuite) shape(group string) string {
 	s.T().Helper()
 
@@ -44,7 +44,7 @@ func (s *PrintFieldsSuite) shape(group string) string {
 	return res.stdout
 }
 
-// rewrite runs the pipeline `firefly <group> get <id> | jq <program> | firefly <group> update <id>` on the shared
+// rewrite runs the pipeline `ff3 <group> get <id> | jq <program> | ff3 <group> update <id>` on the shared
 // instance, with the shape of the update as $s and the functions of [jqKeep], and requires that the update succeeds.
 func (s *PrintFieldsSuite) rewrite(group, id, program string) {
 	s.T().Helper()
@@ -199,14 +199,14 @@ func (s *PrintFieldsSuite) TestUsage() {
 			command := strings.Join(args[:2], " ")
 
 			s.requireUsage(s.run(shared, args...), "error: usage error: "+command+": --print-fields takes no other flags "+
-				"or arguments, see 'firefly help "+command+"'")
+				"or arguments, see 'ff3 help "+command+"'")
 		})
 	}
 
 	s.Run(printFields+" after an argument is an unexpected argument without a hint", func() {
 		s.requireUsage(s.run(shared, "accounts", "update", unknownID, printFields),
 			`error: usage error: accounts update: unexpected argument "--print-fields", `+
-				`see 'firefly help accounts update'`)
+				`see 'ff3 help accounts update'`)
 	})
 
 	for name, args := range map[string][]string{

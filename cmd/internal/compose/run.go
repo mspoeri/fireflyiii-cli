@@ -13,7 +13,7 @@ import (
 	"github.com/mspoeri/fireflyiii-cli/internal/handler"
 )
 
-// CLIProcess holds the process-level inputs of RunCLI. cmd/firefly fills it from the real process; tests fill it with
+// CLIProcess holds the process-level inputs of RunCLI. cmd/ff3 fills it from the real process; tests fill it with
 // fakes.
 type CLIProcess struct {
 	Args      []string

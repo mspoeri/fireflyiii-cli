@@ -72,7 +72,7 @@ in none after `norm`. Take a commit from the history of the repository, not a br
 The two comparisons with the server run on their own against a fresh image:
 
 ```bash
-export E2E_CLI_IMAGE=fireflyiii-cli/firefly:local
+export E2E_CLI_IMAGE=fireflyiii-cli/ff3:local
 export E2E_FIREFLY_IMAGE=... E2E_POSTGRES_IMAGE=...   # the values in the Makefile
 go test -tags e2e -count=1 -run '^TestFirefly$/^(spec-routes|spec-params)$' ./test/e2e/
 ```
@@ -111,7 +111,7 @@ an operation that a new version of the API adds:
    fresh image (`make docker`):
 
    ```bash
-   export E2E_CLI_IMAGE=fireflyiii-cli/firefly:local
+   export E2E_CLI_IMAGE=fireflyiii-cli/ff3:local
    export E2E_FIREFLY_IMAGE=... E2E_POSTGRES_IMAGE=...   # the values in the Makefile
    go test -tags e2e -count=1 -run '^TestFirefly$/^(Setup|spec-routes|spec-params|accounts)$' ./test/e2e/
    ```
@@ -198,7 +198,7 @@ release nothing. Pull requests from forks are built, but not pushed or released.
 A push to main verifies nothing again, because the pull request run has already verified the same tree. It runs the
 release and "Build Caches".
 
-The commit shown by `firefly version` and in the image label `org.opencontainers.image.revision` is the head commit of
+The commit shown by `ff3 version` and in the image label `org.opencontainers.image.revision` is the head commit of
 the pull request. After a rebase merge it does not exist on main, but its tree is identical.
 
 ### README badges
