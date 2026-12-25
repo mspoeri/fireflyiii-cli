@@ -1,6 +1,7 @@
 ---
 name: Verify Code
-# Static analysis, unit tests and integration tests. Only unit tests feed the coverage summary.
+# Static analysis, unit tests, mutation tests of the unit tests and integration tests. Only unit tests feed the
+# coverage summary.
 # The token permissions are granted by the calling job.
 # The jobs restore the caches of the main branch. Test results never come from a cache (-count=1 in the Makefile).
 
@@ -72,6 +73,50 @@ jobs:
         with:
           name: unit-test-reports
           path: build/reports/
+          if-no-files-found: ignore
+          retention-days: 14
+
+  mutation-tests:
+    name: Mutation Tests
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Setup Go
+        uses: ./.github/actions/setup-go
+        with:
+          cache: test
+      - name: Run Mutation Tests
+        run: make mutation-test MUTATION_WORKERS="$(nproc)"
+      - name: Mutation Summary
+        # Also if the efficacy is below the threshold; the report does not exist if Gremlins could not run
+        if: ${{ !cancelled() && hashFiles('build/reports/mutation.json') != '' }}
+        run: |
+          jq -r '
+            def mutants($status):
+              [.files[] | .file_name as $file | .mutations[] | select(.status == $status)
+                | "\($file):\(.line):\(.column) \(.type) in \(.function)"] | sort[];
+            "## Mutation test efficacy: \(.test_efficacy * 10 | round / 10)%",
+            "",
+            "\(.mutants_killed) killed, \(.mutants_lived) survived, \(.mutants_not_covered) not covered, "
+              + "\(.mutants_timed_out + .mutants_run_timed_out) timed out, \(.mutants_errored) without a verdict"
+              + (if .verdict.pass then "" else ". **Failed: \(.verdict.reasons // [] | join(", "))**" end),
+            "",
+            "Survived, no unit test noticed the change:",
+            "",
+            "```text",
+            mutants("LIVED"),
+            "```"
+          ' build/reports/mutation.json >> "${GITHUB_STEP_SUMMARY}"
+      - name: Upload Mutation Report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mutation-report   # Not "*-test-reports": "PR Passed" merges those for the badges
+          path: build/reports/mutation.json
           if-no-files-found: ignore
           retention-days: 14
 

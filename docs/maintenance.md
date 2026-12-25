@@ -124,7 +124,7 @@ Every pull request runs these checks, a draft all but the last. "PR Passed" sums
 
 - the file linters: actionlint, yamllint, markdownlint and shellcheck, the same as `make lint-files`;
 - the code checks: generated files are up to date, lint, govulncheck, build, unit tests with a coverage summary,
-  integration tests;
+  [mutation tests](development.md#mutation-tests) with a list of the survivors, integration tests;
 - the commit messages;
 - the release version, shown in the summary of the "Version" job;
 - the build of the release binaries and images;
