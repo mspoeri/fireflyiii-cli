@@ -11,7 +11,7 @@ const (
 	// chartPeriods is the value list of the --period flag of the chart commands, in spec order.
 	chartPeriods = "1D, 1W, 1M, 3M, 6M, 1Y"
 	// chartPreselected is the value list of the --preselected flag of the chart commands, in spec order. The overlay
-	// removes the value empty of the spec, which 6.7.23 rejects (section 14 of docs/architecture.md).
+	// removes the value empty of the spec, which 6.7.23 rejects (docs/firefly-iii-api.md, "Query parameters").
 	chartPreselected = "all, assets, liabilities"
 )
 
@@ -142,8 +142,8 @@ func (s *ChartSuite) TestGetAccountOverview() {
 		s.Empty(s.chart(shared, d.currency, "get-account-overview", "--preselected", "liabilities"))
 	})
 
-	// The overlay adds --accounts, which the spec lacks (section 14 of docs/architecture.md). A third own account shows
-	// that the filter leaves accounts out.
+	// The overlay adds --accounts, which the spec lacks (docs/firefly-iii-api.md, "Query parameters"). A third own
+	// account shows that the filter leaves accounts out.
 	s.Run("get-account-overview --accounts has only the accounts of the flag", func() {
 		_, third := s.storeCurrencyAccount(shared, d.currency)
 		names := func(flags ...string) []string {

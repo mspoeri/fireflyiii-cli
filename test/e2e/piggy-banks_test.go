@@ -25,8 +25,8 @@ func piggyBankAccountUpdateFields() []string {
 
 // PiggyBanksSuite covers the piggy-banks group. Piggy banks belong to the owner, whom all suites share, so every test
 // works on piggy banks it created itself with a unique name, on asset accounts it created itself. The bodies of store
-// are written the way the server needs them (section 14 of docs/architecture.md): account_id in the items of accounts
-// and a transaction currency.
+// are written the way the server needs them (docs/firefly-iii-api.md, "Body fields"): account_id in the items of
+// accounts and a transaction currency.
 type PiggyBanksSuite struct {
 	groupSuite
 }
@@ -303,8 +303,8 @@ func (s *PiggyBanksSuite) TestListAttachment() {
 func (s *PiggyBanksSuite) TestListEvent() {
 	shared := s.env.shared
 
-	// The event comes from changing current_amount through `piggy-banks update` (section 12 of
-	// docs/architecture.md), here sent through the API.
+	// The event comes from changing current_amount through `piggy-banks update` (docs/development.md, "Writing
+	// end-to-end tests"), here sent through the API.
 	s.Run("list-event contains the event of the change of the saved amount", func() {
 		account := s.fundedAccount(shared)
 		id := s.storePiggyBank(shared, account)

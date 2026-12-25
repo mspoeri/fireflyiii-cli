@@ -288,7 +288,8 @@ func (s *billSuite) TestListRule() {
 		s.Contains(s.ids(s.allPages(shared, s.group, "list-rule", id)), rule)
 	})
 
-	// The overlay adds the paging flags (section 14 of docs/architecture.md). The own bill has only the own rules.
+	// The overlay adds the paging flags (docs/firefly-iii-api.md, "Query parameters"). The own bill has only the own
+	// rules.
 	s.Run("list-rule --page --limit pages through the rules of the own bill", func() {
 		id, name := s.store(shared, "06-05")
 		rules := []string{s.storeBillRule(shared, name), s.storeBillRule(shared, name), s.storeBillRule(shared, name)}
@@ -320,8 +321,9 @@ func (s *billSuite) TestListTransaction() {
 		s.NotContains(s.ids(out), group)
 	})
 
-	// The spec calls the parameter type, which 6.7.23 ignores silently; the overlay renames it to types (section 14 of
-	// docs/architecture.md). The server links only withdrawals to a bill, so a list of another type must be empty.
+	// The spec calls the parameter type, which 6.7.23 ignores silently; the overlay renames it to types
+	// (docs/firefly-iii-api.md, "Query parameters"). The server links only withdrawals to a bill, so a list of another
+	// type must be empty.
 	s.Run("list-transaction --types lists only the transactions of the type", func() {
 		s.Equal([]string{group}, s.ids(s.allPages(shared, s.group, "list-transaction", "--types", "withdrawal", id)))
 		s.Empty(s.allPages(shared, s.group, "list-transaction", "--types", "deposit", id))

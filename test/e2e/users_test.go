@@ -12,8 +12,8 @@ func userFields() []string {
 }
 
 // UsersSuite covers the users group. Users are global, but a test touches only users it created itself; the owner,
-// whose token is the only login, is never updated or deleted (section 12 of docs/architecture.md). That matters most
-// for `users update`: 6.7.23 removes the roles of the user when the body has no role.
+// whose token is the only login, is never updated or deleted (docs/development.md, "Writing end-to-end tests"). That
+// matters most for `users update`: 6.7.23 removes the roles of the user when the body has no role.
 type UsersSuite struct {
 	groupSuite
 }

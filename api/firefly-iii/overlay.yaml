@@ -1,8 +1,8 @@
 ---
 # Overlay on the vendored spec, applied by oapi-codegen (client.yaml): routes and fields that Firefly III 6.7.23 serves
-# or needs and that spec 6.7.8 lacks or gets wrong. docs/architecture.md, section 14, has the evidence for every action.
+# or needs and that spec 6.7.8 lacks or gets wrong. docs/firefly-iii-api.md has the evidence for every action.
 #
-# Rules ("Overlay Reading Rule" in the same section):
+# Rules ("Rules for the overlay" on the same page):
 #   - An added operation is a whole path entry in an update of `$.paths`; no action targets a path item or an operation.
 #   - No wildcard or filter in the path or method segment, and no index targets: an index hits another node after a
 #     spec upgrade.

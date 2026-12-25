@@ -45,7 +45,7 @@ func inputPath(name string) string {
 	return inputDir + "/" + name
 }
 
-// batchLine is one line of the output of a `--batch` run (section 7 of docs/architecture.md). Unknown keys fail the
+// batchLine is one line of the output of a `--batch` run (docs/reference.md, "Batch output"). Unknown keys fail the
 // decoding, so a line that carries more than the contract, such as an HTTP status, fails the test.
 type batchLine struct {
 	Input  string              `json:"input"`
@@ -143,7 +143,7 @@ func (s *groupSuite) requireJSONStream(res dockerResult) []any {
 	}
 }
 
-// Section headers of an operation help (section 7 of docs/architecture.md, "Operation Help").
+// Section headers of an operation help.
 const (
 	helpArguments  = "Arguments:"
 	helpFlags      = "Flags:"
@@ -327,7 +327,7 @@ func (s *groupSuite) decodeJSON(data []byte) any {
 }
 
 // requireFailure requires the exit code exitCode, nothing on stdout and a match of the regular expression pattern on
-// stderr. Patterns match the stderr lines of section 8 of docs/architecture.md, for example
+// stderr. Patterns match the lines of docs/reference.md, "Error messages", for example
 // `(?m)^error: firefly api: not found: `.
 func (s *groupSuite) requireFailure(res dockerResult, exitCode int, pattern string) {
 	s.T().Helper()
@@ -337,9 +337,8 @@ func (s *groupSuite) requireFailure(res dockerResult, exitCode int, pattern stri
 	s.Require().Regexp(pattern, res.stderr)
 }
 
-// requireUsage requires exit code 2, nothing on stdout and line as one whole line on stderr. line is one of the exact
-// usage-class wordings of section 7 of docs/architecture.md, such as
-// `error: usage error: no command given, see 'ff3 help about'`.
+// requireUsage requires exit code 2, nothing on stdout and line as one whole line on stderr. line is the exact wording,
+// such as `error: usage error: no command given, see 'ff3 help about'`.
 func (s *groupSuite) requireUsage(res dockerResult, line string) {
 	s.T().Helper()
 
@@ -607,7 +606,7 @@ func (s *groupSuite) storeAccount(f *firefly) string {
 
 // withoutNullValues returns v, a value decoded from JSON, without its null values at any depth, as
 // `jq 'del(..|nulls)'` does: null members of objects and null elements of arrays are dropped. 6.7.23 rejects an
-// explicit null in several fields that the spec marks nullable (section 7 of docs/architecture.md), so a
+// explicit null in several fields that the spec marks nullable (docs/firefly-iii-api.md, "Other bodies"), so a
 // read-modify-write body drops them.
 func withoutNullValues(v any) any {
 	switch v := v.(type) {
@@ -674,7 +673,7 @@ func (s *groupSuite) storeAttachment(f *firefly, attachableType, attachableID st
 }
 
 // storePiggyBank creates a piggy bank with a unique name on the asset account accountID on f through the API, not the
-// CLI, and returns its id. The body is the one the server needs (section 14 of docs/architecture.md): account_id in
+// CLI, and returns its id. The body is the one the server needs (docs/firefly-iii-api.md, "Body fields"): account_id in
 // accounts and a currency.
 func (s *groupSuite) storePiggyBank(f *firefly, accountID string) string {
 	s.T().Helper()
@@ -691,7 +690,7 @@ func (s *groupSuite) storePiggyBank(f *firefly, accountID string) string {
 }
 
 // notFoundLine is the stderr line of a run whose object does not exist: the server answers 404 with the JSON message
-// "Resource not found" (section 8 of docs/architecture.md).
+// "Resource not found" (docs/reference.md, "Error messages").
 const notFoundLine = `(?m)^error: firefly api: not found: Resource not found$`
 
 // requireNotFound requires exit code 1, nothing on stdout and [notFoundLine] on stderr.

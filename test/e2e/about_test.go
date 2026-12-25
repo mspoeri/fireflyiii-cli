@@ -93,7 +93,7 @@ func (s *AboutSuite) TestGet() {
 		}
 		s.Equal("invalid", lines[1].Result)
 		s.Equal("invalid-request", lines[1].Kind)
-		// The reason only: no "invalid request:" prefix and no input name (section 7).
+		// The reason only: no "invalid request:" prefix and no input name.
 		s.Contains(lines[1].Error, "bogus")
 		s.NotContains(lines[1].Error, "invalid request")
 		s.NotRegexp(`^-: `, lines[1].Error)

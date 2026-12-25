@@ -12,9 +12,9 @@ import (
 const (
 	printFields = "--print-fields"
 
-	// jqKeep defines the functions of the jq programs of [PrintFieldsSuite.rewrite], as section 7 of
-	// docs/architecture.md gives them to the users: keep drops every field that the shape $s lacks, at every level, and
-	// clean drops nulls and empty strings, which 6.7.23 rejects in several fields.
+	// jqKeep defines the functions of the jq programs of [PrintFieldsSuite.rewrite], as docs/scripting.md, "Change a
+	// list inside an entry", has them: keep drops every field that the shape $s lacks, at every level, and clean drops
+	// nulls and empty strings, which 6.7.23 rejects in several fields.
 	jqKeep = `def keep($s):
   if ($s | type) == "object" and type == "object" then
     with_entries(select(.key as $k | $s | has($k)) | .key as $k | .value |= keep($s[$k]))
@@ -219,8 +219,8 @@ func (s *PrintFieldsSuite) TestUsage() {
 	}
 }
 
-// TestRewrite runs the pipelines of section 7 of docs/architecture.md. Each one changes one value and must leave
-// everything else as it was.
+// TestRewrite runs pipelines such as those of docs/scripting.md, "Change a list inside an entry" and "Split
+// transactions". Each one changes one value and must leave everything else as it was.
 func (s *PrintFieldsSuite) TestRewrite() {
 	shared := s.env.shared
 

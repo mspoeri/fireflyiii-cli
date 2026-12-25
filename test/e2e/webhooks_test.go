@@ -22,7 +22,7 @@ const (
 )
 
 // webhookStoreFields returns the body fields of `webhooks store`, the properties of WebhookStore in the spec, sorted
-// by name as the operation help prints them (section 7 of docs/architecture.md).
+// by name as the operation help prints them.
 func webhookStoreFields() []string {
 	return []string{"active", "deliveries", "responses", "title", "triggers", "url"}
 }
@@ -52,7 +52,7 @@ func newWebhookTitle() string {
 }
 
 // webhook returns the body of an inactive webhook titled title on stored transactions, with the plural fields that
-// the server needs (section 14 of docs/architecture.md).
+// the server needs (docs/firefly-iii-api.md, "Required fields").
 func webhook(title string) map[string]any {
 	return map[string]any{
 		"title":      title,
@@ -203,7 +203,7 @@ func (s *WebhooksSuite) TestStore() {
 	})
 
 	// The required list of WebhookStore names the singular fields, which the schema does not define and the server
-	// rejects (section 14 of docs/architecture.md); the strict check stops them before sending.
+	// rejects (docs/firefly-iii-api.md, "Required fields"); the strict check stops them before sending.
 	s.Run("store rejects the singular fields of the stale required list with exit code 2 and sends nothing", func() {
 		title := newWebhookTitle()
 		body := map[string]any{
@@ -540,7 +540,7 @@ func (s *WebhooksSuite) TestGetMessages() {
 		}
 	})
 
-	// The overlay adds --limit and --page (section 14 of docs/architecture.md); the server echoes both.
+	// The overlay adds --limit and --page (docs/firefly-iii-api.md, "Query parameters"); the server echoes both.
 	s.Run("get-messages passes the paging flags", func() {
 		list := s.requireJSON(s.run(shared, "webhooks", "get-messages", "--limit", "1", "--page", "2", id))
 

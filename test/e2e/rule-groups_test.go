@@ -15,8 +15,8 @@ func ruleGroupUpdateFields() []string {
 
 // RuleGroupsSuite covers the rule-groups group. Rule groups belong to the owner, whom all suites share, so every test
 // works on rule groups it created itself, whose rules match only journals with a unique marker in the description on
-// the test's own accounts. `rule-groups fire` changes journals and runs on a fresh instance (section 12 of
-// docs/architecture.md).
+// the test's own accounts. `rule-groups fire` changes journals and runs on a fresh instance (docs/development.md,
+// "Writing end-to-end tests").
 type RuleGroupsSuite struct {
 	groupSuite
 }
@@ -304,8 +304,8 @@ func (s *RuleGroupsSuite) TestDelete() {
 }
 
 // TestTest only reads: `rule-groups test` lists the journals the rules of a group would change, without changing
-// them. 6.7.23 puts all results on one page, whatever --limit says, as for `rules test` (section 14 of
-// docs/architecture.md), so the paging flags are only passed.
+// them. 6.7.23 puts all results on one page, whatever --limit says, as for `rules test` (docs/firefly-iii-api.md,
+// "Ignored query parameters"), so the paging flags are only passed.
 func (s *RuleGroupsSuite) TestTest() {
 	shared := s.env.shared
 	match := s.matched(shared, "2026-07-21")
@@ -353,8 +353,8 @@ func (s *RuleGroupsSuite) TestTest() {
 	})
 }
 
-// TestFire uses a fresh instance, because firing the rules of a group changes journals (section 12 of
-// docs/architecture.md).
+// TestFire uses a fresh instance, because firing the rules of a group changes journals (docs/development.md, "Writing
+// end-to-end tests").
 func (s *RuleGroupsSuite) TestFire() {
 	fresh := s.env.fresh(s.T())
 

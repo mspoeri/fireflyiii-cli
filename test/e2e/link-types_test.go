@@ -13,9 +13,9 @@ func linkTypeUpdateFields() []string {
 }
 
 // LinkTypesSuite covers the link-types group. Link types are shared by all users of an instance and the seeded ones
-// are not editable, so `link-types update` and `delete` work only on a link type the test created itself (section 12
-// of docs/architecture.md), and lists are only searched for the test's own link types. The linked transactions are
-// booked in October 2026 on the test's own accounts.
+// are not editable, so `link-types update` and `delete` work only on a link type the test created itself
+// (docs/development.md, "Writing end-to-end tests"), and lists are only searched for the test's own link types. The
+// linked transactions are booked in October 2026 on the test's own accounts.
 type LinkTypesSuite struct {
 	groupSuite
 }

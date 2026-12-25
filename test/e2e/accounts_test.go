@@ -9,8 +9,8 @@ import (
 )
 
 // accountUpdateFields returns the body fields of `accounts update`, the properties of AccountUpdate in the spec plus
-// liability_direction, which the overlay adds (section 14 of docs/architecture.md). A get response holds more fields,
-// so a read-modify-write pipe strips it to these.
+// liability_direction, which the overlay adds (docs/firefly-iii-api.md, "Body fields"). A get response holds more
+// fields, so a read-modify-write pipe strips it to these.
 func accountUpdateFields() []string {
 	return []string{
 		"account_number", "account_role", "active", "bic", "credit_card_type", "currency_code", "currency_id", "iban",
@@ -408,8 +408,9 @@ func (s *AccountsSuite) TestListTransaction() {
 		s.NotContains(s.ids(out), group)
 	})
 
-	// The spec calls the parameter type, which 6.7.23 ignores silently; the overlay renames it to types (section 14 of
-	// docs/architecture.md). The account has a transaction of both types, so each list proves the filter.
+	// The spec calls the parameter type, which 6.7.23 ignores silently; the overlay renames it to types
+	// (docs/firefly-iii-api.md, "Query parameters"). The account has a transaction of both types, so each list proves
+	// the filter.
 	s.Run("list-transaction --types lists only the transactions of the type", func() {
 		deposit, _ := s.storeTransaction(shared, map[string]any{"transactions": []any{map[string]any{
 			"type": "deposit", "description": "e2e deposit " + randomSuffix(), "date": "2026-05-04", "amount": "1",
@@ -496,7 +497,7 @@ func (s *AccountsSuite) TestUpdate() {
 		s.Equal(before, s.str(s.account(shared, id), "name"), "the account must be unchanged")
 	})
 
-	// Required by the strict body decision (section 12 of docs/architecture.md):
+	// Unknown fields are refused (docs/architecture.md, "Checks before sending"):
 	// `accounts get 42 | jq '.data.attributes' | accounts update 42` exits 2 and sends nothing.
 	s.Run("update of the unstripped attributes of a get response exits 2, names every unknown field, sends nothing",
 		func() {

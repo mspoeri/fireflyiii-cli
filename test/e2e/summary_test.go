@@ -94,7 +94,7 @@ func (s *SummarySuite) TestGetBasic() {
 	})
 
 	// The spec calls the parameter currency_code, which 6.7.23 ignores silently; the overlay renames it to code
-	// (section 14 of docs/architecture.md).
+	// (docs/firefly-iii-api.md, "Query parameters").
 	s.Run("get-basic --code has the sums of that currency only", func() {
 		other := s.storeOwnCurrency(shared)
 		s.storeSummaryData(shared, other)

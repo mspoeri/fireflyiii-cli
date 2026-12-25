@@ -324,8 +324,8 @@ func (s *RecurrencesSuite) TestTrigger() {
 		s.Empty(s.items(res, "data"))
 	})
 
-	// Dates are not checked locally (section 7 of docs/architecture.md); the server rejects this one with two
-	// messages on the same field, printed in the server's order.
+	// Dates are not checked locally (docs/architecture.md, "Checks before sending"); the server rejects this one with
+	// two messages on the same field, printed in the server's order.
 	s.Run("a date that is not a date reaches the server, which rejects it", func() {
 		id, _ := s.storeRecurrence(shared)
 
@@ -407,7 +407,7 @@ func (s *RecurrencesSuite) TestUpdate() {
 		s.requireFailure(res, 2, `(?m)^error: usage error: -: invalid request: unknown fields: .*\bcreated_at\b`)
 		s.Equal(title, s.str(s.recurrenceAttributes(shared, id), "title"), "the recurrence must be unchanged")
 
-		// The strip of section 14 of docs/architecture.md:
+		// An update needs the transactions (docs/firefly-iii-api.md, "Required fields"):
 		// jq '.data.attributes | {title, transactions: [.transactions[] | {id}]} | del(..|nulls)'
 		stripped := s.withoutNulls(attributes, []string{"title"})
 		transactions := s.items(attributes, "transactions")
