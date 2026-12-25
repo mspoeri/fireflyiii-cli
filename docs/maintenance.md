@@ -67,6 +67,7 @@ Take a commit from the history of the repository, not a branch name, so that it 
 | `TestGolden` (unit) | Commands, flags or routes that were added, removed or renamed |
 | `TestCompleteness` (unit) | An operation of the spec or the overlay without a command |
 | `TestOverlay` (unit) | An overlay action without its effect in the generated client |
+| `WireSuite` (integration) | A request that does not match the spec with the overlay; an overlay target of a form it does not know |
 | `spec-routes` (e2e) | Routes that the server has and the spec with the overlay lacks, and the reverse |
 | `spec-params` (e2e) | Flags that the server does not read. It does not report parameters that the spec lacks |
 | The test of each group (e2e) | Different behaviour: answers, field names, error messages |
