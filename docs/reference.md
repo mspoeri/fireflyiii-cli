@@ -258,7 +258,7 @@ show. Do not send such a line again. The exit code is then 1.
 
 ## Other ways to install
 
-For the download with the GitHub CLI, see [Install](../README.md#install).
+For the download of the program, see [Install](../README.md#install).
 
 ### Check the download
 
