@@ -310,8 +310,8 @@ Exceptions:
 
 - A whole linter goes into `linters.disable`, with a reason.
 - A rule for tests only goes into `linters.exclusions.rules`. The tests under `test/e2e` have two: `forbidigo` for
-  `os.LookupEnv`, because they read the image names from `E2E_CLI_IMAGE` and `E2E_FIREFLY_IMAGE`, and `gosec` G204,
-  because they pass test-defined arguments to the docker CLI.
+  `os.LookupEnv`, because they read the image names from the `E2E_*` variables, and `gosec` G204, because they
+  pass test-defined arguments to the docker CLI.
 - Production code has only these: the main may read the process environment (`forbidigo`), and `Version` and `Commit` in
   `internal/version` have a `//nolint:gochecknoglobals`, because the linker sets them.
 
