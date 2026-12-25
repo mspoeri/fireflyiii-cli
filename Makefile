@@ -67,6 +67,10 @@ clean: ## Remove the build directory.
 
 ##@ Development
 
+.PHONY: hooks
+hooks: ## Activate the git hooks in .githooks for this clone and its worktrees (once per clone).
+	git config --local core.hooksPath .githooks
+
 .PHONY: generate
 generate: ## Run go generate.
 	go generate ./...
@@ -103,9 +107,9 @@ lint-markdown: ## Lint Markdown files with markdownlint-cli2 (needs npm).
 		xargs -0 -r .github/tools/node_modules/.bin/markdownlint-cli2 --config .github/configs/markdownlint.yaml
 
 .PHONY: lint-shell
-lint-shell: ## Lint tracked shell scripts with shellcheck (needs shellcheck; CI uses the runner image version).
+lint-shell: ## Lint tracked shell scripts and git hooks with shellcheck (needs shellcheck; CI uses the runner image version).
 	@command -v shellcheck >/dev/null || { echo "shellcheck is not installed"; exit 1; }
-	git ls-files -z '*.sh' | xargs -0 -r shellcheck $(SHELLCHECK_FLAGS)
+	git ls-files -z '*.sh' '.githooks/*' | xargs -0 -r shellcheck $(SHELLCHECK_FLAGS)
 
 .PHONY: vuln
 vuln: ## Check dependencies for known vulnerabilities.

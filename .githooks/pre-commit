@@ -1,0 +1,27 @@
+#!/bin/sh
+# Runs `make lint unit-test` before a commit that changes something these two read. `make hooks` activates it.
+#
+# It checks the files as they are in the working tree, not as they are staged: changes that are not part of the commit
+# are checked too, and can hide or cause an error. It never stashes or changes them. CI checks the commit itself.
+set -eu
+
+# What the linter and the unit tests read. A renamed file counts under its old and its new name. This runs before the
+# variables are unset, because `git commit -a` and `git commit <file>` pass an index of their own in GIT_INDEX_FILE.
+status=0
+git diff --cached --quiet --no-ext-diff --no-renames -- \
+  '*.go' go.mod go.sum tools Makefile .golangci.yaml api ':(glob)**/testdata/**' || status=$?
+case "${status}" in
+  0) exit 0 ;;
+  1) ;;
+  *) exit "${status}" ;;
+esac
+
+# Git points these variables at the repository of the commit. The tools and tests must find their own.
+# shellcheck disable=SC2046  # One variable name per word
+unset $(git rev-parse --local-env-vars)
+
+echo "pre-commit: make lint unit-test"
+if ! make lint unit-test; then
+  echo "pre-commit: the commit was refused, because 'make lint unit-test' failed" >&2
+  exit 1
+fi
