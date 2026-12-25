@@ -520,6 +520,96 @@ func (s *FireflySuite) TestSingleOutput() {
 	})
 }
 
+// TestSingleBrokenJSON covers answers of a successful request that are not exactly one JSON value. Nothing of them may
+// get out, neither on standard output nor in the error, so most of them hold a marker and the whole text is compared.
+func (s *FireflySuite) TestSingleBrokenJSON() {
+	const (
+		marker = "s3cret"
+		want   = "response body is not valid JSON, not shown (the request was applied)"
+	)
+
+	for name, body := range map[string]string{
+		"cut off":                         `{"data":"` + marker,
+		"two values":                      `{"a":"` + marker + `"} {"b":1}`,
+		"text after the value":            `{"a":1}` + marker,
+		"text before the value":           marker + `{"a":1}`,
+		"a web page":                      "<html>" + marker + "</html>",
+		"only white space":                " \r\n\t\n",
+		"a byte order mark":               "\ufeff" + `{"a":"` + marker + `"}`,
+		"a raw control character":         "{\"a\":\"" + marker + "\x01\"}",
+		"nested deeper than 10000 levels": strings.Repeat("[", 10001) + strings.Repeat("]", 10001),
+	} {
+		s.Run(name, func() {
+			s.api.respond = func(int, string) (port.FireflyResult, error) {
+				return s.api.result(port.ResultJSON, strings.NewReader(body)), nil
+			}
+
+			err := s.run("", list())
+
+			s.Require().EqualError(err, want)
+			s.Require().NotErrorIs(err, apperror.ErrUsage)
+			s.Require().NotErrorIs(err, apperror.ErrConfig)
+			s.Empty(s.out.String())
+			s.Equal(1, s.api.closed)
+		})
+	}
+
+	s.Run("the run stops after the results before it", func() {
+		s.files = map[string]string{"a": "1", "b": "2", "c": "3"}
+		s.api.respond = func(n int, _ string) (port.FireflyResult, error) {
+			body := `{"n":1}`
+			if n == 2 {
+				body = `{"n":`
+			}
+
+			return s.api.result(port.ResultJSON, strings.NewReader(body)), nil
+		}
+
+		err := s.run("", store("a", "b", "c"))
+
+		s.Require().EqualError(err, want)
+		s.Equal("{\"n\":1}\n", s.out.String())
+		s.Equal([]string{"validate 1", "validate 2", "validate 3", "call 1", "call 2"}, s.api.calls)
+		s.Equal(2, s.api.closed)
+	})
+
+	s.Run("a failed close does not hide it", func() {
+		s.api.respond = func(int, string) (port.FireflyResult, error) {
+			return port.FireflyResult{
+				Kind: port.ResultJSON, Body: closer{strings.NewReader(`{"a":`), func() error { return errBroken }},
+			}, nil
+		}
+
+		s.Require().EqualError(s.run("", list()), want)
+		s.Empty(s.out.String())
+	})
+}
+
+// TestSingleUnchanged covers answers that look unusual but are printed as they are.
+func (s *FireflySuite) TestSingleUnchanged() {
+	for name, tc := range map[string]struct {
+		kind       port.ResultKind
+		body, want string
+	}{
+		"null":                             {port.ResultJSON, "null", "null\n"},
+		"a scalar":                         {port.ResultJSON, "-1.50", "-1.50\n"},
+		"white space around the value":     {port.ResultJSON, "\r\n { \"a\" : 1 }\t", "\r\n { \"a\" : 1 }\t\n"},
+		"a newline at the end":             {port.ResultJSON, "{}\n", "{}\n"},
+		"a string that is not valid UTF-8": {port.ResultJSON, "{\"a\":\"\xff\xc3\"}", "{\"a\":\"\xff\xc3\"}\n"},
+		"bytes that look like broken JSON": {port.ResultBinary, `{"a":`, `{"a":`},
+	} {
+		s.Run(name, func() {
+			s.api.respond = func(int, string) (port.FireflyResult, error) {
+				return s.api.result(tc.kind, strings.NewReader(tc.body)), nil
+			}
+
+			s.Require().NoError(s.run("", list()))
+			s.Equal(tc.want, s.out.String())
+			s.Equal(1, s.api.closed)
+		})
+	}
+}
+
 func (s *FireflySuite) TestErrors() {
 	for name, in := range map[string]struct {
 		err    error

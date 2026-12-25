@@ -126,6 +126,10 @@ func (s *ProcessSuite) TestFailures() {
 				`{"message":"Bad \u00733cret-t0ken","errors":{"b":["two","three"],"a":["Bearer `+token+`"]}}`)).URL,
 			want: `firefly api: rejected: Bad \[token\]\n  a: Bearer \[token\]\n  b: two\n  b: three`,
 		},
+		"the JSON is cut off, although the answer is complete": {
+			url:  s.serve(answer(http.StatusOK, "application/json", `{"data":"`+token)).URL,
+			want: `response body is not valid JSON, not shown \(the request was applied\)`,
+		},
 	} {
 		s.Run(name, func() {
 			env := settings(tc.url)
@@ -143,6 +147,66 @@ func (s *ProcessSuite) TestFailures() {
 			s.NotContains(p.stderr.String(), token)
 			s.Empty(stdout)
 			s.Equal(1, code)
+		})
+	}
+}
+
+// TestBrokenJSON covers what a broken answer to a successful request means for the requests of a run. TestFailures has
+// the single request.
+func (s *ProcessSuite) TestBrokenJSON() {
+	s.Run("no further file is sent, and the error says that the request was applied", func() {
+		t, got := s.T(), make(chan string, 2)
+		server := s.serve(func(w http.ResponseWriter, r *http.Request) {
+			body, err := io.ReadAll(r.Body)
+			if err != nil {
+				t.Errorf("read the request: %v", err)
+			}
+			got <- string(body)
+			answer(http.StatusOK, "application/json", `{"data":`)(w, r)
+		})
+		dir := t.TempDir()
+		first, second := filepath.Join(dir, "first.json"), filepath.Join(dir, "second.json")
+		s.Require().NoError(os.WriteFile(first, []byte(`{"name":"A"}`), 0o600))
+		s.Require().NoError(os.WriteFile(second, []byte(`{"name":"B"}`), 0o600))
+		p := s.start(settings(server.URL), "categories", "store", first, second)
+
+		stdout, code := s.finish(p)
+
+		s.Empty(stdout)
+		s.Contains(p.stderr.String(), "(the request was applied)")
+		s.Equal(1, code)
+		s.JSONEq(`{"name":"A"}`, <-await(s, got, "the first request"))
+		s.Empty(got, "the second file was sent")
+	})
+
+	s.Run("a batch line is ok, with an error instead of the body", func() {
+		server := s.serve(answer(http.StatusOK, "application/json", `{"data":"`+token))
+		p := s.start(settings(server.URL), "about", "get", "--batch")
+		s.send(p, `{}`)
+
+		stdout, code := s.finish(p)
+
+		s.JSONEq(`{"input":"-","line":1,"result":"ok","kind":"json","body":null,`+
+			`"error":"response body is not valid JSON, not shown"}`, stdout)
+		s.Equal("error: batch failed: at least one line is not ok, see the output\n", p.stderr.String())
+		s.Equal(1, code)
+	})
+}
+
+// TestEmptyAnswers covers successful answers without a body. They are complete, although nothing is no valid JSON.
+func (s *ProcessSuite) TestEmptyAnswers() {
+	for name, status := range map[string]int{
+		"200 with a JSON content type": http.StatusOK,
+		"204":                          http.StatusNoContent,
+	} {
+		s.Run(name, func() {
+			p := s.start(settings(s.serve(answer(status, "application/json", "")).URL), "about", "get")
+
+			stdout, code := s.finish(p)
+
+			s.Empty(stdout)
+			s.Empty(p.stderr.String())
+			s.Zero(code)
 		})
 	}
 }
