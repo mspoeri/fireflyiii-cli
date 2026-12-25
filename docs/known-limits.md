@@ -58,6 +58,8 @@ In `ff3`:
 - A list command returns one page. To read a long list, use a [loop](scripting.md#read-all-pages-of-a-list).
 - A failed request is not repeated, and a batch sends one request at a time.
 - Dates and required fields are not checked before sending. Firefly III reports them.
+- A JSON answer that is damaged or over 64 MiB is not shown, although the request was carried out. See
+  [Output](reference.md#output).
 
 In Firefly III 6.7.23, these commands end with a server error:
 

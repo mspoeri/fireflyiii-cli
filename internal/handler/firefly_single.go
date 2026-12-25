@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -122,7 +123,7 @@ func (r *fireflyRun) write(result port.FireflyResult) error {
 	}
 }
 
-// writeJSON writes the document as received, but only as a whole and with a newline at its end.
+// writeJSON writes the document as received, but only if it is whole and valid, and with a newline at its end.
 func (r *fireflyRun) writeJSON(body io.Reader) error {
 	data, err := io.ReadAll(io.LimitReader(body, maxJSONResult+1))
 	switch {
@@ -130,6 +131,8 @@ func (r *fireflyRun) writeJSON(body io.Reader) error {
 		return outputError(err)
 	case len(data) > maxJSONResult:
 		return fmt.Errorf("%w: JSON body over 64 MiB, not shown (the request was applied)", errResponseTooLarge)
+	case !json.Valid(data):
+		return fmt.Errorf("%w (the request was applied)", errInvalidJSON)
 	}
 	if !bytes.HasSuffix(data, []byte("\n")) {
 		data = append(data, '\n')
