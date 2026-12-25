@@ -5,15 +5,16 @@ How to build, test and extend `ff3`. For Firefly III upgrades and releases, see 
 - [Start](#start)
 - [How the code is organized](#how-the-code-is-organized): [layout](#layout), [layer rules](#layer-rules)
 - [Checks and tests](#checks-and-tests): [make targets](#make-targets), [mutation tests](#mutation-tests),
-  [integration tests](#integration-tests), [end-to-end tests](#end-to-end-tests), [linting](#linting),
-  [container images](#container-images)
+  [integration tests](#integration-tests), [end-to-end tests](#end-to-end-tests),
+  [writing end-to-end tests](#writing-end-to-end-tests), [linting](#linting), [container images](#container-images)
 - [Extending the CLI](#extending-the-cli): [a setting](#adding-a-setting),
   [a command that reads input](#adding-a-command-that-reads-input),
   [a CLI command with settings](#adding-a-cli-command-with-settings), [mocks](#adding-mocks)
 
 [AGENTS.md](../AGENTS.md) has the conventions and the checks that every change must pass. It is written for coding
 agents and applies to everybody; `CLAUDE.md` imports it. [reference.md](reference.md) describes what users can rely on,
-[architecture.md](architecture.md) how the program does it.
+[architecture.md](architecture.md) how the program does it, and [API differences](firefly-iii-api.md) where Firefly III
+and its API description disagree.
 
 ## Start
 
@@ -261,6 +262,46 @@ containers and that network.
 parameter names of the server. It pipes `test/e2e/firefly/routes.php` into `php`, because `php artisan route:list` fails
 on this image. Tests read the routes with `routes(t)` of an instance. `firefly.sh params` does the same for the
 parameters each route reads.
+
+#### Writing end-to-end tests
+
+Each command group has a file `test/e2e/<group>_test.go` with a suite, which `TestFirefly` runs as the subtest
+`TestFirefly/<group>`. Select groups with an anchored expression, otherwise `budgets` also matches `budget-limits`:
+`-run '^TestFirefly$/^(Setup|budgets)$'`.
+
+All suites share one instance and one user, so a test must not notice the others:
+
+- Give every object a unique name (`randomSuffix()`), and check only objects that the test has created. Do not check the
+  length of a list, a total or the first entry.
+- For `insight`, `chart` and `summary`, use accounts of your own (`--accounts`) or a period that no other test uses.
+  Call `chart get-account-overview` with `--accounts` or `--preselected`, otherwise it creates a preference.
+- Never change or delete the owner. Their token is the only login. Tests of `users` create a second user.
+- Change link types, currencies and exchange rates only if the test has created them.
+- Create webhooks as inactive, or with a local address that refuses the connection. Firefly III really sends them.
+
+These commands change the whole instance and need one of their own, `fresh(t)`: `currencies set-primary`,
+`configuration set`, `preferences store` and `update`, `user-groups update`, `cron get`, `rules fire`,
+`rule-groups fire`, `batch finish`, `data bulk-update-transactions`, `data destroy` and `data purge`. Their usage errors
+run there too, because a command that wrongly sends a request must not hurt another test.
+
+Some objects have no `store` command in a group of their own:
+
+| Object | Comes from |
+| --- | --- |
+| Available budget | The first budget limit of a month |
+| Budget limit | `budgets store-limit` on a budget of the test |
+| Object group | `object_group_title` of a bill or a piggy bank |
+| Transaction journal | A transaction; `transaction_journal_id` of the split |
+| Event of a piggy bank | `piggy-banks update` with another `current_amount` |
+| Event of a transaction | `transactions store` with the `piggy_bank_id` of a piggy bank of the test |
+| Webhook message and attempt | A triggered webhook; the attempt follows after the answer |
+
+A test of a command checks the exit code and at least one value that it can predict. For errors, check the text or the
+`kind` of a batch line. If Firefly III has an error, expect the error, so that the test fails when it is fixed. Add it
+to [Server behaviour](firefly-iii-api.md#server-behaviour).
+
+The database is PostgreSQL and not SQLite, because three `exchange-rates` commands
+[fail with SQLite](firefly-iii-api.md#database).
 
 ### Linting
 
