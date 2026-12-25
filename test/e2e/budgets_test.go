@@ -430,8 +430,9 @@ func (s *BudgetsSuite) TestStoreLimit() {
 		s.equalDecimal("100", s.str(limit, "amount"))
 	})
 
-	// The spec types currency_id as a string, for which 6.7.23 answers 500; the overlay makes it an integer (section 14
-	// of docs/architecture.md). USD is not the primary currency, which a limit gets without currency_id.
+	// The spec types currency_id as a string, for which 6.7.23 answers 500; the overlay makes it an integer
+	// (docs/firefly-iii-api.md, "Body fields"). USD is not the primary currency, which a limit gets without
+	// currency_id.
 	s.Run("store-limit takes the currency as a numeric currency_id", func() {
 		id := s.storeBudget(shared)
 		currency := s.str(s.apiData(shared, "/v1/currencies/USD"), "id")
@@ -534,7 +535,8 @@ func (s *BudgetsSuite) TestGetLimit() {
 		s.requireNotFound(s.run(shared, "budgets", "get-limit", id, unknownID))
 	})
 
-	// 6.7.23 answers a limit of another budget with a server error, not 404 (section 14 of docs/architecture.md).
+	// 6.7.23 answers a limit of another budget with a server error, not 404 (docs/firefly-iii-api.md, "Server
+	// behaviour").
 	s.Run("get-limit of a limit of another own budget is a server error", func() {
 		other := s.storeBudgetLimit(shared, s.storeBudget(shared), "2027-05-01", "2027-05-31", "50")
 
@@ -557,7 +559,8 @@ func (s *BudgetsSuite) TestListLimit() {
 		s.Contains(s.ids(s.allPages(shared, "budgets", "list-limit", id)), limit)
 	})
 
-	// The overlay adds the paging flags (section 14 of docs/architecture.md). The own budget has only the own limits.
+	// The overlay adds the paging flags (docs/firefly-iii-api.md, "Query parameters"). The own budget has only the own
+	// limits.
 	s.Run("list-limit --page --limit pages through the limits of the own budget", func() {
 		budget := s.storeBudget(shared)
 		limits := []string{

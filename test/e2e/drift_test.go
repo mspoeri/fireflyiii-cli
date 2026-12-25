@@ -71,7 +71,8 @@ type ignoredFlags struct {
 	reason  string
 }
 
-// knownIgnored returns the flags that the server is known to ignore (section 14 of docs/architecture.md).
+// knownIgnored returns the flags that the server is known to ignore (docs/firefly-iii-api.md, "Ignored query
+// parameters").
 func knownIgnored() []ignoredFlags {
 	return []ignoredFlags{
 		{"exchange-rates get", []string{"--limit", "--page"}, "single object; nothing to page"},
@@ -84,7 +85,7 @@ func knownIgnored() []ignoredFlags {
 }
 
 // notServed returns the operations of the spec that the server no longer serves, as `METHOD /v1/path`. An entry needs
-// a comment with the reason and the server version (section 14 of docs/architecture.md, "Policy for Later Drift").
+// a comment with the reason and the server version (docs/firefly-iii-api.md, "Handling a new difference").
 func notServed() []string {
 	return []string{}
 }
@@ -147,9 +148,9 @@ func pathRoutes(node *yaml.Node) ([]string, bool) {
 	return routes, true
 }
 
-// overlayRoutes returns the normalised routes that the action adds, or the rule it breaks (section 14 of
-// docs/architecture.md, "Overlay Reading Rule"). Only a path map at $.paths adds routes, so that an action can
-// neither add nor delete an operation unseen.
+// overlayRoutes returns the normalised routes that the action adds, or the rule it breaks (docs/firefly-iii-api.md,
+// "Rules for the overlay"). Only a path map at $.paths adds routes, so that an action can neither add nor delete an
+// operation unseen.
 func overlayRoutes(action *overlayAction) ([]string, string) {
 	root := regexp.MustCompile(`^\$\.(?:paths|components)(?:$|[.\[])`).FindString(action.Target)
 	if root == "" {

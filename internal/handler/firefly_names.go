@@ -11,7 +11,7 @@ import (
 )
 
 // FireflySpecs names the operations as commands: a group per resource and a verb per operation, sorted by both. The
-// rules are in docs/architecture.md, section 7 "Naming".
+// rules are in docs/architecture.md, "Names".
 func FireflySpecs(operations []port.FireflyOperation) []cli.OperationSpec {
 	specs := make([]cli.OperationSpec, 0, len(operations))
 	for i := range operations {

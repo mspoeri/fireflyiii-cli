@@ -39,7 +39,7 @@ func (s *ConfigurationSuite) TestGetSingle() {
 	})
 
 	// The spec's enum of names lacks this one; path arguments are not checked against enums, so it reaches the
-	// server, which serves it (section 5 of docs/architecture.md).
+	// server, which serves it (docs/architecture.md, "Checks before sending").
 	s.Run("get-single prints a value whose name the spec's enum lacks", func() {
 		value := s.requireJSON(s.run(s.env.shared, "configuration", "get-single", configExchangeRates))
 

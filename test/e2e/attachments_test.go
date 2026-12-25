@@ -397,10 +397,10 @@ func (s *AttachmentsSuite) TestDownload() {
 	})
 }
 
-// TestAttachableTypes covers the attachable types that the spec's AttachableType lacks and the overlay adds (section 14
-// of docs/architecture.md): Category is stored, uploaded and downloaded through the CLI; Transaction and Recurrence
-// pass the local check, and the server rejects them. A split is attached through TransactionJournal and its
-// transaction_journal_id, because Transaction takes an internal row id that the API never shows; tests do not read
+// TestAttachableTypes covers the attachable types that the spec's AttachableType lacks and the overlay adds
+// (docs/firefly-iii-api.md, "Body fields"): Category is stored, uploaded and downloaded through the CLI; Transaction
+// and Recurrence pass the local check, and the server rejects them. A split is attached through TransactionJournal and
+// its transaction_journal_id, because Transaction takes an internal row id that the API never shows; tests do not read
 // the database, so Transaction is covered only with an id that the test does not own.
 func (s *AttachmentsSuite) TestAttachableTypes() {
 	shared := s.env.shared
