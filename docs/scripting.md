@@ -13,6 +13,7 @@ in the [README](../README.md#connect).
   - [Users](#users)
 - [Many changes at once](#many-changes-at-once), for example [from a CSV file](#import-a-csv-file)
 - [Attach files](#attach-files)
+- [Report low balances from cron](#report-low-balances-from-cron)
 
 ## Pick values from an answer
 
@@ -378,3 +379,28 @@ To get the file back:
 ```sh
 firefly attachments download "$id" > copy.txt
 ```
+
+## Report low balances from cron
+
+`low-balance.sh` prints the asset accounts below the limit given as argument (up to 50, the first
+[page](#read-all-pages-of-a-list)):
+
+```bash
+#!/usr/bin/env bash
+set -euo pipefail
+
+firefly accounts list --type asset | jq -r --argjson min "$1" '.data[].attributes
+  | select((.current_balance | tonumber) < $min) | "\(.name): \(.current_balance) \(.currency_code)"'
+```
+
+Cron does not read your shell profile, so the crontab needs the path of the [config file](reference.md#config-file) and
+a `PATH` that contains `firefly`. This runs the script every day at 7:00:
+
+```text
+MAILTO=you@example.com
+PATH=/usr/local/bin:/usr/bin:/bin
+FIREFLY_CONFIG=/home/you/.config/firefly.yaml
+0 7 * * *  /home/you/bin/low-balance.sh 500
+```
+
+Cron mails the output of the script, including errors, if the computer can send mail.
