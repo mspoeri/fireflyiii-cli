@@ -1,37 +1,39 @@
 # Maintenance
 
-For maintainers: keep up with Firefly III, merge pull requests and make releases.
+How to upgrade the Firefly III version, merge pull requests and make releases. For building and testing, see
+[Development](development.md).
 
-- [Upgrading the Firefly III Version](#upgrading-the-firefly-iii-version)
-- [Adding Firefly III Operations](#adding-firefly-iii-operations)
+- [Upgrading the Firefly III version](#upgrading-the-firefly-iii-version)
+- [Adding Firefly III operations](#adding-firefly-iii-operations)
 - [Pull requests](#pull-requests)
 - [Releases](#releases)
 - [Dependency updates](#dependency-updates)
-- [One-Time Repository Settings](#one-time-repository-settings)
+- [One-time repository settings](#one-time-repository-settings)
 
-## Upgrading the Firefly III Version
+## Upgrading the Firefly III version
 
 Three files describe the API:
 
 | File | Origin |
 | --- | --- |
 | `api/firefly-iii/v1.yaml` | The spec of Firefly III, byte-identical to a file of [firefly-iii/api-docs](https://github.com/firefly-iii/api-docs). The comment at the top of `client.yaml` names the file and the commit |
-| `api/firefly-iii/overlay.yaml` | Our corrections, applied when the client is generated: what the server does and the spec lacks or gets wrong |
+| `api/firefly-iii/overlay.yaml` | Corrections, applied when the client is generated: what the server does and the spec lacks or gets wrong |
 | `cmd/internal/compose/testdata/commands.golden` | The resulting commands, flags and routes |
 
-`v1.yaml` is never edited, not even for a linter or an obvious mistake. Only then does a comparison with upstream show
-what upstream has changed, and nothing else. This checks it against the pinned commit and prints nothing:
+`v1.yaml` is never edited, not even for a linter or an obvious mistake, so that a comparison with upstream shows only
+the changes of upstream. This compares it with the pinned file. If both are identical, it prints nothing:
 
 ```bash
 docs=https://raw.githubusercontent.com/firefly-iii/api-docs
 pinned=$(sed -nE 's/.*api-docs at commit ([0-9a-f]{40}).*/\1/p' api/firefly-iii/client.yaml)
-curl -fsSL "$docs/$pinned/dist/firefly-iii-v6.7.8-v1.yaml" | cmp - api/firefly-iii/v1.yaml
+file=$(grep -oE 'dist/firefly-iii-v[0-9.]+-v1\.yaml' api/firefly-iii/client.yaml)
+curl -fsSL "$docs/$pinned/$file" | cmp - api/firefly-iii/v1.yaml
 ```
 
-### Comparing with a Newer Spec
+### Comparing with a newer spec
 
-Upstream regenerates its files regularly and puts current dates into the examples, so a plain `diff` is mostly noise.
-This replaces every date on both sides first. `docs` is the variable from above:
+Upstream regenerates its files regularly and puts current dates into the examples, so a plain `diff` reports hundreds of
+lines without a real change. This replaces every date on both sides first. `docs` is the variable from above:
 
 ```bash
 norm() { sed -E 's/20[0-9]{2}-[0-9]{2}-[0-9]{2}( @ [0-9:]+)?/DATE/g'; }
@@ -39,25 +41,25 @@ new="$docs/<commit>/dist/firefly-iii-v<version>-v1.yaml"
 diff <(norm < api/firefly-iii/v1.yaml) <(curl -fsSL "$new" | norm)
 ```
 
-For example, spec 6.7.8 as generated in October and in November 2026 differs in 348 lines of plain `diff` output, and
-in none after `norm`. Take a commit from the history of the repository, not a branch name, so that it can be pinned.
+Take a commit from the history of the repository, not a branch name, so that it can be pinned.
 
 ### Steps
 
-1. Read the comparison above. It is the list of what to expect in the next steps.
+1. Read the comparison above. It shows what to expect in the next steps.
 2. Replace the file with `curl -fsSL -o api/firefly-iii/v1.yaml "$new"`, unchanged, and update the file name and the
    commit in the comment of `client.yaml`.
 3. Set `E2E_FIREFLY_IMAGE` in the `Makefile` to the new server version, with its digest. The newest spec and the newest
    server often have different versions; both are named in the comments of `overlay.yaml`.
 4. Run `make generate` and the `-update` run of
-   [Adding Firefly III Operations](#adding-firefly-iii-operations), and review the diffs of the generated files and of
+   [Adding Firefly III operations](#adding-firefly-iii-operations), and review the diffs of the generated files and of
    `commands.golden`. A removed or renamed line there breaks the scripts of users.
-5. Check every overlay action by hand, see below.
-6. Run the checks of `AGENTS.md`, `make docker e2e-test` included.
-7. Check the version in the [README](../README.md) and the facts in [Known limits and surprises](known-limits.md). The
-   e2e tests pin most server errors, so a fixed one shows up as a failed test.
+5. [Check every overlay action](#checking-the-overlay) by hand.
+6. Run the checks of [AGENTS.md](../AGENTS.md), `make docker e2e-test` included.
+7. Update the version in the [README](../README.md), and the version and the facts in [Known limits](known-limits.md)
+   and [API differences](firefly-iii-api.md). The e2e tests expect most of the known server errors, so a fixed one shows
+   up as a failed test.
 
-### Which Check Reports What
+### Which check reports what
 
 | Check | Reports |
 | --- | --- |
@@ -77,11 +79,11 @@ export E2E_FIREFLY_IMAGE=... E2E_POSTGRES_IMAGE=...   # the values in the Makefi
 go test -tags e2e -count=1 -run '^TestFirefly$/^(spec-routes|spec-params)$' ./test/e2e/
 ```
 
-### Checking the Overlay
+### Checking the overlay
 
 No check reports that upstream has fixed something that the overlay fixes too. If the new spec has a field that the
 overlay adds, both are merged, and `make generate` and all tests pass; the overlay then hides later changes of upstream.
-So look at every action:
+This lists the actions:
 
 ```bash
 grep -A1 -- '- target:' api/firefly-iii/overlay.yaml
@@ -89,16 +91,16 @@ grep -A1 -- '- target:' api/firefly-iii/overlay.yaml
 
 1. Look up the target in the new `v1.yaml`. If upstream now has what the action adds or changes, remove the action.
    Run `make generate`: the generated files should not change, except for comments.
-2. If upstream still lacks it, check that the server still needs it: section 14 of
-   [architecture.md](architecture.md) has the evidence for each action.
-3. Add an action only where a command would otherwise not work, and with a test in
-   `internal/adapter/firefly/client/overlay_test.go`. Style and lint findings in the spec are no reason.
+2. If upstream still lacks it, check that the server still needs it. [API differences](firefly-iii-api.md) has the
+   evidence for each action.
+3. If you add or change an action, follow the [rules for the overlay](firefly-iii-api.md#rules-for-the-overlay), and
+   add the evidence to that page.
 
-## Adding Firefly III Operations
+## Adding Firefly III operations
 
-Every operation of `api/firefly-iii/v1.yaml` and `overlay.yaml` is a command; no Go code is written per operation. The
-pending list, `exclude-operation-ids` in `api/firefly-iii/operations.yaml`, is empty, and a unit test keeps it so. For
-an operation that a new version of the API adds:
+Every operation of `api/firefly-iii/v1.yaml` and `overlay.yaml` is a command; no Go code is written per operation. A
+unit test fails if `exclude-operation-ids` in `api/firefly-iii/operations.yaml` excludes one. For an operation that a
+new version of the API adds:
 
 1. Replace `v1.yaml` with the new version of the spec, or add the operation to `overlay.yaml` if the spec lacks it.
 2. `make generate` adds the operations to `internal/adapter/firefly/client/operations.gen.go`.
@@ -107,8 +109,8 @@ an operation that a new version of the API adds:
    misleads gets an entry in `FireflyVerbOverrides` (`internal/handler/firefly_names.go`).
 4. Where the server differs from the spec, add an action to `api/firefly-iii/overlay.yaml` and a test for its effect to
    `internal/adapter/firefly/client/overlay_test.go`.
-5. Run the checks of [AGENTS.md](../AGENTS.md) and the e2e suite of the group, `accounts` in this example, against a
-   fresh image (`make docker`):
+5. Run the checks of [AGENTS.md](../AGENTS.md). To run only the e2e suite of one group, here `accounts`, against a fresh
+   image (`make docker`):
 
    ```bash
    export E2E_CLI_IMAGE=fireflyiii-cli/ff3:local
@@ -120,7 +122,7 @@ The unit and integration tests cover every operation of the table without a chan
 
 ## Pull requests
 
-Every pull request runs these checks, a draft all but the last. "PR Passed" sums them up:
+Every pull request runs these checks, a draft all but the last. The job "PR Passed" is green if all of them have passed:
 
 - the file linters: actionlint, yamllint, markdownlint and shellcheck, the same as `make lint-files`;
 - the code checks: generated files are up to date, lint, govulncheck, build, unit tests with a coverage summary,
@@ -131,15 +133,18 @@ Every pull request runs these checks, a draft all but the last. "PR Passed" sums
 - the end-to-end tests (`make images e2e-test`) against exactly this build. The reports are in the artifact
   `e2e-test-reports`.
 
-When all of them have passed, "PR Passed" also writes the values of the README badges, see
-[README badges](#readme-badges).
+### Merging
 
-**Required check.** GitHub blocks the merge of a pull request with a red "PR Passed" only if a rule for `main` requires
-this check, see [One-Time Repository Settings](#one-time-repository-settings). Without the rule, GitHub refuses to merge
+Use "Rebase and merge" only. All commits land on main one by one, and one push is one release.
+
+GitHub blocks the merge of a pull request with a red "PR Passed" only if a rule for `main` requires
+this check, see [One-time repository settings](#one-time-repository-settings). Without the rule, GitHub refuses to merge
 drafts, but a ready pull request can be merged while "PR Passed" is red or still running; it is then not released. With
 or without the rule, wait for a green "PR Passed" of the newest run before merging.
 
-**Drafts.** The end-to-end tests are slow, so they run only when the pull request is ready for review. Until then
+### Drafts
+
+The end-to-end tests are slow, so they run only when the pull request is ready for review. Until then
 "PR Passed" is red, even if every other check is green, so that a build without end-to-end tests is never released.
 "Ready for review" starts a complete new run on the same commit. Running an old draft run again does not help, because
 it still counts as a draft.
@@ -149,25 +154,31 @@ draft. Push the fix if one is needed, mark the pull request ready again, and wai
 re-run the failed jobs instead, and never re-run an older run: it is expected to cancel the current one. A cancelled run
 changes nothing. Pull requests from forks stay as they are, because their token is read-only.
 
-**Forks.** By default, GitHub runs the checks for a first-time contributor only after a maintainer has chosen "Approve
+### Forks
+
+By default, GitHub runs the checks for a first-time contributor only after a maintainer has chosen "Approve
 workflows to run" in the pull request.
 
-**Commit messages.** Every commit needs a Conventional Commit subject, `type(scope)!: subject`, with type feat, fix,
+### Commit messages
+
+Every commit needs a Conventional Commit subject, `type(scope)!: subject`, with type feat, fix,
 docs, style, refactor, perf, test, build, ci, chore or revert. The "Commit Messages" job lists the commits that break
 the rule. It also rejects merge commits. The title of the pull request does not matter.
 
-**Updating a branch.** Use "Update with rebase", or rebase locally and force-push with lease. "Update branch" creates a
+### Updating a branch
+
+Use "Update with rebase", or rebase locally and force-push with lease. "Update branch" creates a
 merge commit, which is rejected. For Dependabot, comment `@dependabot rebase`.
 
-**Editing the description.** This runs the checks again, on a ready pull request the end-to-end tests too, because the
-description can set the version of the build. The release takes the newest run, so wait for it before merging.
+### Editing the description
 
-**Merging.** Use "Rebase and merge" only. All commits land on main one by one, and one push is one release. Edits to a
-merged or closed pull request do not start new builds.
+This runs the checks again, on a ready pull request the end-to-end tests too, because the description can set the
+version of the build. The release takes the newest run, so wait for it before merging. Edits to a merged or closed pull
+request do not start new builds.
 
 ## Releases
 
-**Every merged pull request is a release.** There is nothing to do by hand.
+Every merged pull request is released automatically, except those from forks.
 
 ### The version
 
@@ -186,7 +197,7 @@ greater than every existing version tag, otherwise the checks fail. In descripti
 
 ### From build to release
 
-What was tested is what gets released; nothing is built twice:
+The release uses the files that the pull request run has built and tested:
 
 1. The pull request run cross-compiles the binaries once (`make dist`), with the version baked in.
 2. It packages the linux binaries into images for linux/amd64 and linux/arm64 on a distroless base, and pushes them as
@@ -196,11 +207,11 @@ What was tested is what gets released; nothing is built twice:
    images `<version>` and `latest`.
 
 A push to main releases only if it comes from a merged pull request of this repository and its tree equals the tree that
-was built. So rebase the branch onto main before merging, and wait for the new run. Commits pushed directly to main
-release nothing. Pull requests from forks are built, but not pushed or released.
+was built. Rebase the branch onto main before merging, and wait for the new run. Commits pushed directly to main
+release nothing. For pull requests from forks, the images are built but not pushed.
 
-A push to main verifies nothing again, because the pull request run has already verified the same tree. It runs the
-release, the update of the [Homebrew tap](#homebrew-tap) and "Build Caches".
+A push to main runs the release, the update of the [Homebrew tap](#homebrew-tap) and "Build Caches", but no checks,
+because the pull request run has checked the same tree.
 
 The commit shown by `ff3 version` and in the image label `org.opencontainers.image.revision` is the head commit of
 the pull request. After a rebase merge it does not exist on main, but its tree is identical. The release has it in the
@@ -307,7 +318,7 @@ Never rename or delete the tap or the account: somebody else could take over the
 
 ### README badges
 
-The badges update themselves; nobody edits the README for a new number.
+The numbers in the badges come from the latest release:
 
 - "PR Passed" runs `.github/scripts/badges.sh`, which reads coverage, passed tests and commands from the reports of the
   run and writes them to `badges.json`. A report that is missing, incomplete or has failures turns the check red.
@@ -321,19 +332,18 @@ The badges update themselves; nobody edits the README for a new number.
 analysis and one for the tests. Pull requests read the newest set, but never save one: GitHub would keep it for that
 pull request only. The release binaries are built without a cache, and test results are never taken from one.
 
-Without a cache the checks only take longer. A damaged one, for example half extracted, can fail a check with a strange
-build error. Then delete the caches of `main` under Actions, Caches, and run the check again. The next merge, or a
-re-run of the latest "Build Caches", writes new ones.
+Without a cache the checks only take longer. A damaged one, for example half extracted, can fail a check with a build
+error that has nothing to do with the change. Then delete the caches of `main` under Actions, Caches, and run the check
+again. The next merge, or a re-run of the latest "Build Caches", writes new ones.
 
 ### If the release fails
 
-- **The "Release" job on main is red because of a check** (no green pull request run, different tree, version taken):
-  nothing was released. The commits stay on main, and the next merged pull request releases them too. To release
-  sooner, merge a small pull request, for example a `chore:` change.
-- **The reason was a pull request run that was not green:** you can also re-run the run named in the error message and,
-  once it is green, the "Release" job. The tree and the version are still checked, so this only works until a newer
-  version is released.
-- **A temporary failure while tagging the images or creating the release:** run the job again. It removes a draft
+- If the "Release" job on main is red because of a check (no green pull request run, different tree, version taken),
+  nothing was released. The commits stay on main, and the next merged pull request releases them too. To release sooner,
+  merge a small pull request, for example a `chore:` change.
+- If the pull request run was not green, you can also re-run the run named in the error message and, once it is green,
+  the "Release" job. The tree and the version are still checked, so this only works until a newer version is released.
+- After a temporary failure while tagging the images or creating the release, run the job again. It removes a draft
   release that a failed upload left behind.
 
 ## Dependency updates
@@ -346,15 +356,15 @@ and week.
 Merge them by hand. Each is a patch release, like any other pull request: the commit subjects are `build(deps)` for the
 root module and the Docker base image, `chore(deps)` for the lint tools and `ci(deps)` for GitHub Actions.
 
-## One-Time Repository Settings
+## One-time repository settings
 
 - Pull requests: allow rebase merging only (disable merge commits and squash merging); enable "Automatically delete
   head branches" if wanted.
 - Branch protection rule or ruleset for `main`: require the status check "PR Passed", require branches to be up to date
   before merging, and require a linear history. GitHub offers only checks that have succeeded in the repository during
   the past seven days. A branch protection rule does not apply to administrators unless "Do not allow bypassing the
-  above settings" is on; a ruleset applies to everybody who is not in its bypass list. The effect on pull requests is
-  described under [Pull requests](#pull-requests).
+  above settings" is on; a ruleset applies to everybody who is not in its bypass list. For the effect, see
+  [Merging](#merging).
 - If the repository restricts allowed actions, allow `actions/*` and `docker/*`.
 - Actions: "Require actions to be pinned to a full-length commit SHA" is on. A workflow with a tag instead fails.
 - Releases: "Enable release immutability" is on. The files and the tag of a published release cannot be changed, and

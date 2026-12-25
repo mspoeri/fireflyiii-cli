@@ -31,10 +31,10 @@
 - Dependencies: the standard library, `go.yaml.in/yaml/v3`, `testify` and `github.com/oapi-codegen/runtime` (for
   `internal/adapter/firefly` only; it brings `google/uuid` and `apapsch/go-jsonmerge/v2` as indirect modules). Ask
   before adding a module to the main `go.mod`. There are no mocks yet; the mock setup in
-  docs/development.md "Adding Mocks" is approved.
+  docs/development.md "Adding mocks" is approved.
 - Domain imports are limited by the depguard rules `domain-allow` (production code: standard library and `internal`
   only) and `domain` (also denies `net/http`, `database/sql` and the other layers, in tests too); docs/development.md
-  "Layer Rules" lists them. A library the domain needs goes into the `allow` list of `domain-allow`, after asking.
+  "Layer rules" lists them. A library the domain needs goes into the `allow` list of `domain-allow`, after asking.
 - Only unit tests count toward coverage: never add `-coverpkg` to an integration or e2e run, never feed their
   coverage into a report or gate, never exclude production code from coverage. `make unit-test` fails below
   `COVERAGE_MIN` (95%, `Makefile`): add tests instead of lowering it.
@@ -55,18 +55,18 @@
 - The package comments of `cmd/internal/compose` and `internal/handler` describe the factory and handler shapes for
   new domain components; the `firefly` files of each layer are the example.
 - Firefly III commands are generated from the spec and the overlay: a change to either needs `make generate` and the
-  `-update` run of the golden test; docs/maintenance.md "Adding Firefly III Operations" has the steps.
+  `-update` run of the golden test; docs/maintenance.md "Adding Firefly III operations" has the steps.
   `api/firefly-iii/v1.yaml` is upstream's file and is never edited, not even for a linter; docs/maintenance.md
-  "Upgrading the Firefly III Version" replaces it.
+  "Upgrading the Firefly III version" replaces it.
 - Hand-written code never goes into `internal/adapter/firefly/client`: it holds generated code only, and `cyclop`
   counts generated functions in the average complexity of a package.
-- A new setting touches eight places; docs/development.md "Adding a Setting" lists them, plus a row in the
+- A new setting touches eight places; docs/development.md "Adding a setting" lists them, plus a row in the
   settings table of docs/reference.md.
   The unit tests fail until flag, environment variable and file are wired. A setting type other than `string`,
   `bool` and `time.Duration` needs a member of `SettingValue` and a case in `Define` (`config/internal/flags.go`) and
   in `parseEnv` (`config/effective.go`).
 - A CLI command with settings of its own needs further steps in the config package and its tests; docs/development.md
-  "Adding a CLI Command with Settings" lists them.
+  "Adding a CLI command with settings" lists them.
 - `make lint` compiles the `unit`, `integration` and `e2e` tags together: test files with different tags in one
   package must not declare the same identifier. An untagged test file runs in every test target.
 - The app name `ff3` also lives in `Makefile` (`APPS`, `E2E_CLI_IMAGE`), `Dockerfile` (`APP`),
