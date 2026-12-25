@@ -24,9 +24,9 @@ const (
 	operationsFile = "api/firefly-iii/operations.yaml"
 	goldenFile     = "cmd/internal/compose/testdata/commands.golden"
 
-	// clientCommit and plumbingCommit are the commits that add the files above.
-	clientCommit   = "generated-client commit"
-	plumbingCommit = "CLI plumbing commit"
+	// inputHint and goldenHint say how to get a missing file of the ones above back.
+	inputHint  = "it is an input of `make generate`, restore it from git"
+	goldenHint = "write it with go test -tags unit -run TestFireflyCommandsSuite ./cmd/internal/compose/ -update"
 
 	// goldenHeader is the first line of goldenFile.
 	goldenHeader = "# command\tflags\toperation id\tmethod and path\tnote"
@@ -103,14 +103,13 @@ func normalRoute(method, path string) string {
 	return strings.ToUpper(method) + " " + regexp.MustCompile(`\{[^}]*\}`).ReplaceAllString(path, "{}")
 }
 
-// read returns the content of the repository file. A missing file fails the test with one line that names the commit
-// that adds it.
-func (s *DriftSuite) read(file, commit string) []byte {
+// read returns the content of the repository file. A missing file fails the test with one line that ends with hint.
+func (s *DriftSuite) read(file, hint string) []byte {
 	s.T().Helper()
 
 	data, err := fs.ReadFile(os.DirFS("../.."), file)
 	if errors.Is(err, fs.ErrNotExist) {
-		s.T().Fatalf("%s not found; it is added in the %s", file, commit)
+		s.T().Fatalf("%s not found; %s", file, hint)
 	}
 	s.Require().NoError(err)
 
@@ -261,7 +260,7 @@ func TestOverlayRules(t *testing.T) {
 func (s *DriftSuite) specRoutes() {
 	s.T().Helper()
 
-	specData, overlayData := s.read(specFile, clientCommit), s.read(overlayFile, clientCommit)
+	specData, overlayData := s.read(specFile, inputHint), s.read(overlayFile, inputHint)
 
 	var spec struct {
 		Paths yaml.Node `yaml:"paths"`
@@ -320,7 +319,7 @@ func missing(have, want map[string]bool, prefix string) []string {
 func (s *DriftSuite) golden() []goldenCommand {
 	s.T().Helper()
 
-	lines := strings.Split(strings.TrimSuffix(string(s.read(goldenFile, plumbingCommit)), "\n"), "\n")
+	lines := strings.Split(strings.TrimSuffix(string(s.read(goldenFile, goldenHint)), "\n"), "\n")
 	s.Require().Equal(goldenHeader, lines[0], "header of %s", goldenFile)
 	commands := make([]goldenCommand, 0, len(lines)-1)
 	for _, line := range lines[1:] {
@@ -345,7 +344,7 @@ func (s *DriftSuite) pending() []string {
 			Pending []string `yaml:"exclude-operation-ids"`
 		} `yaml:"output-options"`
 	}
-	s.Require().NoError(yaml.Unmarshal(s.read(operationsFile, plumbingCommit), &config), operationsFile)
+	s.Require().NoError(yaml.Unmarshal(s.read(operationsFile, inputHint), &config), operationsFile)
 
 	return config.OutputOptions.Pending
 }
