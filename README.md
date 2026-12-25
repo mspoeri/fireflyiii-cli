@@ -1,163 +1,171 @@
-# ff3: Firefly III on the command line
+<h1 align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/logo-dark.svg">
+    <img src="docs/assets/logo-light.svg" alt="ff3" height="180">
+  </picture>
+  <br>
+  Firefly III cli
+</h1>
 
-`ff3` reads and changes the data in your [Firefly III](https://www.firefly-iii.org/), the self-hosted personal
-finance manager, from a terminal or a script. What did you spend in July, by category?
+<p align="center">
+  <a href="https://github.com/mspoeri/fireflyiii-cli/actions/workflows/push-main.yaml"><img alt="Build" src="https://img.shields.io/github/actions/workflow/status/mspoeri/fireflyiii-cli/push-main.yaml?branch=main&amp;label=build"></a>
+  <a href="docs/development.md"><img alt="Test coverage" src="https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fgithub.com%2Fmspoeri%2Ffireflyiii-cli%2Freleases%2Flatest%2Fdownload%2Fbadges.json&amp;query=%24.coverage&amp;label=coverage&amp;color=brightgreen"></a>
+  <a href="docs/development.md#end-to-end-tests"><img alt="Tests" src="https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fgithub.com%2Fmspoeri%2Ffireflyiii-cli%2Freleases%2Flatest%2Fdownload%2Fbadges.json&amp;query=%24.tests&amp;label=tests&amp;color=brightgreen"></a>
+  <a href=".golangci.yaml"><img alt="Lint: golangci-lint" src="https://img.shields.io/badge/lint-golangci--lint-brightgreen"></a>
+  <a href="https://github.com/mspoeri/fireflyiii-cli/releases/latest"><img alt="Release" src="https://img.shields.io/github/v/release/mspoeri/fireflyiii-cli?label=release"></a>
+  <a href="go.mod"><img alt="Go version" src="https://img.shields.io/github/go-mod/go-version/mspoeri/fireflyiii-cli"></a>
+  <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-blue"></a>
+</p>
 
-```sh
-ff3 insight expense-category --start 2026-07-01 --end 2026-07-31 \
-  | jq -r '.[] | "\(.name): \(.difference_float) \(.currency_code)"'
+`ff3` is a command line client for [Firefly III](https://www.firefly-iii.org/), for use in shell scripts and by AI
+agents. Each operation of the Firefly III API is a command that reads and writes JSON.
+
+```console
+$ ff3 accounts list --type asset \
+    | jq -r '.data[].attributes | "\(.name): \(.current_balance) \(.currency_code)"'
+Checking: 14251.35 EUR
+Savings: 6550.00 EUR
+Credit card: -177.96 EUR
 ```
-
-```text
-Eating out: -48.9 EUR
-Groceries: -112.35 EUR
-Transport: -38.9 EUR
-```
-
-It can do whatever the API of Firefly III can do: accounts, transactions, budgets, rules, exports and more.
-
-Before you start:
-
-- You need a running Firefly III and a computer with Linux or macOS. `ff3` is tested with Firefly III 6.7.23.
-- Answers are JSON, not tables. The examples use [`jq`](https://jqlang.org/), a separate tool, to pick out the
-  interesting parts.
-- `ff3` never asks "are you sure?". A `delete` deletes at once.
 
 ## Install
 
-This repository is private, so you need access to it and the [GitHub CLI](https://cli.github.com/), logged in with
-`gh auth login`. Download the program for your computer:
+For Linux on `amd64`:
 
 ```sh
-gh release download --repo mspoeri/fireflyiii-cli --pattern ff3_darwin_arm64 --output ff3
+curl -fLo ff3 \
+  https://github.com/mspoeri/fireflyiii-cli/releases/latest/download/ff3_linux_amd64
 chmod +x ff3
 sudo mv ff3 /usr/local/bin/
-ff3 version
 ```
 
-`ff3_darwin_arm64` is for a Mac with an Apple chip. The other files are `ff3_darwin_amd64` (Mac with an Intel
-chip), `ff3_linux_amd64` and `ff3_linux_arm64`. Instead of `/usr/local/bin`, you can use any directory in your
-`PATH`.
-
-With [Homebrew](https://brew.sh/):
-
-```sh
-HOMEBREW_GITHUB_API_TOKEN=$(gh auth token) brew install mspoeri/tap/ff3
-```
-
-[Updates](docs/reference.md#homebrew) need the token too.
-
-You can also [use a container or build it yourself](docs/reference.md#other-ways-to-install).
+On a Mac, the file is `ff3_darwin_arm64` (Apple chip) or `ff3_darwin_amd64` (Intel chip), on Linux with ARM
+`ff3_linux_arm64`. There is no Windows binary. [Other ways to install](docs/reference.md#other-ways-to-install)
+describes the container image and building from source.
 
 ## Connect
 
-`ff3` logs in with a personal access token, a long password for programs:
-
-1. In Firefly III, open the user menu at the top right and choose "Remote access and tokens".
-2. Under "Personal Access Tokens", choose "Create new token". Copy the token now, because it is shown only once.
-
-Whoever has the token can do everything that you can do in Firefly III, so keep it secret. It is valid for
-up to a year. Now try it:
+Create a personal access token in Firefly III (user menu, "Remote access and tokens"), then:
 
 ```sh
-export FIREFLY_URL=https://firefly.example.com    # as in your browser, without /api
-export FIREFLY_TOKEN='paste the token here'
+export FIREFLY_URL=https://firefly.example.com    # without /api
+export FIREFLY_TOKEN=...
 ff3 about get
 ```
 
-```json
-{"data":{"version":"6.7.23","api_version":"6.7.23","php_version":"8.6.1","os":"Linux","driver":"pgsql"}}
-```
-
-If you see an error instead, look it up in [Error messages](docs/reference.md#error-messages).
-
-These settings are gone when you close the terminal. To keep them, put them in a
-[config file](docs/reference.md#config-file).
-
-## Everyday tasks
-
-Replace the account names and IDs in these examples with your own.
-
-**List your accounts** with their ID, name and balance:
-
-```sh
-ff3 accounts list --type asset \
-  | jq -r '.data[] | "\(.id) \(.attributes.name) \(.attributes.current_balance)"'
-```
+Cron does not read your shell profile. Put both values into a [config file](docs/reference.md#config-file) and name it
+in the crontab:
 
 ```text
-1 Checking -200.15
+PATH=/usr/local/bin:/usr/bin:/bin
+FIREFLY_CONFIG=/home/you/.config/ff3.yaml
+0 7 * * *  /home/you/bin/your-script.sh
 ```
 
-**Add a transaction.** `store` creates something new, from JSON that you pipe in or keep in a file:
+Proxy variables such as `HTTPS_PROXY` are ignored.
+
+## Usage
 
 ```sh
-echo '{"transactions": [{"type": "withdrawal", "date": "2026-07-03", "amount": "12.50",
-  "description": "Lunch", "source_name": "Checking", "destination_name": "Corner Cafe"}]}' \
-  | ff3 transactions store | jq -r '.data.id'
+ff3 help                       # groups: accounts, budgets, rules, ...
+ff3 help transactions          # commands of a group
+ff3 help transactions store    # flags and JSON fields of a command
 ```
 
-```text
-5
+Answers go to stdout, errors to stderr. Exports and downloads are not JSON. The exit code is 0 if the request was
+carried out, 1 if Firefly III refused it or did not answer, and 2 if the call was wrong and nothing was sent.
+
+## Examples
+
+The examples use [`jq`](https://jqlang.org/). The [scripting guide](docs/scripting.md) has more.
+
+### Import a CSV file
+
+This script books negative amounts as withdrawals and all others as deposits. The file name is the argument. Replace
+`Checking` with the name of your asset account. Transfers between your own accounts are not recognized and are booked as
+withdrawals or deposits too.
+
+```bash
+#!/usr/bin/env bash
+set -euo pipefail
+
+# date,amount,description,payee, for example 2026-12-21,-27.30,Train to the coast,Railway
+jq -Rc 'split(",")
+  | {date: .[0], amount: (.[1] | ltrimstr("-")), description: .[2]}
+    + if .[1] | startswith("-")
+      then {type: "withdrawal", source_name: "Checking", destination_name: .[3]}
+      else {type: "deposit", source_name: .[3], destination_name: "Checking"} end
+  | {body: {error_if_duplicate_hash: true, transactions: [.]}}' "$1" \
+  | ff3 transactions store --batch \
+  | jq -r 'select(.result != "ok" or .error) | "line \(.line): \(.result): \(.error)"'
 ```
 
-The answer is the new transaction; `jq` prints its ID. If there is no expense account "Corner Cafe" yet, Firefly III
-creates it.
+Lines that fail are printed with the reason, for example `line 3: failed: The transaction amount must be a number.` The
+other lines are booked, also those printed as `ok` because their answer could not be read. Amounts need a decimal point,
+and fields must not contain commas or quotes. With `error_if_duplicate_hash`, Firefly III refuses exact copies, including
+a second identical purchase on the same day.
 
-**Change something.** Send only what should change, here the category of transaction 5. `ff3` then prints the whole
-changed transaction:
+### Set a category on search results
+
+`--query` takes the search syntax of Firefly III. Without the last two lines, the changes are only printed. Check them
+first: Firefly III ignores misspelled operators.
 
 ```sh
-echo '{"transactions": [{"category_name": "Eating out"}]}' | ff3 transactions update 5
+ff3 search transactions \
+    --query 'has_no_category:true type:withdrawal description_starts:"RAILWAY"' \
+  | jq -c '.data[] | select(.attributes.transactions | length == 1)
+      | {path: {id}, body: {transactions: [{category_name: "Transport"}]}}' \
+  | ff3 transactions update --batch \
+  | jq -r '"\(.result) \(.error // .body.data.attributes.transactions[0].description)"'
 ```
 
-Two updates need more care, because they can lose data: [split transactions](docs/scripting.md#split-transactions) and
-[users](docs/scripting.md#users).
+Each change gives a line such as `ok RAILWAY 9002`. A search returns up to 50 transactions per page. The `select`
+skips [split transactions](docs/scripting.md#split-transactions).
 
-**Import many transactions.** Write one per line into a file, each inside `{"body": ...}`, and add `--batch`:
+## AI agents
 
-```sh
-cat > july.ndjson <<'END'
-{"body": {"transactions": [{"type": "withdrawal", "date": "2026-07-05", "amount": "4.20", "description": "Coffee", "source_name": "Checking", "destination_name": "Corner Cafe"}]}}
-{"body": {"transactions": [{"type": "withdrawal", "date": "2026-07-06", "amount": "9.80", "description": "Bus", "source_name": "Checking", "destination_name": "City Transport"}]}}
-END
-ff3 transactions store --batch july.ndjson | jq -r '"line \(.line): \(.result)"'
+Set `FIREFLY_URL` and `FIREFLY_TOKEN` in the environment of the agent and copy this into `CLAUDE.md` or `AGENTS.md`:
+
+```markdown
+Use `ff3` for everything in Firefly III, never curl. Address and token are set. Never
+print the token.
+
+- `ff3 help`, `ff3 help <group>` and `ff3 help <group> <command>` show groups, commands
+  and flags. Flags go before the ID.
+- JSON goes in on stdin and comes out on stdout. `ff3 <group> store --print-fields` prints
+  the accepted fields, also for `update`, without an ID. Lists have 50 entries per page
+  (`--page`).
+- Exit code 1: refused or no answer. 2: wrong call, nothing sent. The reason is on stderr.
+  After a `transport` error, check whether the change was made before you repeat it.
+- Book: `echo '{"transactions": [{"type": "withdrawal", "date": "2026-07-03",
+  "amount": "12.50", "description": "Lunch", "source_name": "Checking",
+  "destination_name": "Corner Cafe", "category_name": "Eating out"}]}' |
+  ff3 transactions store`. Unknown categories and payees are created, so look up existing
+  names first.
+- To update a split transaction, get it first, then send its `group_title` and all splits
+  with their `transaction_journal_id`. Splits you leave out are deleted.
+- Totals: `ff3 insight expense-category --start 2026-07-01 --end 2026-07-31`.
+  Uncategorized expenses are only in `insight expense-no-category`.
+- Nothing asks for confirmation. Ask me before you delete anything, change more than ten
+  entries, or use `users`, `data destroy` or `data purge`.
 ```
 
-```text
-line 1: ok
-line 2: ok
-```
+Firefly III 6.7.23 has no read-only tokens. The agent has all rights of your user, whatever the instructions say.
 
-Do not simply run a failed import again: the lines that worked would be added twice.
-[Many changes at once](docs/scripting.md#many-changes-at-once) explains what to do, and how to start from a CSV file.
+## Known limits
 
-**Download your transactions** as a CSV file:
+The full list is in [docs/known-limits.md](docs/known-limits.md). Points that affect your data:
 
-```sh
-ff3 data export-transactions --start 2026-07-01 --end 2026-07-31 > july.csv
-```
+- No command asks for confirmation.
+- Failed requests are not repeated. After a timeout, the change may have been made.
+- If an update of a split transaction contains only some of the splits, with their IDs, Firefly III
+  [deletes the others](docs/scripting.md#split-transactions).
+- `users update` without `role` [removes the role](docs/scripting.md#users). The API cannot restore it.
 
-## Find a command
+## Documentation
 
-Every command names a thing and then what to do with it: `accounts list`, `budgets get 3`, `tags delete holiday`. The
-built-in help leads you there step by step:
+[Scripting guide](docs/scripting.md), [reference](docs/reference.md) (settings, error messages, batch format),
+[list of all commands](cmd/internal/compose/testdata/commands.golden), [development](docs/development.md),
+[maintenance](docs/maintenance.md).
 
-```sh
-ff3 help                    # everything you can work with
-ff3 help accounts           # what you can do with accounts
-ff3 help accounts update    # the options and JSON fields of one command
-```
-
-Options go directly after the command and before an ID: `ff3 accounts list-transaction --limit 5 1`.
-
-## Read more
-
-- [Scripting guide](docs/scripting.md): pipes, changing data safely, bulk imports, attachments
-- [Reference](docs/reference.md): installation, settings, error messages, exit codes
-- [Known limits and surprises](docs/known-limits.md): read this before you use `data destroy`, `data purge` or
-  `tags delete`
-- [Development](docs/development.md) and [maintenance](docs/maintenance.md): work on the code, upgrade the Firefly III
-  version, make releases
-
-Released under the [MIT license](LICENSE).
+This is not an official Firefly III project. [MIT license](LICENSE).
