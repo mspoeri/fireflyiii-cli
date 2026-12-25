@@ -153,6 +153,8 @@ killed mutants among the killed and survived ones. Generated code and `test` are
 - **Workers.** `MUTATION_WORKERS` defaults to half of the CPUs. Do not write a log into the repository during the run:
   Gremlins then takes the tests for the writer and tests one mutant at a time.
 
+On CI it runs completely on every pull request, and the summary of the job lists the survivors.
+
 ### Integration Tests
 
 The integration tests check what unit tests and end-to-end tests cannot: the real parts together, against local servers
