@@ -1,12 +1,15 @@
 # ff3 CLI Architecture
 
-> Version: 1.4.32
-> Status: 1.4.0 approved in architecture review round 5; amendments 1.4.1 to 1.4.32 approved in amendment
+> Version: 1.4.33
+> Status: 1.4.0 approved in architecture review round 5; amendments 1.4.1 to 1.4.33 approved in amendment
 > reviews; v0.1.0 contains 1.4.14
 > Last Updated: 2026-12-25
 
 Revision history:
 
+- 1.4.33 makes a single run fail when a successful JSON answer does not parse (decided by the user): nothing on
+  stdout, a fixed error text and exit code 1, instead of the broken body and exit code 0 (section 7 "Answers That
+  Do Not Parse"). Batch mode, empty answers and answers of kind binary stay as they are.
 - 1.4.32 renames the command from `firefly` to `ff3` (decided by the user): binary, `cmd/ff3`, release files,
   container image, help and error texts. The repository, the module path and the `FIREFLY_*` settings keep their
   names, as does everything that means the server, for example `internal/adapter/firefly` and the error prefix
@@ -1100,7 +1103,7 @@ Batch mode: `--print-fields` with `--batch` is the usage error above. A batch pi
 
 | Result kind (from the port) | stdout |
 | --- | --- |
-| JSON | the body as received, plus a newline if missing; not checked to parse (1.4.30) |
+| JSON | the body as received, plus a newline if missing; nothing if it does not parse (1.4.33) |
 | binary (download, `data export-*`, a declared non-JSON type) | the body bytes unchanged |
 | empty | nothing |
 | any error | nothing |
@@ -1108,6 +1111,9 @@ Batch mode: `--print-fields` with `--batch` is the usage error above. A batch pi
 A JSON body over 64 MiB after a successful response (reservation 3): stdout gets nothing, stderr gets
 `error: response too large: JSON body over 64 MiB, not shown (the request was applied)`, and the exit code is 1,
 not 2, because the request was sent and applied.
+
+A JSON body that does not parse after a successful response prints nothing either; see "Answers That Do Not Parse"
+below.
 
 Error messages on stderr. All API errors exit 1; the kind word comes from the domain error, never from a status
 number:
@@ -1199,6 +1205,84 @@ number:
     status or header said so.
 - Bulk update example (1.4.12): 6.7.23 accepts only `account_id` in both `where` and `update`, as numbers; other
   keys give 422.
+
+### Answers That Do Not Parse (1.4.33)
+
+```mermaid
+graph LR
+    A[successful JSON answer] --> R{read to its end?}
+    R -->|no| T["transport: ..., exit 1"]
+    R -->|over 64 MiB| L["response too large: ..., exit 1"]
+    R -->|yes| V{valid JSON?}
+    V -->|yes| O["stdout: body as received, exit 0"]
+    V -->|no| E["response body is not valid JSON, ..., exit 1"]
+```
+
+A single run whose answer has the result kind JSON and does not parse prints nothing on stdout, exits 1, and
+writes to stderr:
+
+```text
+error: response body is not valid JSON, not shown (the request was applied)
+```
+
+- What parses: exactly one JSON value, with white space around it, as `json.Valid` decides; the same check as in
+  batch mode. Checked with a stub server:
+
+  | Body with a JSON content type | Single run until 1.4.32 | Since 1.4.33 |
+  | --- | --- | --- |
+  | cut off, two values, text after the value, a web page, only white space | printed, exit 0 | error, exit 1 |
+  | a byte order mark, a raw control character in a string | printed, exit 0 | error, exit 1 |
+  | nested deeper than 10,000 levels (limit of `encoding/json`) | printed, exit 0 | error, exit 1 |
+  | bytes in a string that are not valid UTF-8 | printed unchanged, exit 0 | the same |
+  | `null` or any other single value | printed, exit 0 | the same |
+  | nothing | kind empty, exit 0 | the same |
+
+- Wording: the text of the batch line plus the ending of the "response too large" error, so that no third style
+  appears.
+  - `(the request was applied)` means that the server reported success. The words stand in exactly these two errors
+    of a single run, and a script that finds them must not repeat the request.
+  - The reverse does not hold. After `transport: ...`, `write output: ...`, `close response: ...`,
+    `firefly api: server error` and `firefly api: unexpected response`, the request may have been applied too, so
+    check in Firefly III before repeating a booking.
+  - It is used for reads too, as in the "response too large" error: the handler does not know whether an operation
+    changes something, and for a read the words do no harm.
+  - No `firefly api:` prefix: like "response too large", the error comes from the handler and not from a
+    `port.ResponseError`. The prefix does not mark only failures that the server reports; it also stands before
+    `unexpected response` after a 2xx answer.
+  - No `check FIREFLY_URL`: the declared format is the right one, and the hint would suggest sending the request
+    again.
+- The text is fixed. It holds no part of the body, no position and no parser message, because a parser message
+  quotes characters of the body. Nothing about the body is logged either.
+- With several JSON inputs, the run stops as after any other error. The answers before are on stdout, the request
+  with the broken answer was applied, and the inputs after it are not sent. The error does not name the input; a
+  script that must know it sends one input per run or uses `--batch`.
+- Where: the handler (`writeJSON`), next to the size check, with the existing `errInvalidJSON`. The port, the domain
+  and the adapter do not change.
+  - Rejected: a check in the adapter. It would have to hold the body in memory there and need a new error in the
+    port, and a batch line would need that error turned back into `result: "ok"`.
+- Order: a read error first, then the size, then the check. An answer that breaks off visibly (fewer bytes than
+  announced, or an unfinished chunked answer) stays `transport: ...`; only an answer that looks complete gets here.
+- Memory: unchanged. A JSON answer was already read as a whole, at most 64 MiB, before the first byte is written;
+  it was never streamed. The check needs no second copy. Measured with a 60 MiB answer: the same peak
+  memory before and after, and about 0.03 s more user time. Over 64 MiB, the size error comes without a check.
+- An empty 200 with a JSON content type stays a success, although an empty body is not valid JSON. This is
+  a deliberate choice: the port reports it as kind `empty`, like a 204, and a batch line shows `ok`. A script that
+  needs the answer checks that it is not empty.
+- Unchanged: batch lines; empty answers; answers of kind binary, which are streamed and never checked, also if their
+  content looks like JSON; answers in a format the operation does not return, also one without a content type that
+  does not parse (`check FIREFLY_URL`). A download that is answered with a JSON content type has the kind JSON and
+  is checked.
+- Costs, accepted:
+  - The broken body can no longer be seen with `ff3`, for example a PHP warning in front of the JSON. Another
+    client, such as `curl`, shows it.
+  - In a pipe without `pipefail`, `jq` used to fail on the broken body; now it gets no input and succeeds, as after
+    every other error of `ff3` (`docs/scripting.md` "Notice errors in a pipe").
+- User documentation: `docs/reference.md`, `docs/scripting.md` and `docs/known-limits.md` are updated in the same
+  pull request. `docs/reference.md` needs:
+  - a row for the error in the table "Running a command";
+  - "an answer cannot be shown" among the reasons for exit code 1;
+  - the broken answer in the paragraph of "Output" about answers over 64 MiB;
+  - the statement that after code 1 the failed request itself may have been carried out, not only earlier ones.
 
 ### Usage-Class Errors on stderr (1.4.2)
 
@@ -1678,7 +1762,7 @@ lines change, because `--token=` and `--url=` after the arguments get the global
 - `fields` appears for `rejected` only: the field errors of the server's answer.
 - A JSON answer whose body does not parse (1.4.30, as implemented): the line is `result: "ok"`, kind `json`,
   `body: null` and `error: "response body is not valid JSON, not shown"`, and it counts as failed for the exit code,
-  because `body` must hold JSON. A single run prints such a body as received and exits 0 (Output Rules).
+  because `body` must hold JSON. A single run fails too since 1.4.33 (section 7 "Answers That Do Not Parse").
 - `body` appears for `ok` only. It holds parsed JSON for kind `json`, a JSON string of the raw bytes for kind
   `binary` (for example the form-encoded answer of `getConfiguration`; read fully, at most 10 MiB), and `null` for
   kind `empty`. Bytes that are not valid UTF-8 are replaced in that string (1.4.15), so binary output belongs in
@@ -1764,6 +1848,7 @@ API errors are values of type `*port.ResponseError`, with the fields `Kind error
 | any API error of the table above | adapter: `*port.ResponseError` | none | 1 |
 | transport error, timeout, cancellation | adapter: `port.ErrTransport` | none | 1 |
 | successful response with a JSON body over 64 MiB | handler | none | 1 |
+| successful response with a JSON body that does not parse, single run (1.4.33) | handler | none | 1 |
 | batch with at least one line not `ok` (including `invalid` lines) | handler: `errBatchFailed` | none | 1 |
 
 The directory case reads: `error: read <input>: read input: read <input>: is a directory`.
@@ -1917,7 +2002,7 @@ The directory case reads: `error: read <input>: read input: read <input>: is a d
       error, because only complete tokens are recognised;
     - an HTTP echo service that answers 200 with the request as JSON is a normal answer: stdout shows the access
       token and the cron token in full, the exit code is 0, and a batch puts the same body into its line. The body
-      of a successful answer is printed as received (Output Rules), and that contract stays.
+      of a successful answer that parses is printed as received (Output Rules), and that contract stays.
   - Tests in `ProcessSuite`, each for the access token and the cron token, in a single run and in a batch:
     `TestTokensInBrokenAnswer` (the plain echo for the cron token, the `Content-Length` answer for the access
     token) and `TestTokensInSurplusAnswer` (surplus data after a valid answer).
@@ -1946,7 +2031,8 @@ The directory case reads: `error: read <input>: read input: read <input>: is a d
   - `FireflyResult{Kind ResultKind, Body io.ReadCloser}` with `ResultJSON`, `ResultBinary`, `ResultEmpty`. The
     body is streamed (R4-4): the handler copies a binary body to stdout as it arrives and closes it, and reports a
     close error. A JSON body is read fully by the handler, at most 64 MiB, because it adds a trailing newline and
-    embeds it in batch lines. An empty result has an empty body that is safe to close.
+    embeds it in batch lines, and since 1.4.33 because it is checked before it is printed. An empty result has an
+    empty body that is safe to close.
   - The adapter returns the body wrapped in the idle-read deadline reader of section 9, and keeps the request
     alive until the handler closes the body: the context of the call is not canceled when `Call` returns, only
     when the body is closed or the caller's context ends (reservation 1). So the idle-read deadline and SIGINT
@@ -2048,6 +2134,9 @@ The directory case reads: `error: read <input>: read input: read <input>: is a d
 - Handler streaming cases (reservation 2): a binary body is copied to stdout and closed; a close error is reported;
   a JSON body over 64 MiB in a single run prints nothing on stdout, reports the oversized body on stderr and exits
   1; a batch binary body over 10 MiB gives the oversized-body line of section 7 and exit 1.
+- Broken JSON answers (1.4.33): handler unit tests cover the cases of section 7 "Answers That Do Not Parse", and
+  `ProcessSuite` covers the exit code, both streams and the absence of the token. There is no e2e test, because
+  Firefly III does not send broken JSON; the e2e run shows that no working operation is refused.
 - Generated code: compiled, checked by the regenerate diff in CI, structure-checked by `generated_test.go`, and
   exercised by the adapter tests; `*.gen.go` stays out of the coverage figure (E4, accepted).
 
@@ -2906,9 +2995,6 @@ succeed, the result passes `go vet`, and the table has 248 entries. Effects chec
 | `AttachableType` | 9 values, `Category`, `Recurrence` and `Transaction` added |
 | 4 added operations | 4 entries; `testNotification` without result body, `getPreferenceList` JSON |
 
-The overlay is written as JSON-compatible YAML from `build.py`; the implementation commit may reformat it by hand,
-but must keep the action list and order.
-
 ### Policy for Later Drift
 
 - A server-only route becomes a command only through an overlay action that adds its operation.
@@ -3019,6 +3105,7 @@ The user decided: no proxy support.
 | upstream spec (1.4.12) | never fixed or altered for lint or style; byte-identical to a pinned commit |
 | overlay scope (1.4.12) | only what the CLI needs to work; no `vacuum` gate; one yamllint ignore for `v1.yaml` |
 | E8: duplicate keys inside a body (1.4.16) | refused at every level; exit 2, or an `invalid` batch line |
+| single run with a JSON answer that does not parse (1.4.33) | fails with exit 1, like a batch |
 | E7: proxy support (1.4.13) | none; `HTTPS_PROXY` and similar variables are ignored; `docs/reference.md` says so |
 
 What E1 option A means:
