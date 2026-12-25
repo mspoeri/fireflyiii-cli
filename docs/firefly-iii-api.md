@@ -36,8 +36,8 @@ oapi-codegen applies the actions in the order of the file:
 - To rename a parameter, update its `name`; select it by the old name.
 - With `strict: true`, `make generate` fails if a target selects nothing.
 
-Two tests read the overlay too, `spec-routes` and `TestCompleteness`. They have to see which operations it adds.
-`spec-routes` therefore fails on a target that breaks one of these rules:
+Three tests read the overlay too. `spec-routes` and `TestCompleteness` have to see which operations it adds, and
+`WireSuite` applies it to the spec. `spec-routes` therefore fails on a target that breaks one of these rules:
 
 | Target | Allowed |
 | --- | --- |
@@ -47,8 +47,9 @@ Two tests read the overlay too, `spec-routes` and `TestCompleteness`. They have 
 | `$.components` and below | `update` and `remove` |
 | Anything else, such as `$`, `$..x`, `$.info`, or a wildcard or filter for path or method | Nothing |
 
-Do not select by index (`parameters[3]`). After an upgrade, the index would hit another parameter without an error. The
-tests do not catch this.
+Do not select by index (`parameters[3]`). After an upgrade, the index would hit another parameter without an error.
+`WireSuite` fails on such a target. It knows only `.key`, `['key']`, `[?@.key=='value']` and `[?@=='value']`; another
+form needs a case in `cmd/internal/compose/spec_integration_test.go`.
 
 Strict mode only shows that a target selects something, not that it is the right node. So every action needs a case in
 `internal/adapter/firefly/client/overlay_test.go`, or in `operations_test.go` for an answer.
@@ -76,7 +77,7 @@ success and returns unfiltered data.
 | --- | --- | --- | --- | --- |
 | `summary get-basic` | `currency_code` | `code` | `code=NOPE` gives 422; `currency_code=NOPE` gives 200, unfiltered | server |
 | `accounts list-transaction` | `type` | `types` | `type=deposit` is ignored, `types=withdrawal` filters, `types=bogus` gives 422 | server |
-| `bills list-transaction`, `subscriptions list-transaction` | `type` | `types` | Same request class as for accounts | source |
+| `bills list-transaction`, `subscriptions list-transaction` | `type` | `types` | On a bill with withdrawals only, `types=deposit` returns nothing and `types=bogus` gives 422; `type` is ignored | server |
 | `chart get-account-overview`, `chart get-balance` | `preselected` allows `empty` | Refuses it | 422 `The selected preselected is invalid.` | server |
 | `chart get-account-overview` | No filter by account | `accounts[]` | With `accounts[]=<id>`, only this account is returned | server |
 | `data destroy` | `unused` is a list | A boolean | `unused=true` gives 204, `unused=1` gives 422 `The selected unused is invalid.` | server |
@@ -91,6 +92,14 @@ These lists have pages, but the spec lacks `limit` and `page`. With three object
 - `subscriptions list-rule`
 - `webhooks get-messages` (there were no messages; the answer repeated `per_page` 1 and `current_page` 2)
 
+The server reads lists in two forms, and drops values without an error if it gets the other one. An action that adds a
+list needs the right `explode`:
+
+| Parameter | Form | The other form |
+| --- | --- | --- |
+| `accounts[]` and the others with `[]` | `accounts[]=1&accounts[]=5` (`explode: true`) | `accounts[]=1,5` filters by 1 only. Without `[]`, the filter is ignored |
+| `types` of `autocomplete get-accounts` | `types=asset,expense` (`explode: false`) | `types=asset&types=expense` filters by `expense` only |
+
 ## Body fields
 
 `ff3` refuses body fields that the spec lacks, so a missing field makes a function of the server unreachable.
@@ -102,7 +111,7 @@ These lists have pages, but the spec lacks `limit` and `page`. With three object
 | `PiggyBankStore` | `transaction_currency_id`, `transaction_currency_code` | Without one of them 422 | server |
 | `AccountUpdate` | `liability_direction` | `debit` on a loan with `credit`: 200, changed | server |
 | `TransactionStore` | `batch_submission` | `true` stores a journal that is not completed. Only such journals are processed by `batch finish` | server |
-| `TransactionUpdate` | `batch_submission` | The update request reads it | source |
+| `TransactionUpdate` | `batch_submission` | None: the update request reads it, but nothing uses it. After an update with `true`, `batch finish` with `apply_rules=true` did not run the rules | server |
 | `RuleTriggerUpdate` | `prohibited` | `true` negates the trigger. Without the field, reading a rule and sending it back turned `true` into `false` | server |
 | `AttachableType` | `Category`, `Transaction`, `Recurrence` | Listed in `valid_attachment_models` of the server; the first two give 200 | server |
 
@@ -166,9 +175,10 @@ overlay action if a user needs one, with a test that the server applies the valu
 | --- | --- | --- |
 | `accounts store`, `accounts update` | `object_group_id`, `object_group_title` | server |
 | `accounts update` | `type` | server |
-| `transactions store` | `latitude`, `longitude`, `zoom_level` | server |
-| `attachments update` | `attachable_id`, `attachable_type` | source |
-| `store` and `update` of `bills` and `subscriptions` | `order` | source |
+| `transactions store`, `transactions update` | `latitude`, `longitude`, `zoom_level` | server |
+| `attachments update` | `attachable_id`, `attachable_type` | server |
+| `bills update` | `order` | server |
+| `bills store`, `subscriptions store`, `subscriptions update` | `order` | source |
 | `recurrences store`, `recurrences update` | Names instead of IDs, such as `source_name` and `category_name` | source |
 
 ## Fields the server ignores
@@ -180,9 +190,9 @@ overlay action if a user needs one, with a test that the server applies the valu
 | `currencies store`, `currencies update` | `primary` | server |
 | `link-types store` | `editable`; `false` is stored as `true` | server |
 | `piggy-banks update` | `currency_id`, `currency_code` | server |
-| `piggy-banks store` | `active`, `id` | source |
-| `budgets store-limit`, `budgets update-limit` | `period` | source |
-| `webhooks update` | `secret` | source |
+| `piggy-banks store` | `active`, `id` | server |
+| `budgets store-limit`, `budgets update-limit` | `period`; stays empty | server |
+| `webhooks update` | `secret` | server |
 
 ## What an update keeps
 
@@ -215,9 +225,9 @@ triggers and actions, which every update replaces.
 
 ## Server behaviour
 
-These facts are not corrected by the overlay. The end-to-end tests rely on them, so a test that fails after an upgrade
-may only show that Firefly III has changed. [Known limits](known-limits.md) and the [scripting guide](scripting.md)
-describe what they mean for users.
+These facts are not corrected by the overlay. The end-to-end tests rely on some of them, so a test that fails
+after an upgrade may only show that Firefly III has changed. [Known limits](known-limits.md) and the
+[scripting guide](scripting.md) describe what they mean for users.
 
 ### Server errors
 
@@ -229,7 +239,7 @@ describe what they mean for users.
 | `data export-piggies` | 500 `[b] Piggy bank repetitions are EOL.`, once a piggy bank exists | The export reads the account of a piggy bank, which can have several |
 | `budgets get-limit` | 500 `20028: The budget limit does not belong to the budget.` | The limit of another budget gives 500, not 404 |
 | `webhooks get-single-message` | 500 `200040: Webhook and webhook message are no match` | The message of another webhook gives 500, not 404 |
-| `rules store`, `rules update` | 500 `Undefined array key "value"` | An action without `value`. `""` and `null` are accepted |
+| `rules store`, `rules update` | 500 `Undefined array key "value"` | An action without `value`; `""` and `null` are accepted. In `rules update` also a trigger without `value` |
 
 ### Webhooks
 
@@ -258,7 +268,8 @@ describe what they mean for users.
 ### Rules
 
 - `rules update` replaces the whole list of triggers or actions.
-- A trigger with `"value": ""` is refused with 422. A trigger stored without a value comes back with `"value": "true"`.
+- A trigger with the `value` `""` or `null` is refused with 422. A trigger stored without `value` comes back with
+  `"value": "true"`.
 - On `store`, the triggers are numbered in the order of the list, and a given `order` is ignored. The first update can
   change the numbers, even if it only changes the title, but not the sequence.
 - A rule without triggers is refused with a message on the field `title`.
@@ -287,7 +298,8 @@ describe what they mean for users.
 - `chart get-account-overview` without `--preselected` and `--accounts` uses the preference `frontpageAccounts`, and
   creates it if it does not exist.
 - `summary get-basic` returns `monetary_value` as text. The spec says number.
-- An `end` before `start` gives the message `validation.after_or_equal`.
+- An `end` before `start` is refused by `insight`, `chart` and `summary` with an untranslated text, such as
+  `validation.after_or_equal`. `transactions list` accepts it.
 - `data export-transactions` refuses a single day and ignores unknown IDs in `--accounts`. The CSV files have a `'` in
   front of negative amounts, and some rows are shorter than the header or shifted.
 - `data destroy --unused` affects accounts only. `data destroy --objects rules` also deletes the rule groups.
