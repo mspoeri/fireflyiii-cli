@@ -1,18 +1,21 @@
 # Scripting guide
 
-The examples use [`jq`](https://jqlang.org/) and need a working `ff3 about get`, see
-[Connect](../README.md#connect).
+The examples need [`jq`](https://jqlang.org/) and a working `ff3 about get`, see [Connect](../README.md#connect).
+Replace names and IDs such as `Checking` and `1` with your own.
+
+Complete scripts: [import a CSV file](#import-a-csv-file),
+[book an invoice with its PDF](#book-an-invoice-with-its-pdf),
+[report low balances from cron](#report-low-balances-from-cron).
 
 - [Pick values from an answer](#pick-values-from-an-answer)
 - [Read all pages of a list](#read-all-pages-of-a-list)
 - [Search transactions](#search-transactions)
 - [Notice errors in a pipe](#notice-errors-in-a-pipe)
-- [Create things](#create-things)
-- [Change things](#change-things)
-  - [Change one entry of a list](#change-one-entry-of-a-list)
-  - [Split transactions](#split-transactions)
-  - [Users](#users)
-- [Many changes at once](#many-changes-at-once), for example [from a CSV file](#import-a-csv-file)
+- [Create entries](#create-entries)
+- [Change entries](#change-entries): [lists inside an entry](#change-a-list-inside-an-entry),
+  [split transactions](#split-transactions), [users](#users)
+- [Many changes at once](#many-changes-at-once): [CSV import](#import-a-csv-file),
+  [results](#check-the-results), [feeding one command from another](#feed-one-command-from-another)
 - [Attach files](#attach-files)
 - [Report low balances from cron](#report-low-balances-from-cron)
 
@@ -37,8 +40,8 @@ ff3 transactions list --start 2026-07-01 --end 2026-07-31 \
 
 ## Read all pages of a list
 
-A list command returns one page of 50 entries. `--limit` changes the size and `--page` selects the page. This loop
-prints every transaction, one per line:
+A list command returns one page, by default of 50 entries. `--limit` changes the size and `--page` selects the page.
+This loop prints every transaction, one per line:
 
 ```sh
 page=1
@@ -50,7 +53,7 @@ while :; do
 done
 ```
 
-Use `printf` as shown, not `echo`. In some shells, such as zsh on macOS, `echo` breaks JSON that contains `\n`.
+In some shells, such as zsh, `echo` breaks JSON that contains `\n`. `printf` does not.
 
 ## Search transactions
 
@@ -61,7 +64,7 @@ ff3 search transactions --query 'has_no_category:true type:withdrawal' | jq '.da
 ```
 
 Firefly III does not report an unknown or misspelled operator. Next to other operators it is ignored, so the search
-returns more transactions than intended. On its own it returns an empty list. The exit code is 0 in both cases. Look at
+returns more transactions than intended. On its own it gives an empty list. The exit code is 0 in both cases. Look at
 the result before you use it for changes.
 
 ## Notice errors in a pipe
@@ -80,20 +83,20 @@ error: firefly api: not found: Resource not found
 exit code 1
 ```
 
-Errors go to standard error, not into the pipe. For the meaning of 1 and 2, see [Exit codes](reference.md#exit-codes).
+Errors go to stderr, not into the pipe. For the meaning of 1 and 2, see [Exit codes](reference.md#exit-codes).
 
-If the error contains `(the request was applied)`, the server reported success, but the answer cannot be shown. A script
-must not repeat such a request if it changes something, or the change is made twice.
+If the error contains `(the request was applied)`, the server reported success, but `ff3` cannot show the answer. A
+script must not repeat such a request if it changes data, because the change would be made twice.
 
-## Create things
+## Create entries
 
-`store` reads JSON from standard input:
+`store` reads JSON from stdin:
 
 ```sh
 echo '{"name": "Savings", "type": "asset", "account_role": "savingAsset"}' | ff3 accounts store
 ```
 
-It also reads files. Each file is one request, and `-` stands for standard input:
+It also reads files. Each file is one request, and `-` stands for stdin:
 
 ```sh
 echo '{"name": "Rent"}' > rent.json
@@ -118,12 +121,12 @@ echo '{"nmae": "Food"}' | ff3 categories store
 error: usage error: -: invalid request: unknown fields: nmae
 ```
 
-`-` stands for standard input.
+The `-` in the message is the input, here stdin.
 
 Missing fields, wrong dates and duplicate names are reported by Firefly III. If it refuses one of several files,
-`ff3` stops there: what came before has been created, what comes after has not been sent.
+`ff3` stops there: the files before it have been created, the files after it have not been sent.
 
-## Change things
+## Change entries
 
 Send only the fields that change. The others usually keep their value:
 
@@ -146,15 +149,15 @@ For some commands, the changed value alone is not enough:
 | Command | Also send |
 | --- | --- |
 | `transactions update`, if the transaction has several splits | all splits, see [Split transactions](#split-transactions) |
-| `rules update`, if you change `triggers` or `actions` | the whole list, see [Change one entry of a list](#change-one-entry-of-a-list) |
+| `rules update`, if you change `triggers` or `actions` | the whole list, see [Change a list inside an entry](#change-a-list-inside-an-entry) |
 | `users update` | `role` and `blocked`, see [Users](#users) |
 | `recurrences update` | `transactions`, a list with the `id` of each |
 | `webhooks update` | `triggers`, `responses` and `deliveries` |
 
-### Change one entry of a list
+### Change a list inside an entry
 
-Some things contain a list, such as the triggers of a rule or the splits of a transaction. Firefly III replaces the
-whole list and deletes the entries that you leave out. Read the list, change it, and send all of it back.
+Some entries contain a list, such as the triggers of a rule or the splits of a transaction. An update replaces the whole
+list and deletes what you leave out. Read the list, change it, and send all of it back.
 
 `get` returns fields that `update` refuses. `--print-fields` prints the fields that a command accepts, and sends
 nothing:
@@ -178,8 +181,8 @@ KEEP='def keep($s):
 def clean: del(..|nulls) | del(.. | select(. == ""));'
 ```
 
-`keep($s)` keeps only the fields that the command accepts. In our tests, the fields it removes kept their value on the
-server. Not tested: the object group of a budget, `original_source` of a transaction and `members` of a user group.
+`keep($s)` keeps only the fields that the command accepts. The fields it removes keep their value on the server. This is
+not verified for the object group of a budget, `original_source` of a transaction and `members` of a user group.
 
 `clean` removes empty values, because Firefly III refuses many of them. It is used for
 [split transactions](#split-transactions).
@@ -215,7 +218,7 @@ ff3 transactions get 8 \
 ```
 
 Change this split and send all of them back, with `KEEP` from
-[Change one entry of a list](#change-one-entry-of-a-list):
+[Change a list inside an entry](#change-a-list-inside-an-entry):
 
 ```sh
 ff3 transactions get 8 \
@@ -237,12 +240,12 @@ If you write the JSON by hand, send all splits, each with its `transaction_journ
 the IDs, Firefly III reports success for a transaction with several splits but changes nothing. A transaction with a
 single split needs neither the ID nor `group_title`.
 
-### What these functions do not solve
+### Limits of `keep` and `clean`
 
 - `clean` also removes a value that you have emptied. Empty the field after `clean`, for example with
   `.transactions |= map(if .transaction_journal_id == "8" then .notes = "" else . end)`.
 - Firefly III refuses a whole account because of `"virtual_balance": "0"`. Send only the fields you change, as in
-  [Change things](#change-things).
+  [Change entries](#change-entries).
 - `keep` drops a field without a message if `get` and `update` use different names for it. Look at the result of `jq`
   before you send it.
 
@@ -272,11 +275,11 @@ Each line is an object with up to three parts, depending on what the command nee
 | Part | Contains | Example |
 | --- | --- | --- |
 | `path` | The arguments, such as the ID | `{"path": {"id": "1"}}` |
-| `query` | The options | `{"query": {"type": "asset"}}` |
+| `query` | The flags | `{"query": {"type": "asset"}}` |
 | `body` | The JSON you would otherwise pipe in | `{"body": {"name": "Food"}}` |
 
-The names in `path` and `query` are those of the help. If the help shows a `batch query key` for an option, use that
-name in `query`. [Batch input](reference.md#batch-input) has an example.
+The names in `path` and `query` are those of the help. If the help shows a `batch query key` for a flag, use that name
+in `query`, see [Batch input](reference.md#batch-input).
 
 ### Import a CSV file
 
@@ -340,9 +343,9 @@ What to do depends on `result`:
 
 | `result` | What happened | What to do |
 | --- | --- | --- |
-| `ok` | Firefly III accepted the line | Nothing. `body` contains its answer. If the line has an `error`, the answer cannot be shown. Do not send the line again |
+| `ok` | Firefly III accepted the line | Nothing. `body` contains its answer, or `error` says why the answer cannot be shown. Do not send the line again |
 | `invalid` | The line has a mistake and was not sent | Correct it and send it again |
-| `failed` | The server answered with an error | If the error says `check FIREFLY_URL`, check the address first: probably another server answered. Otherwise correct the line and send it again. If `kind` is `server` or `unexpected`, first check whether the change was made |
+| `failed` | The server answered with an error | If the error says `check FIREFLY_URL`, check the address first, because another server may have answered. Otherwise correct the line and send it again. If `kind` is `server` or `unexpected`, first check whether the change was made |
 | `unknown` | No answer arrived, for example because of a timeout | Check in Firefly III whether the change was made before you send it again |
 
 Send only the corrected lines again, not the whole file, or you get duplicates. For transactions, the field
@@ -352,9 +355,9 @@ also refuses a copy of a transaction that you have deleted, and the second of tw
 If you stop a batch with Ctrl-C, the error is `batch interrupted: the remaining input was not read`. The line that was
 being sent is reported as `unknown`. The lines after the last one in the results were not sent.
 
-### Use one command to feed another
+### Feed one command from another
 
-This sets the notes of all asset accounts (up to 50, the first [page](#read-all-pages-of-a-list)):
+This sets the notes of up to 50 asset accounts, the first [page](#read-all-pages-of-a-list):
 
 ```sh
 ff3 accounts list --type asset \
@@ -363,7 +366,7 @@ ff3 accounts list --type asset \
   | jq -r '"line \(.line): \(.result)" + if .error then ": \(.error)" else "" end'
 ```
 
-Run it without the last two lines first, to see what would be sent.
+Without the last two lines, the changes are only printed.
 
 ## Attach files
 
@@ -378,12 +381,20 @@ id=$(jq -n --arg id "$split" \
 ff3 attachments upload "$id" receipt.txt
 ```
 
-The ID to use is the `transaction_journal_id` of a split, not the ID of the transaction.
+`attachable_id` is the `transaction_journal_id` of a split, not the ID of the transaction.
 
 Firefly III decides by the content which files it takes. It refuses, for example, empty files, CSV files and gzip files
 without giving a reason. The message is then `error: firefly api: rejected; the server gives no reason, ...`.
 
-`book.sh` books an invoice and attaches the PDF:
+This gets the file back:
+
+```sh
+ff3 attachments download "$id" > copy.txt
+```
+
+### Book an invoice with its PDF
+
+`book.sh` takes the amount, the description and the file:
 
 ```bash
 #!/usr/bin/env bash
@@ -404,19 +415,13 @@ attachment=$(jq -n --arg id "$journal" --arg file "$(basename "$3")" \
 ff3 attachments upload "$attachment" "$3"
 ```
 
-The script checks the file first, because the transaction is already booked when the upload fails. Running it again
-then books the invoice twice.
-
-To get a file back:
-
-```sh
-ff3 attachments download "$id" > copy.txt
-```
+The script checks the file first, because the transaction is already booked when the upload fails. Running the script
+again would then book the invoice twice.
 
 ## Report low balances from cron
 
-`low-balance.sh` prints the asset accounts below the limit given as argument (up to 50, the first
-[page](#read-all-pages-of-a-list)):
+`low-balance.sh` prints the asset accounts below the limit given as argument. It reads up to 50 accounts, the first
+[page](#read-all-pages-of-a-list):
 
 ```bash
 #!/usr/bin/env bash
