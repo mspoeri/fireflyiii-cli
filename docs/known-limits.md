@@ -43,6 +43,9 @@ The command reports success, but these fields change nothing:
 - `primary` in `currencies store` and `currencies update`. Use `currencies set-primary` instead.
 - `editable` in `link-types store`.
 - `currency_id` and `currency_code` in `piggy-banks update`.
+- `period` in `budgets store-limit` and `budgets update-limit`.
+- `secret` in `webhooks update`.
+- `batch_submission` in `transactions update`. It works in `transactions store`.
 
 ### Misleading checks
 
