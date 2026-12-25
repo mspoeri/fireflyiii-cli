@@ -37,7 +37,7 @@ type request struct {
 }
 
 // WireSuite runs the real composition in this process against a local server and checks the requests that arrive. How
-// the program behaves over time, with a server that fails, and at its end is covered by ProcessSuite in cmd/firefly.
+// the program behaves over time, with a server that fails, and at its end is covered by ProcessSuite in cmd/ff3.
 type WireSuite struct {
 	suite.Suite
 

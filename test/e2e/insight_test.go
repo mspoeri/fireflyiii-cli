@@ -227,7 +227,7 @@ func (s *InsightSuite) transferCases() []insightCase {
 	}
 }
 
-// insight runs `firefly insight verb` for March 2034 with the further flags and returns the rows of the own currency.
+// insight runs `ff3 insight verb` for March 2034 with the further flags and returns the rows of the own currency.
 func (s *InsightSuite) insight(verb string, flags ...string) []any {
 	s.T().Helper()
 
@@ -463,7 +463,7 @@ func (s *InsightSuite) TestHelp() {
 			flags = append(flags, accountsFlag(), batchFlag())
 
 			s.requireOperationHelp(s.run(shared, "help", "insight", c.verb), operationHelp{
-				usage: "Usage: firefly [global flags] insight " + c.verb + " [flags]",
+				usage: "Usage: ff3 [global flags] insight " + c.verb + " [flags]",
 				flags: flags,
 			})
 		})
@@ -471,10 +471,10 @@ func (s *InsightSuite) TestHelp() {
 
 	s.Run("an unknown verb is a usage error that points to the help of the group", func() {
 		s.requireUsage(s.run(shared, "insight", "frob"),
-			`error: usage error: unknown command "insight frob", see 'firefly help insight'`)
+			`error: usage error: unknown command "insight frob", see 'ff3 help insight'`)
 	})
 
 	s.Run("the group without a verb is a usage error that points to the help of the group", func() {
-		s.requireUsage(s.run(shared, "insight"), "error: usage error: no command given, see 'firefly help insight'")
+		s.requireUsage(s.run(shared, "insight"), "error: usage error: no command given, see 'ff3 help insight'")
 	})
 }

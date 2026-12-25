@@ -219,7 +219,7 @@ func (s *billSuite) TestGet() {
 
 	s.Run("get without the id is a usage error", func() {
 		s.requireUsage(s.run(shared, s.group, "get"),
-			"error: usage error: "+s.group+" get: missing argument <id>, see 'firefly help "+s.group+" get'")
+			"error: usage error: "+s.group+" get: missing argument <id>, see 'ff3 help "+s.group+" get'")
 	})
 }
 
@@ -375,7 +375,7 @@ func (s *billSuite) TestUpdate() {
 
 	s.Run("help lists the path argument, the flags and the body fields that update accepts", func() {
 		s.requireOperationHelp(s.run(shared, "help", s.group, "update"), operationHelp{
-			usage: "Usage: firefly [global flags] " + s.group + " update [flags] <id> [input...]",
+			usage: "Usage: ff3 [global flags] " + s.group + " update [flags] <id> [input...]",
 			args:  []string{"<id>"},
 			flags: []helpFlag{batchFlag()},
 			body: []string{
@@ -436,12 +436,12 @@ func (s *billSuite) TestHelp() {
 
 	s.Run("an unknown verb is a usage error that points to the help of the group", func() {
 		s.requireUsage(s.run(shared, s.group, "frob"),
-			`error: usage error: unknown command "`+s.group+` frob", see 'firefly help `+s.group+`'`)
+			`error: usage error: unknown command "`+s.group+` frob", see 'ff3 help `+s.group+`'`)
 	})
 
 	s.Run("the group without a verb is a usage error that points to the help of the group", func() {
 		s.requireUsage(s.run(shared, s.group),
-			"error: usage error: no command given, see 'firefly help "+s.group+"'")
+			"error: usage error: no command given, see 'ff3 help "+s.group+"'")
 	})
 
 	s.Run("a flag after the id is an unexpected argument with a hint at the order", func() {
@@ -449,7 +449,7 @@ func (s *billSuite) TestHelp() {
 
 		s.requireUsage(s.run(shared, s.group, "get", id, "--start", s.date("11-01")),
 			`error: usage error: `+s.group+` get: unexpected argument "--start"; flags go before arguments, `+
-				`see 'firefly help `+s.group+` get'`)
+				`see 'ff3 help `+s.group+` get'`)
 	})
 }
 

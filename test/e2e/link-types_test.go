@@ -159,7 +159,7 @@ func (s *LinkTypesSuite) TestGet() {
 
 	s.Run("get without the id is a usage error", func() {
 		s.requireUsage(s.run(shared, "link-types", "get"),
-			"error: usage error: link-types get: missing argument <id>, see 'firefly help link-types get'")
+			"error: usage error: link-types get: missing argument <id>, see 'ff3 help link-types get'")
 	})
 }
 
@@ -337,7 +337,7 @@ func (s *LinkTypesSuite) TestHelp() {
 
 	s.Run("help link-types store lists the body fields", func() {
 		s.requireOperationHelp(s.run(shared, "help", "link-types", "store"), operationHelp{
-			usage: "Usage: firefly [global flags] link-types store [flags] [input...]",
+			usage: "Usage: ff3 [global flags] link-types store [flags] [input...]",
 			flags: []helpFlag{batchFlag()},
 			body:  []string{"editable", "inward", "name", "outward"},
 		})
@@ -345,7 +345,7 @@ func (s *LinkTypesSuite) TestHelp() {
 
 	s.Run("help link-types update lists the path argument and the body fields", func() {
 		s.requireOperationHelp(s.run(shared, "help", "link-types", "update"), operationHelp{
-			usage: "Usage: firefly [global flags] link-types update [flags] <id> [input...]",
+			usage: "Usage: ff3 [global flags] link-types update [flags] <id> [input...]",
 			args:  []string{"<id>"},
 			flags: []helpFlag{batchFlag()},
 			body:  linkTypeUpdateFields(),
@@ -354,7 +354,7 @@ func (s *LinkTypesSuite) TestHelp() {
 
 	s.Run("help link-types list-transaction lists the flags with the values of the type enum", func() {
 		s.requireOperationHelp(s.run(shared, "help", "link-types", "list-transaction"), operationHelp{
-			usage: "Usage: firefly [global flags] link-types list-transaction [flags] <id>",
+			usage: "Usage: ff3 [global flags] link-types list-transaction [flags] <id>",
 			args:  []string{"<id>"},
 			flags: []helpFlag{
 				{entry: "--limit integer"},
@@ -369,11 +369,11 @@ func (s *LinkTypesSuite) TestHelp() {
 
 	s.Run("an unknown verb is a usage error that points to the help of the group", func() {
 		s.requireUsage(s.run(shared, "link-types", "frob"),
-			`error: usage error: unknown command "link-types frob", see 'firefly help link-types'`)
+			`error: usage error: unknown command "link-types frob", see 'ff3 help link-types'`)
 	})
 
 	s.Run("the group without a verb is a usage error that points to the help of the group", func() {
 		s.requireUsage(s.run(shared, "link-types"),
-			"error: usage error: no command given, see 'firefly help link-types'")
+			"error: usage error: no command given, see 'ff3 help link-types'")
 	})
 }

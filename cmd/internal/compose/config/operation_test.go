@@ -130,41 +130,41 @@ func (s *OperationSuite) TestInvocation() {
 
 func (s *OperationSuite) TestErrors() {
 	for want, args := range map[string][]string{
-		"no command given, see 'firefly help accounts'": {"accounts"},
-		"unknown command \"accounts frob\", see 'firefly help accounts'": {
+		"no command given, see 'ff3 help accounts'": {"accounts"},
+		"unknown command \"accounts frob\", see 'ff3 help accounts'": {
 			"accounts", "frob", "--x",
 		},
-		"accounts update: missing argument <id>, see 'firefly help accounts update'": {
+		"accounts update: missing argument <id>, see 'ff3 help accounts update'": {
 			"accounts", "update",
 		},
-		"accounts list: unexpected argument \"x\", see 'firefly help accounts list'": {
+		"accounts list: unexpected argument \"x\", see 'ff3 help accounts list'": {
 			"accounts", "list", "x",
 		},
-		"accounts update: unexpected argument \"--x\", see 'firefly help accounts update'": {
+		"accounts update: unexpected argument \"--x\", see 'ff3 help accounts update'": {
 			"accounts", "update", "42", "--x",
 		},
-		"accounts update: unexpected argument \"-x\", see 'firefly help accounts update'": {
+		"accounts update: unexpected argument \"-x\", see 'ff3 help accounts update'": {
 			"accounts", "update", "--batch", "a", "-x",
 		},
-		"accounts update: unexpected argument \"--token=\"; global flags go before the command, see 'firefly help'": {
+		"accounts update: unexpected argument \"--token=\"; global flags go before the command, see 'ff3 help'": {
 			"accounts", "update", "42", "--token=a",
 		},
-		"attachments upload: unexpected argument \"b\", see 'firefly help attachments upload'": {
+		"attachments upload: unexpected argument \"b\", see 'ff3 help attachments upload'": {
 			"attachments", "upload", "1", "a", "b",
 		},
-		"attachments upload: --batch not supported, see 'firefly help attachments upload'": {
+		"attachments upload: --batch not supported, see 'ff3 help attachments upload'": {
 			"attachments", "upload", "--batch",
 		},
-		"insight asset: missing flags --start, --end, see 'firefly help insight asset'": {
+		"insight asset: missing flags --start, --end, see 'ff3 help insight asset'": {
 			"insight", "asset",
 		},
-		"insight asset: missing flag --end, see 'firefly help insight asset'": {
+		"insight asset: missing flag --end, see 'ff3 help insight asset'": {
 			"insight", "asset", "--start", "a",
 		},
-		"insight asset: unexpected argument \"x\", see 'firefly help insight asset'": {
+		"insight asset: unexpected argument \"x\", see 'ff3 help insight asset'": {
 			"insight", "asset", "x",
 		},
-		"insight asset: --start, --accounts not supported with --batch, see 'firefly help insight asset'": {
+		"insight asset: --start, --accounts not supported with --batch, see 'ff3 help insight asset'": {
 			"insight", "asset", "--batch", "--accounts", "1", "--start", "a",
 		},
 	} {
@@ -181,7 +181,7 @@ func (s *OperationSuite) TestErrors() {
 		s.Require().ErrorIs(err, apperror.ErrInvalidFlag)
 
 		_, err = s.load("accounts", "list", "--active", "--type", "--", "x", "-y")
-		s.Require().EqualError(err, `usage error: accounts list: unexpected argument "-y", see 'firefly help accounts list'`)
+		s.Require().EqualError(err, `usage error: accounts list: unexpected argument "-y", see 'ff3 help accounts list'`)
 	})
 
 	s.Run("a flag with a bad syntax is shown without its value", func() {
@@ -202,9 +202,9 @@ func (s *OperationSuite) TestErrors() {
 
 	s.Run("an argument with a dash gets the hint that is true for it", func() {
 		const (
-			plain  = `, see 'firefly help accounts list'`
-			order  = `; flags go before arguments, see 'firefly help accounts list'`
-			global = `; global flags go before the command, see 'firefly help'`
+			plain  = `, see 'ff3 help accounts list'`
+			order  = `; flags go before arguments, see 'ff3 help accounts list'`
+			global = `; global flags go before the command, see 'ff3 help'`
 		)
 		for _, in := range []struct {
 			before []string
@@ -244,7 +244,7 @@ func (s *OperationSuite) TestErrors() {
 		_, err := s.load("attachments", "upload", "--", "1", "a", "-b")
 
 		s.Require().EqualError(err,
-			`usage error: attachments upload: unexpected argument "-b", see 'firefly help attachments upload'`)
+			`usage error: attachments upload: unexpected argument "-b", see 'ff3 help attachments upload'`)
 	})
 
 	s.Run("--print-fields stands alone", func() {
@@ -261,7 +261,7 @@ func (s *OperationSuite) TestErrors() {
 
 			s.Require().ErrorIs(err, apperror.ErrUsage, name)
 			s.Require().EqualError(err, "usage error: accounts "+args[0]+": --print-fields takes no other flags or "+
-				"arguments, see 'firefly help accounts "+args[0]+"'", name)
+				"arguments, see 'ff3 help accounts "+args[0]+"'", name)
 		}
 	})
 
@@ -279,7 +279,7 @@ func (s *OperationSuite) TestErrors() {
 
 			s.Require().ErrorIs(err, apperror.ErrUsage, in.args)
 			s.Require().EqualError(err, `usage error: accounts update: unexpected argument "`+in.arg+`", `+
-				`see 'firefly help accounts update'`)
+				`see 'ff3 help accounts update'`)
 		}
 	})
 
@@ -308,12 +308,12 @@ func (s *OperationSuite) TestErrors() {
 
 			s.Require().ErrorIs(err, apperror.ErrUsage, name)
 			s.Require().EqualError(err, "usage error: accounts list: "+in.flag+
-				" given more than once, see 'firefly help accounts list'", name)
+				" given more than once, see 'ff3 help accounts list'", name)
 		}
 
 		_, err := s.load("insight", "asset", "--start", "a", "--start", "b")
 		s.Require().EqualError(err,
-			"usage error: insight asset: --start given more than once, see 'firefly help insight asset'",
+			"usage error: insight asset: --start given more than once, see 'ff3 help insight asset'",
 			"before the missing flag --end")
 	})
 
@@ -357,13 +357,13 @@ func (s *OperationSuite) TestUsage() {
 	})
 
 	s.Run("a verb shows its flags", func() {
-		s.Equal("Usage: firefly [global flags] accounts list [flags]\n\nList all accounts.\n\nFlags:\n"+
+		s.Equal("Usage: ff3 [global flags] accounts list [flags]\n\nList all accounts.\n\nFlags:\n"+
 			"  --limit integer\n        Items per page.\n  --active\n        \n"+
 			"  --type string\n        \n        one of: all, asset\n"+batch, s.usage("accounts", "list"))
 	})
 
 	s.Run("a verb shows required and repeatable flags", func() {
-		s.Equal("Usage: firefly [global flags] insight asset [flags]\n\nInsight.\n\nFlags:\n"+
+		s.Equal("Usage: ff3 [global flags] insight asset [flags]\n\nInsight.\n\nFlags:\n"+
 			"  --start string\n        First day. (required)\n  --end string\n        (required)\n"+
 			"  --accounts integer (repeatable)\n        The accounts.\n        batch query key: accounts[]\n"+
 			"  --search-limit string\n        \n        one of: a, b\n        batch query key: search_limit\n"+batch,
@@ -371,7 +371,7 @@ func (s *OperationSuite) TestUsage() {
 	})
 
 	s.Run("a verb shows its arguments and body fields", func() {
-		s.Equal("Usage: firefly [global flags] accounts update [flags] <id> [input...]\n\nUpdate existing account.\n\n"+
+		s.Equal("Usage: ff3 [global flags] accounts update [flags] <id> [input...]\n\nUpdate existing account.\n\n"+
 			"Arguments:\n  <id>\n        The ID of the account.\n\nFlags:\n"+batch+printFields+
 			"\nBody fields (JSON from stdin or files):\n  active\n  name\n", s.usage("accounts", "update"))
 	})
@@ -384,7 +384,7 @@ func (s *OperationSuite) TestUsage() {
 	})
 
 	s.Run("an upload has no batch flag", func() {
-		s.Equal("Usage: firefly [global flags] attachments upload [flags] <id> [input]\n\nUpload an attachment.\n\n"+
+		s.Equal("Usage: ff3 [global flags] attachments upload [flags] <id> [input]\n\nUpload an attachment.\n\n"+
 			"Arguments:\n  <id>\n        \n\nBody: raw bytes from stdin or one file\n", s.usage("attachments", "upload"))
 	})
 }

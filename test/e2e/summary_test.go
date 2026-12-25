@@ -151,7 +151,7 @@ func (s *SummarySuite) TestUsage() {
 
 	s.Run("a positional argument is an unexpected argument", func() {
 		s.requireUsage(s.run(shared, "summary", "get-basic", "EUR"),
-			`error: usage error: summary get-basic: unexpected argument "EUR", see 'firefly help summary get-basic'`)
+			`error: usage error: summary get-basic: unexpected argument "EUR", see 'ff3 help summary get-basic'`)
 	})
 
 	// Dates are not checked locally.
@@ -175,7 +175,7 @@ func (s *SummarySuite) TestHelp() {
 
 	s.Run("help summary get-basic lists the flags", func() {
 		s.requireOperationHelp(s.run(shared, "help", "summary", "get-basic"), operationHelp{
-			usage: "Usage: firefly [global flags] summary get-basic [flags]",
+			usage: "Usage: ff3 [global flags] summary get-basic [flags]",
 			flags: []helpFlag{
 				{entry: "--start string", required: true},
 				{entry: "--end string", required: true},
@@ -187,10 +187,10 @@ func (s *SummarySuite) TestHelp() {
 
 	s.Run("an unknown verb is a usage error that points to the help of the group", func() {
 		s.requireUsage(s.run(shared, "summary", "frob"),
-			`error: usage error: unknown command "summary frob", see 'firefly help summary'`)
+			`error: usage error: unknown command "summary frob", see 'ff3 help summary'`)
 	})
 
 	s.Run("the group without a verb is a usage error that points to the help of the group", func() {
-		s.requireUsage(s.run(shared, "summary"), "error: usage error: no command given, see 'firefly help summary'")
+		s.requireUsage(s.run(shared, "summary"), "error: usage error: no command given, see 'ff3 help summary'")
 	})
 }

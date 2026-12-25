@@ -213,7 +213,7 @@ func (s *CurrenciesSuite) TestUpdate() {
 
 	s.Run("help lists the path argument, the flags and the body fields that update accepts", func() {
 		s.requireOperationHelp(s.run(shared, "help", "currencies", "update"), operationHelp{
-			usage: "Usage: firefly [global flags] currencies update [flags] <code> [input...]",
+			usage: "Usage: ff3 [global flags] currencies update [flags] <code> [input...]",
 			args:  []string{"<code>"},
 			flags: []helpFlag{batchFlag()},
 			body:  []string{"code", "decimal_places", "enabled", "name", "primary", "symbol"},
@@ -279,7 +279,7 @@ func (s *CurrenciesSuite) storeObject(f *firefly, path string, body map[string]a
 	return s.str(res, "data", "id")
 }
 
-// listed runs `firefly currencies verb flags... code` on f and returns the ids of the listed objects.
+// listed runs `ff3 currencies verb flags... code` on f and returns the ids of the listed objects.
 func (s *CurrenciesSuite) listed(f *firefly, code, verb string, flags ...string) []string {
 	s.T().Helper()
 

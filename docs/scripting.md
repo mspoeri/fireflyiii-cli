@@ -1,6 +1,6 @@
 # Scripting guide
 
-The examples use [`jq`](https://jqlang.org/) and need a working `firefly about get`, see
+The examples use [`jq`](https://jqlang.org/) and need a working `ff3 about get`, see
 [Connect](../README.md#connect).
 
 - [Pick values from an answer](#pick-values-from-an-answer)
@@ -18,22 +18,22 @@ The examples use [`jq`](https://jqlang.org/) and need a working `firefly about g
 
 ## Pick values from an answer
 
-`firefly` prints the answer of Firefly III unchanged, as JSON. In most answers, `data` holds the entries, each with an
+`ff3` prints the answer of Firefly III unchanged, as JSON. In most answers, `data` holds the entries, each with an
 `id` and its values in `attributes`. For a list, `data` is an array, for a `get` a single entry:
 
 ```sh
-firefly accounts list | jq -r '.data[] | "\(.id) \(.attributes.name)"'
-firefly accounts get 1 | jq -r '.data.attributes.name'
+ff3 accounts list | jq -r '.data[] | "\(.id) \(.attributes.name)"'
+ff3 accounts get 1 | jq -r '.data.attributes.name'
 ```
 
 A transaction consists of one or more splits. The amount and description belong to the split:
 
 ```sh
-firefly transactions list --start 2026-07-01 --end 2026-07-31 \
+ff3 transactions list --start 2026-07-01 --end 2026-07-31 \
   | jq -r '.data[].attributes.transactions[] | "\(.date[:10]) \(.amount) \(.description)"'
 ```
 
-`firefly accounts get 1 | jq` shows a whole answer.
+`ff3 accounts get 1 | jq` shows a whole answer.
 
 ## Read all pages of a list
 
@@ -43,7 +43,7 @@ prints every transaction, one per line:
 ```sh
 page=1
 while :; do
-  out=$(firefly transactions list --page "$page") || break
+  out=$(ff3 transactions list --page "$page") || break
   printf '%s\n' "$out" | jq -c '.data[]'
   [ "$page" -ge "$(printf '%s\n' "$out" | jq '.meta.pagination.total_pages')" ] && break
   page=$((page + 1))
@@ -57,7 +57,7 @@ Use `printf` as shown, not `echo`. In some shells, such as zsh on macOS, `echo` 
 `--query` takes the search syntax of Firefly III, the same as its search field:
 
 ```sh
-firefly search transactions --query 'has_no_category:true type:withdrawal' | jq '.data | length'
+ff3 search transactions --query 'has_no_category:true type:withdrawal' | jq '.data | length'
 ```
 
 Firefly III does not report an unknown or misspelled operator. Next to other operators it is ignored, so the search
@@ -66,12 +66,12 @@ the result before you use it for changes.
 
 ## Notice errors in a pipe
 
-A pipe returns the exit code of its last command, so `firefly ... | jq ...` returns 0 even if `firefly` failed. In bash
+A pipe returns the exit code of its last command, so `ff3 ... | jq ...` returns 0 even if `ff3` failed. In bash
 and zsh, `pipefail` changes that:
 
 ```sh
 set -o pipefail
-firefly accounts get 999 | jq '.data'
+ff3 accounts get 999 | jq '.data'
 echo "exit code $?"
 ```
 
@@ -87,7 +87,7 @@ Errors go to standard error, not into the pipe. For the meaning of 1 and 2, see 
 `store` reads JSON from standard input:
 
 ```sh
-echo '{"name": "Savings", "type": "asset", "account_role": "savingAsset"}' | firefly accounts store
+echo '{"name": "Savings", "type": "asset", "account_role": "savingAsset"}' | ff3 accounts store
 ```
 
 It also reads files. Each file is one request, and `-` stands for standard input:
@@ -95,7 +95,7 @@ It also reads files. Each file is one request, and `-` stands for standard input
 ```sh
 echo '{"name": "Rent"}' > rent.json
 echo '{"name": "Holiday"}' > holiday.json
-echo '{"name": "Gifts"}' | firefly categories store rent.json - holiday.json | jq -r '.data.id'
+echo '{"name": "Gifts"}' | ff3 categories store rent.json - holiday.json | jq -r '.data.id'
 ```
 
 ```text
@@ -104,11 +104,11 @@ echo '{"name": "Gifts"}' | firefly categories store rent.json - holiday.json | j
 6
 ```
 
-`firefly help categories store` lists the fields you can send. Unknown and duplicate fields, values of the wrong type
+`ff3 help categories store` lists the fields you can send. Unknown and duplicate fields, values of the wrong type
 and values that are not allowed are reported before anything is sent:
 
 ```sh
-echo '{"nmae": "Food"}' | firefly categories store
+echo '{"nmae": "Food"}' | ff3 categories store
 ```
 
 ```text
@@ -118,25 +118,25 @@ error: usage error: -: invalid request: unknown fields: nmae
 `-` stands for standard input.
 
 Missing fields, wrong dates and duplicate names are reported by Firefly III. If it refuses one of several files,
-`firefly` stops there: what came before has been created, what comes after has not been sent.
+`ff3` stops there: what came before has been created, what comes after has not been sent.
 
 ## Change things
 
 Send only the fields that change. The others usually keep their value:
 
 ```sh
-echo '{"notes": "shared with Alex"}' | firefly accounts update 1
+echo '{"notes": "shared with Alex"}' | ff3 accounts update 1
 ```
 
 To add to the old value, read it first and send back only the field you change:
 
 ```sh
-firefly accounts get 1 \
+ff3 accounts get 1 \
   | jq '{notes: (.data.attributes.notes + ", since 2026")}' \
-  | firefly accounts update 1
+  | ff3 accounts update 1
 ```
 
-`firefly help accounts update` lists the fields you can send.
+`ff3 help accounts update` lists the fields you can send.
 
 For some commands, the changed value alone is not enough:
 
@@ -157,7 +157,7 @@ whole list and deletes the entries that you leave out. Read the list, change it,
 nothing:
 
 ```sh
-firefly categories update --print-fields
+ff3 categories update --print-fields
 ```
 
 ```json
@@ -184,11 +184,11 @@ server. Not tested: the object group of a budget, `original_source` of a transac
 This adds a trigger to rule 1 and keeps the others:
 
 ```sh
-firefly rules get 1 \
-  | jq --argjson s "$(firefly rules update --print-fields)" "$KEEP"'
+ff3 rules get 1 \
+  | jq --argjson s "$(ff3 rules update --print-fields)" "$KEEP"'
       .data.attributes | keep($s) | {triggers}
       | .triggers += [{type: "amount_more", value: "10"}]' \
-  | firefly rules update 1
+  | ff3 rules update 1
 ```
 
 To add an action instead, write `actions` in place of `triggers` in the last two lines of the `jq` program, and use an
@@ -202,7 +202,7 @@ action type, for example `{type: "set_description", value: "Rent"}`.
 Find the ID of the split you want to change. The splits are not listed in the order in which they were created:
 
 ```sh
-firefly transactions get 8 \
+ff3 transactions get 8 \
   | jq -r '.data.attributes.transactions[] | "\(.transaction_journal_id) \(.description)"'
 ```
 
@@ -215,11 +215,11 @@ Change this split and send all of them back, with `KEEP` from
 [Change one entry of a list](#change-one-entry-of-a-list):
 
 ```sh
-firefly transactions get 8 \
-  | jq --argjson s "$(firefly transactions update --print-fields)" "$KEEP"'
+ff3 transactions get 8 \
+  | jq --argjson s "$(ff3 transactions update --print-fields)" "$KEEP"'
       .data.attributes | keep($s) | {group_title, transactions} | clean
       | .transactions |= map(if .transaction_journal_id == "8" then .description = "Rye bread" else . end)' \
-  | firefly transactions update 8
+  | ff3 transactions update 8
 ```
 
 To give the split another category, account or budget by name, remove the old ID first. If you send both, Firefly III
@@ -252,9 +252,9 @@ single split needs neither the ID nor `group_title`.
 Always send the current `role` and `blocked`. Without `blocked`, a blocked user is unblocked:
 
 ```sh
-firefly users get 2 \
+ff3 users get 2 \
   | jq '.data.attributes | {role, blocked, email: "new@example.com"}' \
-  | firefly users update 2
+  | ff3 users update 2
 ```
 
 You cannot change a role this way: whatever `role` you send, the user keeps the one they have.
@@ -291,7 +291,7 @@ jq -Rc 'split(",")
       then {type: "withdrawal", source_name: "Checking", destination_name: .[3]}
       else {type: "deposit", source_name: .[3], destination_name: "Checking"} end
   | {body: {error_if_duplicate_hash: true, transactions: [.]}}' "$1" \
-  | firefly transactions store --batch \
+  | ff3 transactions store --batch \
   | tee results.ndjson \
   | jq -r 'select(.result != "ok") | "line \(.line): \(.error)"'
 ```
@@ -354,9 +354,9 @@ being sent is reported as `unknown`. The lines after the last one in the results
 This sets the notes of all asset accounts (up to 50, the first [page](#read-all-pages-of-a-list)):
 
 ```sh
-firefly accounts list --type asset \
+ff3 accounts list --type asset \
   | jq -c '.data[] | {path: {id}, body: {notes: "checked"}}' \
-  | firefly accounts update --batch \
+  | ff3 accounts update --batch \
   | jq -r '"line \(.line): \(.result)"'
 ```
 
@@ -368,11 +368,11 @@ Create the attachment, then upload its content. To attach a receipt to transacti
 
 ```sh
 echo 'Total 12.50' > receipt.txt
-split=$(firefly transactions get 1 | jq -r '.data.attributes.transactions[0].transaction_journal_id')
+split=$(ff3 transactions get 1 | jq -r '.data.attributes.transactions[0].transaction_journal_id')
 id=$(jq -n --arg id "$split" \
   '{filename: "receipt.txt", attachable_type: "TransactionJournal", attachable_id: $id}' \
-  | firefly attachments store | jq -r '.data.id')
-firefly attachments upload "$id" receipt.txt
+  | ff3 attachments store | jq -r '.data.id')
+ff3 attachments upload "$id" receipt.txt
 ```
 
 The ID to use is the `transaction_journal_id` of a split, not the ID of the transaction.
@@ -391,14 +391,14 @@ set -euo pipefail
 journal=$(jq -n --arg date "$(date +%F)" --arg amount "$1" --arg text "$2" '{transactions: [{
     type: "withdrawal", date: $date, amount: $amount, description: $text,
     source_name: "Checking", destination_name: "Power company"}]}' \
-  | firefly transactions store \
+  | ff3 transactions store \
   | jq -r '.data.attributes.transactions[0].transaction_journal_id')
 
 attachment=$(jq -n --arg id "$journal" --arg file "$(basename "$3")" \
     '{filename: $file, attachable_type: "TransactionJournal", attachable_id: $id}' \
-  | firefly attachments store | jq -r '.data.id')
+  | ff3 attachments store | jq -r '.data.id')
 
-firefly attachments upload "$attachment" "$3"
+ff3 attachments upload "$attachment" "$3"
 ```
 
 The script checks the file first, because the transaction is already booked when the upload fails. Running it again
@@ -407,7 +407,7 @@ then books the invoice twice.
 To get a file back:
 
 ```sh
-firefly attachments download "$id" > copy.txt
+ff3 attachments download "$id" > copy.txt
 ```
 
 ## Report low balances from cron
@@ -419,17 +419,17 @@ firefly attachments download "$id" > copy.txt
 #!/usr/bin/env bash
 set -euo pipefail
 
-firefly accounts list --type asset | jq -r --argjson min "$1" '.data[].attributes
+ff3 accounts list --type asset | jq -r --argjson min "$1" '.data[].attributes
   | select((.current_balance | tonumber) < $min) | "\(.name): \(.current_balance) \(.currency_code)"'
 ```
 
 Cron does not read your shell profile, so the crontab needs the path of the [config file](reference.md#config-file) and
-a `PATH` that contains `firefly`. This runs the script every day at 7:00:
+a `PATH` that contains `ff3`. This runs the script every day at 7:00:
 
 ```text
 MAILTO=you@example.com
 PATH=/usr/local/bin:/usr/bin:/bin
-FIREFLY_CONFIG=/home/you/.config/firefly.yaml
+FIREFLY_CONFIG=/home/you/.config/ff3.yaml
 0 7 * * *  /home/you/bin/low-balance.sh 500
 ```
 

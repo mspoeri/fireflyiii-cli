@@ -328,7 +328,7 @@ linters:
     warn-unused: true
     rules:
       # The mains read the process environment and hand it to the configuration loader as config.Sources.
-      - path: ^cmd/firefly/main\.go$
+      - path: ^cmd/ff3/main\.go$
         linters:
           - forbidigo
         text: os\.(Getenv|LookupEnv|Environ)

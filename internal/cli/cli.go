@@ -1,8 +1,8 @@
-// Package cli implements the command dispatcher of cmd/firefly.
+// Package cli implements the command dispatcher of cmd/ff3.
 //
-// Usage: firefly [global flags] <command> [command flags] [args]
+// Usage: ff3 [global flags] <command> [command flags] [args]
 //
-// A command can be a group of verbs: firefly [global flags] <group> <verb> [flags] [args].
+// A command can be a group of verbs: ff3 [global flags] <group> <verb> [flags] [args].
 //
 // The dispatcher knows commands by name only. Flags, environment variables and the config file are resolved before
 // the dispatcher runs; each command receives its settings as a typed options value through its constructor.
@@ -18,7 +18,7 @@ import (
 	"github.com/mspoeri/fireflyiii-cli/internal/apperror"
 )
 
-const program = "firefly"
+const program = "ff3"
 
 // HelpCommand is the name of the help command, which every [Dispatcher] has.
 const HelpCommand = "help"

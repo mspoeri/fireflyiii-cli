@@ -71,14 +71,14 @@ func (s *groupSuite) SetupSuite() {
 	s.client = &http.Client{Timeout: httpTimeout}
 }
 
-// run runs `firefly args...` against f with empty standard input and returns the output and exit code.
+// run runs `ff3 args...` against f with empty standard input and returns the output and exit code.
 func (s *groupSuite) run(f *firefly, args ...string) dockerResult {
 	s.T().Helper()
 
 	return s.runWith(f, cliInput{}, args...)
 }
 
-// runWith runs `firefly args...` in the CLI image on the test network against f, with the input in.
+// runWith runs `ff3 args...` in the CLI image on the test network against f, with the input in.
 func (s *groupSuite) runWith(f *firefly, in cliInput, args ...string) dockerResult {
 	s.T().Helper()
 
@@ -184,7 +184,7 @@ func batchFlag() helpFlag {
 	return helpFlag{entry: "--batch"}
 }
 
-// operationHelp is the layout of `firefly help <group> <verb>` apart from the summary and the description texts.
+// operationHelp is the layout of `ff3 help <group> <verb>` apart from the summary and the description texts.
 type operationHelp struct {
 	// usage is the whole usage line.
 	usage string
@@ -339,7 +339,7 @@ func (s *groupSuite) requireFailure(res dockerResult, exitCode int, pattern stri
 
 // requireUsage requires exit code 2, nothing on stdout and line as one whole line on stderr. line is one of the exact
 // usage-class wordings of section 7 of docs/architecture.md, such as
-// `error: usage error: no command given, see 'firefly help about'`.
+// `error: usage error: no command given, see 'ff3 help about'`.
 func (s *groupSuite) requireUsage(res dockerResult, line string) {
 	s.T().Helper()
 
@@ -399,7 +399,7 @@ func (s *groupSuite) items(v any, path ...string) []any {
 	return value
 }
 
-// allPages runs the list command `firefly group verb --page N --limit pageLimit args...` for every page and returns
+// allPages runs the list command `ff3 group verb --page N --limit pageLimit args...` for every page and returns
 // the items of data of all pages, so that a test finds its own object wherever the server sorts it. args holds further
 // operation flags, then the path arguments.
 func (s *groupSuite) allPages(f *firefly, group, verb string, args ...string) []any {
@@ -420,7 +420,7 @@ func (s *groupSuite) allPages(f *firefly, group, verb string, args ...string) []
 	}
 }
 
-// requireSecondPage requires that `firefly group list --limit 1 --page 2` prints the second object of the list and
+// requireSecondPage requires that `ff3 group list --limit 1 --page 2` prints the second object of the list and
 // nothing else. The API tells which one that is, so --page and --limit must both reach the server. The list must hold
 // at least two objects.
 func (s *groupSuite) requireSecondPage(f *firefly, group string) {
@@ -1078,5 +1078,5 @@ func (s *groupSuite) decimals(v any, path ...string) map[string]string {
 // missingFlagsLine returns the usage error line of the command `group verb` for the missing required flags, such as
 // `flags --start, --end`.
 func missingFlagsLine(command, missing string) string {
-	return "error: usage error: " + command + ": missing " + missing + ", see 'firefly help " + command + "'"
+	return "error: usage error: " + command + ": missing " + missing + ", see 'ff3 help " + command + "'"
 }

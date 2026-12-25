@@ -106,14 +106,14 @@ func (s *SearchSuite) TestTransactions() {
 
 	s.Run("search transactions without --query is a usage error", func() {
 		s.requireUsage(s.run(shared, "search", "transactions"),
-			"error: usage error: search transactions: missing flag --query, see 'firefly help search transactions'")
+			"error: usage error: search transactions: missing flag --query, see 'ff3 help search transactions'")
 	})
 
 	// The positional arguments are checked before the required flags (section 7 of docs/architecture.md).
 	s.Run("an unexpected argument is reported before the missing --query", func() {
 		s.requireUsage(s.run(shared, "search", "transactions", marker),
 			`error: usage error: search transactions: unexpected argument "`+marker+`", `+
-				`see 'firefly help search transactions'`)
+				`see 'ff3 help search transactions'`)
 	})
 
 	s.Run("a limit that is not a number is a usage error", func() {
@@ -172,18 +172,18 @@ func (s *SearchSuite) TestAccounts() {
 	s.Run("search accounts without --query and --field is a usage error that names both in spec order", func() {
 		s.requireUsage(s.run(shared, "search", "accounts"),
 			"error: usage error: search accounts: missing flags --query, --field, "+
-				"see 'firefly help search accounts'")
+				"see 'ff3 help search accounts'")
 	})
 
 	s.Run("search accounts without --field is a usage error", func() {
 		s.requireUsage(s.run(shared, "search", "accounts", "--query", marker),
-			"error: usage error: search accounts: missing flag --field, see 'firefly help search accounts'")
+			"error: usage error: search accounts: missing flag --field, see 'ff3 help search accounts'")
 	})
 
 	// The required flags are checked before the values (section 7 of docs/architecture.md).
 	s.Run("a missing --query is reported before an invalid --field", func() {
 		s.requireUsage(s.run(shared, "search", "accounts", "--field", "bogus"),
-			"error: usage error: search accounts: missing flag --query, see 'firefly help search accounts'")
+			"error: usage error: search accounts: missing flag --query, see 'ff3 help search accounts'")
 	})
 
 	s.Run("a field outside the enum is a usage error that lists every value in spec order", func() {
@@ -254,7 +254,7 @@ func (s *SearchSuite) TestHelp() {
 
 	s.Run("help search accounts lists the flags with the required ones and both enums", func() {
 		s.requireOperationHelp(s.run(shared, "help", "search", "accounts"), operationHelp{
-			usage: "Usage: firefly [global flags] search accounts [flags]",
+			usage: "Usage: ff3 [global flags] search accounts [flags]",
 			flags: []helpFlag{
 				{entry: "--limit integer"},
 				{entry: "--page integer"},
@@ -268,7 +268,7 @@ func (s *SearchSuite) TestHelp() {
 
 	s.Run("search transactions -h lists the flags with the required query", func() {
 		s.requireOperationHelp(s.run(shared, "search", "transactions", "-h"), operationHelp{
-			usage: "Usage: firefly [global flags] search transactions [flags]",
+			usage: "Usage: ff3 [global flags] search transactions [flags]",
 			flags: []helpFlag{
 				{entry: "--limit integer"},
 				{entry: "--page integer"},
@@ -280,7 +280,7 @@ func (s *SearchSuite) TestHelp() {
 
 	s.Run("help search count-transactions lists the filters with the boolean without a type word", func() {
 		s.requireOperationHelp(s.run(shared, "help", "search", "count-transactions"), operationHelp{
-			usage: "Usage: firefly [global flags] search count-transactions [flags]",
+			usage: "Usage: ff3 [global flags] search count-transactions [flags]",
 			flags: []helpFlag{
 				{entry: "--external-identifier string", key: "external_identifier"},
 				{entry: "--internal-reference string", key: "internal_reference"},
@@ -294,10 +294,10 @@ func (s *SearchSuite) TestHelp() {
 
 	s.Run("an unknown verb is a usage error that points to the help of the group", func() {
 		s.requireUsage(s.run(shared, "search", "frob"),
-			`error: usage error: unknown command "search frob", see 'firefly help search'`)
+			`error: usage error: unknown command "search frob", see 'ff3 help search'`)
 	})
 
 	s.Run("the group without a verb is a usage error that points to the help of the group", func() {
-		s.requireUsage(s.run(shared, "search"), "error: usage error: no command given, see 'firefly help search'")
+		s.requireUsage(s.run(shared, "search"), "error: usage error: no command given, see 'ff3 help search'")
 	})
 }

@@ -1,5 +1,5 @@
 MODULE      = $(shell go list -m)
-APPS        := firefly
+APPS        := ff3
 BUILD_DIR   := build
 REPORTS_DIR := $(BUILD_DIR)/reports
 BIN_DIR     := $(BUILD_DIR)/bin
@@ -102,9 +102,9 @@ lint-shell: ## Lint tracked shell scripts with shellcheck (needs shellcheck; CI 
 vuln: ## Check dependencies for known vulnerabilities.
 	$(GO_TOOL) golang.org/x/vuln/cmd/govulncheck ./...
 
-.PHONY: run-firefly
-run-firefly: ## Run the CLI with ARGS="version".
-	go run ./cmd/firefly $(ARGS)
+.PHONY: run-ff3
+run-ff3: ## Run the CLI with ARGS="version".
+	go run ./cmd/ff3 $(ARGS)
 
 ##@ Testing
 
@@ -140,7 +140,7 @@ integration-test: ## Run integration tests with race detector and write the repo
 		-tags integration -race -count=1 ./...
 
 .PHONY: e2e-test
-e2e-test: export E2E_CLI_IMAGE ?= $(IMAGE_PREFIX)/firefly:local
+e2e-test: export E2E_CLI_IMAGE ?= $(IMAGE_PREFIX)/ff3:local
 e2e-test: export E2E_POSTGRES_IMAGE := $(E2E_POSTGRES_IMAGE)
 e2e-test: export E2E_FIREFLY_IMAGE := $(E2E_FIREFLY_IMAGE)
 e2e-test: ## Run end-to-end tests against the existing container image (does not build it, see `make docker`).

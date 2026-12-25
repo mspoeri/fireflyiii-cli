@@ -179,7 +179,7 @@ func (s *RuleGroupsSuite) TestGet() {
 
 	s.Run("get without the id is a usage error", func() {
 		s.requireUsage(s.run(shared, "rule-groups", "get"),
-			"error: usage error: rule-groups get: missing argument <id>, see 'firefly help rule-groups get'")
+			"error: usage error: rule-groups get: missing argument <id>, see 'ff3 help rule-groups get'")
 	})
 }
 
@@ -396,7 +396,7 @@ func (s *RuleGroupsSuite) TestHelp() {
 
 	s.Run("help rule-groups test lists the path argument and every flag", func() {
 		s.requireOperationHelp(s.run(shared, "help", "rule-groups", "test"), operationHelp{
-			usage: "Usage: firefly [global flags] rule-groups test [flags] <id>",
+			usage: "Usage: ff3 [global flags] rule-groups test [flags] <id>",
 			args:  []string{"<id>"},
 			flags: []helpFlag{
 				{entry: "--limit integer"},
@@ -413,7 +413,7 @@ func (s *RuleGroupsSuite) TestHelp() {
 
 	s.Run("help rule-groups fire lists the path argument and the range flags", func() {
 		s.requireOperationHelp(s.run(shared, "help", "rule-groups", "fire"), operationHelp{
-			usage: "Usage: firefly [global flags] rule-groups fire [flags] <id>",
+			usage: "Usage: ff3 [global flags] rule-groups fire [flags] <id>",
 			args:  []string{"<id>"},
 			flags: []helpFlag{
 				{entry: "--start string"},
@@ -426,7 +426,7 @@ func (s *RuleGroupsSuite) TestHelp() {
 
 	s.Run("help rule-groups store lists the body fields", func() {
 		s.requireOperationHelp(s.run(shared, "help", "rule-groups", "store"), operationHelp{
-			usage: "Usage: firefly [global flags] rule-groups store [flags] [input...]",
+			usage: "Usage: ff3 [global flags] rule-groups store [flags] [input...]",
 			flags: []helpFlag{batchFlag()},
 			body:  []string{"active", "description", "order", "title"},
 		})
@@ -434,7 +434,7 @@ func (s *RuleGroupsSuite) TestHelp() {
 
 	s.Run("help rule-groups update lists the body fields", func() {
 		s.requireOperationHelp(s.run(shared, "help", "rule-groups", "update"), operationHelp{
-			usage: "Usage: firefly [global flags] rule-groups update [flags] <id> [input...]",
+			usage: "Usage: ff3 [global flags] rule-groups update [flags] <id> [input...]",
 			args:  []string{"<id>"},
 			flags: []helpFlag{batchFlag()},
 			body:  ruleGroupUpdateFields(),
@@ -443,12 +443,12 @@ func (s *RuleGroupsSuite) TestHelp() {
 
 	s.Run("an unknown verb is a usage error that points to the help of the group", func() {
 		s.requireUsage(s.run(shared, "rule-groups", "frob"),
-			`error: usage error: unknown command "rule-groups frob", see 'firefly help rule-groups'`)
+			`error: usage error: unknown command "rule-groups frob", see 'ff3 help rule-groups'`)
 	})
 
 	s.Run("the group without a verb is a usage error that points to the help of the group", func() {
 		s.requireUsage(s.run(shared, "rule-groups"),
-			"error: usage error: no command given, see 'firefly help rule-groups'")
+			"error: usage error: no command given, see 'ff3 help rule-groups'")
 	})
 
 	s.Run("a flag after the id is an unexpected argument with a hint at the order", func() {
@@ -456,6 +456,6 @@ func (s *RuleGroupsSuite) TestHelp() {
 
 		s.requireUsage(s.run(shared, "rule-groups", "list-rule", id, "--limit", "1"),
 			`error: usage error: rule-groups list-rule: unexpected argument "--limit"; flags go before arguments, `+
-				`see 'firefly help rule-groups list-rule'`)
+				`see 'ff3 help rule-groups list-rule'`)
 	})
 }

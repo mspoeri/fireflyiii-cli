@@ -193,7 +193,7 @@ func (s *TransactionLinksSuite) TestGet() {
 
 	s.Run("get without the id is a usage error", func() {
 		s.requireUsage(s.run(shared, "transaction-links", "get"),
-			"error: usage error: transaction-links get: missing argument <id>, see 'firefly help transaction-links get'")
+			"error: usage error: transaction-links get: missing argument <id>, see 'ff3 help transaction-links get'")
 	})
 }
 
@@ -221,7 +221,7 @@ func (s *TransactionLinksSuite) TestList() {
 	s.Run("list takes no positional argument", func() {
 		s.requireUsage(s.run(shared, "transaction-links", "list", id),
 			`error: usage error: transaction-links list: unexpected argument "`+id+`", `+
-				`see 'firefly help transaction-links list'`)
+				`see 'ff3 help transaction-links list'`)
 	})
 }
 
@@ -309,7 +309,7 @@ func (s *TransactionLinksSuite) TestHelp() {
 
 	s.Run("help transaction-links store lists the body fields", func() {
 		s.requireOperationHelp(s.run(shared, "help", "transaction-links", "store"), operationHelp{
-			usage: "Usage: firefly [global flags] transaction-links store [flags] [input...]",
+			usage: "Usage: ff3 [global flags] transaction-links store [flags] [input...]",
 			flags: []helpFlag{batchFlag()},
 			body:  transactionLinkFields(),
 		})
@@ -317,7 +317,7 @@ func (s *TransactionLinksSuite) TestHelp() {
 
 	s.Run("help transaction-links update lists the path argument and the body fields", func() {
 		s.requireOperationHelp(s.run(shared, "help", "transaction-links", "update"), operationHelp{
-			usage: "Usage: firefly [global flags] transaction-links update [flags] <id> [input...]",
+			usage: "Usage: ff3 [global flags] transaction-links update [flags] <id> [input...]",
 			args:  []string{"<id>"},
 			flags: []helpFlag{batchFlag()},
 			body:  transactionLinkFields(),
@@ -326,18 +326,18 @@ func (s *TransactionLinksSuite) TestHelp() {
 
 	s.Run("help transaction-links list lists the paging flags", func() {
 		s.requireOperationHelp(s.run(shared, "help", "transaction-links", "list"), operationHelp{
-			usage: "Usage: firefly [global flags] transaction-links list [flags]",
+			usage: "Usage: ff3 [global flags] transaction-links list [flags]",
 			flags: []helpFlag{{entry: "--limit integer"}, {entry: "--page integer"}, batchFlag()},
 		})
 	})
 
 	s.Run("an unknown verb is a usage error that points to the help of the group", func() {
 		s.requireUsage(s.run(shared, "transaction-links", "frob"),
-			`error: usage error: unknown command "transaction-links frob", see 'firefly help transaction-links'`)
+			`error: usage error: unknown command "transaction-links frob", see 'ff3 help transaction-links'`)
 	})
 
 	s.Run("the group without a verb is a usage error that points to the help of the group", func() {
 		s.requireUsage(s.run(shared, "transaction-links"),
-			"error: usage error: no command given, see 'firefly help transaction-links'")
+			"error: usage error: no command given, see 'ff3 help transaction-links'")
 	})
 }

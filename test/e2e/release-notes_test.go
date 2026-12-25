@@ -58,12 +58,12 @@ func (s *ReleaseNotesSuite) TestGet() {
 
 	s.Run("get without the version is a usage error", func() {
 		s.requireUsage(s.run(shared, "release-notes", "get"),
-			"error: usage error: release-notes get: missing argument <version>, see 'firefly help release-notes get'")
+			"error: usage error: release-notes get: missing argument <version>, see 'ff3 help release-notes get'")
 	})
 
 	s.Run("get with an extra argument is a usage error", func() {
 		s.requireUsage(s.run(shared, "release-notes", "get", releaseNotesVersion, "x"),
-			`error: usage error: release-notes get: unexpected argument "x", see 'firefly help release-notes get'`)
+			`error: usage error: release-notes get: unexpected argument "x", see 'ff3 help release-notes get'`)
 	})
 }
 
@@ -79,7 +79,7 @@ func (s *ReleaseNotesSuite) TestHelp() {
 
 	s.Run("help release-notes get prints the argument", func() {
 		s.requireOperationHelp(s.run(shared, "help", "release-notes", "get"), operationHelp{
-			usage: "Usage: firefly [global flags] release-notes get [flags] <version>",
+			usage: "Usage: ff3 [global flags] release-notes get [flags] <version>",
 			args:  []string{"<version>"},
 			flags: []helpFlag{batchFlag()},
 		})
@@ -87,11 +87,11 @@ func (s *ReleaseNotesSuite) TestHelp() {
 
 	s.Run("an unknown verb is a usage error that points to the help of the group", func() {
 		s.requireUsage(s.run(shared, "release-notes", "list"),
-			`error: usage error: unknown command "release-notes list", see 'firefly help release-notes'`)
+			`error: usage error: unknown command "release-notes list", see 'ff3 help release-notes'`)
 	})
 
 	s.Run("the group without a verb is a usage error that points to the help of the group", func() {
 		s.requireUsage(s.run(shared, "release-notes"),
-			"error: usage error: no command given, see 'firefly help release-notes'")
+			"error: usage error: no command given, see 'ff3 help release-notes'")
 	})
 }

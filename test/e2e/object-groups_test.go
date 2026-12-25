@@ -116,7 +116,7 @@ func (s *ObjectGroupsSuite) TestList() {
 
 	s.Run("list takes no positional argument", func() {
 		s.requireUsage(s.run(shared, "object-groups", "list", "x"),
-			`error: usage error: object-groups list: unexpected argument "x", see 'firefly help object-groups list'`)
+			`error: usage error: object-groups list: unexpected argument "x", see 'ff3 help object-groups list'`)
 	})
 }
 
@@ -139,7 +139,7 @@ func (s *ObjectGroupsSuite) TestGet() {
 
 	s.Run("get without the id is a usage error", func() {
 		s.requireUsage(s.run(shared, "object-groups", "get"),
-			"error: usage error: object-groups get: missing argument <id>, see 'firefly help object-groups get'")
+			"error: usage error: object-groups get: missing argument <id>, see 'ff3 help object-groups get'")
 	})
 }
 
@@ -337,7 +337,7 @@ func (s *ObjectGroupsSuite) TestHelp() {
 	})
 
 	updateHelp := operationHelp{
-		usage: "Usage: firefly [global flags] object-groups update [flags] <id> [input...]",
+		usage: "Usage: ff3 [global flags] object-groups update [flags] <id> [input...]",
 		args:  []string{"<id>"},
 		flags: []helpFlag{batchFlag()},
 		body:  objectGroupUpdateFields(),
@@ -353,7 +353,7 @@ func (s *ObjectGroupsSuite) TestHelp() {
 
 	s.Run("help object-groups list-bill lists the path argument and the paging flags", func() {
 		s.requireOperationHelp(s.run(shared, "help", "object-groups", "list-bill"), operationHelp{
-			usage: "Usage: firefly [global flags] object-groups list-bill [flags] <id>",
+			usage: "Usage: ff3 [global flags] object-groups list-bill [flags] <id>",
 			args:  []string{"<id>"},
 			flags: []helpFlag{{entry: "--limit integer"}, {entry: "--page integer"}, batchFlag()},
 		})
@@ -361,7 +361,7 @@ func (s *ObjectGroupsSuite) TestHelp() {
 
 	s.Run("help object-groups delete lists the path argument and the batch flag", func() {
 		s.requireOperationHelp(s.run(shared, "help", "object-groups", "delete"), operationHelp{
-			usage: "Usage: firefly [global flags] object-groups delete [flags] <id>",
+			usage: "Usage: ff3 [global flags] object-groups delete [flags] <id>",
 			args:  []string{"<id>"},
 			flags: []helpFlag{batchFlag()},
 		})
@@ -369,12 +369,12 @@ func (s *ObjectGroupsSuite) TestHelp() {
 
 	s.Run("an unknown verb is a usage error that points to the help of the group", func() {
 		s.requireUsage(s.run(shared, "object-groups", "frob"),
-			`error: usage error: unknown command "object-groups frob", see 'firefly help object-groups'`)
+			`error: usage error: unknown command "object-groups frob", see 'ff3 help object-groups'`)
 	})
 
 	s.Run("the group without a verb is a usage error that points to the help of the group", func() {
 		s.requireUsage(s.run(shared, "object-groups"),
-			"error: usage error: no command given, see 'firefly help object-groups'")
+			"error: usage error: no command given, see 'ff3 help object-groups'")
 	})
 
 	s.Run("a flag after the id is an unexpected argument with a hint at the order", func() {
@@ -382,6 +382,6 @@ func (s *ObjectGroupsSuite) TestHelp() {
 
 		s.requireUsage(s.run(shared, "object-groups", "list-bill", id, "--limit", "1"),
 			`error: usage error: object-groups list-bill: unexpected argument "--limit"; flags go before arguments, `+
-				`see 'firefly help object-groups list-bill'`)
+				`see 'ff3 help object-groups list-bill'`)
 	})
 }

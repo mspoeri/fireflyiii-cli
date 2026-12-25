@@ -68,7 +68,7 @@ func (s *AboutSuite) TestGet() {
 
 	s.Run("an extra positional argument is a usage error with exit code 2", func() {
 		s.requireUsage(s.run(shared, "about", "get", "extra"),
-			`error: usage error: about get: unexpected argument "extra", see 'firefly help about get'`)
+			`error: usage error: about get: unexpected argument "extra", see 'ff3 help about get'`)
 	})
 
 	s.Run("an unknown operation flag is an invalid flag with exit code 2", func() {
@@ -228,10 +228,10 @@ func (s *AboutSuite) TestHelp() {
 
 	s.Run("an unknown verb is a usage error that points to the help of the group", func() {
 		s.requireUsage(s.run(shared, "about", "nope"),
-			`error: usage error: unknown command "about nope", see 'firefly help about'`)
+			`error: usage error: unknown command "about nope", see 'ff3 help about'`)
 	})
 
 	s.Run("the group without a verb is a usage error that points to the help of the group", func() {
-		s.requireUsage(s.run(shared, "about"), "error: usage error: no command given, see 'firefly help about'")
+		s.requireUsage(s.run(shared, "about"), "error: usage error: no command given, see 'ff3 help about'")
 	})
 }

@@ -265,7 +265,7 @@ func (s *RulesSuite) TestGet() {
 
 	s.Run("get without the id is a usage error", func() {
 		s.requireUsage(s.run(shared, "rules", "get"),
-			"error: usage error: rules get: missing argument <id>, see 'firefly help rules get'")
+			"error: usage error: rules get: missing argument <id>, see 'ff3 help rules get'")
 	})
 }
 
@@ -505,13 +505,13 @@ func (s *RulesSuite) TestValidateActionExpression() {
 	s.Run("validate-action-expression without --expression is a usage error", func() {
 		s.requireUsage(s.run(shared, "rules", "validate-action-expression"),
 			"error: usage error: rules validate-action-expression: missing flag --expression, "+
-				"see 'firefly help rules validate-action-expression'")
+				"see 'ff3 help rules validate-action-expression'")
 	})
 
 	s.Run("validate-action-expression takes no positional argument", func() {
 		s.requireUsage(s.run(shared, "rules", "validate-action-expression", "--expression", "x", "y"),
 			`error: usage error: rules validate-action-expression: unexpected argument "y", `+
-				`see 'firefly help rules validate-action-expression'`)
+				`see 'ff3 help rules validate-action-expression'`)
 	})
 }
 
@@ -535,7 +535,7 @@ func (s *RulesSuite) TestHelp() {
 
 	s.Run("help rules test lists the path argument and the range flags", func() {
 		s.requireOperationHelp(s.run(shared, "help", "rules", "test"), operationHelp{
-			usage: "Usage: firefly [global flags] rules test [flags] <id>",
+			usage: "Usage: ff3 [global flags] rules test [flags] <id>",
 			args:  []string{"<id>"},
 			flags: rangeFlags,
 		})
@@ -543,7 +543,7 @@ func (s *RulesSuite) TestHelp() {
 
 	s.Run("help rules fire lists the path argument and the range flags", func() {
 		s.requireOperationHelp(s.run(shared, "help", "rules", "fire"), operationHelp{
-			usage: "Usage: firefly [global flags] rules fire [flags] <id>",
+			usage: "Usage: ff3 [global flags] rules fire [flags] <id>",
 			args:  []string{"<id>"},
 			flags: rangeFlags,
 		})
@@ -551,14 +551,14 @@ func (s *RulesSuite) TestHelp() {
 
 	s.Run("help rules validate-action-expression lists the required expression flag", func() {
 		s.requireOperationHelp(s.run(shared, "help", "rules", "validate-action-expression"), operationHelp{
-			usage: "Usage: firefly [global flags] rules validate-action-expression [flags]",
+			usage: "Usage: ff3 [global flags] rules validate-action-expression [flags]",
 			flags: []helpFlag{{entry: "--expression string", required: true}, batchFlag()},
 		})
 	})
 
 	s.Run("help rules store lists the body fields", func() {
 		s.requireOperationHelp(s.run(shared, "help", "rules", "store"), operationHelp{
-			usage: "Usage: firefly [global flags] rules store [flags] [input...]",
+			usage: "Usage: ff3 [global flags] rules store [flags] [input...]",
 			flags: []helpFlag{batchFlag()},
 			body: []string{
 				"actions", "active", "description", "order", "rule_group_id", "rule_group_title", "stop_processing",
@@ -569,7 +569,7 @@ func (s *RulesSuite) TestHelp() {
 
 	s.Run("help rules update lists the body fields", func() {
 		s.requireOperationHelp(s.run(shared, "help", "rules", "update"), operationHelp{
-			usage: "Usage: firefly [global flags] rules update [flags] <id> [input...]",
+			usage: "Usage: ff3 [global flags] rules update [flags] <id> [input...]",
 			args:  []string{"<id>"},
 			flags: []helpFlag{batchFlag()},
 			body:  ruleUpdateFields(),
@@ -578,10 +578,10 @@ func (s *RulesSuite) TestHelp() {
 
 	s.Run("an unknown verb is a usage error that points to the help of the group", func() {
 		s.requireUsage(s.run(shared, "rules", "frob"),
-			`error: usage error: unknown command "rules frob", see 'firefly help rules'`)
+			`error: usage error: unknown command "rules frob", see 'ff3 help rules'`)
 	})
 
 	s.Run("the group without a verb is a usage error that points to the help of the group", func() {
-		s.requireUsage(s.run(shared, "rules"), "error: usage error: no command given, see 'firefly help rules'")
+		s.requireUsage(s.run(shared, "rules"), "error: usage error: no command given, see 'ff3 help rules'")
 	})
 }

@@ -219,7 +219,7 @@ func (s *BudgetsSuite) TestGet() {
 
 	s.Run("get without the id is a usage error", func() {
 		s.requireUsage(s.run(shared, "budgets", "get"),
-			"error: usage error: budgets get: missing argument <id>, see 'firefly help budgets get'")
+			"error: usage error: budgets get: missing argument <id>, see 'ff3 help budgets get'")
 	})
 }
 
@@ -323,7 +323,7 @@ func (s *BudgetsSuite) TestListTransactionWithoutBudget() {
 	s.Run("list-transaction-without-budget takes no positional argument", func() {
 		s.requireUsage(s.run(shared, "budgets", "list-transaction-without-budget", "x"),
 			`error: usage error: budgets list-transaction-without-budget: unexpected argument "x", `+
-				`see 'firefly help budgets list-transaction-without-budget'`)
+				`see 'ff3 help budgets list-transaction-without-budget'`)
 	})
 }
 
@@ -366,7 +366,7 @@ func (s *BudgetsSuite) TestUpdate() {
 
 	s.Run("help lists the path argument, the flags and the body fields that update accepts", func() {
 		s.requireOperationHelp(s.run(shared, "help", "budgets", "update"), operationHelp{
-			usage: "Usage: firefly [global flags] budgets update [flags] <id> [input...]",
+			usage: "Usage: ff3 [global flags] budgets update [flags] <id> [input...]",
 			args:  []string{"<id>"},
 			flags: []helpFlag{batchFlag()},
 			body: []string{
@@ -486,7 +486,7 @@ func (s *BudgetsSuite) TestStoreLimit() {
 
 	s.Run("store-limit without the budget id is a usage error", func() {
 		s.requireUsage(s.run(shared, "budgets", "store-limit"),
-			"error: usage error: budgets store-limit: missing argument <id>, see 'firefly help budgets store-limit'")
+			"error: usage error: budgets store-limit: missing argument <id>, see 'ff3 help budgets store-limit'")
 	})
 
 	s.Run("store-limit --batch sends the valid lines and reports the invalid one", func() {
@@ -544,7 +544,7 @@ func (s *BudgetsSuite) TestGetLimit() {
 
 	s.Run("get-limit without the limit id is a usage error", func() {
 		s.requireUsage(s.run(shared, "budgets", "get-limit", id),
-			"error: usage error: budgets get-limit: missing argument <limitId>, see 'firefly help budgets get-limit'")
+			"error: usage error: budgets get-limit: missing argument <limitId>, see 'ff3 help budgets get-limit'")
 	})
 }
 
@@ -666,7 +666,7 @@ func (s *BudgetsSuite) TestDeleteLimit() {
 
 		s.requireUsage(s.run(shared, "budgets", "delete-limit", id, limit, "extra"),
 			`error: usage error: budgets delete-limit: unexpected argument "extra", `+
-				`see 'firefly help budgets delete-limit'`)
+				`see 'ff3 help budgets delete-limit'`)
 		s.NotNil(s.budgetLimit(shared, id, limit), "the limit must still exist")
 	})
 }
@@ -689,10 +689,10 @@ func (s *BudgetsSuite) TestHelp() {
 
 	s.Run("an unknown verb is a usage error that points to the help of the group", func() {
 		s.requireUsage(s.run(shared, "budgets", "frob"),
-			`error: usage error: unknown command "budgets frob", see 'firefly help budgets'`)
+			`error: usage error: unknown command "budgets frob", see 'ff3 help budgets'`)
 	})
 
 	s.Run("the group without a verb is a usage error that points to the help of the group", func() {
-		s.requireUsage(s.run(shared, "budgets"), "error: usage error: no command given, see 'firefly help budgets'")
+		s.requireUsage(s.run(shared, "budgets"), "error: usage error: no command given, see 'ff3 help budgets'")
 	})
 }

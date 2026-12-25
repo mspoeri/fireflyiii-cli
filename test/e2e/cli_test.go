@@ -41,7 +41,7 @@ func (s *CLISuite) TestCommands() {
 		res := s.run(nil, "version")
 
 		s.Equal(0, res.exitCode, res.stderr)
-		s.Regexp(`^firefly \S+ \(commit \S+\)\n$`, res.stdout)
+		s.Regexp(`^ff3 \S+ \(commit \S+\)\n$`, res.stdout)
 	})
 
 	s.Run("version --short prints the version only", func() {
@@ -55,7 +55,7 @@ func (s *CLISuite) TestCommands() {
 		res := s.run(nil, "help")
 
 		s.Equal(0, res.exitCode, res.stderr)
-		s.Contains(res.stdout, "Usage: firefly")
+		s.Contains(res.stdout, "Usage: ff3")
 		s.Contains(res.stdout, "version")
 	})
 
@@ -67,17 +67,17 @@ func (s *CLISuite) TestCommands() {
 	})
 
 	for line, args := range map[string][]string{
-		`accounts list: unexpected argument "--token="; global flags go before the command, see 'firefly help'`: {
+		`accounts list: unexpected argument "--token="; global flags go before the command, see 'ff3 help'`: {
 			"accounts", "list", "--batch", "in.ndjson", "--token=SECRET",
 		},
-		`accounts get: unexpected argument "--token="; global flags go before the command, see 'firefly help'`: {
+		`accounts get: unexpected argument "--token="; global flags go before the command, see 'ff3 help'`: {
 			"accounts", "get", "42", "--token=SECRET",
 		},
-		`accounts get: unexpected argument "--url="; global flags go before the command, see 'firefly help'`: {
+		`accounts get: unexpected argument "--url="; global flags go before the command, see 'ff3 help'`: {
 			"accounts", "get", "42", "--url=http://u:PASS@host",
 		},
-		`unknown command "accounts --token=", see 'firefly help accounts'`: {"accounts", "--token=SECRET", "get", "42"},
-		`unknown command "--token=", see 'firefly help'`:                   {"help", "--token=SECRET"},
+		`unknown command "accounts --token=", see 'ff3 help accounts'`: {"accounts", "--token=SECRET", "get", "42"},
+		`unknown command "--token=", see 'ff3 help'`:                   {"help", "--token=SECRET"},
 	} {
 		s.Run("a usage error does not show the value of a flag: "+line, func() {
 			s.requireNoValue(s.run(nil, args...), "usage error: "+line)
@@ -86,7 +86,7 @@ func (s *CLISuite) TestCommands() {
 
 	s.Run("a usage error does not show the value of a flag in place of the command, after --", func() {
 		s.requireNoValue(s.run(nil, "--", "--token=SECRET"),
-			`usage error: unknown command "--token=", see 'firefly help'`)
+			`usage error: unknown command "--token=", see 'ff3 help'`)
 	})
 
 	for line, args := range map[string][]string{

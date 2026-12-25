@@ -306,7 +306,7 @@ func (s *AttachmentsSuite) TestUpload() {
 		res := s.runWith(shared, in, "attachments", "upload", id, inputPath("a.bin"), inputPath("b.bin"))
 
 		s.requireUsage(res, `error: usage error: attachments upload: unexpected argument "/in/b.bin", `+
-			`see 'firefly help attachments upload'`)
+			`see 'ff3 help attachments upload'`)
 		s.Equal(json.Number("0"), s.size(shared, id), "nothing must be uploaded")
 	})
 
@@ -327,7 +327,7 @@ func (s *AttachmentsSuite) TestUpload() {
 		res := s.runWith(shared, cliInput{stdin: stdin}, "attachments", "upload", "--batch")
 
 		s.requireUsage(res,
-			"error: usage error: attachments upload: --batch not supported, see 'firefly help attachments upload'")
+			"error: usage error: attachments upload: --batch not supported, see 'ff3 help attachments upload'")
 		s.Equal(json.Number("0"), s.size(shared, id), "nothing must be uploaded")
 	})
 
@@ -385,7 +385,7 @@ func (s *AttachmentsSuite) TestDownload() {
 		res := s.runWith(shared, cliInput{stdin: stdin}, "attachments", "download", "--batch")
 
 		s.requireUsage(res,
-			"error: usage error: attachments download: --batch not supported, see 'firefly help attachments download'")
+			"error: usage error: attachments download: --batch not supported, see 'ff3 help attachments download'")
 	})
 
 	s.Run("download with a second positional argument is a usage error", func() {
@@ -393,7 +393,7 @@ func (s *AttachmentsSuite) TestDownload() {
 
 		s.requireUsage(s.run(shared, "attachments", "download", id, "copy.bin"),
 			`error: usage error: attachments download: unexpected argument "copy.bin", `+
-				`see 'firefly help attachments download'`)
+				`see 'ff3 help attachments download'`)
 	})
 }
 
@@ -494,6 +494,6 @@ func (s *AttachmentsSuite) TestHelp() {
 
 	s.Run("an unknown verb is a usage error that points to the help of the group", func() {
 		s.requireUsage(s.run(shared, "attachments", "frob"),
-			`error: usage error: unknown command "attachments frob", see 'firefly help attachments'`)
+			`error: usage error: unknown command "attachments frob", see 'ff3 help attachments'`)
 	})
 }

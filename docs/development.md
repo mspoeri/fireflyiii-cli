@@ -1,6 +1,6 @@
 # Development
 
-How to build, test and extend `firefly`. Upgrading the Firefly III version and making releases is described in
+How to build, test and extend `ff3`. Upgrading the Firefly III version and making releases is described in
 [Maintenance](maintenance.md).
 
 - [Start](#start)
@@ -21,7 +21,7 @@ You need Git, Make, Docker and the Go version of [go.mod](../go.mod). The end-to
 `jq`, the file linters `npm`, `yamllint` and `shellcheck`.
 
 ```sh
-make build                        # build/bin/firefly
+make build                        # build/bin/ff3
 make unit-test integration-test   # fast, without Docker
 make lint
 make docker e2e-test              # builds the image and tests it against a real Firefly III, about 20 minutes
@@ -31,7 +31,7 @@ To try commands by hand, start a disposable Firefly III. Port 8080 must be free,
 
 ```sh
 eval "$(make -s firefly-up)"      # sets FIREFLY_URL, FIREFLY_TOKEN and FIREFLY_CRON_TOKEN
-make run-firefly ARGS="about get"
+make run-ff3 ARGS="about get"
 make firefly-down                 # removes it with all its data
 ```
 
@@ -50,7 +50,7 @@ Three ideas explain most of the code:
 
 | Path | Content |
 | --- | --- |
-| `cmd/firefly` | Entry point: signal context, run function, exit code |
+| `cmd/ff3` | Entry point: signal context, run function, exit code |
 | `cmd/internal/compose` | Composition root: one factory per component; importable from below `cmd/` only |
 | `cmd/internal/compose/config` | All settings: flags, environment variables, YAML keys and defaults, loaded once |
 | `internal/apperror` | Error classes the program maps to exit codes |
@@ -94,7 +94,7 @@ Three ideas explain most of the code:
   not import `flag`. Handlers receive options as plain structs.
 - Of these, only `internal/adapter` may import the YAML library (`go.yaml.in/yaml/v3`), because adapters parse the data
   of external systems.
-- Only the main (`cmd/firefly/main.go`) may call `os.Getenv`, `os.LookupEnv` or `os.Environ` (`forbidigo`). It passes
+- Only the main (`cmd/ff3/main.go`) may call `os.Getenv`, `os.LookupEnv` or `os.Environ` (`forbidigo`). It passes
   the environment on.
 
 **Packages under `cmd/internal`** can only be imported from below `cmd/`; the Go compiler enforces this.
@@ -119,14 +119,14 @@ CLI handlers return `cli.Command` values for `CLICommands`. To forbid a further 
 | `unit-test` | Unit tests with race detector; `build/reports/unit-tests.xml`, `build/reports/unit-coverage.out`; fails if the coverage is below 95% (`COVERAGE_MIN` in the `Makefile`) |
 | `coverage` | Per-function coverage of the last `unit-test` run without failed tests |
 | `integration-test` | Integration tests with race detector; `build/reports/integration-tests.xml` |
-| `e2e-test` | End-to-end tests against the existing `<prefix>/firefly:local` image, without building it, `go test -timeout` from `E2E_TIMEOUT` (default `30m`); `build/reports/e2e-tests.xml`; needs `jq`, see [End-to-End Tests](#end-to-end-tests) |
+| `e2e-test` | End-to-end tests against the existing `<prefix>/ff3:local` image, without building it, `go test -timeout` from `E2E_TIMEOUT` (default `30m`); `build/reports/e2e-tests.xml`; needs `jq`, see [End-to-End Tests](#end-to-end-tests) |
 | `firefly-up`, `firefly-down` | Start the e2e Firefly III with its PostgreSQL on `FIREFLY_PORT` (default 8080) and print `FIREFLY_URL`, `FIREFLY_TOKEN` and `FIREFLY_CRON_TOKEN` exports; remove both containers and their network |
 | `vuln` | govulncheck |
 | `build` | Host binaries in `build/bin` |
 | `dist` | linux and darwin on amd64 and arm64 in `build/dist/<app>_<os>_<arch>` |
 | `images` | Container image from the existing linux binaries in `build/dist`, see [Container Images](#container-images) |
 | `docker` | `dist` for the requested platform, then `images` |
-| `run-firefly` | `go run` with `ARGS="..."` |
+| `run-ff3` | `go run` with `ARGS="..."` |
 | `clean` | Remove `build` |
 
 `VERSION` (default `git describe --tags --always --dirty`) and `COMMIT` (default short SHA) can be overridden:
@@ -141,11 +141,11 @@ The integration tests check what unit tests and end-to-end tests cannot: the rea
 that the test controls and that can fail in every way. They need no Docker and take a few seconds.
 
 `ProcessSuite` builds the program itself, so the test cache of Go does not notice changed production code. Always run
-it with `-count=1`: `go test -tags integration -race -count=1 ./cmd/firefly/`.
+it with `-count=1`: `go test -tags integration -race -count=1 ./cmd/ff3/`.
 
 | Suite | Runs | Checks |
 | --- | --- | --- |
-| `ProcessSuite` in `cmd/firefly` | the program as a process, built with the race detector | servers that fail, stall or send something else; settings from file, environment and flags; batches, uploads and downloads while they run; signals, closed pipes and exit codes |
+| `ProcessSuite` in `cmd/ff3` | the program as a process, built with the race detector | servers that fail, stall or send something else; settings from file, environment and flags; batches, uploads and downloads while they run; signals, closed pipes and exit codes |
 | `WireSuite` in `cmd/internal/compose` | `RunCLI` in the test process | every request against `v1.yaml` and `overlay.yaml`, read without the generated code |
 
 Rules for a new test:
@@ -161,7 +161,7 @@ codes, the configuration through `FIREFLY_*` variables, logs on standard error o
 run the `jq` recipes for `--print-fields` of the [scripting guide](scripting.md#change-one-entry-of-a-list), so `jq`
 must be installed.
 
-**Always run `make docker e2e-test` together.** `make docker` builds the image and tags it `<prefix>/firefly:local`.
+**Always run `make docker e2e-test` together.** `make docker` builds the image and tags it `<prefix>/ff3:local`.
 `make e2e-test` alone does not build anything: it tests whatever `:local` points to, which can be out of date. Set
 `E2E_CLI_IMAGE` to test another image.
 
@@ -250,7 +250,7 @@ must not declare the same identifiers.
 The `Dockerfile` copies a prebuilt binary from `build/dist/<app>_<os>_<arch>` into a distroless image. There is no Go
 toolchain in the image build.
 
-- `make images` packages the existing linux binaries into one image per app in `APPS` (only `firefly`), tagged
+- `make images` packages the existing linux binaries into one image per app in `APPS` (only `ff3`), tagged
   `<prefix>/<app>:<VERSION>`.
 - `make docker` first runs `dist` for the requested platforms, then `images`. By default it builds for the architecture
   of the host, on linux, and loads the image into the local daemon.
@@ -262,7 +262,7 @@ A build for several platforms cannot be loaded and has to be pushed:
 make docker PLATFORM=linux/amd64,linux/arm64 DOCKER_FLAGS=--push IMAGE_PREFIX=ghcr.io/<owner>/<repo>
 ```
 
-Without make, run `make dist` once and then `docker build .` (`APP` defaults to `firefly`). The image takes the binary
+Without make, run `make dist` once and then `docker build .` (`APP` defaults to `ff3`). The image takes the binary
 for the platform of the host from `build/dist`.
 
 ## Extending the CLI

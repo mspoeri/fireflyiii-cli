@@ -23,6 +23,6 @@ func (s *PreferencesListSuite) TestGet() {
 	s.Run("get without the list is a usage error", func() {
 		s.requireUsage(s.run(s.env.shared, "preferences-list", "get"),
 			"error: usage error: preferences-list get: missing argument <preferenceList>, "+
-				"see 'firefly help preferences-list get'")
+				"see 'ff3 help preferences-list get'")
 	})
 }

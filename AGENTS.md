@@ -65,7 +65,7 @@
   "Adding a CLI Command with Settings" lists them.
 - `make lint` compiles the `unit`, `integration` and `e2e` tags together: test files with different tags in one
   package must not declare the same identifier. An untagged test file runs in every test target.
-- The app name `firefly` also lives in `Makefile` (`APPS`, `E2E_CLI_IMAGE`),
+- The app name `ff3` also lives in `Makefile` (`APPS`, `E2E_CLI_IMAGE`), `Dockerfile` (`APP`),
   `.github/workflows/_container.yaml` and `_release.yaml`, `test/e2e`, and the `forbidigo` exclusion in
   `.golangci.yaml`; a main missing from `APPS` is silently not built or released.
 

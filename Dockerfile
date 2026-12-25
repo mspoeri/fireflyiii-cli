@@ -4,7 +4,7 @@ FROM gcr.io/distroless/static:nonroot@sha256:8ce6dd87e9823c5b48dcfb2c8604714ccb3
 
 ARG TARGETOS
 ARG TARGETARCH
-ARG APP=firefly
+ARG APP=ff3
 
 # --chmod because the executable bit does not survive the CI artifact transfer
 COPY --chmod=0555 build/dist/${APP}_${TARGETOS}_${TARGETARCH} /app

@@ -59,7 +59,7 @@ func (s *FactorySuite) TestCLICommands() {
 
 		s.Require().NoError(commands[0].Run(s.T().Context(), nil))
 
-		s.NotContains(out.String(), "firefly ")
+		s.NotContains(out.String(), "ff3 ")
 	})
 
 	s.Run("contains the version command and the groups", func() {

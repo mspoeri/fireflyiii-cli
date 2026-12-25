@@ -113,12 +113,12 @@ func (s *CronSuite) TestGet() {
 
 	s.Run("get without the token is a usage error", func() {
 		s.requireUsage(s.run(fresh, "cron", "get"),
-			"error: usage error: cron get: missing argument <cliToken>, see 'firefly help cron get'")
+			"error: usage error: cron get: missing argument <cliToken>, see 'ff3 help cron get'")
 	})
 
 	s.Run("get with an extra argument is a usage error", func() {
 		s.requireUsage(s.run(fresh, "cron", "get", token, "x"),
-			`error: usage error: cron get: unexpected argument "x", see 'firefly help cron get'`)
+			`error: usage error: cron get: unexpected argument "x", see 'ff3 help cron get'`)
 	})
 }
 
@@ -134,7 +134,7 @@ func (s *CronSuite) TestHelp() {
 
 	s.Run("help cron get prints the argument and the flags, the boolean without a type word", func() {
 		s.requireOperationHelp(s.run(shared, "help", "cron", "get"), operationHelp{
-			usage: "Usage: firefly [global flags] cron get [flags] <cliToken>",
+			usage: "Usage: ff3 [global flags] cron get [flags] <cliToken>",
 			args:  []string{"<cliToken>"},
 			flags: []helpFlag{{entry: "--date string"}, {entry: "--force"}, batchFlag()},
 		})
@@ -142,10 +142,10 @@ func (s *CronSuite) TestHelp() {
 
 	s.Run("an unknown verb is a usage error that points to the help of the group", func() {
 		s.requireUsage(s.run(shared, "cron", "run"),
-			`error: usage error: unknown command "cron run", see 'firefly help cron'`)
+			`error: usage error: unknown command "cron run", see 'ff3 help cron'`)
 	})
 
 	s.Run("the group without a verb is a usage error that points to the help of the group", func() {
-		s.requireUsage(s.run(shared, "cron"), "error: usage error: no command given, see 'firefly help cron'")
+		s.requireUsage(s.run(shared, "cron"), "error: usage error: no command given, see 'ff3 help cron'")
 	})
 }

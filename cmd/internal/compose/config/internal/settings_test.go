@@ -58,7 +58,7 @@ func commands() map[string]func(*internal.Set) {
 // binaries lists the top-level settings of the binary.
 func binaries() map[string]func(*internal.Set) {
 	return map[string]func(*internal.Set){
-		"firefly": internal.RegisterCLI,
+		"ff3": internal.RegisterCLI,
 	}
 }
 

@@ -102,9 +102,9 @@ func (s *CLISuite) TestRun() {
 	s.Run("the value of a flag in place of a command is not shown", func() {
 		err := newFixture().dispatcher.Run(s.T().Context(), cmdHelp, []string{"--token=a"})
 
-		s.Require().EqualError(err, `usage error: unknown command "--token=", see 'firefly help'`)
+		s.Require().EqualError(err, `usage error: unknown command "--token=", see 'ff3 help'`)
 		s.Require().EqualError(cli.UnknownVerbError("accounts", "--token=a"),
-			`usage error: unknown command "accounts --token=", see 'firefly help accounts'`)
+			`usage error: unknown command "accounts --token=", see 'ff3 help accounts'`)
 	})
 }
 
@@ -119,7 +119,7 @@ func (s *CLISuite) TestVersion() {
 	}
 
 	s.Run("prints program and build", func() {
-		s.Equal("firefly "+version.String()+"\n", run(cli.VersionOptions{}))
+		s.Equal("ff3 "+version.String()+"\n", run(cli.VersionOptions{}))
 	})
 
 	s.Run("short prints the version only", func() {
@@ -136,7 +136,7 @@ func (s *CLISuite) TestHelp() {
 		s.Require().NoError(f.dispatcher.Run(s.T().Context(), cmdHelp, nil))
 
 		out := f.stdout.String()
-		s.Contains(out, "Usage: firefly [global flags] <command>")
+		s.Contains(out, "Usage: ff3 [global flags] <command>")
 		s.Contains(out, cmdVersion)
 		s.Contains(out, cmdHelp)
 		s.Contains(out, `[usage of ""]`)
@@ -186,8 +186,8 @@ func (s *CLISuite) TestGroupHelp() {
 		out, err := help("accounts")
 
 		s.Require().NoError(err)
-		s.Equal("Usage: firefly [global flags] accounts <verb> [flags] [args]\n\nall about accounts\n"+
-			"\n[usage of \"accounts\"]\n\nRun 'firefly help accounts <verb>' for the flags of a verb.\n", out)
+		s.Equal("Usage: ff3 [global flags] accounts <verb> [flags] [args]\n\nall about accounts\n"+
+			"\n[usage of \"accounts\"]\n\nRun 'ff3 help accounts <verb>' for the flags of a verb.\n", out)
 	})
 
 	s.Run("a verb shows the text of the usage function only", func() {
@@ -201,7 +201,7 @@ func (s *CLISuite) TestGroupHelp() {
 		_, err := help("accounts", "frob")
 
 		s.Require().ErrorIs(err, apperror.ErrUsage)
-		s.Require().EqualError(err, `usage error: unknown command "accounts frob", see 'firefly help accounts'`)
+		s.Require().EqualError(err, `usage error: unknown command "accounts frob", see 'ff3 help accounts'`)
 	})
 
 	s.Run("a third argument is a usage error", func() {

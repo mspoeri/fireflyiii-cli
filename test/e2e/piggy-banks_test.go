@@ -241,7 +241,7 @@ func (s *PiggyBanksSuite) TestGet() {
 
 	s.Run("get without the id is a usage error", func() {
 		s.requireUsage(s.run(shared, "piggy-banks", "get"),
-			"error: usage error: piggy-banks get: missing argument <id>, see 'firefly help piggy-banks get'")
+			"error: usage error: piggy-banks get: missing argument <id>, see 'ff3 help piggy-banks get'")
 	})
 }
 
@@ -403,7 +403,7 @@ func (s *PiggyBanksSuite) TestUpdate() {
 
 	s.Run("help lists the path argument, the flags and the body fields that update accepts", func() {
 		s.requireOperationHelp(s.run(shared, "help", "piggy-banks", "update"), operationHelp{
-			usage: "Usage: firefly [global flags] piggy-banks update [flags] <id> [input...]",
+			usage: "Usage: ff3 [global flags] piggy-banks update [flags] <id> [input...]",
 			args:  []string{"<id>"},
 			flags: []helpFlag{batchFlag()},
 			body: []string{
@@ -457,11 +457,11 @@ func (s *PiggyBanksSuite) TestHelp() {
 
 	s.Run("an unknown verb is a usage error that points to the help of the group", func() {
 		s.requireUsage(s.run(shared, "piggy-banks", "frob"),
-			`error: usage error: unknown command "piggy-banks frob", see 'firefly help piggy-banks'`)
+			`error: usage error: unknown command "piggy-banks frob", see 'ff3 help piggy-banks'`)
 	})
 
 	s.Run("the group without a verb is a usage error that points to the help of the group", func() {
 		s.requireUsage(s.run(shared, "piggy-banks"),
-			"error: usage error: no command given, see 'firefly help piggy-banks'")
+			"error: usage error: no command given, see 'ff3 help piggy-banks'")
 	})
 }

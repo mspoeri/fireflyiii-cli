@@ -280,7 +280,7 @@ func (s *AutocompleteSuite) TestUsage() {
 
 	s.Run("a positional argument is an unexpected argument", func() {
 		s.requireUsage(s.run(shared, "autocomplete", "get-tag", "x"),
-			`error: usage error: autocomplete get-tag: unexpected argument "x", see 'firefly help autocomplete get-tag'`)
+			`error: usage error: autocomplete get-tag: unexpected argument "x", see 'ff3 help autocomplete get-tag'`)
 	})
 
 	s.Run("a limit that is not a number is a usage error", func() {
@@ -317,7 +317,7 @@ func (s *AutocompleteSuite) TestHelp() {
 	} {
 		s.Run("help autocomplete "+verb+" lists the query and limit flags", func() {
 			s.requireOperationHelp(s.run(shared, "help", "autocomplete", verb), operationHelp{
-				usage: "Usage: firefly [global flags] autocomplete " + verb + " [flags]",
+				usage: "Usage: ff3 [global flags] autocomplete " + verb + " [flags]",
 				flags: []helpFlag{{entry: "--query string"}, {entry: "--limit integer"}, batchFlag()},
 			})
 		})
@@ -325,7 +325,7 @@ func (s *AutocompleteSuite) TestHelp() {
 
 	s.Run("help autocomplete get-accounts lists the flags with the values of the repeatable types", func() {
 		s.requireOperationHelp(s.run(shared, "help", "autocomplete", "get-accounts"), operationHelp{
-			usage: "Usage: firefly [global flags] autocomplete get-accounts [flags]",
+			usage: "Usage: ff3 [global flags] autocomplete get-accounts [flags]",
 			flags: []helpFlag{
 				{entry: "--query string"},
 				{entry: "--limit integer"},
@@ -338,11 +338,11 @@ func (s *AutocompleteSuite) TestHelp() {
 
 	s.Run("an unknown verb is a usage error that points to the help of the group", func() {
 		s.requireUsage(s.run(shared, "autocomplete", "frob"),
-			`error: usage error: unknown command "autocomplete frob", see 'firefly help autocomplete'`)
+			`error: usage error: unknown command "autocomplete frob", see 'ff3 help autocomplete'`)
 	})
 
 	s.Run("the group without a verb is a usage error that points to the help of the group", func() {
 		s.requireUsage(s.run(shared, "autocomplete"),
-			"error: usage error: no command given, see 'firefly help autocomplete'")
+			"error: usage error: no command given, see 'ff3 help autocomplete'")
 	})
 }
