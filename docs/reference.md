@@ -150,6 +150,7 @@ Running a command:
 | `rejected: ...` | Firefly III refused the data. The lines below name the fields |
 | `rejected; the server gives no reason` | Only for uploads: the file is empty, or Firefly III does not accept its type |
 | `server error: ...` | A failure in Firefly III. See [What does not work](known-limits.md#what-does-not-work) |
+| `response body is not valid JSON, not shown ...` or `response too large: ...` | The server reported success, but its answer is damaged or over 64 MiB. Do not repeat a change. Look at the result in Firefly III |
 
 If Firefly III refuses single fields, each has a line of its own:
 
@@ -164,12 +165,18 @@ To see each request with its route, status and duration, use `ff3 --log-level de
 
 | Code | Meaning |
 | --- | --- |
-| 0 | Success. With `--batch`: every line is `ok` |
-| 1 | Firefly III refused a request or did not answer, something else answered in its place, a file cannot be read, a batch line is not `ok`, or a batch was interrupted |
+| 0 | Success. With `--batch`: every line is `ok` and has no `error` |
+| 1 | Firefly III refused a request or did not answer, something else answered in its place, an answer cannot be shown, a file cannot be read, a batch line is not `ok`, or a batch was interrupted |
 | 2 | Wrong command, flag, input or setting. Nothing was sent |
 
-After code 1, earlier requests of the same call may have been carried out. In a pipe you only see the code of the last
-command, see [Notice errors in a pipe](scripting.md#notice-errors-in-a-pipe).
+After code 1, earlier requests of the same call may have been carried out, and the failed request too:
+
+- If the message contains `(the request was applied)`, the failed request was carried out.
+- If the message says that the request was refused, such as `rejected` or `not found`, it was not.
+- After any other message, it may have been. Check in Firefly III before you repeat a change.
+
+In a pipe you only see the code of the last command, see
+[Notice errors in a pipe](scripting.md#notice-errors-in-a-pipe).
 
 ## Output
 
@@ -179,8 +186,9 @@ without an answer, such as `delete`, print nothing.
 `attachments download` and the `data export-*` commands write the file to standard output, unchanged. If such a command
 fails, `> july.csv` leaves an empty file behind, because the shell creates it before `ff3` starts.
 
-A JSON answer of more than 64 MiB is not printed. The command then fails with exit code 1, although the request was
-carried out.
+A JSON answer is not printed if it is over 64 MiB or not valid JSON, for example because a PHP warning stands in front
+of it. The command then fails with exit code 1, although the request was carried out, and the error contains
+`(the request was applied)`. An empty answer is not an error.
 
 ## Batch input
 
@@ -245,8 +253,8 @@ Each line that was read gives one line of output, in the same order:
 After `server` and `unexpected`, the change may have been made. After the other kinds of `failed`, it was not. If the
 error of `unexpected` ends with `check FIREFLY_URL`, probably another server answered.
 
-An `ok` line can have an `error` too: the request was carried out, but its answer was too large to show. The exit code
-is then 1.
+An `ok` line can have an `error` too: the request was carried out, but its answer was not valid JSON or too large to
+show. Do not send such a line again. The exit code is then 1.
 
 ## Other ways to install
 

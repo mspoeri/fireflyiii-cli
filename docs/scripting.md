@@ -82,6 +82,9 @@ exit code 1
 
 Errors go to standard error, not into the pipe. For the meaning of 1 and 2, see [Exit codes](reference.md#exit-codes).
 
+If the error contains `(the request was applied)`, the server reported success, but the answer cannot be shown. A script
+must not repeat such a request if it changes something, or the change is made twice.
+
 ## Create things
 
 `store` reads JSON from standard input:
@@ -293,10 +296,10 @@ jq -Rc 'split(",")
   | {body: {error_if_duplicate_hash: true, transactions: [.]}}' "$1" \
   | ff3 transactions store --batch \
   | tee results.ndjson \
-  | jq -r 'select(.result != "ok") | "line \(.line): \(.error)"'
+  | jq -r 'select(.result != "ok" or .error) | "line \(.line): \(.result): \(.error)"'
 ```
 
-It prints the lines that failed and writes all results to `results.ndjson`:
+It prints every line that failed or has an error, and writes all results to `results.ndjson`:
 
 ```sh
 cat > expenses.csv <<'END'
@@ -310,7 +313,7 @@ chmod +x import.sh
 
 ```text
 error: batch failed: at least one line is not ok, see the output
-line 3: The transaction amount must be a number.
+line 3: failed: The transaction amount must be a number.
 ```
 
 - Replace `Checking` with the name of your asset account.
@@ -323,10 +326,10 @@ line 3: The transaction amount must be a number.
 
 ### Check the results
 
-This prints the lines that did not work:
+This prints the lines that did not work, and the `ok` lines whose answer cannot be shown:
 
 ```sh
-jq -c 'select(.result != "ok") | {line, result, error}' results.ndjson
+jq -c 'select(.result != "ok" or .error) | {line, result, error}' results.ndjson
 ```
 
 ```json
@@ -337,7 +340,7 @@ What to do depends on `result`:
 
 | `result` | What happened | What to do |
 | --- | --- | --- |
-| `ok` | Firefly III accepted the line | Nothing. `body` contains its answer |
+| `ok` | Firefly III accepted the line | Nothing. `body` contains its answer. If the line has an `error`, the answer cannot be shown. Do not send the line again |
 | `invalid` | The line has a mistake and was not sent | Correct it and send it again |
 | `failed` | The server answered with an error | If the error says `check FIREFLY_URL`, check the address first: probably another server answered. Otherwise correct the line and send it again. If `kind` is `server` or `unexpected`, first check whether the change was made |
 | `unknown` | No answer arrived, for example because of a timeout | Check in Firefly III whether the change was made before you send it again |
@@ -357,7 +360,7 @@ This sets the notes of all asset accounts (up to 50, the first [page](#read-all-
 ff3 accounts list --type asset \
   | jq -c '.data[] | {path: {id}, body: {notes: "checked"}}' \
   | ff3 accounts update --batch \
-  | jq -r '"line \(.line): \(.result)"'
+  | jq -r '"line \(.line): \(.result)" + if .error then ": \(.error)" else "" end'
 ```
 
 Run it without the last two lines first, to see what would be sent.
