@@ -1,8 +1,8 @@
 # ff3 CLI Architecture
 
 > Version: 1.4.32
-> Status: 1.4.0 approved in architecture review round 5; amendments 1.4.1 to 1.4.31 approved in amendment
-> reviews; 1.4.32 not yet reviewed; v0.1.0 contains 1.4.14
+> Status: 1.4.0 approved in architecture review round 5; amendments 1.4.1 to 1.4.32 approved in amendment
+> reviews; v0.1.0 contains 1.4.14
 > Last Updated: 2026-12-25
 
 Revision history:
@@ -10,7 +10,7 @@ Revision history:
 - 1.4.32 renames the command from `firefly` to `ff3` (decided by the user): binary, `cmd/ff3`, release files,
   container image, help and error texts. The repository, the module path and the `FIREFLY_*` settings keep their
   names, as does everything that means the server, for example `internal/adapter/firefly` and the error prefix
-  `firefly api:`. Older entries below keep the old name. Not yet reviewed.
+  `firefly api:`. Older entries below keep the old name.
 - 1.4.31 states the limits of hiding the tokens (review of 1.4.30): what the server sends and what the program
   logs, not a secret typed in the wrong place; the two echo cases apart; where the standard logger is silenced.
 - 1.4.30 describes the two integration suites (section 12), records that a batch reports a JSON answer that does
