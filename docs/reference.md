@@ -262,10 +262,13 @@ For the download of the program, see [Install](../README.md#install).
 
 ### Check the download
 
-Every release contains the checksums of its files:
+Every release contains the checksums of its files. Download the program under its original name, because `SHA256SUMS`
+lists it by that name:
 
 ```sh
-gh release download --repo mspoeri/fireflyiii-cli --pattern ff3_darwin_arm64 --pattern SHA256SUMS
+url=https://github.com/mspoeri/fireflyiii-cli/releases/latest/download
+curl -fLO "$url/ff3_darwin_arm64"
+curl -fLO "$url/SHA256SUMS"
 shasum -a 256 --check --ignore-missing SHA256SUMS
 ```
 
@@ -273,10 +276,18 @@ shasum -a 256 --check --ignore-missing SHA256SUMS
 ff3_darwin_arm64: OK
 ```
 
-On Linux, use `sha256sum` instead of `shasum -a 256`.
+On Linux, use `sha256sum` instead of `shasum -a 256`. If the program was saved as `ff3`, the message is
+`no file was verified`.
 
 If you download with a browser on a Mac, macOS refuses to run the file. Remove the mark that the browser has set:
-`xattr -d com.apple.quarantine ff3_darwin_arm64`.
+`xattr -d com.apple.quarantine ff3_darwin_arm64`. `curl` does not set it.
+
+Then install the file as `ff3`:
+
+```sh
+chmod +x ff3_darwin_arm64
+sudo mv ff3_darwin_arm64 /usr/local/bin/ff3
+```
 
 ### Homebrew
 
@@ -304,13 +315,7 @@ reads it from your password manager.
 
 ### Container
 
-The image is `ghcr.io/mspoeri/fireflyiii-cli/ff3`, for amd64 and arm64. It is private too, so log in first. The
-GitHub CLI needs an additional permission for it, once:
-
-```sh
-gh auth refresh --scopes read:packages
-gh auth token | docker login ghcr.io --username <your GitHub name> --password-stdin
-```
+The image is `ghcr.io/mspoeri/fireflyiii-cli/ff3`, for amd64 and arm64. Pulling it needs no login.
 
 Pass the settings as environment variables, and use `-i` if you pipe data in:
 
@@ -328,7 +333,7 @@ the container itself, not your computer.
 You need Git, Make and the Go version named in [go.mod](../go.mod):
 
 ```sh
-git clone git@github.com:mspoeri/fireflyiii-cli.git
+git clone https://github.com/mspoeri/fireflyiii-cli.git
 cd fireflyiii-cli
 make build
 build/bin/ff3 version
