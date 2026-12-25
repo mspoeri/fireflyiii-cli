@@ -360,7 +360,7 @@ func (s *ProcessSuite) TestSlowServer() {
 		tick := time.NewTicker(pause)
 		defer tick.Stop()
 		for i := range parts {
-			fmt.Fprint(w, i)
+			fmt.Fprint(w, i+1) // all parts together are one number, which is valid JSON
 			flush(t, w)
 			select {
 			case <-tick.C:
@@ -373,6 +373,6 @@ func (s *ProcessSuite) TestSlowServer() {
 	p := s.start(append(settings(server.URL), "FIREFLY_TIMEOUT="+timeout.String()), "about", "get")
 	stdout, code := s.finish(p)
 
-	s.Equal("012345\n", stdout, p.stderr)
+	s.Equal("123456\n", stdout, p.stderr)
 	s.Zero(code)
 }
