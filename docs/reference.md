@@ -27,31 +27,39 @@ For example, `firefly --timeout 1m accounts update 1 changes.json`:
 
 The order is fixed. A flag after an argument is an error.
 
-**Verbs.** `list`, `get`, `store` (create), `update` and `delete` mean the same in every group. `list-<something>` lists
+### Verbs
+
+`list`, `get`, `store` (create), `update` and `delete` mean the same in every group. `list-<something>` lists
 what belongs to one entry: `accounts list-transaction 1` lists the transactions of account 1. The groups `insight`,
 `chart`, `summary`, `search`, `autocomplete` and `data` have verbs of their own.
 
-**Flags** follow these rules:
+### Flags
 
 - You can give a flag once. Only a flag marked `(repeatable)` in the help takes several values; repeat it for each one:
   `--accounts 1 --accounts 2`.
 - The exception is `data export-transactions --accounts`, which takes one list: `--accounts 1,2`.
 - Write `--active` or `--active=false`, not `--active false`.
-- An empty value such as `--start ''`, or one of only spaces, is an error, because Firefly III would silently ignore
-  the filter.
+- An empty value such as `--start ''`, or one of only spaces, is an error, because Firefly III would ignore the
+  filter.
 
-**Arguments that begin with a dash** need `--` in front. `firefly tags get -- -x` reads the tag `-x`. For a file whose
+### Arguments and inputs
+
+An argument that begins with a dash needs `--` in front. `firefly tags get -- -x` reads the tag `-x`. For a file whose
 name begins with a dash, write `./-name`.
 
-**Inputs** are checked before anything is sent, if they are JSON. Each may be up to 10 MiB. If a command needs an input
-and you give none, it fails at once instead of waiting for you to type.
+JSON inputs are checked before anything is sent. An input may be up to 10 MiB. If a required input is missing, the
+command fails; it does not wait for input from the terminal.
 
-**Accepted fields.** `firefly <group> <verb> --print-fields` prints the JSON fields that a command accepts, sends
+### Accepted fields
+
+`firefly <group> <verb> --print-fields` prints the JSON fields that a command accepts, sends
 nothing and needs no connection. It exists for every command that reads JSON, and takes no other flags or arguments. In
-the output, `true` stands for a value, and a list contains the fields of one entry. It is made for `jq`, see
+the output, `true` stands for a value, and a list contains the fields of one entry. For its use with `jq`, see
 [Change one entry of a list](scripting.md#change-one-entry-of-a-list).
 
-`firefly help` leads to every command. All 248 are also listed in one file,
+### List of commands
+
+`firefly help` shows the groups. All 248 commands are listed in
 [commands.golden](../cmd/internal/compose/testdata/commands.golden), with their flags and the API routes they use.
 
 ## Settings
@@ -80,13 +88,13 @@ because it does not follow redirects. It hides the token in its logs and in erro
 answers, but it prints a token that you type in the wrong place on the command line, so put it into `FIREFLY_TOKEN`.
 
 **Timeout.** The limit applies separately to connecting, to the TLS handshake, to the wait for an answer and to each
-pause while the answer arrives. A long download that keeps moving is not cut off. Sending an upload has no limit.
+pause while the answer arrives. The total duration of a download is not limited, and neither is sending an upload.
 
 **Proxy.** `HTTPS_PROXY` and similar variables are not used.
 
 ## Config file
 
-Create a file, for example `~/.config/firefly.yaml`:
+For example `~/.config/firefly.yaml`:
 
 ```yaml
 ---
@@ -95,7 +103,7 @@ token: paste the token here
 timeout: 1m
 ```
 
-Make it readable only for you, because it contains your token. Then tell `firefly` where it is:
+The file contains your token, so make it readable only for you. `FIREFLY_CONFIG` names it:
 
 ```sh
 chmod 600 ~/.config/firefly.yaml
@@ -103,8 +111,8 @@ export FIREFLY_CONFIG=~/.config/firefly.yaml
 firefly about get
 ```
 
-Put the `export` line into the start-up file of your shell (`~/.zshrc` or `~/.bashrc`), and it works in every new
-terminal. There is no default place: without `FIREFLY_CONFIG` or `--config`, no file is read.
+To keep the setting, put the `export` line into the start-up file of your shell (`~/.zshrc` or `~/.bashrc`). There is no
+default place: without `FIREFLY_CONFIG` or `--config`, no file is read.
 
 A file that cannot be read or that contains an unknown name is an error. The setting of `version` goes one level deeper:
 
@@ -165,7 +173,7 @@ command, see [Notice errors in a pipe](scripting.md#notice-errors-in-a-pipe).
 
 ## Output
 
-Standard output contains the answer of Firefly III and nothing else. Errors and log lines go to standard error. Commands
+Standard output contains only the answer of Firefly III. Errors and log lines go to standard error. Commands
 without an answer, such as `delete`, print nothing.
 
 `attachments download` and the `data export-*` commands write the file to standard output, unchanged. If such a command
@@ -200,7 +208,7 @@ the number of lines.
 
 Flags and arguments belong into the lines, not on the command line: after `--batch`, `firefly` expects only file names.
 
-A batch is less strict than a normal call:
+Differences from a normal call:
 
 | | Normal call | With `--batch` |
 | --- | --- | --- |
@@ -242,7 +250,7 @@ is then 1.
 
 ## Other ways to install
 
-The [README](../README.md#install) describes the usual way, a download with the GitHub CLI.
+For the download with the GitHub CLI, see [Install](../README.md#install).
 
 ### Check the download
 
