@@ -5,8 +5,8 @@ How to build, test and extend `ff3`. Upgrading the Firefly III version and makin
 
 - [Start](#start)
 - [How the code is organized](#how-the-code-is-organized): [Layout](#layout), [Layer Rules](#layer-rules)
-- [Checks and tests](#checks-and-tests): [Make Targets](#make-targets), [End-to-End Tests](#end-to-end-tests),
-  [Linting](#linting), [Container Images](#container-images)
+- [Checks and tests](#checks-and-tests): [Make Targets](#make-targets), [Mutation Tests](#mutation-tests),
+  [End-to-End Tests](#end-to-end-tests), [Linting](#linting), [Container Images](#container-images)
 - [Extending the CLI](#extending-the-cli): [Adding a Setting](#adding-a-setting),
   [Adding a Command That Reads Input](#adding-a-command-that-reads-input),
   [Adding a CLI Command with Settings](#adding-a-cli-command-with-settings), [Adding Mocks](#adding-mocks)
@@ -17,8 +17,8 @@ specification; its section 7 is the full contract of the commands.
 
 ## Start
 
-You need Git, Make, Docker and the Go version of [go.mod](../go.mod). The end-to-end tests also need
-`jq`, the file linters `npm`, `yamllint` and `shellcheck`.
+You need Git, Make, Docker and the Go version of [go.mod](../go.mod). The end-to-end tests and the
+mutation tests also need `jq`, the file linters `npm`, `yamllint` and `shellcheck`.
 
 ```sh
 make build                        # build/bin/ff3
@@ -63,7 +63,7 @@ Three ideas explain most of the code:
 | `internal/adapter/firefly/client` | Firefly III API client and table of operations: generated code only, written by `make generate` |
 | `api/firefly-iii` | Vendored Firefly III API spec, never edited; `overlay.yaml` holds our fixes, `client.yaml` and `operations.yaml` configure oapi-codegen |
 | `internal/handler` | Driving adapters of domain components: CLI commands, see [Layer Rules](#layer-rules) |
-| `tools` | golangci-lint, gotestsum, govulncheck, oapi-codegen |
+| `tools` | golangci-lint, gotestsum, govulncheck, gremlins, oapi-codegen |
 | `.github/tools` | CI lint tools: `go.mod` for actionlint (separate because its `go.yaml.in/yaml/v4` version conflicts with oapi-codegen) and `package.json` with its lockfile for markdownlint-cli2 |
 | `.github/actions` | Local action that installs Go and restores the caches of the main branch, see [Build caches](maintenance.md#build-caches) |
 | `.github/configs` | Configuration of the CI linters only, one file per tool: `actionlint.yaml`, `markdownlint.yaml`, `yamllint.yaml` |
@@ -118,6 +118,7 @@ CLI handlers return `cli.Command` values for `CLICommands`. To forbid a further 
 | `lint-actions`, `lint-yaml`, `lint-markdown`, `lint-shell` | actionlint, yamllint, markdownlint-cli2 and shellcheck; the last three need `yamllint`, `npm` and `shellcheck` installed |
 | `unit-test` | Unit tests with race detector; `build/reports/unit-tests.xml`, `build/reports/unit-coverage.out`; fails if the coverage is below 95% (`COVERAGE_MIN` in the `Makefile`) |
 | `coverage` | Per-function coverage of the last `unit-test` run without failed tests |
+| `mutation-test` | Mutation tests of the unit tests with Gremlins, see [Mutation Tests](#mutation-tests); `build/reports/mutation.json`; fails if the efficacy is below 90% or fewer than 300 mutants were tested (`MUTATION_EFFICACY_MIN` and `MUTATION_TESTED_MIN` in the `Makefile`); needs `jq` |
 | `integration-test` | Integration tests with race detector; `build/reports/integration-tests.xml` |
 | `e2e-test` | End-to-end tests against the existing `<prefix>/ff3:local` image, without building it, `go test -timeout` from `E2E_TIMEOUT` (default `30m`); `build/reports/e2e-tests.xml`; needs `jq`, see [End-to-End Tests](#end-to-end-tests) |
 | `firefly-up`, `firefly-down` | Start the e2e Firefly III with its PostgreSQL on `FIREFLY_PORT` (default 8080) and print `FIREFLY_URL`, `FIREFLY_TOKEN` and `FIREFLY_CRON_TOKEN` exports; remove both containers and their network |
@@ -134,6 +135,23 @@ CLI handlers return `cli.Command` values for `CLICommands`. To forbid a further 
 
 Every test file has a build tag: `unit`, `integration` or `e2e`. Plain `go test` therefore finds no tests. Only unit
 tests count towards coverage; integration and e2e tests never feed a coverage report or gate.
+
+### Mutation Tests
+
+Coverage shows which code the unit tests run, not whether they would notice a mistake in it. `make mutation-test` checks
+that with [Gremlins](https://github.com/go-gremlins/gremlins): it changes one operator at a time, for example `<` to
+`<=`, and runs the unit tests that reach it. A mutant that no test notices has survived. The efficacy is the share of
+killed mutants among the killed and survived ones. Generated code and `test` are left out.
+
+- **A survivor is a question, not always a gap.** Some changes make no difference that a test could see. Look at the
+  code, and add a test if the change would be a bug. Mutants that time out or are
+  stopped at the memory limit count neither as killed nor as survived.
+- **It does not find everything.** Gremlins does not delete statements and does not force conditions to true or false.
+  An ignored error or wiring that is dropped escapes it, so a high efficacy does not prove that these are tested.
+- **"ERROR ... ended by --test-memory-limit" is not a fault** of the code or the run. The mutant used more memory than
+  the limit, usually because it loops, and was stopped.
+- **Workers.** `MUTATION_WORKERS` defaults to half of the CPUs. Do not write a log into the repository during the run:
+  Gremlins then takes the tests for the writer and tests one mutant at a time.
 
 ### Integration Tests
 
