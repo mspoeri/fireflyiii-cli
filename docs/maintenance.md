@@ -134,9 +134,10 @@ Every pull request runs these checks, a draft all but the last. "PR Passed" sums
 When all of them have passed, "PR Passed" also writes the values of the README badges, see
 [README badges](#readme-badges).
 
-**Nothing enforces the checks.** GitHub offers no branch protection for this private repository on its current plan. A
-pull request that is ready can be merged while "PR Passed" is red or still running; it is then not released. GitHub
-only refuses to merge drafts. So wait for a green "PR Passed" before merging.
+**Required check.** GitHub blocks the merge of a pull request with a red "PR Passed" only if a rule for `main` requires
+this check, see [One-Time Repository Settings](#one-time-repository-settings). Without the rule, GitHub refuses to merge
+drafts, but a ready pull request can be merged while "PR Passed" is red or still running; it is then not released. With
+or without the rule, wait for a green "PR Passed" of the newest run before merging.
 
 **Drafts.** The end-to-end tests are slow, so they run only when the pull request is ready for review. Until then
 "PR Passed" is red, even if every other check is green, so that a build without end-to-end tests is never released.
@@ -147,6 +148,9 @@ If the end-to-end job fails or times out for any reason, the "Back to Draft" job
 draft. Push the fix if one is needed, mark the pull request ready again, and wait for the new run before merging. Do not
 re-run the failed jobs instead, and never re-run an older run: it is expected to cancel the current one. A cancelled run
 changes nothing. Pull requests from forks stay as they are, because their token is read-only.
+
+**Forks.** By default, GitHub runs the checks for a first-time contributor only after a maintainer has chosen "Approve
+workflows to run" in the pull request.
 
 **Commit messages.** Every commit needs a Conventional Commit subject, `type(scope)!: subject`, with type feat, fix,
 docs, style, refactor, perf, test, build, ci, chore or revert. The "Commit Messages" job lists the commits that break
@@ -308,8 +312,7 @@ The badges update themselves; nobody edits the README for a new number.
 - "PR Passed" runs `.github/scripts/badges.sh`, which reads coverage, passed tests and commands from the reports of the
   run and writes them to `badges.json`. A report that is missing, incomplete or has failures turns the check red.
 - The release attaches `badges.json`. shields.io reads it from
-  `https://github.com/mspoeri/fireflyiii-cli/releases/latest/download/badges.json` and draws the badges. It cannot read
-  a private repository, so they work only once the repository is public.
+  `https://github.com/mspoeri/fireflyiii-cli/releases/latest/download/badges.json` and draws the badges.
 - If the file is missing, the "Release" job warns, and the badges show an error until the next release.
 
 ### Build caches
@@ -347,14 +350,18 @@ root module and the Docker base image, `chore(deps)` for the lint tools and `ci(
 
 - Pull requests: allow rebase merging only (disable merge commits and squash merging); enable "Automatically delete
   head branches" if wanted.
-- Branch protection or ruleset on `main`: not available for a private repository on the current plan. After an upgrade,
-  or if the repository becomes public, require "PR Passed", branches that are up to date, and linear history.
+- Branch protection rule or ruleset for `main`: require the status check "PR Passed", require branches to be up to date
+  before merging, and require a linear history. GitHub offers only checks that have succeeded in the repository during
+  the past seven days. A branch protection rule does not apply to administrators unless "Do not allow bypassing the
+  above settings" is on; a ruleset applies to everybody who is not in its bypass list. The effect on pull requests is
+  described under [Pull requests](#pull-requests).
 - If the repository restricts allowed actions, allow `actions/*` and `docker/*`.
 - Actions: "Require actions to be pinned to a full-length commit SHA" is on. A workflow with a tag instead fails.
 - Releases: "Enable release immutability" is on. The files and the tag of a published release cannot be changed, and
-  GitHub attests them; the [Homebrew tap](#homebrew-tap) accepts no other release. It covers only releases published
-  since it was turned on in December 2026, after v0.4.3.
-- GHCR packages are private after the first push; change their visibility under Packages, Package settings, if needed.
-  Images built for pull requests (`tree-*` tags) are not cleaned up automatically.
+  GitHub attests them; the [Homebrew tap](#homebrew-tap) accepts no other release. It covers only releases after
+  v0.4.3.
+- A new GHCR package is private, also in a public repository. Make it public once, under Packages, Package settings,
+  "Change visibility"; GitHub does not allow changing it back. The visibility applies to all tags, including the images
+  built for pull requests (`tree-*`), which are not cleaned up automatically.
 - Actions workflow permissions can stay at the default (read); the calling jobs grant the permissions their
   workflows need.
