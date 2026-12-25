@@ -32,7 +32,7 @@ sequenceDiagram
     C->>C: LoadCLI: global settings, command name
     C->>D: Operations()
     D->>A: Operations()
-    A-->>C: 248 descriptions from the generated table
+    A-->>C: descriptions from the generated table
     C->>H: FireflySpecs: groups, verbs, flags
     C->>C: LoadOperation: verb, flags, arguments
     C->>H: run the command
@@ -100,9 +100,9 @@ command line needs from the API description: summary, parameters, enum values an
 `binding.go` in the adapter fills these variables by reflection, one implementation for all operations. The generated
 table contains no logic; `TestNoLogic` fails if the template adds a statement such as `if`.
 
-The table is generated because code written by hand for 248 operations would be the same lines again and again, which
-the linters `dupl` and `funlen` refuse. The API description is not read at run time, so the
-types are checked when `ff3` is built.
+The table is generated because code written by hand for every operation would be the same lines again and again, which
+the linters `dupl` and `funlen` refuse. The API description is not read at run time, so the types are checked when
+`ff3` is built.
 
 ### Types that differ from the description
 
