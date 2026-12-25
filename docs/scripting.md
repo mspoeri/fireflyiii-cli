@@ -5,6 +5,7 @@ in the [README](../README.md#connect).
 
 - [Pick values from an answer](#pick-values-from-an-answer)
 - [Read all pages of a list](#read-all-pages-of-a-list)
+- [Search transactions](#search-transactions)
 - [Notice errors in a pipe](#notice-errors-in-a-pipe)
 - [Create things](#create-things)
 - [Change things](#change-things)
@@ -53,6 +54,18 @@ done
 ```
 
 Use `printf` as shown, not `echo`. In some shells, such as zsh on macOS, `echo` breaks JSON that contains `\n`.
+
+## Search transactions
+
+`--query` takes the search syntax of Firefly III, the same as its search field:
+
+```sh
+firefly search transactions --query 'has_no_category:true type:withdrawal' | jq '.data | length'
+```
+
+Firefly III does not report an unknown or misspelled operator. Next to other operators it is ignored, so the search
+returns more transactions than intended. On its own it returns an empty list. The exit code is 0 in both cases. Look at
+the result before you use it for changes.
 
 ## Notice errors in a pipe
 

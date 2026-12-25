@@ -32,6 +32,8 @@ tag with the ID 1. Look first with `firefly tags get 1`. A tag with a `/` in its
 - `recurrences list-transaction` and `link-types list-transaction` return the transactions of all recurrences or link
   types, not only of the one you name.
 - `search accounts` ignores `--limit` and `--page`.
+- `search transactions` ignores an unknown or misspelled operator in `--query` and returns the transactions that match
+  the rest of the query. If there is no other operator, the list is empty.
 - `search count-transactions --description` only counts descriptions that match exactly.
 
 **Some fields are accepted but change nothing.** The command reports success all the same:
