@@ -201,7 +201,7 @@ func (e *fireflyEnv) loginPage(t *testing.T) string {
 
 	name := e.network + "-page-" + randomSuffix()
 	t.Cleanup(func() {
-		res, err := docker(context.WithoutCancel(t.Context()), "rm", "--force", name)
+		res, err := docker(context.WithoutCancel(t.Context()), "rm", "--force", "--volumes", name)
 		if err != nil || res.exitCode != 0 {
 			t.Errorf("remove web server %s: %v %s", name, err, res.stderr)
 		}
