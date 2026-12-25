@@ -48,7 +48,8 @@ Take a commit from the history of the repository, not a branch name, so that it 
 1. Read the comparison above. It shows what to expect in the next steps.
 2. Replace the file with `curl -fsSL -o api/firefly-iii/v1.yaml "$new"`, unchanged, and update the file name and the
    commit in the comment of `client.yaml`.
-3. Set `E2E_FIREFLY_IMAGE` in the `Makefile` to the new server version, with its digest. The newest spec and the newest
+3. Set `E2E_FIREFLY_IMAGE` in the `Makefile` to the new server version, with its digest, and `specOperations` in
+   `test/e2e/firefly_test.go` to the number of operations in the new spec. The newest spec and the newest
    server often have different versions; both are named in the comments of `overlay.yaml`.
 4. Run `make generate` and the `-update` run of
    [Adding Firefly III operations](#adding-firefly-iii-operations), and review the diffs of the generated files and of
