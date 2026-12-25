@@ -270,27 +270,49 @@ name in `query`. [Batch input](reference.md#batch-input) has an example.
 
 ### Import a CSV file
 
-`jq` turns each line of the file into a request:
+`import.sh` turns each line of the file into a request. A negative amount becomes a withdrawal, any other amount a
+deposit:
+
+```bash
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Columns: date,amount,description,payee
+jq -Rc 'split(",")
+  | {date: .[0], amount: (.[1] | ltrimstr("-")), description: .[2]}
+    + if .[1] | startswith("-")
+      then {type: "withdrawal", source_name: "Checking", destination_name: .[3]}
+      else {type: "deposit", source_name: .[3], destination_name: "Checking"} end
+  | {body: {error_if_duplicate_hash: true, transactions: [.]}}' "$1" \
+  | firefly transactions store --batch \
+  | tee results.ndjson \
+  | jq -r 'select(.result != "ok") | "line \(.line): \(.error)"'
+```
+
+It prints the lines that failed and writes all results to `results.ndjson`:
 
 ```sh
 cat > expenses.csv <<'END'
-2026-07-08,3.80,Coffee,Corner Cafe
-2026-07-09,38.90,Train ticket,Railway
+2026-07-08,-3.80,Coffee,Corner Cafe
+2026-07-09,2750.00,Salary,Example Works
 2026-07-10,abc,Broken line,Nobody
 END
-
-jq -Rc 'split(",") | {body: {error_if_duplicate_hash: true, transactions: [{type: "withdrawal",
-  date: .[0], amount: .[1], description: .[2], source_name: "Checking", destination_name: .[3]}]}}' \
-  expenses.csv > expenses.ndjson
-
-firefly transactions store --batch expenses.ndjson > results.ndjson
+chmod +x import.sh
+./import.sh expenses.csv
 ```
 
 ```text
 error: batch failed: at least one line is not ok, see the output
+line 3: The transaction amount must be a number.
 ```
 
-This simple `split` is only right for files without quotes and without commas inside a value.
+- Replace `Checking` with the name of your asset account.
+- Firefly III refuses negative amounts (`The value must be more than zero.`), so the script removes the sign. Amounts
+  need a decimal point, not a comma.
+- `split` is only right for files without quotes and without commas inside a value.
+- Transfers between your own accounts are not recognized. They are booked as withdrawals or deposits too.
+- The rules of Firefly III run on the new transactions. To prevent that, add `apply_rules: false` next to
+  `error_if_duplicate_hash`.
 
 ### Check the results
 
@@ -314,8 +336,8 @@ What to do depends on `result`:
 | `unknown` | No answer arrived, for example because of a timeout | **Check in Firefly III whether the change was made** before you send it again |
 
 Send only the corrected lines again, not the whole file, or you get duplicates. For transactions, the field
-`error_if_duplicate_hash` in the example above is a safety net: Firefly III then refuses an exact copy of an existing
-transaction. It also refuses a copy of a transaction that you have deleted.
+`error_if_duplicate_hash` in the example above makes Firefly III refuse an exact copy of an existing transaction. It also
+refuses a copy of a transaction that you have deleted, and the second of two identical purchases on the same day.
 
 If you stop a batch with Ctrl-C, the error is `batch interrupted: the remaining input was not read`. The line that was
 being sent is reported as `unknown`. The lines after the last one in the results were not sent.
