@@ -32,9 +32,10 @@
   `internal/adapter/firefly` only; it brings `google/uuid` and `apapsch/go-jsonmerge/v2` as indirect modules). Ask
   before adding a module to the main `go.mod`. There are no mocks yet; the mock setup in
   docs/development.md "Adding mocks" is approved.
-- Domain imports are limited by the depguard rules `domain-allow` (production code: standard library and `internal`
-  only) and `domain` (also denies `net/http`, `database/sql` and the other layers, in tests too); docs/development.md
-  "Layer rules" lists them. A library the domain needs goes into the `allow` list of `domain-allow`, after asking.
+- Domain imports are limited by the depguard rules `domain-allow` (production code: standard library and
+  `internal/port` only) and `domain` (also denies `net/http`, `database/sql` and the other layers, in tests too);
+  docs/development.md "Layer rules" lists them. A library the domain needs goes into the `allow` list of
+  `domain-allow`, after asking.
 - Only unit tests count toward coverage: never add `-coverpkg` to an integration or e2e run, never feed their
   coverage into a report or gate, never exclude production code from coverage. `make unit-test` fails below
   `COVERAGE_MIN` (95%, `Makefile`): add tests instead of lowering it.
