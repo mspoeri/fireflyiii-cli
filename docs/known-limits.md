@@ -1,8 +1,14 @@
-# Known limits and surprises
+# Known limits
 
-Everything on this page was checked with Firefly III 6.7.23. No command asks for confirmation.
+Checked with Firefly III 6.7.23.
+
+- [Commands that can lose data](#commands-that-can-lose-data)
+- [Answers that mislead](#answers-that-mislead)
+- [What does not work](#what-does-not-work)
 
 ## Commands that can lose data
+
+No command asks for confirmation.
 
 - `data destroy` deletes everything of one kind, for example all budgets with `--objects budgets`. `data purge`
   permanently removes what was deleted before. Make a backup of your Firefly III first.
@@ -19,13 +25,13 @@ Everything on this page was checked with Firefly III 6.7.23. No command asks for
 
 ### Ignored filters
 
-- `insight` commands and `data export-transactions` ignore an ID in `--accounts` that does not exist. You get the data
-  of all accounts.
+- `insight` commands and `data export-transactions` ignore an ID in `--accounts` that does not exist. If none is
+  left, you get the data of all accounts. `accounts get` shows whether an ID exists.
 - `recurrences list-transaction` and `link-types list-transaction` return the transactions of all recurrences or link
   types, not only of the one you name.
 - `search accounts` ignores `--limit` and `--page`.
-- `search transactions` ignores an unknown or misspelled operator in `--query` and returns the transactions that match
-  the rest of the query. If there is no other operator, the list is empty.
+- `search transactions` ignores an unknown or misspelled operator in `--query`, see
+  [Search transactions](scripting.md#search-transactions).
 - `search count-transactions --description` only counts descriptions that match exactly.
 
 ### Fields without effect
@@ -38,11 +44,11 @@ The command reports success, but these fields change nothing:
 
 ### Misleading checks
 
-- `rules validate-action-expression` answered "valid" to every expression we tried.
-- A webhook ID that does not exist gives `unauthorized: Unauthenticated.; check FIREFLY_TOKEN`, although your token is
-  fine.
+- `rules validate-action-expression` answers `{"valid":true}` to invalid expressions too.
+- A webhook ID that does not exist gives `unauthorized: Unauthenticated.; check FIREFLY_TOKEN`, although the token
+  is valid.
 
-### Values
+### Unexpected values
 
 - A new bill or webhook is inactive unless you send `"active": true`.
 - `budgets store-limit` wants `currency_id` as a number, but `budgets get-limit` returns it as text. Convert it with
@@ -54,7 +60,7 @@ The command reports success, but these fields change nothing:
 
 In `ff3`:
 
-- `HTTPS_PROXY` and similar variables are ignored. A Firefly III that you can only reach through a proxy cannot be used.
+- `HTTPS_PROXY` and similar variables are ignored. A Firefly III that is only reachable through a proxy cannot be used.
 - A list command returns one page. To read a long list, use a [loop](scripting.md#read-all-pages-of-a-list).
 - A failed request is not repeated, and a batch sends one request at a time.
 - Dates and required fields are not checked before sending. Firefly III reports them.
@@ -72,6 +78,4 @@ In Firefly III 6.7.23, these commands end with a server error:
 | `budgets get-limit` | The limit belongs to another budget |
 | `webhooks get-single-message` | The message belongs to another webhook |
 
-You also cannot attach a file to a recurrence: `"attachable_type": "Recurrence"` is always refused.
-
-The evidence for these points is in section 14 of the [architecture document](architecture.md).
+A file cannot be attached to a recurrence: `"attachable_type": "Recurrence"` is always refused.
