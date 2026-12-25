@@ -242,6 +242,8 @@ single split needs neither the ID nor `group_title`.
 
 ### Limits of `keep` and `clean`
 
+- Do not use `clean` on the actions of a rule. An action such as `clear_notes` has an empty `value`, and without this
+  field Firefly III answers with a server error.
 - `clean` also removes a value that you have emptied. Empty the field after `clean`, for example with
   `.transactions |= map(if .transaction_journal_id == "8" then .notes = "" else . end)`.
 - Firefly III refuses a whole account because of `"virtual_balance": "0"`. Send only the fields you change, as in
