@@ -752,10 +752,9 @@ Path arguments are positional, in the order of the path template (`budgets get-l
 `--accounts`). Checked: no operation has two query parameters with the same flag name or one named `batch`, `h` or
 `help`.
 
-Appendix A lists every command with its path arguments. The golden file `cmd/internal/compose/testdata/
-commands.golden` holds each command with its path arguments, its flags, its operation ID, its method and its
-path, so a rename of a command or a flag on a spec upgrade shows up as a reviewed diff (R3-7). Until it is
-committed, the same content is in `/private/tmp/claude-501/s/155706425029/scratchpad/naming/commands.golden.tsv`.
+Appendix A lists every command with its path arguments. The golden file
+`cmd/internal/compose/testdata/commands.golden` holds each command with its path arguments, its flags, its operation
+ID, its method and its path, so a rename of a command or a flag on a spec upgrade shows up as a reviewed diff (R3-7).
 Test authors take flags from that file or derive them from `v1.yaml` and `overlay.yaml` by the flag rule.
 
 The 37 groups: `about`, `accounts`, `attachments`, `autocomplete`, `available-budgets`, `batch`, `bills`,
@@ -2973,10 +2972,9 @@ The route comparison test and the completeness test read `overlay.yaml` by one r
   `empty`, `Unused *bool`, the `set-primary` result kinds, `CurrencyId *int` in `BudgetLimitStore`, the added
   properties and parameters, and the 4 added operations. A fix that hit nothing or the wrong node fails it.
 
-Proof (1.4.9): the complete overlay with all 26 planned actions is in the scratchpad at
-`/private/tmp/claude-501/s/155706425029/scratchpad/overlay/overlay.yaml`,
-built from the vendored spec by `build.py` next to it. Generated with oapi-codegen v2.9.0 in strict mode, both runs
-succeed, the result passes `go vet`, and the table has 248 entries. Effects checked in the generated code:
+The overlay is committed as `api/firefly-iii/overlay.yaml`. It holds the 26 actions planned in 1.4.9 and one added
+later for `RuleTriggerUpdate.prohibited`. `make generate` applies it with oapi-codegen v2.9.0 in strict mode; both
+runs succeed, and the table has 248 entries. Effects checked in the generated code:
 
 | Fix | Generated result |
 | --- | --- |
