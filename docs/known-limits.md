@@ -27,6 +27,8 @@ No command asks for confirmation.
 
 - `insight` commands and `data export-transactions` ignore an ID in `--accounts` that does not exist. If none is
   left, you get the data of all accounts. `accounts get` shows whether an ID exists.
+- `insight transfer-total`, `transfer-tag` and `transfer-no-tag` apply `--accounts` only to the account that receives
+  the money.
 - `recurrences list-transaction` and `link-types list-transaction` return the transactions of all recurrences or link
   types, not only of the one you name.
 - `search accounts` ignores `--limit` and `--page`.
@@ -79,3 +81,6 @@ In Firefly III 6.7.23, these commands end with a server error:
 | `webhooks get-single-message` | The message belongs to another webhook |
 
 A file cannot be attached to a recurrence: `"attachable_type": "Recurrence"` is always refused.
+
+`ff3` refuses `object_group_title` in `accounts store` and `accounts update`, and `latitude` in `transactions store` and
+`transactions update`.
