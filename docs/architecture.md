@@ -55,7 +55,7 @@ cannot fail. `Check` reports a missing address or token, and only commands that 
 
 ## Layers
 
-[Layout](development.md#layout) lists the packages, [Layer Rules](development.md#layer-rules) what each may import.
+[Layout](development.md#layout) lists the packages, [Layer rules](development.md#layer-rules) what each may import.
 This is what each of them knows about a call:
 
 | Package | Knows | Does not know |
