@@ -188,18 +188,118 @@ What was tested is what gets released; nothing is built twice:
 2. It packages the linux binaries into images for linux/amd64 and linux/arm64 on a distroless base, and pushes them as
    `ghcr.io/<owner>/<repo>/<app>:tree-<tree-sha>-<version>`.
 3. After the merge, the release workflow takes these binaries and images. It creates the tag and the GitHub release,
-   with binaries for linux and darwin on amd64 and arm64, `SHA256SUMS` and generated notes, and tags the images
-   `<version>` and `latest`.
+   with binaries for linux and darwin on amd64 and arm64, `SHA256SUMS`, `COMMIT` and generated notes, and tags the
+   images `<version>` and `latest`.
 
 A push to main releases only if it comes from a merged pull request of this repository and its tree equals the tree that
 was built. So rebase the branch onto main before merging, and wait for the new run. Commits pushed directly to main
 release nothing. Pull requests from forks are built, but not pushed or released.
 
 A push to main verifies nothing again, because the pull request run has already verified the same tree. It runs the
-release and "Build Caches".
+release, the update of the [Homebrew tap](#homebrew-tap) and "Build Caches".
 
 The commit shown by `ff3 version` and in the image label `org.opencontainers.image.revision` is the head commit of
-the pull request. After a rebase merge it does not exist on main, but its tree is identical.
+the pull request. After a rebase merge it does not exist on main, but its tree is identical. The release has it in the
+file `COMMIT`, because it is needed to build the same binaries again:
+
+```bash
+make dist VERSION=<tag> COMMIT=<content of COMMIT>   # in a checkout of the tag, with the Go version of the binaries
+```
+
+`go version ff3_linux_amd64` shows the Go version of a binary.
+
+### Homebrew tap
+
+The formula is `Formula/ff3.rb` in the public repository
+[mspoeri/homebrew-tap](https://github.com/mspoeri/homebrew-tap). After every release the "Homebrew" job writes the
+version, asset IDs and checksums of the latest release into it and opens a pull request there, always from the branch
+`ff3-update`. The tap checks it and merges it by itself. Everything else in the formula is edited by hand there.
+
+**What the tap checks.** Its workflow `verify.yaml` trusts nothing that the job sends. Each check runs only if the one
+before is green, and the ruleset of `main` requires the last one, "Verified":
+
+| Check | Fails unless |
+| --- | --- |
+| Formula | The pull request is one commit that changes only the nine values. Runs before anything evaluates the formula |
+| Release | It is the latest release and immutable, its attestation is valid, and the IDs and checksums are its own. The tag is on `main` here, and a build from it gives the same four files |
+| Install | Homebrew installs the formula on Linux, and its test passes |
+
+The logs of the tap are public. The workflow therefore hides the output of the build, and uses no cache or artifact.
+
+**If an update does not arrive,** the release is complete, but Homebrew still installs the previous one.
+
+- The "Homebrew" job is red: run it again. If it reports a line that it could not update, correct the formula first.
+- The pull request in the tap is red: read the failed check. After a temporary failure, run it again there. If "Release"
+  finds a difference, do not merge: find out first why the release is not what the source gives.
+- The pull request is green, but behind `main`: run the "Homebrew" job here again. It builds the branch anew from
+  `main`. Do not use "Update branch" on GitHub: the merge commit it adds turns "Formula" red.
+- The next release replaces a pull request that is still open.
+
+**Changing anything else in the tap,** for example the workflow or the structure of the formula: open a pull request
+from a branch of your own. "Formula" and "Verified" stay red by design, and nothing of it is run. The exception is a
+change of `verify.yaml`: GitHub runs the changed version at once, with access to the key of the Reader, so review it
+before you push. Test a formula locally with `brew style`, `brew audit` and `brew install`.
+
+Nobody can merge a red pull request, and nobody has a permanent bypass, not even the owner. To merge a reviewed one, give
+the owner a bypass in the ruleset "main: verified pull requests only" for this one merge. The ruleset stays active for
+everybody else, so also for the Updater:
+
+```bash
+bypass() {   # the new list of bypass actors; everything else in the ruleset stays as it is
+  gh api repos/mspoeri/homebrew-tap/rulesets/30492662 |
+    jq --argjson to "$1" '{name, target, conditions, rules, enforcement, bypass_actors: $to}' |
+    gh api --method PUT repos/mspoeri/homebrew-tap/rulesets/30492662 --input - --jq .bypass_actors
+}
+(
+  trap 'bypass "[]"' EXIT   # also if the merge fails or is interrupted
+  trap 'exit 130' INT TERM
+  bypass '[{"actor_id": 5, "actor_type": "RepositoryRole", "bypass_mode": "pull_request"}]' &&
+    gh pr merge <number> --repo mspoeri/homebrew-tap --admin --rebase \
+      --match-head-commit <full SHA of the reviewed commit>
+)
+gh api repos/mspoeri/homebrew-tap/rulesets/30492662 --jq '{enforcement, bypass_actors}'
+```
+
+The last command must show `active` and `[]`; otherwise run `bypass '[]'` again. Never merge a pull request from
+`ff3-update` this way.
+
+**The two GitHub Apps.** Both are installed on one repository only:
+
+| App | Installed on | Permissions | Client ID and private key |
+| --- | --- | --- | --- |
+| Updater | homebrew-tap | Contents and pull requests: write | Here: variable `TAP_UPDATER_CLIENT_ID`, secret `TAP_UPDATER_PRIVATE_KEY` |
+| Reader | fireflyiii-cli | Contents and attestations: read | In the tap: variable `REPO_READER_CLIENT_ID`, secret `REPO_READER_PRIVATE_KEY` |
+
+Never give the Updater the permission "Workflows": without it, it cannot change the checks. To replace a key, generate a
+new one in the settings of the app, store it with `gh secret set <name> --repo <repository> < <file>`, delete the file,
+and delete the old key in the settings of the app.
+
+**If a key may have leaked,** delete it in the settings of the app, which stops new tokens; existing ones end within an
+hour. Then create a new one.
+
+- Updater: whoever has it can open, change and close pull requests in the tap, but only merge verified updates. Look
+  through its pull requests and releases.
+- Reader: whoever has it can read this repository.
+
+**Settings of the tap:**
+
+- Ruleset on `main`: no deletion and no force push, for nobody.
+- Ruleset on `main`: only through a pull request, rebase only, up to date, with "Verified" from GitHub Actions green. No
+  permanent bypass, not even for the owner. **Without this ruleset, the "Homebrew" job merges unverified.**
+- Ruleset on all branches except `main` and `ff3-update`: only the owner can create, change or delete them.
+- Ruleset on all tags: nobody can create, change or delete one.
+- Actions: only actions by GitHub, pinned to a full commit SHA, with a read-only token by default.
+- Pull requests: auto-merge is on, and only collaborators can open them.
+
+Never rename or delete the tap or the account: somebody else could take over the name and with it the installations.
+
+**Later:**
+
+- Every workflow on any branch of this repository can read the key of the Updater, so everybody with write access can. An
+  Actions environment that only `main` may use prevents this, but needs GitHub Pro or a public repository. It belongs in
+  place before this repository becomes public.
+- Once this repository is public, the Reader can go. The formula then needs no token and can use the normal download
+  addresses.
 
 ### README badges
 
@@ -250,6 +350,10 @@ root module and the Docker base image, `chore(deps)` for the lint tools and `ci(
 - Branch protection or ruleset on `main`: not available for a private repository on the current plan. After an upgrade,
   or if the repository becomes public, require "PR Passed", branches that are up to date, and linear history.
 - If the repository restricts allowed actions, allow `actions/*` and `docker/*`.
+- Actions: "Require actions to be pinned to a full-length commit SHA" is on. A workflow with a tag instead fails.
+- Releases: "Enable release immutability" is on. The files and the tag of a published release cannot be changed, and
+  GitHub attests them; the [Homebrew tap](#homebrew-tap) accepts no other release. It covers only releases published
+  since it was turned on in December 2026, after v0.4.3.
 - GHCR packages are private after the first push; change their visibility under Packages, Package settings, if needed.
   Images built for pull requests (`tree-*` tags) are not cleaned up automatically.
 - Actions workflow permissions can stay at the default (read); the calling jobs grant the permissions their
