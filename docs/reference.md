@@ -278,6 +278,30 @@ On Linux, use `sha256sum` instead of `shasum -a 256`.
 If you download with a browser on a Mac, macOS refuses to run the file. Remove the mark that the browser has set:
 `xattr -d com.apple.quarantine ff3_darwin_arm64`.
 
+### Homebrew
+
+The formula `ff3` installs the latest release on macOS and Linux, for amd64 and arm64:
+
+```sh
+HOMEBREW_GITHUB_API_TOKEN=$(gh auth token) brew install mspoeri/tap/ff3
+```
+
+The formula is public, the releases are not. So each download needs a token that can read this repository. Without it,
+the download fails with `The requested URL returned error: 404`.
+
+To update, upgrade `ff3` with the token first, then everything else without it, because every formula that Homebrew
+evaluates can read this variable:
+
+```sh
+HOMEBREW_GITHUB_API_TOKEN=$(gh auth token) brew upgrade mspoeri/tap/ff3
+brew upgrade
+```
+
+`gh auth token` is the quick way, but this token can do much more than read the releases. Safer is a
+[fine-grained token](https://github.com/settings/personal-access-tokens/new) with an expiration date, only for the
+repository `fireflyiii-cli` and only with read access to "Contents". Replace `gh auth token` with a command that
+reads it from your password manager.
+
 ### Container
 
 The image is `ghcr.io/mspoeri/fireflyiii-cli/ff3`, for amd64 and arm64. It is private too, so log in first. The

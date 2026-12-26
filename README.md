@@ -39,6 +39,14 @@ ff3 version
 chip), `ff3_linux_amd64` and `ff3_linux_arm64`. Instead of `/usr/local/bin`, you can use any directory in your
 `PATH`.
 
+With [Homebrew](https://brew.sh/):
+
+```sh
+HOMEBREW_GITHUB_API_TOKEN=$(gh auth token) brew install mspoeri/tap/ff3
+```
+
+[Updates](docs/reference.md#homebrew) need the token too.
+
 You can also [use a container or build it yourself](docs/reference.md#other-ways-to-install).
 
 ## Connect
