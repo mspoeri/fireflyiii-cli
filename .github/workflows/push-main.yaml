@@ -1,7 +1,7 @@
 ---
 name: Push to Main
 # Releases the merged pull request build. The pull request run that built it verified the identical tree, which the
-# release checks.
+# release checks. Then updates the formula in the repository of the Homebrew tap; nothing is pushed to this one.
 
 on:
   push:
@@ -24,3 +24,84 @@ jobs:
       actions: read           # Required to find and download the pull request run artifact
       pull-requests: read     # Required to find the merged pull request of the commit
     uses: ./.github/workflows/_release.yaml
+
+  homebrew:
+    name: Homebrew
+    needs: [release]
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    permissions:
+      contents: read          # Required to read the release; the tap is written with the token of a GitHub App
+    steps:
+      # The app is installed only on the tap and cannot change workflows, so not the checks of the tap either
+      - name: Create Token
+        id: token
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          client-id: ${{ vars.TAP_UPDATER_CLIENT_ID }}
+          private-key: ${{ secrets.TAP_UPDATER_PRIVATE_KEY }}
+          owner: mspoeri
+          repositories: homebrew-tap
+          permission-contents: write
+          permission-pull-requests: write
+      - name: Checkout Tap
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: mspoeri/homebrew-tap
+          ref: main
+          token: ${{ steps.token.outputs.token }}
+          persist-credentials: true   # Required to push
+      - name: Update Formula
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          formula=Formula/ff3.rb
+          release=$(gh api "repos/${GITHUB_REPOSITORY}/releases/latest")   # Of this repository, not of the tap
+          version=$(jq -r .tag_name <<<"${release}")
+          if ! [[ "${version}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::The latest release has no valid version: '${version}'"
+            exit 1
+          fi
+          sed -i -E "s|^(  version \").*(\")$|\1${version#v}\2|" "${formula}"
+          updated=$(grep -cxF "  version \"${version#v}\"" "${formula}" || true)
+          for name in ff3_darwin_arm64 ff3_darwin_amd64 ff3_linux_arm64 ff3_linux_amd64; do
+            asset=$(jq -r --arg name "${name}" \
+              '.assets[] | select(.name == $name) | "\(.id) \(.digest)"' <<<"${release}")
+            if ! [[ "${asset}" =~ ^([0-9]+)\ sha256:([0-9a-f]{64})$ ]]; then
+              echo "::error::Release ${version} has no valid ID and checksum for ${name}: '${asset}'"
+              exit 1
+            fi
+            id="${BASH_REMATCH[1]}" sum="${BASH_REMATCH[2]}"
+            sed -i -E "s|^( *url .*/)[0-9]+(\".* # ${name})$|\1${id}\2|
+              s|^( *sha256 \").*(\" # ${name})$|\1${sum}\2|" "${formula}"
+            updated=$((updated + $(grep -cE "^ *(url .*/${id}\".*|sha256 \"${sum}\") # ${name}$" "${formula}" || true)))
+          done
+          # Version plus url and sha256 of four platforms; any other such line would keep an old value
+          if [[ "${updated}" != 9 || "$(grep -cE '^ *(version|url|sha256) ' "${formula}")" != 9 ]]; then
+            echo "::error::Not every version, url and sha256 line of ${formula} could be updated"
+            exit 1
+          fi
+      - name: Open Pull Request
+        env:
+          GH_TOKEN: ${{ steps.token.outputs.token }}
+          GH_REPO: mspoeri/homebrew-tap
+          BOT: ${{ steps.token.outputs.app-slug }}[bot]
+        run: |
+          if git diff --quiet; then
+            echo "The formula is up to date"
+            exit 0
+          fi
+          version=$(sed -nE 's/^  version "(.*)"$/\1/p' Formula/ff3.rb)
+          git config user.name "${BOT}"
+          git config user.email "${BOT}@users.noreply.github.com"
+          git commit --all --message "ff3 ${version}"
+          # One branch and one pull request: a newer version replaces one that is not merged yet
+          git push --force origin HEAD:refs/heads/ff3-update
+          # --head also finds branches of this name in forks
+          pr=$(gh pr list --head ff3-update --base main --json url,isCrossRepository \
+            --jq 'map(select(.isCrossRepository | not)) | .[0].url // empty')
+          if [[ -z "${pr}" ]]; then
+            pr=$(gh pr create --head ff3-update --base main --title "Update ff3" \
+              --body "Opened by the release of ff3. Merged automatically once \"Verified\" is green.")
+          fi
+          gh pr merge "${pr}" --auto --rebase   # The ruleset of the tap makes it wait for the check
