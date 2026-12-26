@@ -206,11 +206,13 @@ build: ## Build the host binaries into build/bin.
 .PHONY: dist
 dist: ## Cross-compile all apps for linux and darwin on amd64 and arm64 into build/dist.
 	@mkdir -p $(DIST_DIR)
+	@# Without -buildvcs=false, Go writes the checked-out commit into the binaries. For a release that is the temporary
+	@# merge commit of the pull request, so nobody could build the same files from the tag.
 	@for platform in $(DIST_PLATFORMS); do \
 		os=$${platform%/*}; arch=$${platform#*/}; \
 		for app in $(APPS); do \
 			echo "build $(DIST_DIR)/$${app}_$${os}_$${arch}"; \
-			CGO_ENABLED=0 GOOS=$$os GOARCH=$$arch go build -trimpath -ldflags "$(LDFLAGS)" \
+			CGO_ENABLED=0 GOOS=$$os GOARCH=$$arch go build -trimpath -buildvcs=false -ldflags "$(LDFLAGS)" \
 				-o $(DIST_DIR)/$${app}_$${os}_$${arch} ./cmd/$$app || exit 1; \
 		done; \
 	done
