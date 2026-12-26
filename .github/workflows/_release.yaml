@@ -187,15 +187,18 @@ jobs:
         if: ${{ steps.pr.outputs.release == 'true' }}
         env:
           VERSION: ${{ steps.build.outputs.version }}
+          HEAD_SHA: ${{ steps.pr.outputs.head_sha }}
           PR_NUMBER: ${{ steps.pr.outputs.number }}
         run: |
           # A failed upload leaves a draft release behind, which would make a re-run fail
           if [[ "$(gh release view "${VERSION}" --json isDraft --jq .isDraft 2>/dev/null || true)" == "true" ]]; then
             gh release delete "${VERSION}" --yes
           fi
-          files=(release/dist/*)
+          # The COMMIT that the programs were built with: "make dist" needs it to build the same files again
+          echo "${HEAD_SHA}" > release/COMMIT
+          files=(release/dist/* release/COMMIT)
           if [[ -f release/badges/badges.json ]]; then
-            files+=(release/badges/badges.json)   # Not in SHA256SUMS, which covers the programs
+            files+=(release/badges/badges.json)   # Like COMMIT not in SHA256SUMS, which covers the programs
           fi
           gh release create "${VERSION}" "${files[@]}" \
             --target "${GITHUB_SHA}" \
