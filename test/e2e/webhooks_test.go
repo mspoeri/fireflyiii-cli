@@ -807,24 +807,27 @@ func (s *WebhooksSuite) TestHelp() {
 		s.requireOperationHelp(s.run(shared, "help", "webhooks", "delete-message-attempt"), operationHelp{
 			usage: "Usage: ff3 [global flags] webhooks delete-message-attempt [flags] <id> <messageId> " +
 				"<attemptId>",
-			args:  []string{"<id>", "<messageId>", "<attemptId>"},
-			flags: []helpFlag{batchFlag()},
+			args:    []string{"<id>", "<messageId>", "<attemptId>"},
+			flags:   []helpFlag{batchFlag()},
+			changes: true,
 		})
 	})
 
 	s.Run("help webhooks submit has no body", func() {
 		s.requireOperationHelp(s.run(shared, "help", "webhooks", "submit"), operationHelp{
-			usage: "Usage: ff3 [global flags] webhooks submit [flags] <id>",
-			args:  []string{"<id>"},
-			flags: []helpFlag{batchFlag()},
+			usage:   "Usage: ff3 [global flags] webhooks submit [flags] <id>",
+			args:    []string{"<id>"},
+			flags:   []helpFlag{batchFlag()},
+			changes: true,
 		})
 	})
 
 	s.Run("help webhooks trigger-transaction lists both path arguments", func() {
 		s.requireOperationHelp(s.run(shared, "help", "webhooks", "trigger-transaction"), operationHelp{
-			usage: "Usage: ff3 [global flags] webhooks trigger-transaction [flags] <id> <transactionId>",
-			args:  []string{"<id>", "<transactionId>"},
-			flags: []helpFlag{batchFlag()},
+			usage:   "Usage: ff3 [global flags] webhooks trigger-transaction [flags] <id> <transactionId>",
+			args:    []string{"<id>", "<transactionId>"},
+			flags:   []helpFlag{batchFlag()},
+			changes: true,
 		})
 	})
 

@@ -532,9 +532,10 @@ func (s *TagsSuite) TestHelp() {
 
 	s.Run("help tags delete lists the path argument", func() {
 		s.requireOperationHelp(s.run(shared, "help", "tags", "delete"), operationHelp{
-			usage: "Usage: ff3 [global flags] tags delete [flags] <tag>",
-			args:  []string{"<tag>"},
-			flags: []helpFlag{batchFlag()},
+			usage:   "Usage: ff3 [global flags] tags delete [flags] <tag>",
+			args:    []string{"<tag>"},
+			flags:   []helpFlag{batchFlag()},
+			changes: true,
 		})
 	})
 

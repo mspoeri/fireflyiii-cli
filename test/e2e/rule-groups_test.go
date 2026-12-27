@@ -400,6 +400,7 @@ func (s *RuleGroupsSuite) TestHelp() {
 				accountsFlag(),
 				batchFlag(),
 			},
+			changes: true,
 		})
 	})
 

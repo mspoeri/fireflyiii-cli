@@ -742,8 +742,9 @@ func (s *DataSuite) TestHelp() {
 
 	s.Run("help data bulk-update-transactions lists the query as required", func() {
 		s.requireOperationHelp(s.run(shared, "help", "data", "bulk-update-transactions"), operationHelp{
-			usage: "Usage: ff3 [global flags] data bulk-update-transactions [flags]",
-			flags: []helpFlag{{entry: "--query string", required: true}, batchFlag()},
+			usage:   "Usage: ff3 [global flags] data bulk-update-transactions [flags]",
+			flags:   []helpFlag{{entry: "--query string", required: true}, batchFlag()},
+			changes: true,
 		})
 	})
 
@@ -755,13 +756,15 @@ func (s *DataSuite) TestHelp() {
 				{entry: "--unused"},
 				batchFlag(),
 			},
+			changes: true,
 		})
 	})
 
-	s.Run("help data purge lists only --batch", func() {
+	s.Run("help data purge lists no flags of the API", func() {
 		s.requireOperationHelp(s.run(shared, "help", "data", "purge"), operationHelp{
-			usage: "Usage: ff3 [global flags] data purge [flags]",
-			flags: []helpFlag{batchFlag()},
+			usage:   "Usage: ff3 [global flags] data purge [flags]",
+			flags:   []helpFlag{batchFlag()},
+			changes: true,
 		})
 	})
 

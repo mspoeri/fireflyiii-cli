@@ -61,6 +61,16 @@ func (s *CronSuite) TestGet() {
 		s.NotContains(res.stderr, wrong)
 	})
 
+	// That "get runs every job on a new instance" passes after this subtest proves that it sent nothing: the
+	// jobs do not run twice on a day.
+	s.Run("get --dry-run plans the request, and the token is not in the output", func() {
+		res := s.run(fresh, "cron", "get", dryRun, "--force", token)
+
+		s.requirePlanned(res, `{"command":"cron get","result":"planned","path":{"cliToken":"[cron token]"},`+
+			`"query":{"force":"true"}}`)
+		s.NotContains(res.stdout+res.stderr, token)
+	})
+
 	s.Run("get runs every job on a new instance", func() {
 		s.requireFired(s.requireJSON(s.run(fresh, "cron", "get", token)), true)
 	})
@@ -135,9 +145,10 @@ func (s *CronSuite) TestHelp() {
 
 	s.Run("help cron get prints the argument and the flags, the boolean without a type word", func() {
 		s.requireOperationHelp(s.run(shared, "help", "cron", "get"), operationHelp{
-			usage: "Usage: ff3 [global flags] cron get [flags] <cliToken>",
-			args:  []string{"<cliToken>"},
-			flags: []helpFlag{{entry: "--date string"}, {entry: "--force"}, batchFlag()},
+			usage:   "Usage: ff3 [global flags] cron get [flags] <cliToken>",
+			args:    []string{"<cliToken>"},
+			flags:   []helpFlag{{entry: "--date string"}, {entry: "--force"}, batchFlag()},
+			changes: true,
 		})
 	})
 
