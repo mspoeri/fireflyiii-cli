@@ -2197,6 +2197,16 @@ type AccountStore struct {
 	// Notes Example: Some example notes
 	Notes *string `json:"notes"`
 
+	// ObjectGroupId The ID of the object group. If the title is sent too, the ID wins.
+	//
+	// Example: 5
+	ObjectGroupId *string `json:"object_group_id,omitempty"`
+
+	// ObjectGroupTitle The title of the object group. The group is created if there is none with this title.
+	//
+	// Example: Example Group
+	ObjectGroupTitle *string `json:"object_group_title"`
+
 	// OpeningBalance Represents the opening balance, the initial amount this account holds.
 	//
 	// Example: -1012.12
@@ -2313,6 +2323,16 @@ type AccountUpdate struct {
 
 	// Notes Example: Some example notes
 	Notes *string `json:"notes"`
+
+	// ObjectGroupId The ID of the object group. It wins over a title, but an empty title removes the account from its group.
+	//
+	// Example: 5
+	ObjectGroupId *string `json:"object_group_id,omitempty"`
+
+	// ObjectGroupTitle The title of the object group. The group is created if there is none with this title. An empty title removes the account from its group.
+	//
+	// Example: Example Group
+	ObjectGroupTitle *string `json:"object_group_title"`
 
 	// OpeningBalance Example: -1012.12
 	OpeningBalance *string `json:"opening_balance,omitempty"`

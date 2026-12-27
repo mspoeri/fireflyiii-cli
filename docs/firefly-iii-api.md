@@ -236,6 +236,7 @@ list needs the right `explode`:
 | `PiggyBankAccountStore` | `account_id` | The server requires `accounts.0.account_id` |
 | `PiggyBankStore` | `transaction_currency_id`, `transaction_currency_code` | Without one of them 422 |
 | `AccountUpdate` | `liability_direction` | `debit` on a loan with `credit`: 200, changed |
+| `AccountStore`, `AccountUpdate` | `object_group_id`, `object_group_title` | 200, the account is in the group. With both, the ID wins, but in an update an empty or null title removes the account from its group, even with an ID. A `null` ID gives 422 |
 | `TransactionStore` | `batch_submission` | `true` stores a journal that is not completed. Only such journals are processed by `batch finish` |
 | `TransactionUpdate` | `batch_submission` | None: the update request reads it, but nothing uses it. After an update with `true`, `batch finish` with `apply_rules=true` did not run the rules |
 | `RuleTriggerUpdate` | `prohibited` | `true` negates the trigger. Without the field, reading a rule and sending it back turned `true` into `false` |
@@ -299,7 +300,6 @@ The server reads these fields, the spec lacks them, and `ff3` refuses them. Add 
 
 | Command | Field |
 | --- | --- |
-| `accounts store`, `accounts update` | `object_group_id`, `object_group_title` |
 | `accounts update` | `type` |
 | `transactions store`, `transactions update` | `latitude`, `longitude`, `zoom_level` |
 | `attachments update` | `attachable_id`, `attachable_type` |
