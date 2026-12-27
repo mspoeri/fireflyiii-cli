@@ -27,6 +27,8 @@ const (
 	inputDir = "/in"
 	// dryRun is the flag of every operation that changes something: it prints the request instead of sending it.
 	dryRun = "--dry-run"
+	// confirmFlag is the flag without which `data destroy` and `data purge` refuse to run.
+	confirmFlag = "--yes"
 	// unknownID is an object id that no instance of a test run reaches.
 	unknownID = "999999999"
 )
@@ -201,7 +203,8 @@ type operationHelp struct {
 	// args are the path arguments as `<name>`, in path order.
 	args []string
 	// flags are the entries of the Flags section in order, without those that the fields below stand for:
-	// `--print-fields` and `--dry-run`. These follow in this order, and an operation without them must not list them.
+	// `--print-fields`, `--dry-run` and `--yes`. These follow in this order, and an operation without them must not list
+	// them.
 	flags []helpFlag
 	// body are the top-level body fields of a JSON body in spec order; nil for an operation without a JSON body. An
 	// operation with a JSON body must list `--print-fields` and `--dry-run`.
@@ -210,6 +213,8 @@ type operationHelp struct {
 	rawBody bool
 	// changes tells that an operation without a body changes something, so it must list `--dry-run`.
 	changes bool
+	// confirm tells whether the operation must list `--yes`.
+	confirm bool
 }
 
 // allFlags returns the entries of the whole Flags section: flags, then the ones that the other fields stand for.
@@ -220,6 +225,9 @@ func (h *operationHelp) allFlags() []helpFlag {
 	}
 	if h.body != nil || h.rawBody || h.changes {
 		flags = append(flags, helpFlag{entry: dryRun})
+	}
+	if h.confirm {
+		flags = append(flags, helpFlag{entry: confirmFlag})
 	}
 
 	return flags
