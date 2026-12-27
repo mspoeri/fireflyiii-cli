@@ -57,14 +57,16 @@ only the server is new, start at step 3 below.
    [New, renamed and removed operations](#new-renamed-and-removed-operations).
 6. [Check every overlay action](#checking-the-overlay) by hand. A new field that holds a date but has no format `date`
    or `date-time` needs an [overlay entry](#evidence-for-the-overlay), or `ff3` does not refuse a day that does not exist.
-7. Run the checks for Go changes of [AGENTS.md](../AGENTS.md). [Which check reports what](#which-check-reports-what)
+7. If the new spec requires more fields in the body of a `POST`, check that the server needs them, see
+   [Required fields](#required-fields).
+8. Run the checks for Go changes of [AGENTS.md](../AGENTS.md). [Which check reports what](#which-check-reports-what)
    helps with a failure. The end-to-end tests expect most known errors of the server, so a fixed one shows up as a
    failed test. If `search-operators` fails, add or remove the names that it reports in `searchOperators` in
    `internal/adapter/firefly/search.go`, and correct their number in `TestKnownOperators` next to it.
    `operatorsWithoutEffect` in the same file lists the operators that the server knows but never applies. The `search`
    tests fail if it starts to apply one. To find new ones, look in `updateCollector` of `OperatorQuerySearch.php` for a
    branch that does nothing.
-8. Update the versions and the facts in the comments of `overlay.yaml` and `search.go`, in
+9. Update the versions and the facts in the comments of `overlay.yaml` and `search.go`, in
    [Known limits](known-limits.md), in [Search transactions](scripting.md#search-transactions) and on this page.
 
 ### New, renamed and removed operations
@@ -114,6 +116,7 @@ An operation that the overlay adds probably gets another ID when upstream adds i
 | `TestCompleteness` (unit) | An operation of the spec or the overlay without a command |
 | `TestOverlay` (unit) | An overlay action without its effect in the generated client |
 | `TestTable` (unit) | A required body field of the overlay that did not reach the table of operations |
+| `TestSometimesRequired` (unit) | An entry of `sometimesRequired` without effect, see [Required fields](#required-fields) |
 | `WireSuite` (integration) | A request that does not match the spec with the overlay; an overlay target of a form it does not know |
 | `spec-routes` (e2e) | Routes that the server has and the spec with the overlay lacks, and the reverse |
 | `spec-params` (e2e) | Flags that the server does not read. It does not report parameters that the spec lacks |
@@ -243,8 +246,10 @@ list needs the right `explode`:
 ### Required body fields
 
 `x-ff3-required` at the request body of an operation is our own extension. `ff3` refuses a body that lacks one of these
-fields; `null` passes. List only top-level fields whose values are lost without an error when they are absent, because
-the message says so. A new entry refuses bodies that were accepted before, so mark the commit as a breaking change.
+fields; `null` passes. `--print-fields` marks them as required. List only top-level fields whose values are lost without
+an error when they are absent, because the message says so. A new entry refuses bodies that were accepted before, so
+mark the commit as a breaking change. Also add it to the commands named under
+[Accepted fields](reference.md#accepted-fields).
 
 | Command | Field | Evidence |
 | --- | --- | --- |
@@ -267,8 +272,8 @@ test fails if it starts to read one.
 ### Required fields
 
 Several schemas require fields that they do not define. `ff3` does not check the `required` lists of the spec, only the
-[fields that the overlay lists](#required-body-fields), so these mistakes do no harm. A check of the lists can be added
-when none of the mistakes is left:
+[fields that the overlay lists](#required-body-fields), so these mistakes block no request. `--print-fields` marks only
+defined fields as required, so it leaves these out. A check of the lists can be added when none of the mistakes is left:
 
 | Schema | Requires, but does not define | Server |
 | --- | --- | --- |
@@ -278,6 +283,11 @@ when none of the mistakes is left:
 | `PiggyBankStore` | `account_id` | Wants `account_id` in the items of `accounts` |
 | `PiggyBankAccountUpdate` | `id` | Wants the defined `account_id`; `id` alone gives 422 |
 | `WebhookStore` | `trigger`, `response`, `delivery` | Wants the defined plurals; the singular fields give 422 |
+
+The spec also requires fields that the server needs only in some cases. `sometimesRequired` in
+`internal/adapter/firefly/shape.go` lists them with the reason, and `--print-fields` does not mark them. Each has an
+end-to-end test that leaves it out. If a new spec requires another field, send a request without it, and add it to the
+list and the tests if the server then stores a valid entry.
 
 The reverse exists too. These updates need fields that the spec does not require: `transactions` in
 `recurrences update`, `triggers`, `responses` and `deliveries` in `webhooks update`, and `group_title` in

@@ -66,7 +66,7 @@ const (
 	BodyBinary
 )
 
-// ValueKind is the type of a parameter value.
+// ValueKind is the type of a value.
 type ValueKind int
 
 // The value kinds.
@@ -75,6 +75,10 @@ const (
 	ValueInteger
 	ValueNumber
 	ValueBoolean
+	// ValueObject is a JSON object with known fields. Only a [FireflyField] has it.
+	ValueObject
+	// ValueAny is a value that is not described further, such as an object with free keys. Only a [FireflyField] has it.
+	ValueAny
 )
 
 // FireflyOperation describes one operation of the API.
@@ -86,13 +90,11 @@ type FireflyOperation struct {
 	Args     []FireflyArg
 	Params   []FireflyParam
 	Body     BodyKind
-	// BodyFields are the top-level fields of a JSON body, sorted by name.
-	BodyFields []string
-	// BodyRequired are the fields of BodyFields that a body must contain, because their values are lost otherwise.
+	// BodyFields are the fields of a JSON body, sorted by name; empty if the body is an object with free keys.
+	BodyFields []FireflyField
+	// BodyRequired are the names of the top-level fields that a body must contain, because their values are lost
+	// otherwise. They are required in BodyFields too.
 	BodyRequired []string
-	// BodyShape holds the fields of a JSON body at every level, as JSON text: an object has the shapes of its fields, an
-	// array has the shape of its items, and any other value is true.
-	BodyShape string
 	// Results are the kinds a successful call can answer with.
 	Results []ResultKind
 }
@@ -113,4 +115,19 @@ type FireflyParam struct {
 	Usage    string
 	// Enum holds the values the parameter accepts, in the order of the API description; empty if it is not an enum.
 	Enum []string
+}
+
+// FireflyField describes a field of a JSON body.
+type FireflyField struct {
+	Name string
+	Kind ValueKind
+	// List tells whether the field takes a list of values of Kind.
+	List bool
+	// Required is a hint, except for the names in [FireflyOperation.BodyRequired]: a call without the field is not refused
+	// before it is sent, and the API may do without it.
+	Required bool
+	// Enum holds the values the field accepts besides null, sorted; empty if it is not an enum.
+	Enum []string
+	// Fields are the fields of a [ValueObject], sorted by name.
+	Fields []FireflyField
 }

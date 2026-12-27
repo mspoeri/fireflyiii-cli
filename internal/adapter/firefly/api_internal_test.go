@@ -231,8 +231,9 @@ func (s *APISuite) TestOperations() {
 
 	s.Run("tells the body and result kinds", func() {
 		s.Equal(port.BodyJSON, operations["updateAccount"].Body)
-		s.True(slices.IsSorted(operations["updateAccount"].BodyFields))
-		s.Contains(operations["updateAccount"].BodyFields, "liability_direction")
+		s.Contains(operations["updateAccount"].BodyFields, port.FireflyField{
+			Name: "liability_direction", Kind: port.ValueString, Enum: []string{"credit", "debit"},
+		})
 		s.Empty(operations["storeCurrencyExchangeRatesByPair"].BodyFields)
 		s.Equal(port.BodyBinary, operations["uploadAttachment"].Body)
 		s.Equal([]port.ResultKind{port.ResultEmpty}, operations["uploadAttachment"].Results)

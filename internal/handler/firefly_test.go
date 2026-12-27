@@ -39,6 +39,9 @@ type fakeAPI struct {
 	last port.FireflyRequest
 }
 
+// accountShape is the output of --print-fields for storeAccount.
+const accountShape = `{"name":"string"}`
+
 func (*fakeAPI) Operations() []port.FireflyOperation {
 	id := []port.FireflyArg{{Name: "id"}}
 
@@ -48,8 +51,9 @@ func (*fakeAPI) Operations() []port.FireflyOperation {
 			Params: []port.FireflyParam{{Name: "accounts[]", List: true}, {Name: "page", Kind: port.ValueInteger}},
 		},
 		{
-			ID: "storeAccount", Resource: "accounts", Body: port.BodyJSON, BodyShape: `{"name":true}`,
-			Results: []port.ResultKind{port.ResultJSON},
+			ID: "storeAccount", Resource: "accounts", Body: port.BodyJSON,
+			BodyFields: []port.FireflyField{{Name: "name"}},
+			Results:    []port.ResultKind{port.ResultJSON},
 		},
 		{ID: "deleteAccount", Resource: "accounts", Args: id, Results: []port.ResultKind{port.ResultEmpty}},
 		{ID: "uploadAttachment", Resource: "attachments", Args: id, Body: port.BodyBinary},
@@ -431,7 +435,7 @@ func (s *FireflySuite) TestPrintFields() {
 		streams.In = endReader(func() { s.Fail("the input must not be read") })
 
 		s.Require().NoError(s.runIO(s.T().Context(), streams, inv))
-		s.Equal(`{"name":true}`+"\n", s.out.String())
+		s.Equal([]string{accountShape, ""}, strings.Split(s.out.String(), "\n"), "the shape on a line of its own")
 		s.Empty(s.api.calls)
 	})
 

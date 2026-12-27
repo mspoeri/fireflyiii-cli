@@ -42,7 +42,26 @@ command fails; it does not wait for input from the terminal.
 ### Accepted fields
 
 `ff3 <group> <verb> --print-fields` prints the JSON fields that a command accepts. It needs no connection and no
-arguments. In the output, `true` stands for a value, and a list contains the fields of one entry.
+arguments:
+
+```console
+$ ff3 users store --print-fields
+{"blocked":"boolean","blocked_code":"string, one of: email_changed","created_at":"string","email":"string, required","role":"string, one of: demo, owner","updated_at":"string"}
+```
+
+- A value is described by its type: `string`, `integer`, `number` or `boolean`. `any` stands for a value that `ff3` does
+  not describe further, such as an object with free keys. The type always comes first; later versions can add further
+  parts.
+- `one of` lists the allowed values. `ff3` refuses any other except `null`, which the server decides on.
+- `required` marks fields that a command which creates something needs. It is a hint from the API description, which can
+  be wrong or incomplete: `ff3` does not check it, and the server decides. Some fields that are needed only in certain
+  cases have no mark, such as the `value` of a rule trigger.
+- `ff3` itself refuses an input without `role` and `blocked` in `users update`, or without `data` in
+  `preferences store`, because Firefly III would lose the current values. These fields are marked too.
+- `ff3 help <group> <verb>` marks only the fields that `ff3` itself insists on. For `users store`, `--print-fields`
+  therefore marks `email`, and the help marks nothing.
+- A list contains the description of one entry. A list, or an object whose fields are shown, is never marked as
+  required, even if the server needs it.
 
 The [list of all commands](../cmd/internal/compose/testdata/commands.golden) has one line per command, with its flags
 and the API route it uses.

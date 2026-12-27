@@ -307,9 +307,7 @@ func describe(b *binding) port.FireflyOperation {
 		})
 	}
 	if b.Body != nil {
-		t := reflect.TypeOf(b.Body).Elem()
-		operation.BodyFields, operation.BodyShape = bodyFields(t), bodyShape(t)
-		operation.BodyRequired = b.Meta.BodyRequired
+		operation.BodyFields, operation.BodyRequired = bodyFields(b), b.Meta.BodyRequired
 	}
 
 	return operation

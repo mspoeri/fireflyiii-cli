@@ -4,7 +4,7 @@ package firefly
 
 import (
 	"reflect"
-	"strings"
+	"slices"
 	"testing"
 
 	"github.com/stretchr/testify/suite"
@@ -407,7 +407,9 @@ func (s *BodySuite) TestRequiredFieldsExist() {
 
 		s.Equal(b.Meta.BodyRequired, operation.BodyRequired, id)
 		for _, name := range b.Meta.BodyRequired {
-			s.Contains(operation.BodyFields, name, id)
+			s.True(slices.ContainsFunc(operation.BodyFields, func(field port.FireflyField) bool {
+				return field.Name == name && field.Required
+			}), "%s of %s must be described as required", name, id)
 		}
 	}
 }
@@ -416,14 +418,17 @@ func (s *BodySuite) TestRequiredFieldsExist() {
 func (s *BodySuite) TestGeneratedTypes() {
 	for id, create := range client.Bindings() {
 		b := binding(create())
-		if b.meta().bodyKind() != port.BodyJSON || len(bodyFields(reflect.TypeOf(b.Body).Elem())) == 0 {
+		if b.meta().bodyKind() != port.BodyJSON || len(bodyFields(&b)) == 0 {
 			continue
 		}
 		s.Run(id, func() {
 			err := checkBody([]byte(`{"no such field":1}`), reflect.TypeOf(b.Body).Elem(), b.Meta.BodyRequired)
 
 			s.Require().EqualError(err, "invalid request: unknown fields: no such field")
-			s.NotContains(strings.Join(bodyFields(reflect.TypeOf(b.Body).Elem()), " "), "-")
+			for _, field := range bodyFields(&b) {
+				s.NotEmpty(field.Name)
+				s.NotContains(field.Name, "-")
+			}
 		})
 	}
 }
