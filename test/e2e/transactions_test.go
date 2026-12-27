@@ -3,6 +3,7 @@
 package e2e_test
 
 import (
+	"maps"
 	"regexp"
 	"strconv"
 	"strings"
@@ -130,6 +131,25 @@ func (s *TransactionsSuite) TestStore() {
 		s.requireUsage(res,
 			"error: usage error: -: invalid request: duplicate fields: bogus, group_title, transactions[0].amount")
 		s.NotContains(s.accountDescriptions(shared, account), description, "the transaction must not exist")
+	})
+
+	s.Run("store leaves out the description of a split, which the spec requires, if another split has one", func() {
+		account := s.storeAccount(shared)
+		description := "e2e described " + randomSuffix()
+		body := withdrawal(account, description, "2026-05-03", "1")
+		body["group_title"] = "e2e splits " + randomSuffix()
+		second := maps.Clone(s.bodySplit(body))
+		second["amount"] = "2"
+		delete(second, "description")
+		body["transactions"] = append(s.items(body, "transactions"), second)
+
+		stored := s.requireJSON(s.runWith(shared, cliInput{stdin: s.jsonBody(body)}, "transactions", "store"))
+
+		descriptions := map[string]string{}
+		for _, split := range s.items(s.transaction(shared, s.str(stored, "data", "id")), "transactions") {
+			descriptions[s.decimal(s.str(split, "amount"))] = s.str(split, "description")
+		}
+		s.Equal(map[string]string{s.decimal("1"): description, s.decimal("2"): "(empty description)"}, descriptions)
 	})
 
 	s.Run("a split without description is rejected with the field message", func() {

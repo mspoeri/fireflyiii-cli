@@ -74,14 +74,37 @@ type PrintFieldsSuite struct {
 	groupSuite
 }
 
-// shape returns the output of `ff3 <group> update --print-fields`. The CLI gets neither URL nor token.
-func (s *PrintFieldsSuite) shape(group string) string {
+// shape returns the output of `ff3 <group> <verb> --print-fields`. The CLI gets neither URL nor token.
+func (s *PrintFieldsSuite) shape(group, verb string) string {
 	s.T().Helper()
 
-	res := runContainer(s.T(), image(s.T(), envCLIImage), containerOptions{}, group, "update", printFields)
+	res := runContainer(s.T(), image(s.T(), envCLIImage), containerOptions{}, group, verb, printFields)
 	s.Require().Zero(res.exitCode, "exit code; stderr:\n%s", res.stderr)
 
 	return res.stdout
+}
+
+// shapeValues returns the texts of the decoded shape by their path, for example "transactions[].amount". path is the
+// path of the shape itself.
+func (s *PrintFieldsSuite) shapeValues(path string, shape any) map[string]string {
+	s.T().Helper()
+
+	values := map[string]string{}
+	switch shape := shape.(type) {
+	case map[string]any:
+		for key, value := range shape {
+			maps.Copy(values, s.shapeValues(strings.TrimPrefix(path+"."+key, "."), value))
+		}
+	case []any:
+		s.Require().Len(shape, 1, "%s must have the shape of one item", path)
+		maps.Copy(values, s.shapeValues(path+"[]", shape[0]))
+	case string:
+		values[path] = shape
+	default:
+		s.Require().Fail("not a shape", "%s: %v", path, shape)
+	}
+
+	return values
 }
 
 // rewrite runs the pipeline `ff3 <group> get <id> | jq <program> | ff3 <group> update <id>` on the shared
@@ -91,7 +114,7 @@ func (s *PrintFieldsSuite) rewrite(group, id, program string) {
 
 	got := s.run(s.env.shared, group, "get", id)
 	s.Require().Zero(got.exitCode, "exit code of get; stderr:\n%s", got.stderr)
-	body, err := execute(s.T().Context(), dockerTimeout, got.stdout, "jq", "--argjson", "s", s.shape(group),
+	body, err := execute(s.T().Context(), dockerTimeout, got.stdout, "jq", "--argjson", "s", s.shape(group, "update"),
 		jqKeep+program)
 	s.Require().NoError(err, "the e2e tests need jq, see docs/development.md")
 	s.Require().Zero(body.exitCode, "exit code of jq; stderr:\n%s", body.stderr)
@@ -267,48 +290,172 @@ func accountKinds() map[string]map[string]any {
 	}
 }
 
+// TestShape compares the output with the request bodies of the spec and the overlay. A field is marked as required if
+// the spec requires it, the operation is a POST, and the field is neither nullable, read-only nor write-only. An update
+// sends only the fields that change, so the required lists of the spec do not hold for it. The fields under
+// x-ff3-required in the overlay, which the CLI itself refuses to leave out, are marked in every operation.
+//
+// Some fields that the spec requires are not marked, because the server also accepts valid entries without them. The
+// tests of their groups prove that for each of them: search for "leaves out".
 func (s *PrintFieldsSuite) TestShape() {
 	const (
-		ruleAction  = `{"active":true,"order":true,"stop_processing":true,"type":true,"value":true}`
-		ruleTrigger = `{"active":true,"order":true,"prohibited":true,"stop_processing":true,"type":true,"value":true}`
+		ruleAction = `{"active":"boolean","order":"integer","stop_processing":"boolean",` +
+			`"type":"string, one of: ` + ruleActionTypes + `","value":"string"}`
+		ruleTrigger = `{"active":"boolean","order":"integer","prohibited":"boolean","stop_processing":"boolean",` +
+			`"type":"string, one of: ` + ruleTriggerTypes + `","value":"string"}`
+		// accountUpdate has the properties of AccountUpdate in the spec plus liability_direction, which the overlay
+		// adds. The spec also requires type, but does not define it.
+		accountUpdate = `{"account_number":"string","account_role":"string, one of: ` + accountRoles + `",` +
+			`"active":"boolean","bic":"string","credit_card_type":"string, one of: monthlyFull",` +
+			`"currency_code":"string","currency_id":"string","iban":"string","include_net_worth":"boolean",` +
+			`"interest":"string","interest_period":"string, one of: daily, half-year, monthly, quarterly, weekly, ` +
+			`yearly","latitude":"number","liability_direction":"string, one of: ` + liabilityDirections + `",` +
+			`"liability_type":"string, one of: debt, loan, mortgage","longitude":"number",` +
+			`"monthly_payment_date":"string","name":"string","notes":"string",` +
+			`"opening_balance":"string","opening_balance_date":"string","order":"integer",` +
+			`"virtual_balance":"string","zoom_level":"integer"}`
 	)
 
 	for name, tc := range map[string]struct {
-		args []string
-		want string
+		group, verb string
+		want        string
 	}{
 		"an object": {
-			args: []string{"categories", "update"},
-			want: `{"color":true,"name":true,"notes":true}`,
+			group: "categories", verb: "store",
+			want: `{"color":"string","name":"string, required","notes":"string"}`,
+		},
+		// The spec requires name here too.
+		"an update without required fields": {
+			group: "categories", verb: "update",
+			want: `{"color":"string","name":"string","notes":"string"}`,
 		},
 		"arrays of objects": {
-			args: []string{"rules", "update"},
-			want: `{"actions":[` + ruleAction + `],"active":true,"description":true,"order":true,"rule_group_id":true,` +
-				`"stop_processing":true,"strict":true,"title":true,"trigger":true,"triggers":[` + ruleTrigger + `]}`,
+			group: "rules", verb: "update",
+			want: `{"actions":[` + ruleAction + `],"active":"boolean","description":"string","order":"integer",` +
+				`"rule_group_id":"string","stop_processing":"boolean","strict":"boolean","title":"string",` +
+				`"trigger":"string, one of: ` + ruleMoments + `","triggers":[` + ruleTrigger + `]}`,
+		},
+		"arrays of enum values": {
+			group: "webhooks", verb: "store",
+			want: `{"active":"boolean","deliveries":["string, one of: JSON"],` +
+				`"responses":["string, one of: ACCOUNTS, BUDGET, NONE, RELEVANT, TRANSACTIONS"],` +
+				`"title":"string, required","triggers":["string, one of: ` + webhookTriggers + `"],` +
+				`"url":"string, required"}`,
+		},
+		"a required enum with values of the overlay": {
+			group: "attachments", verb: "store",
+			want: `{"attachable_id":"string, required","attachable_type":"string, required, one of: Account, Bill, ` +
+				`Budget, Category, PiggyBank, Recurrence, Tag, Transaction, TransactionJournal",` +
+				`"filename":"string, required","notes":"string","title":"string"}`,
+		},
+		"an enum of a boolean": {
+			group: "currencies", verb: "update",
+			want: `{"code":"string","decimal_places":"integer","enabled":"boolean","name":"string",` +
+				`"primary":"boolean, one of: true","symbol":"string"}`,
+		},
+		// budget_id is read-only, and OpenAPI 3.0 applies required to a read-only field in responses only. The
+		// overlay makes currency_id an integer.
+		"a required field that is read-only": {
+			group: "budgets", verb: "store-limit",
+			want: `{"amount":"string, required","budget_id":"string","currency_code":"string",` +
+				`"currency_id":"integer","end":"string, required","fire_webhooks":"boolean","notes":"string",` +
+				`"period":"string","start":"string, required"}`,
+		},
+		"a union": {
+			group: "preferences", verb: "store",
+			want: `{"created_at":"string","data":"any, required","name":"string, required","updated_at":"string"}`,
+		},
+		// The overlay requires role and blocked, the spec nothing but email.
+		"an update that the CLI refuses without some fields": {
+			group: "users", verb: "update",
+			want: `{"blocked":"boolean, required","blocked_code":"string, one of: email_changed",` +
+				`"created_at":"string","email":"string","role":"string, required, one of: demo, owner",` +
+				`"updated_at":"string"}`,
+		},
+		// The spec requires value here too.
+		"a union in an update": {
+			group: "configuration", verb: "set",
+			want: `{"value":"any"}`,
+		},
+		"a field with free keys": {
+			group: "exchange-rates", verb: "store-by-date",
+			want: `{"from":"string, required","rates":"any, required"}`,
 		},
 		"a map with free keys": {
-			args: []string{"exchange-rates", "store-by-pair"},
-			want: `true`,
+			group: "exchange-rates", verb: "store-by-pair",
+			want: `"any"`,
 		},
 	} {
-		s.Run(strings.Join(tc.args, " ")+" prints the shape of "+name+" without URL and token", func() {
-			res := runContainer(s.T(), image(s.T(), envCLIImage), containerOptions{}, append(tc.args, printFields)...)
-
-			s.Require().Zero(res.exitCode, "exit code; stderr:\n%s", res.stderr)
-			s.Equal(tc.want+"\n", res.stdout)
+		s.Run(tc.group+" "+tc.verb+" prints the shape of "+name+" without URL and token", func() {
+			s.Equal(tc.want+"\n", s.shape(tc.group, tc.verb))
 		})
 	}
 
 	s.Run("accounts update prints the fields of its help, with the one that the overlay adds", func() {
-		shape, ok := s.decodeJSON([]byte(s.shape("accounts"))).(map[string]any)
+		out := s.shape("accounts", "update")
 
+		s.JSONEq(accountUpdate, out)
+		shape, ok := s.decodeJSON([]byte(out)).(map[string]any)
 		s.Require().True(ok, "the shape must be an object")
-		want := map[string]any{}
-		for _, field := range accountUpdateFields() {
-			want[field] = true
-		}
-		s.Equal(want, shape)
+		s.ElementsMatch(accountUpdateFields(), slices.Collect(maps.Keys(shape)))
 	})
+
+	s.Run("accounts store prints the fields of accounts update and type, and marks the required ones", func() {
+		want := strings.NewReplacer(
+			`"name":"string"`, `"name":"string, required"`,
+			`"virtual_balance"`, `"type":"string, required, one of: `+accountTypes+`","virtual_balance"`,
+		).Replace(accountUpdate)
+
+		s.JSONEq(want, s.shape("accounts", "store"))
+	})
+
+	s.Run("recurrences store marks required fields of list items, but none that can be null", func() {
+		shape := s.decodeJSON([]byte(s.shape("recurrences", "store")))
+
+		s.Equal("string, required", s.str(shape, "first_date"))
+		s.Equal("string", s.str(shape, "repeat_until"), "required and nullable in the spec")
+		s.Equal([]any{map[string]any{
+			"moment": "string", "skip": "integer", "type": "string, required, one of: " + repetitionTypes,
+			"weekend": "integer",
+		}}, s.items(shape, "repetitions"))
+	})
+
+	for group, tc := range map[string]struct {
+		// marked are the paths of all fields marked as required.
+		marked []string
+		// unmarked are the paths of texts that the spec requires and the server does not.
+		unmarked []string
+	}{
+		"recurrences": {
+			marked: []string{
+				"first_date", "repetitions[].type", "title", "transactions[].amount", "transactions[].description", "type",
+			},
+			unmarked: []string{"repetitions[].moment", "transactions[].destination_id", "transactions[].source_id"},
+		},
+		"rules": {
+			marked:   []string{"actions[].type", "title", "trigger", "triggers[].type"},
+			unmarked: []string{"rule_group_id", "triggers[].value"},
+		},
+		"transactions": {
+			marked:   []string{"transactions[].amount", "transactions[].date", "transactions[].type"},
+			unmarked: []string{"transactions[].description"},
+		},
+	} {
+		s.Run(group+" store marks only the fields that the server always needs", func() {
+			values := s.shapeValues("", s.decodeJSON([]byte(s.shape(group, "store"))))
+
+			var marked []string
+			for _, path := range slices.Sorted(maps.Keys(values)) {
+				if strings.Contains(values[path], ", required") {
+					marked = append(marked, path)
+				}
+			}
+			s.Equal(tc.marked, marked)
+			for _, path := range tc.unmarked {
+				s.Equal("string", values[path], path)
+			}
+		})
+	}
 
 	s.Run("--print-fields=false runs the operation", func() {
 		id, name := s.storeAccount(s.env.shared), newAccountName()
