@@ -65,22 +65,6 @@ func missingFields(raw json.RawMessage, required []string) []string {
 	return missing
 }
 
-// bodyFields returns the top-level fields of a body type, sorted by name; none for a map.
-func bodyFields(t reflect.Type) []string {
-	if t.Kind() != reflect.Struct {
-		return nil
-	}
-	fields := make([]string, 0, t.NumField())
-	for field := range t.Fields() {
-		if name := jsonName(field); name != "" {
-			fields = append(fields, name)
-		}
-	}
-	slices.Sort(fields)
-
-	return fields
-}
-
 // rootPath is the path of the body itself.
 const rootPath = ""
 

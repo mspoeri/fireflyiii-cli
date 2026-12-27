@@ -104,9 +104,9 @@ func (s *NamesSuite) TestSpecs() {
 				{Name: "rate", Kind: port.ValueNumber, Required: true},
 				{Name: "type", Enum: []string{"a", "b"}},
 			},
-			Body: port.BodyJSON, BodyFields: []string{"name", "role"}, BodyRequired: []string{"role"},
-			BodyShape: `{"name":true}`,
-			Results:   []port.ResultKind{port.ResultJSON, port.ResultBinary, port.ResultEmpty},
+			Body: port.BodyJSON, BodyRequired: []string{"role"},
+			BodyFields: []port.FireflyField{{Name: "name"}, {Name: "role", Required: true}},
+			Results:    []port.ResultKind{port.ResultJSON, port.ResultBinary, port.ResultEmpty},
 		}, {ID: "uploadAccount", Resource: "accounts", Body: port.BodyBinary}})
 
 		s.Equal(cli.OperationSpec{
@@ -119,7 +119,7 @@ func (s *NamesSuite) TestSpecs() {
 				{Flag: "type", Name: "type", Type: "string", Enum: []string{"a", "b"}},
 			},
 			Body: cli.BodyJSON, BodyFields: []string{"name", "role"}, BodyRequired: []string{"role"},
-			BodyShape: `{"name":true}`,
+			BodyShape: `{"name":"string","role":"string, required"}`,
 			Results:   []cli.ResultKind{cli.ResultJSON, cli.ResultBinary, cli.ResultEmpty},
 		}, specs[0])
 		s.Equal(cli.BodyBinary, specs[1].Body)

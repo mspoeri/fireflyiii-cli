@@ -31,9 +31,10 @@ func fireflySpec(operation *port.FireflyOperation) cli.OperationSpec {
 		OperationID:  operation.ID,
 		Summary:      operation.Summary,
 		Body:         bodyKind(operation.Body),
-		BodyFields:   operation.BodyFields,
 		BodyRequired: operation.BodyRequired,
-		BodyShape:    operation.BodyShape,
+	}
+	if operation.Body == port.BodyJSON {
+		spec.BodyFields, spec.BodyShape = fieldNames(operation.BodyFields), bodyShape(operation.BodyFields)
 	}
 	for _, arg := range operation.Args {
 		spec.Args = append(spec.Args, cli.ArgSpec{Name: arg.Name, Usage: arg.Usage})
@@ -77,6 +78,8 @@ func typeWord(kind port.ValueKind) string {
 		return "number"
 	case port.ValueBoolean:
 		return "boolean"
+	case port.ValueAny:
+		return "any"
 	default:
 		return "string"
 	}

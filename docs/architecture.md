@@ -202,7 +202,14 @@ allowed values.
 
 - `null` passes in every field below the top. The server decides whether it accepts it.
 - The bytes of the input are sent unchanged. Encoding the checked value again would lose an explicit `null`.
-- `--print-fields` uses the same Go types as the body check (`shape.go`), so a field that is printed is also accepted.
+- `--print-fields` uses the same Go types as the body check, so a field that is printed is also accepted. The adapter
+  describes the fields as data (`shape.go`, `FireflyField` in the port), and the handler makes the output from it
+  (`firefly_fields.go`).
+- A field is marked as required if the overlay lists it under `x-ff3-required`. In a `POST`, so are the fields that the
+  API description requires, unless they are nullable, read-only or write-only, because the generator writes these as
+  optional. An update sends only what changes, so the description does not count there. `sometimesRequired` lists the
+  fields that have no mark although the description requires them, see
+  [Required fields](firefly-iii-api.md#required-fields). The body check enforces only the fields of the overlay.
 - All JSON inputs are checked before the first one is sent, so a mistake in the third file does not leave two objects
   behind. An upload is streamed; only its first bytes are read before the request starts.
 

@@ -75,7 +75,7 @@ type OperationSpec struct {
 	BodyFields []string
 	// BodyRequired are the fields of BodyFields that a body must contain, because their values are lost otherwise.
 	BodyRequired []string
-	// BodyShape holds the fields of a JSON body at every level, as JSON text.
+	// BodyShape is the output of --print-fields: the fields of a JSON body at every level, as JSON text.
 	BodyShape string
 	Results   []ResultKind
 }
