@@ -110,7 +110,7 @@
   `GIT_SEQUENCE_EDITOR=: git rebase -i --autosquash origin/<base>` (runs without an editor) and
   `git push --force-with-lease`. CI rejects any `fixup!` or `squash!` commit left in the branch.
 - The commit types decide the release version: `feat` minor, `type!:` or a `BREAKING CHANGE:` / `BREAKING-CHANGE:`
-  footer major, anything else patch; docs/releases.md "Version" has the override.
+  footer major (minor while the version is 0.x), anything else patch; docs/releases.md "Version" has the override.
 - Workflows use only `actions/*` and `docker/*` actions (repository Actions policy), each pinned to a full commit SHA.
 - Lint rules that are easy to miss: YAML files start with `---` and stay within 120 characters; fenced code blocks in
   Markdown need a language, and table delimiter rows are spaced like the header row (`| --- | --- |`).

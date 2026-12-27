@@ -78,7 +78,7 @@ The server can lack an operation because spec and server are released separately
 then, with the line in Known limits, and let the test expect success.
 
 A command or flag that changes or disappears breaks the scripts of users. Mark the commit as a breaking change, so that
-it raises the [major version](releases.md#version).
+the [version](releases.md#version) shows it.
 
 No operation can be left out: a unit test fails if `exclude-operation-ids` in `operations.yaml` contains one.
 

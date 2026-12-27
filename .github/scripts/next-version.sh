@@ -14,6 +14,7 @@
 #   breaking change (type!: in a subject or a BREAKING CHANGE: / BREAKING-CHANGE: footer) -> major
 #   feat                                                                                  -> minor
 #   anything else                                                                         -> patch
+# While the latest tag is v0.Y.Z, a breaking change raises the minor version instead: only the override leads to v1.0.0.
 # Commit bodies of bot authors are ignored: they quote upstream release notes.
 # Without any tag the version is v0.1.0.
 set -euo pipefail
@@ -94,6 +95,9 @@ else
   fi
 
   IFS=. read -r major minor patch <<<"${last_tag#v}"
+  if [[ "${bump}" == "major" && "${major}" -eq 0 ]]; then
+    bump="minor"
+  fi
   case "${bump}" in
     major) major=$((major + 1)) minor=0 patch=0 ;;
     minor) minor=$((minor + 1)) patch=0 ;;
