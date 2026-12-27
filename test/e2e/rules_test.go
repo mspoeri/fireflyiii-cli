@@ -501,6 +501,22 @@ func (s *RulesSuite) TestFire() {
 		s.Nil(s.splitNotes(fresh, out.transaction), "a transaction outside the range must not change")
 	})
 
+	s.Run("fire --dry-run prints the flags with their API names, a repeatable one as an array, and fires nothing", func() {
+		match := s.matched(fresh, "2026-07-13")
+
+		s.requirePlanned(s.run(fresh, "rules", "fire", dryRun, "--start", "2026-07-01", "--end", "2026-07-31",
+			"--accounts", match.account, "--accounts", match.other, match.rule),
+			`{"command":"rules fire","result":"planned","path":{"id":"`+match.rule+`"},"query":{"accounts[]":["`+
+				match.account+`","`+match.other+`"],"end":"2026-07-31","start":"2026-07-01"}}`)
+		s.Nil(s.splitNotes(fresh, match.transaction), "the rule must not run")
+		s.Nil(s.splitNotes(fresh, match.elsewhere), "the rule must not run")
+	})
+
+	s.Run("fire --dry-run prints a repeatable flag given once as an array", func() {
+		s.requirePlanned(s.run(fresh, "rules", "fire", dryRun, "--accounts", "1", "2"),
+			`{"command":"rules fire","result":"planned","path":{"id":"2"},"query":{"accounts[]":["1"]}}`)
+	})
+
 	// Without the check, an empty filter would be no filter: the rule would change the transactions of every account or
 	// of every day.
 	s.Run("fire --batch reports an empty filter as an invalid line, fires nothing for it and goes on", func() {
@@ -592,9 +608,10 @@ func (s *RulesSuite) TestHelp() {
 
 	s.Run("help rules fire lists the path argument and the range flags", func() {
 		s.requireOperationHelp(s.run(shared, "help", "rules", "fire"), operationHelp{
-			usage: "Usage: ff3 [global flags] rules fire [flags] <id>",
-			args:  []string{"<id>"},
-			flags: rangeFlags,
+			usage:   "Usage: ff3 [global flags] rules fire [flags] <id>",
+			args:    []string{"<id>"},
+			flags:   rangeFlags,
+			changes: true,
 		})
 	})
 

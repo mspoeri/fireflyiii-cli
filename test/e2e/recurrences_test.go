@@ -559,9 +559,10 @@ func (s *RecurrencesSuite) TestHelp() {
 
 	s.Run("help recurrences trigger lists the path argument and the required date flag", func() {
 		s.requireOperationHelp(s.run(shared, "help", "recurrences", "trigger"), operationHelp{
-			usage: "Usage: ff3 [global flags] recurrences trigger [flags] <id>",
-			args:  []string{"<id>"},
-			flags: []helpFlag{{entry: "--date string", required: true}, batchFlag()},
+			usage:   "Usage: ff3 [global flags] recurrences trigger [flags] <id>",
+			args:    []string{"<id>"},
+			flags:   []helpFlag{{entry: "--date string", required: true}, batchFlag()},
+			changes: true,
 		})
 	})
 

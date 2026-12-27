@@ -25,6 +25,8 @@ const (
 	pageLimit = "100"
 	// inputDir is the directory in the CLI container where the files of [cliInput] are mounted, read-only.
 	inputDir = "/in"
+	// dryRun is the flag of every operation that changes something: it prints the request instead of sending it.
+	dryRun = "--dry-run"
 	// unknownID is an object id that no instance of a test run reaches.
 	unknownID = "999999999"
 )
@@ -187,7 +189,7 @@ func accountsFlag() helpFlag {
 	return helpFlag{entry: "--accounts integer (repeatable)", key: "accounts[]"}
 }
 
-// batchFlag returns the entry of `--batch`, the last flag of every operation that supports batch mode.
+// batchFlag returns the entry of `--batch`, which follows the API flags of every operation that supports batch mode.
 func batchFlag() helpFlag {
 	return helpFlag{entry: "--batch"}
 }
@@ -198,13 +200,29 @@ type operationHelp struct {
 	usage string
 	// args are the path arguments as `<name>`, in path order.
 	args []string
-	// flags are the entries of the Flags section in order, without `--print-fields`.
+	// flags are the entries of the Flags section in order, without those that the fields below stand for:
+	// `--print-fields` and `--dry-run`. These follow in this order, and an operation without them must not list them.
 	flags []helpFlag
 	// body are the top-level body fields of a JSON body in spec order; nil for an operation without a JSON body. An
-	// operation with a JSON body must list `--print-fields` as its last flag, any other must not list it.
+	// operation with a JSON body must list `--print-fields` and `--dry-run`.
 	body []string
-	// rawBody tells whether the operation takes a binary body.
+	// rawBody tells whether the operation takes a binary body. Such an operation must list `--dry-run`.
 	rawBody bool
+	// changes tells that an operation without a body changes something, so it must list `--dry-run`.
+	changes bool
+}
+
+// allFlags returns the entries of the whole Flags section: flags, then the ones that the other fields stand for.
+func (h *operationHelp) allFlags() []helpFlag {
+	flags := slices.Clone(h.flags)
+	if h.body != nil {
+		flags = append(flags, helpFlag{entry: printFields})
+	}
+	if h.body != nil || h.rawBody || h.changes {
+		flags = append(flags, helpFlag{entry: dryRun})
+	}
+
+	return flags
 }
 
 // requireOperationHelp requires exit code 0 and an operation help with the layout want on stdout: the usage line, a
@@ -220,9 +238,7 @@ func (s *groupSuite) requireOperationHelp(res dockerResult, want operationHelp) 
 	s.Require().NotEmpty(lines[2], "summary; help:\n%s", res.stdout)
 	s.Require().Empty(lines[3], "line after the summary; help:\n%s", res.stdout)
 
-	if want.body != nil {
-		want.flags = append(slices.Clone(want.flags), helpFlag{entry: printFields})
-	}
+	want.flags = want.allFlags()
 	headers, sections := s.helpSections(lines[4:])
 	var wantHeaders []string
 	if len(want.args) > 0 {
@@ -352,6 +368,24 @@ func (s *groupSuite) requireUsage(res dockerResult, line string) {
 	s.Require().Equal(2, res.exitCode, "exit code; stderr:\n%s", res.stderr)
 	s.Require().Empty(res.stdout, "stdout of a failed run")
 	s.Require().Contains(strings.Split(strings.TrimSuffix(res.stderr, "\n"), "\n"), line, "stderr:\n%s", res.stderr)
+}
+
+// requirePlanned requires that a run with `--dry-run` ended with exit code 0 and printed one line for each of want, the
+// JSON of the planned requests in order. The order of the keys in a line does not matter.
+func (s *groupSuite) requirePlanned(res dockerResult, want ...string) {
+	s.T().Helper()
+
+	s.Require().Zero(res.exitCode, "exit code; stderr:\n%s", res.stderr)
+	lines := strings.Split(strings.TrimSuffix(res.stdout, "\n"), "\n")
+	s.Require().Len(lines, len(want), "planned requests:\n%s", res.stdout)
+	for i, request := range want {
+		s.Require().JSONEq(request, lines[i], "planned request %d", i+1)
+	}
+}
+
+// plannedLine is the output line of `--batch --dry-run` for the valid line number of standard input.
+func plannedLine(number int) batchLine {
+	return batchLine{Input: "-", Line: number, Result: "planned", Kind: "dry-run"}
 }
 
 // batch returns the lines of the output of a `--batch` run, one per stdout line. It does not check the exit code.

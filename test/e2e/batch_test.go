@@ -133,8 +133,9 @@ func (s *BatchSuite) TestFinish() {
 
 	s.Run("help batch finish lists the flag with its batch query key", func() {
 		s.requireOperationHelp(s.run(fresh, "help", "batch", "finish"), operationHelp{
-			usage: "Usage: ff3 [global flags] batch finish [flags]",
-			flags: []helpFlag{{entry: "--apply-rules", key: "apply_rules"}, batchFlag()},
+			usage:   "Usage: ff3 [global flags] batch finish [flags]",
+			flags:   []helpFlag{{entry: "--apply-rules", key: "apply_rules"}, batchFlag()},
+			changes: true,
 		})
 	})
 

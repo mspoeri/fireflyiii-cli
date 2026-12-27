@@ -492,6 +492,14 @@ func (s *AttachmentsSuite) TestHelp() {
 		}
 	})
 
+	s.Run("help attachments upload lists the raw body and --dry-run, but not --batch", func() {
+		s.requireOperationHelp(s.run(shared, "help", "attachments", "upload"), operationHelp{
+			usage:   "Usage: ff3 [global flags] attachments upload [flags] <id> [input]",
+			args:    []string{"<id>"},
+			rawBody: true,
+		})
+	})
+
 	s.Run("an unknown verb is a usage error that points to the help of the group", func() {
 		s.requireUsage(s.run(shared, "attachments", "frob"),
 			`error: usage error: unknown command "attachments frob", see 'ff3 help attachments'`)

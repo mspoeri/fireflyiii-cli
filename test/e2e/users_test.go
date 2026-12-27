@@ -591,9 +591,10 @@ func (s *UsersSuite) TestHelp() {
 	for _, verb := range []string{"get", "delete"} {
 		s.Run("help users "+verb+" prints the argument", func() {
 			s.requireOperationHelp(s.run(shared, "help", "users", verb), operationHelp{
-				usage: "Usage: ff3 [global flags] users " + verb + " [flags] <id>",
-				args:  []string{"<id>"},
-				flags: []helpFlag{batchFlag()},
+				usage:   "Usage: ff3 [global flags] users " + verb + " [flags] <id>",
+				args:    []string{"<id>"},
+				flags:   []helpFlag{batchFlag()},
+				changes: verb == "delete",
 			})
 		})
 	}

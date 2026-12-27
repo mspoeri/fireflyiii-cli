@@ -360,11 +360,12 @@ func (s *ObjectGroupsSuite) TestHelp() {
 		})
 	})
 
-	s.Run("help object-groups delete lists the path argument and the batch flag", func() {
+	s.Run("help object-groups delete lists the path argument and the flags", func() {
 		s.requireOperationHelp(s.run(shared, "help", "object-groups", "delete"), operationHelp{
-			usage: "Usage: ff3 [global flags] object-groups delete [flags] <id>",
-			args:  []string{"<id>"},
-			flags: []helpFlag{batchFlag()},
+			usage:   "Usage: ff3 [global flags] object-groups delete [flags] <id>",
+			args:    []string{"<id>"},
+			flags:   []helpFlag{batchFlag()},
+			changes: true,
 		})
 	})
 
