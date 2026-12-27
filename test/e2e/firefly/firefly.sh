@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
-# Starts and stops a disposable Firefly III instance and lists its API routes and their parameters, for the e2e tests
-# and local use.
+# Starts and stops a disposable Firefly III instance and lists its API routes, their parameters and its search
+# operators, for the e2e tests and local use.
 #
 #   firefly.sh up --image <ref> --postgres-image <ref> [--name <name>] [--port <host port>] [--network <network>]
 #                 [--label <k=v>]
 #   firefly.sh down [--name <name>]
 #   firefly.sh routes [--name <name>]
 #   firefly.sh params [--name <name>]
+#   firefly.sh operators [--name <name>]
 #
 # up starts a PostgreSQL container <name>-db, waits until it accepts connections, runs the Firefly III image as
 # <name> against it, waits until Laravel answers /health, creates the owner e2e@example.com and a personal access
@@ -23,6 +24,7 @@
 # parameter names of the server.
 # params prints one JSON object per route with an existing controller method, in byte order: method, path, action and
 # keys, the query and body keys the action and its request classes read, found in their source (see params.php).
+# operators prints the names of the search operators the instance knows, aliases included, one per line in byte order.
 # The e2e tests in test/e2e call this script, so local runs and CI bootstrap the same way.
 # Works with bash 3.2 (macOS).
 set -euo pipefail
@@ -65,17 +67,18 @@ container_env=(
 )
 
 # personal-access.php next to this script prints a new personal access token; it is piped into php in the container
-# because the image has no tinker. routes.php and params.php print the routes and their keys the same way.
+# because the image has no tinker. routes.php, params.php and operators.php print their lists the same way.
 token_php="$(dirname "$0")/personal-access.php"
 routes_php="$(dirname "$0")/routes.php"
 params_php="$(dirname "$0")/params.php"
+operators_php="$(dirname "$0")/operators.php"
 
 log() {
 	echo "firefly.sh: $*" >&2
 }
 
 usage() {
-	sed -n '5,9p' "$0" >&2
+	sed -n '5,10p' "$0" >&2
 	exit 2
 }
 
@@ -189,6 +192,16 @@ params() {
 	LC_ALL=C sort <<<"${listed}"
 }
 
+operators() {
+	local listed
+	listed=$(docker exec -i -e LOG_CHANNEL=errorlog "${name}" php <"${operators_php}" | sed -n 's/^operator //p')
+	if [[ -z "${listed}" ]]; then
+		log "no search operators listed by ${name}"
+		return 1
+	fi
+	LC_ALL=C sort <<<"${listed}"
+}
+
 down() {
 	local container
 	for container in "${name}" "${db}"; do
@@ -229,5 +242,6 @@ up) up ;;
 down) down ;;
 routes) routes ;;
 params) params ;;
+operators) operators ;;
 *) usage ;;
 esac
