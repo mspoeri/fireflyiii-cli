@@ -82,6 +82,13 @@ func (s *CLISuite) TestCommands() {
 		s.Contains(res.stdout, "licenses")
 	})
 
+	s.Run("help lists --read-only with its environment variable", func() {
+		res := s.run(nil, "help")
+
+		s.Equal(0, res.exitCode, res.stderr)
+		s.Regexp(`(?m)^  --read-only\n.*\[env FIREFLY_READ_ONLY\]$`, res.stdout)
+	})
+
 	s.Run("an unknown command is a usage error with exit code 2", func() {
 		res := s.run(nil, "nope")
 
