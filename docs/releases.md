@@ -9,9 +9,11 @@ The version is the latest tag, raised by the commits since that tag plus those o
 
 | Commit | Raises |
 | --- | --- |
-| `!` after the type, or a `BREAKING CHANGE:` footer | major |
+| `!` after the type, or a `BREAKING CHANGE:` footer | major, or minor while the version is 0.x |
 | `feat` | minor |
 | everything else, also the updates by Dependabot | patch |
+
+A breaking change does not end 0.x: v1.0.0 has to be chosen.
 
 To choose the version yourself, start a line of the pull request description with `release-version: vX.Y.Z`. It must be
 greater than every existing version tag. In commits and descriptions by bots, footers and this line are ignored.
