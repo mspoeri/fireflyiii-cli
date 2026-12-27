@@ -42,7 +42,8 @@ const (
 	fireflyMediaType = "application/vnd.api+json"
 	httpTimeout      = 30 * time.Second
 
-	// specOperations is the number of operations in the Firefly III API spec 6.7.8; the server serves all of them.
+	// specOperations is the number of operations in the Firefly III API spec 6.7.8; the server serves all of them
+	// but those in [notServed].
 	specOperations = 244
 )
 
@@ -296,7 +297,7 @@ func (s *FireflySuite) TestRoutes() {
 	s.Run("the shared instance lists its API routes, at least the spec operations", func() {
 		routes := s.env.shared.routes(s.T())
 
-		s.GreaterOrEqual(len(routes), specOperations)
+		s.GreaterOrEqual(len(routes), specOperations-len(notServed()))
 		s.True(slices.IsSorted(routes), "routes not sorted")
 		s.Len(slices.Compact(slices.Clone(routes)), len(routes), "duplicate routes")
 		for _, route := range routes {

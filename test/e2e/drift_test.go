@@ -83,8 +83,10 @@ func knownIgnored() []ignoredFlags {
 	}
 }
 
-// notServed returns the operations of the spec that the server no longer serves, as `METHOD /v1/path`. An entry needs
-// a comment with the reason and the server version (docs/firefly-iii-api.md, "New, renamed and removed operations").
+// notServed returns the operations of the spec that the server does not have yet or no longer has, as
+// `METHOD /v1/path`. spec-routes and spec-params accept that their routes are missing. spec-routes reports an entry
+// once the server has its route, or once neither the spec nor the overlay has it any more. An entry needs a comment
+// with the reason and the server version (docs/firefly-iii-api.md, "New, renamed and removed operations").
 func notServed() []string {
 	return []string{}
 }
@@ -283,29 +285,81 @@ func (s *DriftSuite) specRoutes() {
 		listed = append(listed, added...)
 	}
 
-	expected, served := map[string]bool{}, map[string]bool{}
+	expected := map[string]bool{}
 	for _, route := range listed {
 		expected[route] = true
 	}
-	for _, route := range notServed() {
-		method, path, _ := strings.Cut(route, " ")
-		delete(expected, normalRoute(method, path))
-	}
-	for _, route := range s.env.shared.routes(s.T()) {
-		method, path, _ := strings.Cut(route, " ")
-		served[normalRoute(method, path)] = true
-	}
-
-	findings := missing(served, expected, "served, not in spec or overlay: ")
-	findings = append(findings, missing(expected, served, "in spec or overlay, not served: ")...)
+	findings := routeFindings(expected, normalRoutes(s.env.shared.routes(s.T())), normalRoutes(notServed()))
 	s.fail(append(findings, broken...))
 }
 
-// missing returns the keys of have that want lacks, sorted and each after prefix.
+// normalRoutes returns the set of the routes, each `METHOD path`, in the form of [normalRoute].
+func normalRoutes(routes []string) map[string]bool {
+	set := make(map[string]bool, len(routes))
+	for _, route := range routes {
+		method, path, _ := strings.Cut(route, " ")
+		set[normalRoute(method, path)] = true
+	}
+
+	return set
+}
+
+// routeFindings compares the routes of the spec and the overlay, expected, with those of the server, served. The
+// routes in absent, the entries of [notServed], may be missing on the server. An entry is stale when the server has
+// its route or when nothing expects it any more.
+func routeFindings(expected, served, absent map[string]bool) []string {
+	required, stale := map[string]bool{}, map[string]bool{}
+	for route := range expected {
+		required[route] = !absent[route]
+	}
+	for route := range absent {
+		stale[route] = served[route]
+	}
+
+	findings := missing(served, expected, "served, not in spec or overlay: ")
+	findings = append(findings, missing(required, served, "in spec or overlay, not served: ")...)
+	findings = append(findings, missing(stale, nil, "stale entry in notServed, the server has the route: ")...)
+
+	return append(findings, missing(absent, expected, "stale entry in notServed, not in spec or overlay: ")...)
+}
+
+// TestRouteFindings checks routeFindings on single routes, because the repository has an entry in notServed only while
+// the spec is ahead of the server. It needs no instance.
+func TestRouteFindings(t *testing.T) {
+	const route = "GET /v1/x/{}"
+	for name, tc := range map[string]struct {
+		expected, served, absent []string
+		want                     []string
+	}{
+		"both have it": {expected: []string{route}, served: []string{route}},
+		"only the server has it": {
+			served: []string{route}, want: []string{"served, not in spec or overlay: " + route},
+		},
+		"only the spec has it": {
+			expected: []string{route}, want: []string{"in spec or overlay, not served: " + route},
+		},
+		"only the spec has it, with an entry": {expected: []string{route}, absent: []string{"GET /v1/x/{id}"}},
+		"both have it, with an entry": {
+			expected: []string{route}, served: []string{route}, absent: []string{route},
+			want: []string{"stale entry in notServed, the server has the route: " + route},
+		},
+		"neither has it, with an entry": {
+			absent: []string{route}, want: []string{"stale entry in notServed, not in spec or overlay: " + route},
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			assert.Equal(t, tc.want,
+				routeFindings(normalRoutes(tc.expected), normalRoutes(tc.served), normalRoutes(tc.absent)))
+		})
+	}
+}
+
+// missing returns the members of have that want lacks, sorted and each after prefix. A key with the value false is no
+// member.
 func missing(have, want map[string]bool, prefix string) []string {
 	var lines []string
-	for key := range have {
-		if !want[key] {
+	for key, member := range have {
+		if member && !want[key] {
 			lines = append(lines, prefix+key)
 		}
 	}
@@ -348,20 +402,30 @@ func (s *DriftSuite) pending() []string {
 	return config.OutputOptions.Pending
 }
 
-// specParams checks that the server reads every query flag of the enabled commands, except the known ignored ones.
+// specParams checks that the server reads every query flag of the enabled commands, except the known ignored ones and
+// those of the operations in [notServed].
 func (s *DriftSuite) specParams() {
 	s.T().Helper()
 
 	commands := s.golden()
 	s.Require().NotEmpty(commands, "%s lists no command", goldenFile)
-	pending := s.pending()
-
 	served := map[string]routeParams{}
 	for _, route := range s.env.shared.params(s.T()) {
 		served[normalRoute(route.Method, route.Path)] = route
 	}
+
+	s.fail(paramFindings(commands, served, normalRoutes(notServed()), knownIgnored(), len(s.pending()) > 0))
+}
+
+// paramFindings compares the flags of the commands with the parameters that the server reads, served by the route in
+// the form of [normalRoute]. The routes in absent, the entries of [notServed], may be missing on the server. The flags
+// in known may be unread; one that the server reads is stale. The entry of a command that is not enabled is skipped as
+// long as operations are pending.
+func paramFindings(
+	commands []goldenCommand, served map[string]routeParams, absent map[string]bool, known []ignoredFlags, pending bool,
+) []string {
 	ignored := map[string]bool{}
-	for _, entry := range knownIgnored() {
+	for _, entry := range known {
 		for _, flag := range entry.flags {
 			ignored[entry.command+" "+flag] = true
 		}
@@ -374,7 +438,7 @@ func (s *DriftSuite) specParams() {
 		method, path, _ := strings.Cut(command.route, " ")
 		route, found := served[normalRoute(method, path)]
 		if !found {
-			if command.operation != noServerMethod {
+			if command.operation != noServerMethod && !absent[normalRoute(method, path)] {
 				findings = append(findings, command.name+": no server route for "+command.route)
 			}
 			// Nothing shows that the server reads the flags, so a known ignored one is not stale.
@@ -395,9 +459,56 @@ func (s *DriftSuite) specParams() {
 		}
 	}
 
-	findings = append(findings, s.stale(enabled, unread, len(pending) > 0)...)
+	findings = append(findings, staleFlags(known, enabled, unread, pending)...)
 	slices.Sort(findings)
-	s.fail(findings)
+
+	return findings
+}
+
+// TestParamFindings checks paramFindings on one command with one flag, because the repository has an entry in notServed
+// only while the spec is ahead of the server. It needs no instance.
+func TestParamFindings(t *testing.T) {
+	const route = "GET /v1/x/{}"
+	commands := []goldenCommand{{name: "x get", flags: []string{"--limit"}, operation: "getX", route: "GET /v1/x/{id}"}}
+	reads := map[string]routeParams{route: {Action: "X@get", Keys: []string{"limit"}}}
+	readsNothing := map[string]routeParams{route: {Action: "X@get"}}
+	entry := map[string]bool{route: true}
+	known := []ignoredFlags{{command: "x get", flags: []string{"--limit"}}}
+	noCommand := []ignoredFlags{{command: "y get", flags: []string{"--limit"}}}
+
+	for name, tc := range map[string]struct {
+		served map[string]routeParams
+		absent map[string]bool
+		known  []ignoredFlags
+		// pending is whether operations of the spec have no command yet.
+		pending bool
+		want    []string
+	}{
+		"the server reads the flag": {served: reads},
+		"the server does not read the flag": {
+			served: readsNothing, want: []string{"x get: --limit is not read by X@get"},
+		},
+		"the server does not read a known ignored flag": {served: readsNothing, known: known},
+		"the server reads a known ignored flag": {
+			served: reads, known: known, want: []string{"known-ignored entry x get --limit is stale"},
+		},
+		"the server lacks the route":                       {want: []string{"x get: no server route for GET /v1/x/{id}"}},
+		"the server lacks the route, with an entry":        {absent: entry},
+		"with an entry, a known ignored flag is not stale": {absent: entry, known: known},
+		"a known ignored flag of no command": {
+			served: reads, known: noCommand, want: []string{"known-ignored entry y get --limit is stale"},
+		},
+		"a known ignored flag of no command, while operations are pending": {
+			served: reads, known: noCommand, pending: true,
+		},
+		"the server reads a known ignored flag, while operations are pending": {
+			served: reads, known: known, pending: true, want: []string{"known-ignored entry x get --limit is stale"},
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			assert.Equal(t, tc.want, paramFindings(commands, tc.served, tc.absent, tc.known, tc.pending))
+		})
+	}
 }
 
 // keyFlag returns the flag of the query parameter key.
@@ -405,16 +516,12 @@ func keyFlag(key string) string {
 	return "--" + strings.ReplaceAll(strings.TrimSuffix(key, "[]"), "_", "-")
 }
 
-// stale returns a finding for every known ignored flag that is not in unread, the `<group> <verb> --<flag>` that the
+// staleFlags returns a finding for every flag in known that is not in unread, the `<group> <verb> --<flag>` that the
 // server does not read. The entry of a command that is not enabled is skipped as long as operations are pending.
-func (s *DriftSuite) stale(enabled, unread map[string]bool, pending bool) []string {
-	s.T().Helper()
-
+func staleFlags(known []ignoredFlags, enabled, unread map[string]bool, pending bool) []string {
 	var findings []string
-	for _, entry := range knownIgnored() {
+	for _, entry := range known {
 		if !enabled[entry.command] && pending {
-			s.T().Logf("known-ignored entry %s skipped: the command is not enabled yet", entry.command)
-
 			continue
 		}
 		for _, flag := range entry.flags {
