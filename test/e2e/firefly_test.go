@@ -377,7 +377,7 @@ func TestFirefly(t *testing.T) {
 		suite.Run(t, &FireflySuite{env: env})
 	})
 	// The checks of the server against the contract are leaves of their own, which a run selects by name
-	// (docs/firefly-iii-api.md, "How spec and server are compared").
+	// (docs/firefly-iii-api.md, "Which check reports what").
 	t.Run("spec-routes", func(t *testing.T) {
 		drift := &DriftSuite{env: env}
 		drift.SetT(t)

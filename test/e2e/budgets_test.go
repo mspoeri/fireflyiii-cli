@@ -535,8 +535,8 @@ func (s *BudgetsSuite) TestGetLimit() {
 		s.requireNotFound(s.run(shared, "budgets", "get-limit", id, unknownID))
 	})
 
-	// 6.7.23 answers a limit of another budget with a server error, not 404 (docs/firefly-iii-api.md, "Server
-	// behaviour").
+	// 6.7.23 answers a limit of another budget with a server error, not 404 (docs/known-limits.md, "What does not
+	// work").
 	s.Run("get-limit of a limit of another own budget is a server error", func() {
 		other := s.storeBudgetLimit(shared, s.storeBudget(shared), "2027-05-01", "2027-05-31", "50")
 

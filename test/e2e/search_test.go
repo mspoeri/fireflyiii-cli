@@ -109,7 +109,7 @@ func (s *SearchSuite) TestTransactions() {
 			"error: usage error: search transactions: missing flag --query, see 'ff3 help search transactions'")
 	})
 
-	// The positional arguments are checked before the required flags (docs/architecture.md, "Settings and flags").
+	// The positional arguments are checked before the required flags (docs/architecture.md, "Checks before sending").
 	s.Run("an unexpected argument is reported before the missing --query", func() {
 		s.requireUsage(s.run(shared, "search", "transactions", marker),
 			`error: usage error: search transactions: unexpected argument "`+marker+`", `+
@@ -180,8 +180,7 @@ func (s *SearchSuite) TestAccounts() {
 			"error: usage error: search accounts: missing flag --field, see 'ff3 help search accounts'")
 	})
 
-	// The required flags (docs/architecture.md, "Settings and flags") are checked before the values
-	// (docs/architecture.md, "Checks before sending").
+	// The required flags are checked before the values (docs/architecture.md, "Checks before sending").
 	s.Run("a missing --query is reported before an invalid --field", func() {
 		s.requireUsage(s.run(shared, "search", "accounts", "--field", "bogus"),
 			"error: usage error: search accounts: missing flag --query, see 'ff3 help search accounts'")

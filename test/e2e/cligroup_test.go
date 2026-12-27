@@ -327,8 +327,7 @@ func (s *groupSuite) decodeJSON(data []byte) any {
 }
 
 // requireFailure requires the exit code exitCode, nothing on stdout and a match of the regular expression pattern on
-// stderr. Patterns match the lines of docs/reference.md, "Error messages", for example
-// `(?m)^error: firefly api: not found: `.
+// stderr, for example `(?m)^error: firefly api: not found: `.
 func (s *groupSuite) requireFailure(res dockerResult, exitCode int, pattern string) {
 	s.T().Helper()
 
@@ -606,8 +605,8 @@ func (s *groupSuite) storeAccount(f *firefly) string {
 
 // withoutNullValues returns v, a value decoded from JSON, without its null values at any depth, as
 // `jq 'del(..|nulls)'` does: null members of objects and null elements of arrays are dropped. 6.7.23 rejects an
-// explicit null in several fields that the spec marks nullable (docs/firefly-iii-api.md, "Other bodies"), so a
-// read-modify-write body drops them.
+// explicit null in several fields that the spec marks nullable, for example auto_budget_type of a budget, end_date of
+// a bill and object_group_id of a piggy bank, so a read-modify-write body drops them.
 func withoutNullValues(v any) any {
 	switch v := v.(type) {
 	case map[string]any:
@@ -771,7 +770,7 @@ func (s *groupSuite) storeBudget(f *firefly) string {
 }
 
 // storeBudgetLimit creates a limit of amount from start to end (YYYY-MM-DD) in the primary currency on the budget
-// budgetID on f through the API, not the CLI, and returns its id.
+// budgetID on f through the API, not the CLI, and returns its id. 6.7.23 refuses dates from 2038-01-17 on.
 func (s *groupSuite) storeBudgetLimit(f *firefly, budgetID, start, end, amount string) string {
 	s.T().Helper()
 
@@ -927,7 +926,8 @@ func newLinkTypeName() string {
 	return "e2e link type " + randomSuffix()
 }
 
-// linkType returns the JSON body of a link type named name, with inward and outward descriptions derived from it.
+// linkType returns the JSON body of a link type named name, with inward and outward descriptions derived from it,
+// because the server wants each of the three to be unique.
 func linkType(name string) string {
 	return `{"name":"` + name + `","inward":"` + name + ` inward","outward":"` + name + ` outward"}`
 }

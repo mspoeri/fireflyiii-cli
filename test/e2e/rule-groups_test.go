@@ -304,8 +304,8 @@ func (s *RuleGroupsSuite) TestDelete() {
 }
 
 // TestTest only reads: `rule-groups test` lists the journals the rules of a group would change, without changing
-// them. 6.7.23 puts all results on one page, whatever --limit says, as for `rules test` (docs/firefly-iii-api.md,
-// "Ignored query parameters"), so the paging flags are only passed.
+// them. 6.7.23 puts all results on one page, whatever --limit says ([knownIgnored]), so the paging flags are only
+// passed. `rules test` answers in the same way.
 func (s *RuleGroupsSuite) TestTest() {
 	shared := s.env.shared
 	match := s.matched(shared, "2026-07-21")
