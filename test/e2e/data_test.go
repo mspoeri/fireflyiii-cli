@@ -451,6 +451,12 @@ func (s *DataSuite) bulkUpdate(fresh *firefly) {
 	})
 }
 
+// unconfirmedLine returns the usage error line of the command `group verb` without the `--yes` that it needs.
+func unconfirmedLine(command string) string {
+	return "error: usage error: " + command + ": needs --yes, because it deletes data in bulk, see 'ff3 help " +
+		command + "'"
+}
+
 // objectLists maps the kinds of objects that `data destroy` removes to their list endpoints below /v1/.
 func objectLists() map[string]string {
 	return map[string]string{
@@ -585,7 +591,7 @@ func (s *DataSuite) destroy(fresh *firefly) {
 			"withdrawal", "deposit", "transfer", "recurrence", "piggy bank",
 		}},
 	} {
-		args := []string{"data", "destroy", "--objects", tc.objects}
+		args := []string{"data", "destroy", confirmFlag, "--objects", tc.objects}
 		if tc.unused {
 			args = append(args, "--unused")
 		}
@@ -612,7 +618,7 @@ func (s *DataSuite) destroy(fresh *firefly) {
 		stdin := `{"query":{"objects":"expense_accounts","unused":true}}` + "\n" +
 			`{"query":{"objects":"everything"}}` + "\n" + `{"query":{"objects":"tags"}}` + "\n"
 
-		res := s.runWith(fresh, cliInput{stdin: stdin}, "data", "destroy", "--batch")
+		res := s.runWith(fresh, cliInput{stdin: stdin}, "data", "destroy", confirmFlag, "--batch")
 
 		s.Equal(1, res.exitCode, "exit code; stderr:\n%s", res.stderr)
 		lines := s.batch(res)
@@ -628,17 +634,43 @@ func (s *DataSuite) destroy(fresh *firefly) {
 		s.Equal(slices.Sorted(maps.Values(objects)), s.objects(fresh))
 	})
 
+	s.Run("destroy without --yes is a usage error and destroys nothing, also with --batch", func() {
+		s.destroyAll(fresh)
+		s.storeObjects(fresh)
+		before := s.objects(fresh)
+
+		s.requireUsage(s.run(fresh, "data", "destroy", "--objects", "tags"), unconfirmedLine("data destroy"))
+		s.requireUsage(s.runWith(fresh, cliInput{stdin: `{"query":{"objects":"tags"}}` + "\n"},
+			"data", "destroy", "--batch"), unconfirmedLine("data destroy"))
+		s.Equal(before, s.objects(fresh))
+	})
+
+	s.Run("destroy --dry-run needs no --yes, prints the request and destroys nothing, also with --batch", func() {
+		s.destroyAll(fresh)
+		s.storeObjects(fresh)
+		before := s.objects(fresh)
+
+		s.requirePlanned(s.run(fresh, "data", "destroy", dryRun, "--objects", "expense_accounts", "--unused"),
+			`{"command":"data destroy","result":"planned","path":{},`+
+				`"query":{"objects":"expense_accounts","unused":"true"}}`)
+		res := s.runWith(fresh, cliInput{stdin: `{"query":{"objects":"tags"}}` + "\n"},
+			"data", "destroy", dryRun, "--batch")
+		s.Require().Zero(res.exitCode, res.stderr)
+		s.Equal([]batchLine{plannedLine(1)}, s.batch(res))
+		s.Equal(before, s.objects(fresh))
+	})
+
 	s.Run("destroy with an unknown object, no object or an extra argument is a usage error and destroys nothing", func() {
 		s.destroyAll(fresh)
 		s.storeObjects(fresh)
 		before := s.objects(fresh)
 
-		s.requireUsage(s.run(fresh, "data", "destroy", "--objects", "everything"),
+		s.requireUsage(s.run(fresh, "data", "destroy", confirmFlag, "--objects", "everything"),
 			`error: usage error: data destroy: --objects: invalid value "everything", expected one of `+destroyObjects)
-		s.requireUsage(s.run(fresh, "data", "destroy"), missingFlagsLine("data destroy", "flag --objects"))
-		s.requireUsage(s.run(fresh, "data", "destroy", "--objects", "tags", "--objects", "bills"),
+		s.requireUsage(s.run(fresh, "data", "destroy", confirmFlag), missingFlagsLine("data destroy", "flag --objects"))
+		s.requireUsage(s.run(fresh, "data", "destroy", confirmFlag, "--objects", "tags", "--objects", "bills"),
 			"error: usage error: data destroy: --objects given more than once, see 'ff3 help data destroy'")
-		s.requireUsage(s.run(fresh, "data", "destroy", "--objects", "tags", "x"),
+		s.requireUsage(s.run(fresh, "data", "destroy", confirmFlag, "--objects", "tags", "x"),
 			`error: usage error: data destroy: unexpected argument "x", see 'ff3 help data destroy'`)
 		s.Equal(before, s.objects(fresh))
 	})
@@ -676,8 +708,28 @@ func (s *DataSuite) purge(fresh *firefly) {
 	s.Run("purge with an extra argument is a usage error and purges nothing", func() {
 		deleted := storeDeleted()
 
-		s.requireUsage(s.run(fresh, "data", "purge", "x"),
+		s.requireUsage(s.run(fresh, "data", "purge", confirmFlag, "x"),
 			`error: usage error: data purge: unexpected argument "x", see 'ff3 help data purge'`)
+		s.Equal("1", s.deletedCount(fresh, deleted))
+	})
+
+	s.Run("purge without --yes is a usage error and purges nothing, also with --batch", func() {
+		deleted := storeDeleted()
+
+		s.requireUsage(s.run(fresh, "data", "purge"), unconfirmedLine("data purge"))
+		s.requireUsage(s.runWith(fresh, cliInput{stdin: "{}\n"}, "data", "purge", "--batch"),
+			unconfirmedLine("data purge"))
+		s.Equal("1", s.deletedCount(fresh, deleted))
+	})
+
+	s.Run("purge --dry-run needs no --yes, prints the request and purges nothing, also with --batch", func() {
+		deleted := storeDeleted()
+
+		s.requirePlanned(s.run(fresh, "data", "purge", dryRun),
+			`{"command":"data purge","result":"planned","path":{},"query":{}}`)
+		res := s.runWith(fresh, cliInput{stdin: "{}\n"}, "data", "purge", dryRun, "--batch")
+		s.Require().Zero(res.exitCode, res.stderr)
+		s.Equal([]batchLine{plannedLine(1)}, s.batch(res))
 		s.Equal("1", s.deletedCount(fresh, deleted))
 	})
 
@@ -685,7 +737,7 @@ func (s *DataSuite) purge(fresh *firefly) {
 		deleted, kept := storeDeleted(), "e2e kept "+randomSuffix()
 		keptID, _ := s.storeTransaction(fresh, withdrawal(account, kept, "2027-07-01", "1"))
 
-		res := s.run(fresh, "data", "purge")
+		res := s.run(fresh, "data", "purge", confirmFlag)
 
 		s.Require().Zero(res.exitCode, res.stderr)
 		s.Empty(res.stdout)
@@ -698,7 +750,7 @@ func (s *DataSuite) purge(fresh *firefly) {
 	s.Run("purge --batch reports an empty result per envelope", func() {
 		deleted := storeDeleted()
 
-		res := s.runWith(fresh, cliInput{stdin: "{}\n"}, "data", "purge", "--batch")
+		res := s.runWith(fresh, cliInput{stdin: "{}\n"}, "data", "purge", confirmFlag, "--batch")
 
 		s.Require().Zero(res.exitCode, res.stderr)
 		lines := s.batch(res)
@@ -757,6 +809,7 @@ func (s *DataSuite) TestHelp() {
 				batchFlag(),
 			},
 			changes: true,
+			confirm: true,
 		})
 	})
 
@@ -765,6 +818,7 @@ func (s *DataSuite) TestHelp() {
 			usage:   "Usage: ff3 [global flags] data purge [flags]",
 			flags:   []helpFlag{batchFlag()},
 			changes: true,
+			confirm: true,
 		})
 	})
 
