@@ -302,16 +302,21 @@ The server reads these fields, the spec lacks them, and `ff3` refuses them. Add 
 
 | Command | Field |
 | --- | --- |
-| `accounts update` | `type` |
 | `attachments update` | `attachable_id`, `attachable_type` |
-| `bills update` | `order` |
-| `bills store`, `subscriptions store`, `subscriptions update` | `order` (source) |
-| `recurrences store`, `recurrences update` | Names instead of IDs, such as `source_name` and `category_name` (source) |
+| `bills update`, `subscriptions update` | `order` |
 
 An update that leaves one of them out does not lose the stored value, neither with a single other field nor with the
 whole object from `get`. The same was checked for the other stored fields that `get` returns and `update` refuses,
 except the object group of a budget, `original_source` of a transaction and `members` of a user group: no test could
 create a value for these.
+
+The server also accepts these fields, but ignores them, so they need no overlay action:
+
+| Command | Field |
+| --- | --- |
+| `accounts update` | `type`: checked, but not changed |
+| `bills store`, `subscriptions store` | `order` |
+| `recurrences store`, `recurrences update` | Names instead of IDs, such as `source_name` and `category_name` |
 
 ## How spec and server are compared
 
