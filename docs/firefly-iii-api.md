@@ -237,6 +237,8 @@ list needs the right `explode`:
 | `PiggyBankStore` | `transaction_currency_id`, `transaction_currency_code` | Without one of them 422 |
 | `AccountUpdate` | `liability_direction` | `debit` on a loan with `credit`: 200, changed |
 | `AccountStore`, `AccountUpdate` | `object_group_id`, `object_group_title` | 200, the account is in the group. With both, the ID wins, but in an update an empty or null title removes the account from its group, even with an ID. A `null` ID gives 422 |
+| `TransactionSplitStore` | `latitude`, `longitude`, `zoom_level` | 200, stored. With only some of them: 200, no location. A latitude of 91 gives 422 |
+| `TransactionSplitUpdate` | `latitude`, `longitude`, `zoom_level` | 200, changed. Three times `null` removes the location. If one is missing: 500. The range is not checked: 91 is stored as latitude |
 | `TransactionStore` | `batch_submission` | `true` stores a journal that is not completed. Only such journals are processed by `batch finish` |
 | `TransactionUpdate` | `batch_submission` | None: the update request reads it, but nothing uses it. After an update with `true`, `batch finish` with `apply_rules=true` did not run the rules |
 | `RuleTriggerUpdate` | `prohibited` | `true` negates the trigger. Without the field, reading a rule and sending it back turned `true` into `false` |
@@ -301,7 +303,6 @@ The server reads these fields, the spec lacks them, and `ff3` refuses them. Add 
 | Command | Field |
 | --- | --- |
 | `accounts update` | `type` |
-| `transactions store`, `transactions update` | `latitude`, `longitude`, `zoom_level` |
 | `attachments update` | `attachable_id`, `attachable_type` |
 | `bills update` | `order` |
 | `bills store`, `subscriptions store`, `subscriptions update` | `order` (source) |

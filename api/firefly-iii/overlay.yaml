@@ -581,6 +581,51 @@ actions:
         description: >-
           The title of the object group. The group is created if there is none with this title. An empty title removes
           the account from its group.
+  - target: $.components.schemas.TransactionSplitStore.properties
+    description: The server stores the location of a split.
+    update:
+      latitude:
+        type: number
+        format: double
+        nullable: true
+        example: 51.983333
+        description: Latitude of the split. The location is only stored with latitude, longitude and zoom_level.
+      longitude:
+        type: number
+        format: double
+        nullable: true
+        example: 5.916667
+        description: Longitude of the split. The location is only stored with latitude, longitude and zoom_level.
+      zoom_level:
+        type: integer
+        format: int32
+        nullable: true
+        example: 6
+        description: Zoom level of the map. The location is only stored with latitude, longitude and zoom_level.
+  - target: $.components.schemas.TransactionSplitUpdate.properties
+    description: The server changes the location of a split.
+    update:
+      latitude:
+        type: number
+        format: double
+        nullable: true
+        example: 51.983333
+        description: >-
+          Latitude of the split. Send all three location fields; null in all three removes the location.
+      longitude:
+        type: number
+        format: double
+        nullable: true
+        example: 5.916667
+        description: >-
+          Longitude of the split. Send all three location fields; null in all three removes the location.
+      zoom_level:
+        type: integer
+        format: int32
+        nullable: true
+        example: 6
+        description: >-
+          Zoom level of the map. Send all three location fields; null in all three removes the location.
   - target: $.components.schemas.TransactionStore.properties
     description: Creates uncompleted journals for batch finish.
     update:

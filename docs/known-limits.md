@@ -73,6 +73,10 @@ The command reports success, but these fields change nothing:
 If you send an account with both `object_group_id` and `object_group_title`, the ID wins. To change the group by its
 title, leave out the ID. To take an account out of its group, send only `"object_group_title": ""`.
 
+The location of a split needs `latitude`, `longitude` and `zoom_level`. If one is missing, `transactions store` reports
+success but stores no location, and `transactions update` ends with a server error. To remove the location,
+send `null` in all three.
+
 ### Misleading checks
 
 - `rules validate-action-expression` answers `{"valid":true}` to invalid expressions too.
@@ -106,5 +110,5 @@ These commands end with a server error:
 
 Firefly III refuses attachments to a recurrence.
 
-`ff3` refuses some fields that Firefly III would accept, such as the location of a transaction. The full list is
-in [Fields the CLI cannot set](firefly-iii-api.md#fields-the-cli-cannot-set).
+`ff3` refuses some fields that Firefly III would accept, such as a new `order` for an existing bill. The full
+list is in [Fields the CLI cannot set](firefly-iii-api.md#fields-the-cli-cannot-set).
