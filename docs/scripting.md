@@ -28,14 +28,14 @@ ff3 transactions list --start 2026-07-01 --end 2026-07-31 \
 
 ## Read all pages of a list
 
-A list command returns 50 entries. `--limit` raises that, up to 65536:
+A list command returns 50 entries, for transactions 50 splits. `--limit` raises that, up to 65536:
 
 ```sh
 ff3 transactions list --limit 10000
 ```
 
-For more entries, or if one large answer takes too long, read page by page. This script prints one transaction per line
-and ends with an error if a page cannot be read:
+For more entries, or if one large answer takes too long, read page by page. This script prints one entry per line and
+ends with an error if a page cannot be read:
 
 ```bash
 #!/usr/bin/env bash
@@ -49,6 +49,10 @@ while [ "$page" -le "$pages" ]; do
   page=$((page + 1))
 done
 ```
+
+A transaction with several splits can be spread over several pages. The script then prints it once per page, each time
+with the same ID and only the splits of that page. Sums over the splits are right, but do not count the lines, and do
+not use a line for an update, see [Split transactions](#split-transactions).
 
 ## Search transactions
 
@@ -93,7 +97,7 @@ For some commands, the changed value alone is not enough:
 
 | Command | Also send |
 | --- | --- |
-| `transactions update`, if the transaction has several splits | all splits, see [Split transactions](#split-transactions) |
+| `transactions update`, if `transactions get` shows several splits | all splits, see [Split transactions](#split-transactions) |
 | `rules update`, if you change `triggers` or `actions` | the whole list, see [Change a list inside an entry](#change-a-list-inside-an-entry) |
 | `users update` | `role` and `blocked`, see [Users](#users) |
 | `recurrences update` | `transactions`, a list with the `id` of each |
@@ -142,7 +146,8 @@ FIREFLY_CONFIG=/home/you/.config/ff3.yaml
 
 ## Attach files
 
-Create the attachment, then upload the file. This attaches `receipt.pdf` to transaction 1:
+Create the attachment, then upload the file. This attaches `receipt.pdf` to transaction 1, which has
+one split:
 
 ```sh
 split=$(ff3 transactions get 1 | jq -r '.data.attributes.transactions[0].transaction_journal_id')
@@ -238,15 +243,21 @@ ff3 search transactions --limit 1000 \
 jq -c '.data[].attributes.transactions[] | {date, amount, description}' found.json
 ```
 
-If the list is right, set the category of these transactions. The `select` skips
-[split transactions](#split-transactions):
+If the list is right, set the category of these transactions. A search returns only the splits that match, so this reads
+each transaction again and skips [split transactions](#split-transactions):
 
 ```sh
-jq -c '.data[] | select(.attributes.transactions | length == 1)
-    | {path: {id}, body: {transactions: [{category_name: "Transport"}]}}' found.json \
+jq -c '.data[] | {path: {id}}' found.json \
+  | ff3 transactions get --batch \
+  | jq -c '.body.data // error(.error)
+      | select(.attributes.transactions | length == 1)
+      | {path: {id}, body: {transactions: [{category_name: "Transport"}]}}' \
   | ff3 transactions update --batch \
   | jq -r '"\(.result) \(.error // .body.data.attributes.transactions[0].description)"'
 ```
+
+Split transactions get no line in the output. To find them, run the search again: they still have no category. If a
+transaction cannot be read, `jq` and `ff3` both print an error, and the others are still changed.
 
 ### Check the results
 
@@ -281,6 +292,9 @@ the command accepts.
 
 > [!WARNING]
 > If you send some of the splits of a transaction with their IDs, **Firefly III deletes the splits you left out**.
+
+Always take the splits from `transactions get`. Lists and searches can leave out splits, and an update built from such
+an answer deletes them.
 
 Find the ID of the split you want to change:
 
@@ -333,8 +347,9 @@ changes transactions:
   "destination_name": "Corner Cafe", "category_name": "Eating out"}]}' |
   ff3 transactions store`. Unknown categories and payees are created, so look up existing
   names first.
-- To update a split transaction, get it first, then send its `group_title` and all splits
-  with their `transaction_journal_id`. Splits you leave out are deleted.
+- Before you update a transaction, read it with `ff3 transactions get`, because searches and
+  lists can leave out splits. If it has several, send its `group_title` and all splits with
+  their `transaction_journal_id`. Splits you leave out are deleted.
 - Totals: `ff3 insight expense-category --start 2026-07-01 --end 2026-07-31`.
   Uncategorized expenses are only in `insight expense-no-category`.
 - Never use `users`, `data destroy` or `data purge` without asking me.

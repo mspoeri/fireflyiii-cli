@@ -108,6 +108,8 @@ Use `ff3` for everything in Firefly III. Address and token are set. Never print 
 - JSON goes in on stdin and comes out on stdout. Errors are on stderr.
 - Exit code 0: done. 1: refused or no answer; check before you repeat a change. 2: wrong
   call, nothing sent.
+- Before you update a transaction, read it with `ff3 transactions get`: searches and lists
+  can leave out splits, and an update deletes the splits you leave out.
 - Nothing asks for confirmation. Ask me before you delete anything or change more than
   ten entries.
 ```
