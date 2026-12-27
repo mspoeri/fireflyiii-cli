@@ -71,8 +71,7 @@ type ignoredFlags struct {
 	reason  string
 }
 
-// knownIgnored returns the flags that the server is known to ignore (docs/firefly-iii-api.md, "Ignored query
-// parameters").
+// knownIgnored returns the flags that the server is known to ignore.
 func knownIgnored() []ignoredFlags {
 	return []ignoredFlags{
 		{"exchange-rates get", []string{"--limit", "--page"}, "single object; nothing to page"},
@@ -85,7 +84,7 @@ func knownIgnored() []ignoredFlags {
 }
 
 // notServed returns the operations of the spec that the server no longer serves, as `METHOD /v1/path`. An entry needs
-// a comment with the reason and the server version (docs/firefly-iii-api.md, "Handling a new difference").
+// a comment with the reason and the server version (docs/firefly-iii-api.md, "New, renamed and removed operations").
 func notServed() []string {
 	return []string{}
 }
