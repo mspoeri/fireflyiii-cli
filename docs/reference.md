@@ -1,13 +1,5 @@
 # Reference
 
-- [Command line](#command-line)
-- [Settings](#settings) and [config file](#config-file)
-- [Error messages](#error-messages)
-- [Exit codes](#exit-codes)
-- [Output](#output)
-- [Batch input](#batch-input) and [batch output](#batch-output)
-- [Other ways to install](#other-ways-to-install)
-
 ## Command line
 
 ```text
@@ -27,11 +19,8 @@ For example, `ff3 --timeout 1m accounts update 1 changes.json`:
 
 The order is fixed. A flag after an argument is an error.
 
-### Verbs
-
 `list`, `get`, `store` (create), `update` and `delete` mean the same in every group. `list-<name>` lists what belongs to
-one entry: `accounts list-transaction 1` lists the transactions of account 1. The groups `insight`, `chart`, `summary`,
-`search`, `autocomplete` and `data` have verbs of their own.
+one entry: `accounts list-transaction 1` lists the transactions of account 1.
 
 ### Flags
 
@@ -52,15 +41,11 @@ command fails; it does not wait for input from the terminal.
 
 ### Accepted fields
 
-`ff3 <group> <verb> --print-fields` prints the JSON fields that a command accepts. It sends nothing and needs no
-connection. It exists for every command that reads JSON, and takes no other flags or arguments. In the output, `true`
-stands for a value, and a list contains the fields of one entry. For its use with `jq`, see
-[Change a list inside an entry](scripting.md#change-a-list-inside-an-entry).
+`ff3 <group> <verb> --print-fields` prints the JSON fields that a command accepts. It needs no connection and no
+arguments. In the output, `true` stands for a value, and a list contains the fields of one entry.
 
-### List of commands
-
-`ff3 help` shows the groups. The [list of all commands](../cmd/internal/compose/testdata/commands.golden) has one line
-per command, with its flags and the API route it uses.
+The [list of all commands](../cmd/internal/compose/testdata/commands.golden) has one line per command, with its flags
+and the API route it uses.
 
 ## Settings
 
@@ -68,16 +53,11 @@ per command, with its flags and the API route it uses.
 | --- | --- | --- | --- | --- |
 | `--url` | `FIREFLY_URL` | `url` | none | Address of your Firefly III as in the browser, without `/api` |
 | `--token` | `FIREFLY_TOKEN` | `token` | none | Personal access token |
-| `--timeout` | `FIREFLY_TIMEOUT` | `timeout` | `30s` | How long to wait for the server, with a unit: `30s`, `2m`; `0` for no limit |
+| `--timeout` | `FIREFLY_TIMEOUT` | `timeout` | `30s` | See [Timeout](#timeout) |
 | `--config` | `FIREFLY_CONFIG` | | none | Path of the config file |
 | `--log-level` | `FIREFLY_LOG_LEVEL` | `log-level` | `info` | `debug`, `info`, `warn` or `error` |
 | `--log-format` | `FIREFLY_LOG_FORMAT` | `log-format` | `text` | `text` or `json` |
-
-The command `version` has a setting of its own:
-
-| Flag | Environment variable | Name in the config file | Default | Meaning |
-| --- | --- | --- | --- | --- |
-| `--short` | `FIREFLY_VERSION_SHORT` | `version.short` | `false` | Print only the version number |
+| `--short` | `FIREFLY_VERSION_SHORT` | `short` under `version` | `false` | Only for `ff3 version`: print only the version number |
 
 If a setting is given in several places, the flag wins, then the environment variable, then the config file. An empty
 environment variable counts as not set.
@@ -92,12 +72,9 @@ address in `url`, because it does not follow redirects.
 
 ### Timeout
 
-The limit applies separately to connecting, to the TLS handshake, to the wait for an answer and to each pause while
-the answer arrives. The total duration of a download is not limited, and neither is sending an upload.
-
-### Proxy
-
-`HTTPS_PROXY` and similar variables are not used.
+A duration with a unit, such as `30s` or `1m30s`, or `0` for no limit. It applies separately to connecting, to the TLS
+handshake, to the wait for an answer and to each pause while the answer arrives. The total duration of a download is not
+limited, and neither is sending an upload.
 
 ## Config file
 
@@ -121,45 +98,23 @@ ff3 about get
 To keep the setting, put the `export` line into the start-up file of your shell (`~/.zshrc` or `~/.bashrc`). There is no
 default place: without `FIREFLY_CONFIG` or `--config`, no file is read.
 
-A file that cannot be read or that contains an unknown name is an error. The setting of `version` goes one level deeper:
-
-```yaml
----
-version:
-  short: true
-```
+A file that cannot be read or that contains an unknown name is an error.
 
 ## Error messages
 
-Connecting:
+Only the messages that need an explanation:
 
 | Message | What to check |
 | --- | --- |
-| `url is empty` or `token is empty` | `FIREFLY_URL` or `FIREFLY_TOKEN` is not set, or not exported |
-| `url is not an http or https URL` | The address must start with `http://` or `https://` |
-| `missing unit; give a unit, for example 30s or 2m` | Every number in a timeout needs a unit: `30s`, not `30`, and `1m30s`, not `1m30` |
-| `invalid config file: ...` or `unknown key: ...` | `FIREFLY_CONFIG` names a file that cannot be read, or the file contains a name that is not a setting |
-| `transport: ...` | No answer: wrong host or port, server down, or [timeout](#settings) too short |
+| `transport: ...` | No answer: wrong host or port, server down, or [timeout](#timeout) too short |
 | `unauthorized: Unauthenticated.; check FIREFLY_TOKEN` | The token is wrong or has expired. A [webhook ID that does not exist](known-limits.md#misleading-checks) gives the same message |
-| `not found: Resource not found`, for every command | The address has a path too many, such as `/api` |
+| `unauthorized: This action is unauthorized.` or `forbidden` | The token is valid, but your user may not do this |
+| `not found: Resource not found` | The ID does not exist. If it happens with every command, the address has a path too many, such as `/api` |
 | `redirected; check FIREFLY_URL` | Often `http` instead of `https` in the address |
 | `unexpected response: the server answered in a format this command does not return` | Something other than Firefly III answered, often with a web page: the wrong address, or a login page in front of Firefly III |
-
-Running a command:
-
-| Message | What to check |
-| --- | --- |
-| `unknown command` | The spelling; the message names the matching help |
-| `unexpected argument "--limit"; flags go before arguments` | Write `accounts list-transaction --limit 5 1`, not `accounts list-transaction 1 --limit 5` |
-| `unexpected argument "--timeout"; global flags go before the command` | Write `ff3 --timeout 5s accounts get 1`, not `ff3 accounts get 1 --timeout 5s` |
-| `unknown fields: ...` | The command does not accept these JSON fields. See [Change entries](scripting.md#change-entries) |
-| `duplicate fields: ...` | The JSON contains these fields twice. Remove one of each |
-| `not found: Resource not found` | The ID does not exist |
-| `unauthorized: This action is unauthorized.` or `forbidden` | The token is valid, but your user may not do this |
-| `rejected: ...` | Firefly III refused the data. The lines below name the fields |
 | `rejected; the server gives no reason` | Only for uploads: the file is empty, or Firefly III does not accept its type |
 | `server error: ...` | A failure in Firefly III. See [What does not work](known-limits.md#what-does-not-work) |
-| `response body is not valid JSON, not shown ...` or `response too large: ...` | The server reported success, but its answer is damaged or over 64 MiB. Do not repeat a change. Look at the result in Firefly III |
+| `response body is not valid JSON, not shown ...` or `response too large: ...` | See [Exit codes](#exit-codes) |
 
 If Firefly III refuses single fields, each has a line of its own:
 
@@ -180,7 +135,8 @@ To see each request with its route, status and duration, use `ff3 --log-level de
 
 After code 1, earlier requests of the same call may have been carried out, and the failed request too:
 
-- If the message contains `(the request was applied)`, the failed request was carried out.
+- If the message contains `(the request was applied)`, it was carried out, but its answer cannot be shown. Do not repeat
+  a change.
 - If the message says that the request was refused, such as `rejected` or `not found`, it was not.
 - After any other message, it may have been. Check in Firefly III before you repeat a change.
 
@@ -196,13 +152,12 @@ Stdout contains only the answer of Firefly III. Errors and log lines go to stder
 `> july.csv` leaves an empty file behind, because the shell creates it before `ff3` starts.
 
 A JSON answer is not printed if it is over 64 MiB or not valid JSON, for example because a PHP warning stands in front
-of it. The command then fails with exit code 1, although the request was carried out, and the error contains
-`(the request was applied)`. An empty answer is not an error.
+of it. The command then fails, see [Exit codes](#exit-codes). An empty answer is not an error.
 
 ## Batch input
 
-`--batch` reads one JSON object per line, from files or stdin. Uploads, downloads and exports do not support it. For
-examples, see [Many changes at once](scripting.md#many-changes-at-once).
+`--batch` reads one JSON object per line, from files or stdin. Uploads, downloads and exports do not support it.
+For examples, see [Many changes at once](scripting.md#many-changes-at-once).
 
 | Key | Contains |
 | --- | --- |
@@ -260,12 +215,9 @@ Each line that was read gives one line of output, in the same order:
 After `server` and `unexpected`, the change may have been made. After the other kinds of `failed`, it was not. If the
 error of `unexpected` ends with `check FIREFLY_URL`, another server may have answered.
 
-An `ok` line can have an `error` too: the request was carried out, but its answer was not valid JSON or too large to
-show. Do not send such a line again. The exit code is then 1.
+An `ok` line can have an `error` too, if its answer cannot be shown, see [Exit codes](#exit-codes).
 
 ## Other ways to install
-
-For the download of the program, see [Install](../README.md#install).
 
 ### Check the download
 
@@ -295,16 +247,6 @@ Then install the file as `ff3`:
 chmod +x ff3_darwin_arm64
 sudo mv ff3_darwin_arm64 /usr/local/bin/ff3
 ```
-
-### Homebrew
-
-The formula `ff3` installs the latest release on macOS and Linux, for amd64 and arm64:
-
-```sh
-brew install mspoeri/tap/ff3
-```
-
-`brew upgrade` updates it.
 
 ### Container
 
