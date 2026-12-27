@@ -21,6 +21,10 @@ const (
 	deliveryInterval = 200 * time.Millisecond
 )
 
+// webhookTriggers is the value list of the body enum WebhookTrigger, sorted by name as the CLI prints it.
+const webhookTriggers = "ANY, DESTROY_BUDGET, DESTROY_TRANSACTION, STORE_BUDGET, STORE_TRANSACTION, " +
+	"STORE_UPDATE_BUDGET_LIMIT, UPDATE_BUDGET, UPDATE_TRANSACTION"
+
 // webhookStoreFields returns the body fields of `webhooks store`, the properties of WebhookStore in the spec, sorted
 // by name as the operation help prints them.
 func webhookStoreFields() []string {
@@ -248,7 +252,8 @@ func (s *WebhooksSuite) TestStore() {
 
 		res := s.runWith(shared, cliInput{stdin: s.jsonBody(body)}, "webhooks", "store")
 
-		s.requireUsage(res, `error: usage error: -: invalid request: triggers[1]: invalid value "BOGUS"`)
+		s.requireUsage(res, `error: usage error: -: invalid request: triggers[1]: invalid value "BOGUS", expected one of `+
+			webhookTriggers)
 		s.NotContains(s.webhookTitles(shared), title, "the webhook must not exist")
 	})
 

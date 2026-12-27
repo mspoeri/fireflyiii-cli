@@ -16,6 +16,12 @@ func recurrenceUpdateFields() []string {
 	}
 }
 
+// The values of the enums in the body of a recurrence, sorted by name as the CLI prints them.
+const (
+	recurrenceTypes = "deposit, transfer, withdrawal"
+	repetitionTypes = "daily, monthly, ndom, weekly, yearly"
+)
+
 // RecurrencesSuite covers the recurrences group. Recurrences belong to the owner, whom all suites share, so every test
 // works on recurrences it created itself with a unique title, between asset and expense accounts it created itself.
 // The recurrences of [recurrence] occur on the first day of every month of 2030; `recurrences trigger` creates the
@@ -145,7 +151,8 @@ func (s *RecurrencesSuite) TestStore() {
 
 		res := s.runWith(shared, cliInput{stdin: s.jsonBody(body)}, "recurrences", "store")
 
-		s.requireUsage(res, `error: usage error: -: invalid request: type: invalid value "bogus"`)
+		s.requireUsage(res, `error: usage error: -: invalid request: type: invalid value "bogus", expected one of `+
+			recurrenceTypes)
 		s.NotContains(s.recurrenceTitles(shared), title, "the recurrence must not exist")
 	})
 
@@ -156,7 +163,8 @@ func (s *RecurrencesSuite) TestStore() {
 
 		res := s.runWith(shared, cliInput{stdin: s.jsonBody(body)}, "recurrences", "store")
 
-		s.requireUsage(res, `error: usage error: -: invalid request: repetitions[0].type: invalid value "fortnightly"`)
+		s.requireUsage(res, `error: usage error: -: invalid request: repetitions[0].type: invalid value "fortnightly", `+
+			"expected one of "+repetitionTypes)
 		s.NotContains(s.recurrenceTitles(shared), title, "the recurrence must not exist")
 	})
 
@@ -391,7 +399,8 @@ func (s *RecurrencesSuite) TestUpdate() {
 
 		res := s.runWith(shared, cliInput{stdin: body}, "recurrences", "update", id)
 
-		s.requireUsage(res, `error: usage error: -: invalid request: repetitions[0].type: invalid value "fortnightly"`)
+		s.requireUsage(res, `error: usage error: -: invalid request: repetitions[0].type: invalid value "fortnightly", `+
+			"expected one of "+repetitionTypes)
 		s.Equal(title, s.str(s.recurrenceAttributes(shared, id), "title"), "the recurrence must be unchanged")
 	})
 

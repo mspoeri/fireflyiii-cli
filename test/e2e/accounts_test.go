@@ -26,6 +26,14 @@ const accountTypeFilter = "all, asset, cash, expense, revenue, special, hidden, 
 	"Default account, Cash account, Asset account, Expense account, Revenue account, Initial balance account, " +
 	"Beneficiary account, Import account, Reconciliation account, Loan, Debt, Mortgage"
 
+// The values of enums in the bodies of `accounts store` and `accounts update`, sorted by name as the CLI prints them,
+// without the null that the spec lists for all but the account type.
+const (
+	accountTypes        = "asset, cash, expense, import, initial-balance, liabilities, liability, reconciliation, revenue"
+	accountRoles        = "cashWalletAsset, ccAsset, defaultAsset, savingAsset, sharedAsset"
+	liabilityDirections = "credit, debit"
+)
+
 // AccountsSuite covers the accounts group. Accounts belong to the owner, whom all suites share, so every test works
 // on asset accounts it created itself with a unique name, and lists are only searched for those.
 type AccountsSuite struct {
@@ -167,6 +175,17 @@ func (s *AccountsSuite) TestStore() {
 		})
 	}
 
+	s.Run("store rejects a type outside the enum with the allowed values and sends nothing", func() {
+		name := newAccountName()
+		body := strings.Replace(assetAccount(name), `"asset"`, `"bogus"`, 1)
+
+		res := s.runWith(shared, cliInput{stdin: body}, "accounts", "store")
+
+		s.requireUsage(res, `error: usage error: -: invalid request: type: invalid value "bogus", expected one of `+
+			accountTypes)
+		s.NotContains(s.assetAccountNames(shared), name, "the account must not exist")
+	})
+
 	s.Run("a taken name is rejected with the field message", func() {
 		name := newAccountName()
 		s.apiStore(shared, "/v1/accounts", assetAccount(name))
@@ -202,6 +221,27 @@ func (s *AccountsSuite) TestStore() {
 		s.Equal("invalid-request", lines[1].Kind)
 		s.Equal("unknown fields: bogus", lines[1].Error)
 		s.NotContains(s.assetAccountNames(shared), names[1], "the account of the invalid line must not exist")
+	})
+
+	s.Run("store --batch reports a value outside the enum with the allowed values and sends the others", func() {
+		first, invalid, last := newAccountName(), newAccountName(), newAccountName()
+		stdin := `{"body":` + assetAccount(first) + "}\n" +
+			`{"body":` + strings.Replace(assetAccount(invalid), "defaultAsset", "bogus", 1) + "}\n" +
+			`{"body":` + assetAccount(last) + "}\n"
+
+		res := s.runWith(shared, cliInput{stdin: stdin}, "accounts", "store", "--batch")
+
+		s.Equal(1, res.exitCode, "exit code; stderr:\n%s", res.stderr)
+		lines := s.batch(res)
+		s.Require().Len(lines, 3, res.stdout)
+		s.Equal("ok", lines[0].Result)
+		s.Equal("invalid", lines[1].Result)
+		s.Equal("invalid-request", lines[1].Kind)
+		s.Equal(`account_role: invalid value "bogus", expected one of `+accountRoles, lines[1].Error)
+		s.Equal("ok", lines[2].Result)
+		names := s.assetAccountNames(shared)
+		s.Subset(names, []string{first, last}, "the valid lines must be sent")
+		s.NotContains(names, invalid, "the invalid line must not be sent")
 	})
 
 	s.Run("store --batch reports a body with a field given twice as an invalid line and sends the others", func() {
@@ -563,7 +603,8 @@ func (s *AccountsSuite) TestUpdate() {
 
 		res := s.runWith(shared, cliInput{stdin: `{"liability_direction":"sideways"}`}, "accounts", "update", id)
 
-		s.requireUsage(res, `error: usage error: -: invalid request: liability_direction: invalid value "sideways"`)
+		s.requireUsage(res, `error: usage error: -: invalid request: liability_direction: invalid value "sideways", `+
+			"expected one of "+liabilityDirections)
 		s.Equal("credit", s.str(s.account(shared, id), "liability_direction"), "the liability must be unchanged")
 	})
 
