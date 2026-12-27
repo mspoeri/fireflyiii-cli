@@ -1,5 +1,13 @@
 # Project Instructions
 
+## Read Before You Change
+
+- Go code in `cmd` or `internal`, also a new setting, command or mock: docs/architecture.md.
+- `api/firefly-iii`, generated code, or the Firefly III version: docs/firefly-iii-api.md.
+- Tests, or a pull request: docs/development.md.
+- The release workflows, or `make dist`: docs/releases.md and docs/homebrew.md.
+- Anything that a user sees: docs/reference.md, docs/scripting.md and docs/known-limits.md, which must stay true.
+
 ## Commands
 
 - Run `make hooks` once per clone: the pre-commit hook then runs `make lint unit-test` for every commit that affects
@@ -31,10 +39,10 @@
 - Dependencies: the standard library, `go.yaml.in/yaml/v3`, `testify` and `github.com/oapi-codegen/runtime` (for
   `internal/adapter/firefly` only; it brings `google/uuid` and `apapsch/go-jsonmerge/v2` as indirect modules). Ask
   before adding a module to the main `go.mod`. There are no mocks yet; the mock setup in
-  docs/development.md "Adding mocks" is approved.
+  docs/architecture.md "Adding a mock" is approved.
 - Domain imports are limited by the depguard rules `domain-allow` (production code: standard library and
   `internal/port` only) and `domain` (also denies `net/http`, `database/sql` and the other layers, in tests too);
-  docs/development.md "Layer rules" lists them. A library the domain needs goes into the `allow` list of
+  docs/architecture.md "Layer rules" explains them. A library the domain needs goes into the `allow` list of
   `domain-allow`, after asking.
 - Only unit tests count toward coverage: never add `-coverpkg` to an integration or e2e run, never feed their
   coverage into a report or gate, never exclude production code from coverage. `make unit-test` fails below
@@ -56,26 +64,21 @@
 - The package comments of `cmd/internal/compose` and `internal/handler` describe the factory and handler shapes for
   new domain components; the `firefly` files of each layer are the example.
 - Firefly III commands are generated from the spec and the overlay: a change to either needs `make generate` and the
-  `-update` run of the golden test; docs/maintenance.md "Adding Firefly III operations" has the steps.
-  `api/firefly-iii/v1.yaml` is upstream's file and is never edited, not even for a linter; docs/maintenance.md
-  "Upgrading the Firefly III version" replaces it.
+  `-update` run of the golden test; docs/firefly-iii-api.md "Keeping the CLI in sync with the API" has the steps.
+  `api/firefly-iii/v1.yaml` is upstream's file and is never edited, not even for a linter; docs/firefly-iii-api.md
+  "Upgrading to a new version" replaces it.
 - Hand-written code never goes into `internal/adapter/firefly/client`: it holds generated code only, and `cyclop`
   counts generated functions in the average complexity of a package.
-- A new setting touches eight places; docs/development.md "Adding a setting" lists them, plus a row in the
-  settings table of docs/reference.md.
-  The unit tests fail until flag, environment variable and file are wired. A setting type other than `string`,
-  `bool` and `time.Duration` needs a member of `SettingValue` and a case in `Define` (`config/internal/flags.go`) and
-  in `parseEnv` (`config/effective.go`).
-- A CLI command with settings of its own needs further steps in the config package and its tests; docs/development.md
-  "Adding a CLI command with settings" lists them.
+- A new setting touches several files and docs/reference.md; docs/architecture.md "Adding a global setting" and "Adding
+  a setting of one command" list them. Only a case in
+  `factories_test.go` notices a value that `factories.go` does not pass on.
 - `make lint` compiles the `unit`, `integration` and `e2e` tags together: test files with different tags in one
   package must not declare the same identifier. An untagged test file runs in every test target.
 - The app name `ff3` also lives in `Makefile` (`APPS`, `E2E_CLI_IMAGE`), `Dockerfile` (`APP`),
   `.github/workflows/_container.yaml` and `_release.yaml`, `test/e2e`, and the `forbidigo` exclusion in
   `.golangci.yaml`; a main missing from `APPS` is silently not built or released.
-- The Homebrew formula is in `mspoeri/homebrew-tap`; the `homebrew` job in `push-main.yaml` opens a pull request there
-  after a release and finds the lines by the release file names `ff3_<os>_<arch>`. The tap builds the release again with
-  `make dist` and compares the bytes: a change of that target, its variables or its output directory can break it.
+- The Homebrew tap depends on the release file names `ff3_<os>_<arch>` and repeats `make dist` to compare the bytes: a
+  change of that target, its variables or its output directory can break it (docs/homebrew.md).
 
 ## Code Rules
 
@@ -106,10 +109,8 @@
   `git commit --fixup=<sha>`, then `git fetch origin <base>` (fetching only the base keeps the lease check intact),
   `GIT_SEQUENCE_EDITOR=: git rebase -i --autosquash origin/<base>` (runs without an editor) and
   `git push --force-with-lease`. CI rejects any `fixup!` or `squash!` commit left in the branch.
-- The release version comes from the commits since the last tag plus the pull request's commits: `feat` minor,
-  `type!:` or a `BREAKING CHANGE:` / `BREAKING-CHANGE:` footer major, anything else patch. A line
-  `release-version: vX.Y.Z` in the pull request description overrides it, unless a bot account opened the pull
-  request.
+- The commit types decide the release version: `feat` minor, `type!:` or a `BREAKING CHANGE:` / `BREAKING-CHANGE:`
+  footer major, anything else patch; docs/releases.md "Version" has the override.
 - Workflows use only `actions/*` and `docker/*` actions (repository Actions policy), each pinned to a full commit SHA.
 - Lint rules that are easy to miss: YAML files start with `---` and stay within 120 characters; fenced code blocks in
   Markdown need a language, and table delimiter rows are spaced like the header row (`| --- | --- |`).
