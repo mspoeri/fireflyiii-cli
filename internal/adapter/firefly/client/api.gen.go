@@ -7122,6 +7122,16 @@ type TransactionSplitStore struct {
 	InternalReference *string `json:"internal_reference"`
 	InvoiceDate       *Date   `json:"invoice_date"`
 
+	// Latitude Latitude of the split. The location is only stored with latitude, longitude and zoom_level.
+	//
+	// Example: 51.983333
+	Latitude *float64 `json:"latitude"`
+
+	// Longitude Longitude of the split. The location is only stored with latitude, longitude and zoom_level.
+	//
+	// Example: 5.916667
+	Longitude *float64 `json:"longitude"`
+
 	// Notes Example: Some example notes
 	Notes *string `json:"notes"`
 
@@ -7182,6 +7192,11 @@ type TransactionSplitStore struct {
 
 	// Type Example: withdrawal
 	Type TransactionTypeProperty `json:"type"`
+
+	// ZoomLevel Zoom level of the map. The location is only stored with latitude, longitude and zoom_level.
+	//
+	// Example: 6
+	ZoomLevel *int32 `json:"zoom_level"`
 }
 
 // TransactionSplitUpdate defines model for TransactionSplitUpdate.
@@ -7301,6 +7316,16 @@ type TransactionSplitUpdate struct {
 	InternalReference *string `json:"internal_reference"`
 	InvoiceDate       *Date   `json:"invoice_date"`
 
+	// Latitude Latitude of the split. Send all three location fields; null in all three removes the location.
+	//
+	// Example: 51.983333
+	Latitude *float64 `json:"latitude"`
+
+	// Longitude Longitude of the split. Send all three location fields; null in all three removes the location.
+	//
+	// Example: 5.916667
+	Longitude *float64 `json:"longitude"`
+
 	// Notes Example: Some example notes
 	Notes *string `json:"notes"`
 
@@ -7363,6 +7388,11 @@ type TransactionSplitUpdate struct {
 
 	// Type Example: withdrawal
 	Type *TransactionTypeProperty `json:"type,omitempty"`
+
+	// ZoomLevel Zoom level of the map. Send all three location fields; null in all three removes the location.
+	//
+	// Example: 6
+	ZoomLevel *int32 `json:"zoom_level"`
 }
 
 // TransactionStore defines model for TransactionStore.

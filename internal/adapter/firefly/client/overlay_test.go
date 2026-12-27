@@ -207,6 +207,24 @@ func (s *OverlaySuite) TestBodyProperties() {
 		"object group title of a changed account": {
 			reflect.TypeFor[client.AccountUpdate](), "object_group_title", reflect.TypeFor[*string](),
 		},
+		"latitude of a new split": {
+			reflect.TypeFor[client.TransactionSplitStore](), "latitude", reflect.TypeFor[*float64](),
+		},
+		"longitude of a new split": {
+			reflect.TypeFor[client.TransactionSplitStore](), "longitude", reflect.TypeFor[*float64](),
+		},
+		"zoom level of a new split": {
+			reflect.TypeFor[client.TransactionSplitStore](), "zoom_level", reflect.TypeFor[*int32](),
+		},
+		"latitude of a changed split": {
+			reflect.TypeFor[client.TransactionSplitUpdate](), "latitude", reflect.TypeFor[*float64](),
+		},
+		"longitude of a changed split": {
+			reflect.TypeFor[client.TransactionSplitUpdate](), "longitude", reflect.TypeFor[*float64](),
+		},
+		"zoom level of a changed split": {
+			reflect.TypeFor[client.TransactionSplitUpdate](), "zoom_level", reflect.TypeFor[*int32](),
+		},
 		"transaction store in a batch": {
 			reflect.TypeFor[client.TransactionStore](), "batch_submission", reflect.TypeFor[*bool](),
 		},
