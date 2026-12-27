@@ -103,6 +103,60 @@ func (s *RecurrencesSuite) trigger(f *firefly, id, date string) []string {
 	return s.ids(s.items(res, "data"))
 }
 
+// storeWithout runs `recurrences store` with the body, which leaves out a field that the spec requires, and returns the
+// attributes of the stored recurrence, read through the API.
+func (s *RecurrencesSuite) storeWithout(f *firefly, body map[string]any) any {
+	s.T().Helper()
+
+	stored := s.requireJSON(s.runWith(f, cliInput{stdin: s.jsonBody(body)}, "recurrences", "store"))
+	attributes := s.recurrenceAttributes(f, s.str(stored, "data", "id"))
+	s.Require().Equal(body["title"], s.str(attributes, "title"), "the recurrence must exist")
+
+	return attributes
+}
+
+// TestStoreWithout covers the fields that the spec requires and the server does not.
+func (s *RecurrencesSuite) TestStoreWithout() {
+	shared := s.env.shared
+
+	s.Run("store leaves out the moment of a daily repetition", func() {
+		body := s.cliRecurrence(shared, newRecurrenceTitle())
+		body["repetitions"] = []any{map[string]any{"type": "daily"}}
+
+		repetitions := s.items(s.storeWithout(shared, body), "repetitions")
+
+		s.Require().Len(repetitions, 1)
+		s.Equal("daily", s.str(repetitions[0], "type"))
+		s.Empty(s.str(repetitions[0], "moment"))
+	})
+
+	s.Run("store leaves out the source_id of a deposit", func() {
+		body := s.cliRecurrence(shared, newRecurrenceTitle())
+		body["type"] = "deposit"
+		transaction := s.first(body, "transactions")
+		transaction["destination_id"] = transaction["source_id"]
+		delete(transaction, "source_id")
+
+		transactions := s.items(s.storeWithout(shared, body), "transactions")
+
+		s.Require().Len(transactions, 1)
+		s.Equal(transaction["destination_id"], s.str(transactions[0], "destination_id"))
+		s.Equal("Cash account", s.str(transactions[0], "source_type"))
+	})
+
+	s.Run("store leaves out the destination_id of a withdrawal", func() {
+		body := s.cliRecurrence(shared, newRecurrenceTitle())
+		transaction := s.first(body, "transactions")
+		delete(transaction, "destination_id")
+
+		transactions := s.items(s.storeWithout(shared, body), "transactions")
+
+		s.Require().Len(transactions, 1)
+		s.Equal(transaction["source_id"], s.str(transactions[0], "source_id"))
+		s.Equal("Cash account", s.str(transactions[0], "destination_type"))
+	})
+}
+
 func (s *RecurrencesSuite) TestStore() {
 	shared := s.env.shared
 
