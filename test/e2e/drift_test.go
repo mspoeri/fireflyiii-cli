@@ -5,10 +5,14 @@ package e2e_test
 import (
 	"errors"
 	"fmt"
+	"go/ast"
+	"go/parser"
+	"go/token"
 	"io/fs"
 	"os"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -24,9 +28,15 @@ const (
 	operationsFile = "api/firefly-iii/operations.yaml"
 	goldenFile     = "cmd/internal/compose/testdata/commands.golden"
 
-	// inputHint and goldenHint say how to get a missing file of the ones above back.
-	inputHint  = "it is an input of `make generate`, restore it from git"
-	goldenHint = "write it with go test -tags unit -run TestFireflyCommandsSuite ./cmd/internal/compose/ -update"
+	// operatorsFile is the source file with the search operators that the program knows, in the constant
+	// operatorsConst: one string literal with the names separated by white space.
+	operatorsFile  = "internal/adapter/firefly/search.go"
+	operatorsConst = "searchOperators"
+
+	// inputHint, operatorsHint and goldenHint say how to get a missing file of the ones above back.
+	inputHint     = "it is an input of `make generate`, restore it from git"
+	operatorsHint = "it holds the search operators that ff3 knows, restore it from git"
+	goldenHint    = "write it with go test -tags unit -run TestFireflyCommandsSuite ./cmd/internal/compose/ -update"
 
 	// goldenHeader is the first line of goldenFile.
 	goldenHeader = "# command\tflags\toperation id\tmethod and path\tnote"
@@ -36,9 +46,9 @@ const (
 	noServerMethod = "listExchangeRatesByCurrency"
 )
 
-// DriftSuite compares the API that Firefly III serves with the spec, the overlay and the golden command list. It only
-// reads from the shared instance. TestFirefly calls its two checks as subtests of their own, so that a run can select
-// them by name; that is why they are not suite test methods.
+// DriftSuite compares the API that Firefly III serves with the spec, the overlay and the golden command list, and its
+// search operators with those of the program. It only reads from the shared instance. TestFirefly calls its checks as
+// subtests of their own, so that a run can select them by name; that is why they are not suite test methods.
 type DriftSuite struct {
 	suite.Suite
 
@@ -532,4 +542,47 @@ func staleFlags(known []ignoredFlags, enabled, unread map[string]bool, pending b
 	}
 
 	return findings
+}
+
+// searchOperators checks that the program knows exactly the search operators of the server. It reads the names from the
+// source of the program, because the program never prints them.
+func (s *DriftSuite) searchOperators() {
+	s.T().Helper()
+
+	served, known := map[string]bool{}, map[string]bool{}
+	for _, name := range s.env.shared.operators(s.T()) {
+		served[name] = true
+	}
+	for name := range strings.FieldsSeq(s.constant(operatorsFile, operatorsConst, operatorsHint)) {
+		known[name] = true
+	}
+
+	findings := missing(served, known, "search operator of the server, not in "+operatorsFile+": ")
+	s.fail(append(findings, missing(known, served, "search operator in "+operatorsFile+", unknown to the server: ")...))
+}
+
+// constant returns the value of the constant name in the Go source file, which must be a single string literal. A
+// missing file fails the test with one line that ends with hint.
+func (s *DriftSuite) constant(file, name, hint string) string {
+	s.T().Helper()
+
+	source, err := parser.ParseFile(token.NewFileSet(), file, s.read(file, hint), parser.SkipObjectResolution)
+	s.Require().NoError(err)
+
+	var value string
+	ast.Inspect(source, func(node ast.Node) bool {
+		spec, ok := node.(*ast.ValueSpec)
+		if !ok || len(spec.Names) != 1 || len(spec.Values) != 1 || spec.Names[0].Name != name {
+			return true
+		}
+		literal, ok := spec.Values[0].(*ast.BasicLit)
+		s.Require().True(ok, "%s in %s is not a string literal", name, file)
+		value, err = strconv.Unquote(literal.Value)
+		s.Require().NoError(err, "%s in %s", name, file)
+
+		return false
+	})
+	s.Require().NotEmpty(value, "no constant %s in %s", name, file)
+
+	return value
 }
