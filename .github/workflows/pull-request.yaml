@@ -1,8 +1,8 @@
 ---
 name: PR
-# Everything that runs on a pull request. "PR Passed" is the job to require in a branch protection rule. The current
-# plan of this repository has none, so GitHub does not stop the merge of a ready pull request that is red or running;
-# the release then refuses it.
+# Everything that runs on a pull request. "PR Passed" is the job to require in a branch protection rule or
+# ruleset. Without such a rule, GitHub does not stop the merge of a ready pull request that is red or running; the
+# release then refuses it.
 # The called workflows need no aggregation job of their own: a called workflow fails its calling job if any of
 # its jobs fails. "PR Passed" combines the calling jobs into one required check.
 # The description is re-evaluated on edit because "release-version:" in it can change the version of the build.
