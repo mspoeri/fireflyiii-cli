@@ -31,6 +31,11 @@ No command asks for confirmation.
 - `search transactions` ignores a [misspelled operator](scripting.md#search-transactions).
 - `search count-transactions --description` only counts descriptions that match exactly.
 
+### Missing splits
+
+Lists and searches can return a split transaction without all of its splits. `transactions get` returns all of them. Use
+it before an [update](scripting.md#split-transactions), which deletes the splits you leave out.
+
 ### Fields without effect
 
 The command reports success, but these fields change nothing:
