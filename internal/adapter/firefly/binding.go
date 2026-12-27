@@ -156,8 +156,8 @@ func parseValue(value string, t reflect.Type, param client.QueryMeta) (reflect.V
 	if err := runtime.BindStringToObject(value, target.Interface()); err != nil {
 		return reflect.Value{}, wrongType(value, valueKind(t))
 	}
-	if checked, ok := reflect.TypeAssert[validator](target); ok && !checked.Valid() {
-		return reflect.Value{}, fmt.Sprintf("invalid value %q, expected one of %s", value, strings.Join(param.Enum, ", "))
+	if checked, ok := reflect.TypeAssert[enum](target); ok && !checked.Valid() {
+		return reflect.Value{}, notInEnum(value, param.Enum)
 	}
 
 	return target.Elem(), ""
@@ -192,8 +192,21 @@ func emptyValue(required bool) string {
 	return "empty value; leave it out to send no filter"
 }
 
-// validator is implemented by every generated enum type.
-type validator interface{ Valid() bool }
+// enum is implemented by every generated enum type.
+type enum interface {
+	Valid() bool
+	Values() []string
+}
+
+// enumValues returns the values of the enum type t as text, sorted, or nothing if t is no enum.
+func enumValues(t reflect.Type) []string {
+	e, ok := reflect.TypeAssert[enum](reflect.Zero(t))
+	if !ok {
+		return nil
+	}
+
+	return slices.Sorted(slices.Values(e.Values()))
+}
 
 // Type names in error texts, shared by parameter values and JSON values.
 const (
@@ -202,6 +215,10 @@ const (
 	wordNumber  = "number"
 	wordBoolean = "boolean"
 )
+
+func notInEnum(value string, allowed []string) string {
+	return fmt.Sprintf("invalid value %q, expected one of %s", value, strings.Join(allowed, ", "))
+}
 
 func wrongType(value string, kind port.ValueKind) string {
 	return fmt.Sprintf("invalid value %q, expected %s", value, kindWord(kind))

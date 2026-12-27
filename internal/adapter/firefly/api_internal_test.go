@@ -154,7 +154,7 @@ func (s *APISuite) fullRequest(b *binding) (port.FireflyRequest, string, url.Val
 		if valueKind(reflect.TypeOf(b.Path[i]).Elem()) == port.ValueInteger {
 			value = "42"
 		}
-		if checked, ok := b.Path[i].(validator); ok && !checked.Valid() {
+		if checked, ok := b.Path[i].(enum); ok && !checked.Valid() {
 			value = "asset"
 		}
 		req.Args = append(req.Args, value)

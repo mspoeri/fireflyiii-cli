@@ -116,7 +116,7 @@ client:
 
 | Output in `internal/adapter/firefly/client` | Configuration in `api/firefly-iii` | Content |
 | --- | --- | --- |
-| `api.gen.go` | `client.yaml` | Models, parameters, a client with one method per operation |
+| `api.gen.go` | `client.yaml`, `constants.tmpl` | Models, parameters, a client with one method per operation |
 | `operations.gen.go` | `operations.yaml`, `operations.tmpl` | The table of operations: `Bindings()` |
 
 `Bindings()` returns a constructor per operation. It creates typed variables for path arguments, query parameters and
@@ -131,6 +131,9 @@ The API description is not read at run time, so the types are checked when `ff3`
   not exist finds them.
 - The client that parses answers is not generated, because answers are passed on unread. The template that takes its
   place, `no-client-with-responses.tmpl`, must contain text: an empty one does not replace the built-in template.
+- `constants.tmpl` is the template of oapi-codegen for enums with one more method, `Values`, because the generated
+  `Valid` cannot name the allowed values. Compare it with upstream when you upgrade oapi-codegen; the command is in
+  `client.yaml`.
 - The models stay in the adapter. In the port they would tie the domain to the API.
 
 ## Names
@@ -194,7 +197,8 @@ Then the adapter checks what depends on the API (`binding.go`, `body.go`):
 | Body fields and keys of a map | The same day as above, in a field with the format `date` or `date-time` | The server would book a transaction of 2026-13-01 on today |
 | Body fields | Missing, if the overlay lists them under `x-ff3-required` | Their values are lost without an error: an update of a user without `role` removes the role |
 
-A body must also have the right types and values from the enums.
+A body must also have the right types and values from the enums. The error for a value outside an enum lists the
+allowed values.
 
 - `null` passes in every field below the top. The server decides whether it accepts it.
 - The bytes of the input are sent unchanged. Encoding the checked value again would lose an explicit `null`.
