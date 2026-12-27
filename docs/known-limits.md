@@ -29,6 +29,9 @@ No command asks for confirmation.
 - `search accounts` ignores `--limit` and `--page`.
 - `rule-groups test` ignores `--limit`, `--search-limit` and `--triggered-limit`.
 - `search transactions` ignores a [misspelled operator](scripting.md#search-transactions).
+- `search transactions` also returns transactions that have an external URL for `no_external_url:true`,
+  `any_external_url:false` and `-any_external_url:true`. The [scripting guide](scripting.md#search-transactions) shows
+  how to find those without one.
 - `search count-transactions --description` only counts descriptions that match exactly.
 
 ### Missing splits
@@ -76,6 +79,8 @@ These commands end with a server error:
 | `currencies list-recurrence`, `currencies list-rule` | Any recurrence or any rule exists |
 | `data export-piggies` | A piggy bank exists |
 | `budgets get-limit` | The limit belongs to another budget |
+| `rules store`, `rules update` | An action such as `clear_category` has no `value`. Send `"value": ""` |
+| `rules update` | A trigger such as `has_no_category` has no `value`. Send `"value": "true"` |
 | `webhooks get-single-message` | The message belongs to another webhook |
 
 Firefly III refuses attachments to a recurrence.

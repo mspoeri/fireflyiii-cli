@@ -54,12 +54,53 @@ A transaction with several splits can be spread over several pages. The script t
 with the same ID and only the splits of that page. Sums over the splits are right, but do not count the lines, and do
 not use a line for an update, see [Split transactions](#split-transactions).
 
+## Choose fields, or make a CSV file or a table
+
+Name the fields you need, and `jq` leaves out the rest:
+
+```sh
+ff3 accounts list --type asset | jq '[.data[] | {id} + (.attributes | {name, current_balance})]'
+```
+
+`@csv` writes a CSV file and puts text in quotes. This writes one row per split, so the splits of a transaction have the
+same ID:
+
+```sh
+ff3 transactions list --start 2026-07-01 --end 2026-07-31 --limit 10000 \
+  | jq -r '["id", "date", "type", "amount", "description", "category"],
+      (.data[] | .id as $id | .attributes.transactions[]
+        | [$id, .date[:10], .type, .amount, .description, .category_name]) | @csv' > july.csv
+```
+
+For a table in the terminal, use `@tsv` and `column`:
+
+```sh
+ff3 transactions list --start 2026-07-01 --end 2026-07-31 --limit 10000 \
+  | jq -r '.data[].attributes.transactions[]
+      | [.date[:10], .amount, .category_name // "-", .description] | @tsv' \
+  | column -t -s $'\t'
+```
+
+The `// "-"` fills empty fields. Without it, some versions of `column` move the next field into the gap.
+
 ## Search transactions
 
 `--query` takes the same text as the search field of Firefly III:
 
 ```sh
 ff3 search transactions --query 'has_no_category:true type:withdrawal'
+```
+
+`has_no_category:true` finds transactions without a category, `has_no_attachments:true` those without an attachment.
+With several operators, a transaction has to match all of them.
+
+The operators for a missing external URL [do not work](known-limits.md#ignored-filters). This finds the withdrawals
+without one. `--limit` counts all withdrawals, because `jq` filters them afterwards:
+
+```sh
+ff3 search transactions --limit 10000 --query 'type:withdrawal' \
+  | jq -c '.data[].attributes.transactions[] | select(.external_url == null)
+      | {date, amount, description}'
 ```
 
 Firefly III does not report a misspelled operator. Next to other operators it is ignored, so the search returns more
@@ -332,6 +373,59 @@ ff3 users get 2 \
 ```
 
 A role cannot be changed this way: whatever `role` you send, the user keeps the one they have.
+
+### Keep rules in a file
+
+`export-rules.sh` prints all rules, without the fields that `rules update` refuses. Each rule has the keys of a
+[`--batch`](#many-changes-at-once) line, but is spread over several lines, so that `diff` shows single fields. The
+`order` of triggers and actions is left out, because their position in the list sets it:
+
+```bash
+#!/usr/bin/env bash
+set -euo pipefail
+
+ff3 rules list --limit 1000 \
+  | jq '.data | sort_by(.id | tonumber) | .[]
+      | {path: {id}, body: (.attributes
+        | del(.created_at, .updated_at, .rule_group_title)
+        | del((.triggers, .actions)[] | .id, .created_at, .updated_at, .order))}'
+```
+
+Write the rules to a file, which you can keep in Git. If the export fails, the old file stays as it is:
+
+```sh
+./export-rules.sh > rules.new && mv rules.new rules.json
+```
+
+This shows what differs between the file and the server. Lines with `<` are only in the file, lines with `>` only on the
+server:
+
+```sh
+./export-rules.sh | diff rules.json -
+```
+
+Run it before you edit the file, because sending a rule overwrites what was changed on the server. Then edit the file
+and send the changed rule, here rule 1:
+
+```sh
+jq -c 'select(.path.id == "1")' rules.json \
+  | ff3 rules update --batch \
+  | jq -r '"\(.result) \(.error // .body.data.attributes.title)"'
+```
+
+For a new rule, send only the `body` of such an entry to `rules store`, with a new `title`.
+
+Then export the rules again. A new or moved rule can change the `order` of other rules in its group, and sending their
+old entries would move them back.
+
+`rules test` shows which transactions a rule finds, without changing them. It only knows the rule on the server, so send
+a changed rule before you test it:
+
+```sh
+ff3 rules test 1 | jq -c '.data[].attributes.transactions[] | {date, amount, description}'
+```
+
+A rule with `"active": false` can be tested too, and does not run on new transactions in the meantime.
 
 ## Instructions for AI agents
 
