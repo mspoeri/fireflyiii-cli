@@ -9,14 +9,14 @@ import (
 )
 
 // accountUpdateFields returns the body fields of `accounts update`, the properties of AccountUpdate in the spec plus
-// liability_direction, which the overlay adds (docs/firefly-iii-api.md, "Body fields"). A get response holds more
-// fields, so a read-modify-write pipe strips it to these.
+// liability_direction and the object group, which the overlay adds (docs/firefly-iii-api.md, "Body fields"). A get
+// response holds more fields, so a read-modify-write pipe strips it to these.
 func accountUpdateFields() []string {
 	return []string{
 		"account_number", "account_role", "active", "bic", "credit_card_type", "currency_code", "currency_id", "iban",
 		"include_net_worth", "interest", "interest_period", "latitude", "liability_direction", "liability_type",
-		"longitude", "monthly_payment_date", "name", "notes", "opening_balance", "opening_balance_date", "order",
-		"virtual_balance", "zoom_level",
+		"longitude", "monthly_payment_date", "name", "notes", "object_group_id", "object_group_title", "opening_balance",
+		"opening_balance_date", "order", "virtual_balance", "zoom_level",
 	}
 }
 
@@ -613,13 +613,7 @@ func (s *AccountsSuite) TestUpdate() {
 			usage: "Usage: ff3 [global flags] accounts update [flags] <id> [input...]",
 			args:  []string{"<id>"},
 			flags: []helpFlag{batchFlag()},
-			// The fields of AccountUpdate and liability_direction, which the overlay adds, sorted by name.
-			body: []string{
-				"account_number", "account_role", "active", "bic", "credit_card_type", "currency_code", "currency_id",
-				"iban", "include_net_worth", "interest", "interest_period", "latitude", "liability_direction",
-				"liability_type", "longitude", "monthly_payment_date", "name", "notes", "opening_balance",
-				"opening_balance_date", "order", "virtual_balance", "zoom_level",
-			},
+			body:  accountUpdateFields(),
 		})
 	})
 
@@ -637,6 +631,178 @@ func (s *AccountsSuite) TestUpdate() {
 		res := s.runWith(shared, cliInput{stdin: `{"name":"` + taken + `"}`}, "accounts", "update", id)
 
 		s.requireFailure(res, 1, `(?m)^error: firefly api: rejected: .*\n  name: `)
+	})
+}
+
+// storeGroupedAccount creates an asset account in the object group title, which the server creates if there is none of
+// that title, on f through the API, not the CLI. It returns the ids of the account and of the group.
+func (s *AccountsSuite) storeGroupedAccount(f *firefly, title string) (string, string) {
+	s.T().Helper()
+
+	body := s.jsonBody(map[string]string{
+		"name": newAccountName(), "type": "asset", "account_role": "defaultAsset", "object_group_title": title,
+	})
+	account := s.apiStore(f, "/v1/accounts", body)
+
+	return s.str(account, "id"), s.str(account, "attributes", "object_group_id")
+}
+
+// requireGroup requires that the account id on f, read through the API, is in the object group with groupID and title.
+func (s *AccountsSuite) requireGroup(f *firefly, id, groupID, title string) {
+	s.T().Helper()
+
+	account := s.account(f, id)
+	s.Require().Equal(groupID, s.field(account, "object_group_id"), "object group of account %s", id)
+	s.Require().Equal(title, s.field(account, "object_group_title"), "object group of account %s", id)
+}
+
+// TestStoreObjectGroup covers the object group of a new account. The spec has the fields only in the answer, the
+// overlay adds them to the body.
+func (s *AccountsSuite) TestStoreObjectGroup() {
+	shared := s.env.shared
+
+	// grouped returns the body of an asset account with one more field.
+	grouped := func(field, value string) string {
+		return s.jsonBody(map[string]string{
+			"name": newAccountName(), "type": "asset", "account_role": "defaultAsset", field: value,
+		})
+	}
+
+	s.Run("store with a new title creates the object group", func() {
+		title := newObjectGroupTitle()
+
+		stored := s.requireJSON(s.runWith(shared, cliInput{stdin: grouped("object_group_title", title)}, "accounts",
+			"store"))
+
+		s.Equal(title, s.str(stored, "data", "attributes", "object_group_title"))
+		s.requireGroup(shared, s.str(stored, "data", "id"), s.str(stored, "data", "attributes", "object_group_id"), title)
+	})
+
+	s.Run("store with the title or the id of an object group puts the account into it", func() {
+		title := newObjectGroupTitle()
+		_, group := s.storeGroupedAccount(shared, title)
+
+		for field, value := range map[string]string{"object_group_title": title, "object_group_id": group} {
+			stored := s.requireJSON(s.runWith(shared, cliInput{stdin: grouped(field, value)}, "accounts", "store"))
+
+			s.requireGroup(shared, s.str(stored, "data", "id"), group, title)
+		}
+	})
+
+	s.Run("store with the id and the title of different object groups uses the id", func() {
+		title, other := newObjectGroupTitle(), newObjectGroupTitle()
+		_, group := s.storeGroupedAccount(shared, title)
+		s.storeGroupedAccount(shared, other)
+
+		stored := s.requireJSON(s.runWith(shared, cliInput{stdin: s.jsonBody(map[string]string{
+			"name": newAccountName(), "type": "asset", "account_role": "defaultAsset",
+			"object_group_id": group, "object_group_title": other,
+		})}, "accounts", "store"))
+
+		s.requireGroup(shared, s.str(stored, "data", "id"), group, title)
+	})
+
+	s.Run("store with the id of an object group that does not exist is rejected with the field message", func() {
+		res := s.runWith(shared, cliInput{stdin: grouped("object_group_id", unknownID)}, "accounts", "store")
+
+		s.requireFailure(res, 1, `(?m)^error: firefly api: rejected: The value of object group id is unknown\.\n`+
+			`  object_group_id: The value of object group id is unknown\.$`)
+	})
+}
+
+// TestUpdateObjectGroup covers the object group of an existing account.
+func (s *AccountsSuite) TestUpdateObjectGroup() {
+	shared := s.env.shared
+
+	s.Run("update puts an account without object group into one", func() {
+		id, title := s.storeAccount(shared), newObjectGroupTitle()
+
+		updated := s.requireJSON(s.runWith(shared, cliInput{stdin: s.jsonBody(map[string]string{
+			"object_group_title": title,
+		})}, "accounts", "update", id))
+
+		s.requireGroup(shared, id, s.str(updated, "data", "attributes", "object_group_id"), title)
+	})
+
+	s.Run("update moves the account to another object group by title and by id", func() {
+		title := newObjectGroupTitle()
+		_, group := s.storeGroupedAccount(shared, title)
+
+		for field, value := range map[string]string{"object_group_title": title, "object_group_id": group} {
+			id, _ := s.storeGroupedAccount(shared, newObjectGroupTitle())
+
+			s.requireJSON(s.runWith(shared, cliInput{stdin: s.jsonBody(map[string]string{field: value})}, "accounts",
+				"update", id))
+
+			s.requireGroup(shared, id, group, title)
+		}
+	})
+
+	// A get response holds both fields. The title is the one of the current group, so only the ID can move the account.
+	s.Run("update with the id and the title of different object groups uses the id", func() {
+		title, other := newObjectGroupTitle(), newObjectGroupTitle()
+		id, _ := s.storeGroupedAccount(shared, title)
+		_, otherGroup := s.storeGroupedAccount(shared, other)
+
+		s.requireJSON(s.runWith(shared, cliInput{stdin: s.jsonBody(map[string]string{
+			"object_group_id": otherGroup, "object_group_title": title,
+		})}, "accounts", "update", id))
+
+		s.requireGroup(shared, id, otherGroup, other)
+	})
+
+	s.Run("update with a valid id and an empty or null title takes the account out of its object group", func() {
+		for _, title := range []any{"", nil} {
+			id, group := s.storeGroupedAccount(shared, newObjectGroupTitle())
+
+			s.requireJSON(s.runWith(shared, cliInput{stdin: s.jsonBody(map[string]any{
+				"object_group_id": group, "object_group_title": title,
+			})}, "accounts", "update", id))
+
+			s.Nil(s.field(s.account(shared, id), "object_group_id"), "title %v", title)
+			s.Nil(s.field(s.account(shared, id), "object_group_title"), "title %v", title)
+		}
+	})
+
+	for name, body := range map[string]string{
+		"an empty title": `{"object_group_title":""}`,
+		"a null title":   `{"object_group_title":null}`,
+		"the id 0":       `{"object_group_id":"0"}`,
+	} {
+		s.Run("update with "+name+" takes the account out of its object group", func() {
+			id, _ := s.storeGroupedAccount(shared, newObjectGroupTitle())
+
+			s.requireJSON(s.runWith(shared, cliInput{stdin: body}, "accounts", "update", id))
+
+			s.Nil(s.field(s.account(shared, id), "object_group_id"))
+			s.Nil(s.field(s.account(shared, id), "object_group_title"))
+		})
+	}
+
+	for name, tc := range map[string]struct{ body, message string }{
+		"a null id": {`{"object_group_id":null}`, `The object group id must be a number\.`},
+		"an id that does not exist": {
+			`{"object_group_id":"` + unknownID + `"}`, `The value of object group id is unknown\.`,
+		},
+	} {
+		s.Run("update with "+name+" is rejected and keeps the object group", func() {
+			title := newObjectGroupTitle()
+			id, group := s.storeGroupedAccount(shared, title)
+
+			res := s.runWith(shared, cliInput{stdin: tc.body}, "accounts", "update", id)
+
+			s.requireFailure(res, 1, `(?m)^error: firefly api: rejected: `+tc.message+`\n  object_group_id: `+tc.message+`$`)
+			s.requireGroup(shared, id, group, title)
+		})
+	}
+
+	s.Run("update without the fields keeps the object group", func() {
+		title := newObjectGroupTitle()
+		id, group := s.storeGroupedAccount(shared, title)
+
+		s.requireJSON(s.runWith(shared, cliInput{stdin: `{"notes":"e2e notes"}`}, "accounts", "update", id))
+
+		s.requireGroup(shared, id, group, title)
 	})
 }
 
