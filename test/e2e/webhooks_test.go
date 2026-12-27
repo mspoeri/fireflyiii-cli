@@ -34,8 +34,10 @@ func webhookUpdateFields() []string {
 }
 
 // unauthenticatedLine is the stderr line of a run on a webhook id that does not exist: 6.7.23 answers 401
-// `Unauthenticated.` instead of the 404 of the spec, also with the owner's valid token.
-const unauthenticatedLine = `(?m)^error: firefly api: unauthorized: Unauthenticated\.; check FIREFLY_TOKEN$`
+// `Unauthenticated.` instead of the 404 of the spec, also with the owner's valid token. The answer to a wrong token is
+// the same, so the hint names both.
+const unauthenticatedLine = `(?m)^error: firefly api: unauthorized: Unauthenticated\.; check FIREFLY_TOKEN, ` +
+	`or <id> if FIREFLY_TOKEN is right$`
 
 // WebhooksSuite covers the webhooks group. Webhooks belong to the owner, whom all suites share, so every test works
 // only on webhooks it created itself. They are inactive, so the transactions of other suites do not fire them, and
@@ -705,6 +707,38 @@ func (s *WebhooksSuite) TestDeleteMessageAttempt() {
 		id, _ := s.storeWebhook(shared)
 
 		s.requireNotFound(s.run(shared, "webhooks", "delete-message-attempt", id, unknownID, unknownID))
+	})
+}
+
+// TestUnauthenticated covers the hint for the answer that 6.7.23 gives both to a wrong token and to a webhook id that
+// does not exist.
+func (s *WebhooksSuite) TestUnauthenticated() {
+	shared := s.env.shared
+	wrongToken := map[string]string{"FIREFLY_TOKEN": "wrong"}
+
+	// The webhook is looked up first, so the message names only its id, the first argument.
+	for verb, args := range map[string][]string{
+		"get-single-message":         {unknownID, "1"},
+		"delete-message":             {unknownID, "1"},
+		"get-message-attempts":       {unknownID, "1"},
+		"get-single-message-attempt": {unknownID, "1", "1"},
+		"delete-message-attempt":     {unknownID, "1", "1"},
+		"trigger-transaction":        {unknownID, "1"},
+	} {
+		s.Run(verb+" of an unknown webhook is unauthorized on 6.7.23 and names the id", func() {
+			s.requireFailure(s.run(shared, append([]string{"webhooks", verb}, args...)...), 1, unauthenticatedLine)
+		})
+	}
+
+	s.Run("a wrong token with the id of an own webhook gives the same message", func() {
+		id, _ := s.storeWebhook(shared)
+
+		s.requireFailure(s.runWith(shared, cliInput{env: wrongToken}, "webhooks", "get", id), 1, unauthenticatedLine)
+	})
+
+	s.Run("a wrong token of a command without an argument names only the token", func() {
+		s.requireFailure(s.runWith(shared, cliInput{env: wrongToken}, "webhooks", "list"), 1,
+			`(?m)^error: firefly api: unauthorized: Unauthenticated\.; check FIREFLY_TOKEN$`)
 	})
 }
 
