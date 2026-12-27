@@ -3,6 +3,7 @@
 package e2e_test
 
 import (
+	"encoding/json"
 	"maps"
 	"regexp"
 	"strconv"
@@ -548,6 +549,147 @@ func (s *TransactionsSuite) TestUpdate() {
 
 		s.requireFailure(s.runWith(shared, cliInput{stdin: body}, "transactions", "update", unknownID), 1,
 			`(?m)^error: firefly api: not found: `)
+	})
+}
+
+// location returns the fields of a split that set its location; nil values remove it.
+func location(latitude, longitude, zoomLevel any) map[string]any {
+	return map[string]any{"latitude": latitude, "longitude": longitude, "zoom_level": zoomLevel}
+}
+
+// storeLocated creates a transaction with one withdrawal split per item of locations on f through the API, not the CLI.
+// The splits have the descriptions "split 1", "split 2" and so on. It returns the id of the transaction and the journal
+// ids of the splits by description.
+func (s *TransactionsSuite) storeLocated(f *firefly, locations ...map[string]any) (string, map[string]string) {
+	s.T().Helper()
+
+	group := s.apiStore(f, "/v1/transactions", s.jsonBody(s.located(f, locations...)))
+	journals := map[string]string{}
+	for _, split := range s.items(group, "attributes", "transactions") {
+		journals[s.str(split, "description")] = s.str(split, "transaction_journal_id")
+	}
+
+	return s.str(group, "id"), journals
+}
+
+// located returns the body of the transaction that [TransactionsSuite.storeLocated] creates.
+func (s *TransactionsSuite) located(f *firefly, locations ...map[string]any) map[string]any {
+	s.T().Helper()
+
+	account := s.storeAccount(f)
+	splits := make([]any, 0, len(locations))
+	for i, fields := range locations {
+		body := s.withSplit(withdrawal(account, "split "+strconv.Itoa(i+1), "2026-05-03", "1"), fields)
+		splits = append(splits, s.bodySplit(body))
+	}
+
+	return map[string]any{"group_title": "e2e location " + randomSuffix(), "transactions": splits}
+}
+
+// requireLocations requires that the splits of the transaction id on f, read through the API, have the locations want
+// by description, with the numbers as the server writes them.
+func (s *TransactionsSuite) requireLocations(f *firefly, id string, want map[string]map[string]any) {
+	s.T().Helper()
+
+	got := map[string]map[string]any{}
+	for _, split := range s.items(s.transaction(f, id), "transactions") {
+		got[s.str(split, "description")] = location(s.field(split, "latitude"), s.field(split, "longitude"),
+			s.field(split, "zoom_level"))
+	}
+	s.Require().Equal(want, got, "locations of transaction %s", id)
+}
+
+// TestStoreLocation covers the location of new splits. The spec has the fields only in the answer, the overlay adds
+// them to the body.
+func (s *TransactionsSuite) TestStoreLocation() {
+	shared := s.env.shared
+	none := location(nil, nil, nil)
+
+	s.Run("store sets the location of each split", func() {
+		body := s.jsonBody(s.located(shared, location(52.5, 13.25, 10), nil, location(-1.5, -2.5, 3)))
+
+		stored := s.requireJSON(s.runWith(shared, cliInput{stdin: body}, "transactions", "store"))
+
+		s.requireLocations(shared, s.str(stored, "data", "id"), map[string]map[string]any{
+			"split 1": location(json.Number("52.5"), json.Number("13.25"), json.Number("10")),
+			"split 2": none,
+			"split 3": location(json.Number("-1.5"), json.Number("-2.5"), json.Number("3")),
+		})
+	})
+
+	s.Run("store rejects a latitude above 90 with the field message", func() {
+		body := s.jsonBody(s.located(shared, location(91, 13.25, 10)))
+
+		res := s.runWith(shared, cliInput{stdin: body}, "transactions", "store")
+
+		s.requireFailure(res, 1,
+			`(?m)^error: firefly api: rejected: The transactions\.0\.latitude may not be greater than 90\.\n`+
+				`  transactions\.0\.latitude: The transactions\.0\.latitude may not be greater than 90\.$`)
+	})
+
+	s.Run("store refuses a latitude that is not a number with exit code 2", func() {
+		body := s.jsonBody(s.located(shared, location("52.5", 13.25, 10)))
+
+		s.requireUsage(s.runWith(shared, cliInput{stdin: body}, "transactions", "store"),
+			"error: usage error: -: invalid request: transactions[0].latitude: expected number, got string")
+	})
+
+	s.Run("store ignores a location without zoom_level on 6.7.23", func() {
+		body := s.jsonBody(s.located(shared, map[string]any{"latitude": 52.5, "longitude": 13.25}))
+
+		stored := s.requireJSON(s.runWith(shared, cliInput{stdin: body}, "transactions", "store"))
+
+		s.requireLocations(shared, s.str(stored, "data", "id"), map[string]map[string]any{"split 1": none})
+	})
+}
+
+// TestUpdateLocation covers the location of existing splits.
+func (s *TransactionsSuite) TestUpdateLocation() {
+	shared := s.env.shared
+	none := location(nil, nil, nil)
+	first := location(json.Number("1.5"), json.Number("2.5"), json.Number("3"))
+	second := location(json.Number("4.5"), json.Number("5.5"), json.Number("6"))
+	changed := location(json.Number("10.5"), json.Number("20.5"), json.Number("7"))
+
+	for name, tc := range map[string]struct {
+		// stored is the location of the second split before the update, fields is what the update sends for this split.
+		stored, fields, want map[string]any
+	}{
+		"sets a location":             {stored: nil, fields: changed, want: changed},
+		"changes a location":          {stored: second, fields: changed, want: changed},
+		"with null values removes it": {stored: second, fields: none, want: none},
+		"without the fields keeps it": {stored: second, fields: nil, want: second},
+		"does not check the range on 6.7.23": {
+			stored: second, fields: location(json.Number("91"), json.Number("181"), json.Number("7")),
+			want: location(json.Number("91"), json.Number("181"), json.Number("7")),
+		},
+	} {
+		s.Run("update of one split "+name+" and keeps the location of the other", func() {
+			id, journals := s.storeLocated(shared, first, tc.stored)
+			split := map[string]any{"transaction_journal_id": journals["split 2"], "notes": "e2e notes"}
+			maps.Copy(split, tc.fields)
+			body := s.jsonBody(map[string]any{
+				"group_title":  "e2e location " + randomSuffix(),
+				"transactions": []any{map[string]any{"transaction_journal_id": journals["split 1"]}, split},
+			})
+
+			s.requireJSON(s.runWith(shared, cliInput{stdin: body}, "transactions", "update", id))
+
+			s.requireLocations(shared, id, map[string]map[string]any{"split 1": first, "split 2": tc.want})
+		})
+	}
+
+	s.Run("update with a part of the location is a server error on 6.7.23 and keeps it", func() {
+		for _, field := range []string{"latitude", "zoom_level"} {
+			id, journals := s.storeLocated(shared, first)
+			body := s.jsonBody(map[string]any{"transactions": []any{
+				map[string]any{"transaction_journal_id": journals["split 1"], field: 9},
+			}})
+
+			s.requireFailure(s.runWith(shared, cliInput{stdin: body}, "transactions", "update", id), 1,
+				`(?m)^error: firefly api: server error: Internal Firefly III Exception: Undefined array key "longitude"$`)
+			s.requireLocations(shared, id, map[string]map[string]any{"split 1": first})
+		}
 	})
 }
 

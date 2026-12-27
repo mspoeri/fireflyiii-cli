@@ -303,8 +303,8 @@ func (s *PrintFieldsSuite) TestShape() {
 			`"type":"string, one of: ` + ruleActionTypes + `","value":"string"}`
 		ruleTrigger = `{"active":"boolean","order":"integer","prohibited":"boolean","stop_processing":"boolean",` +
 			`"type":"string, one of: ` + ruleTriggerTypes + `","value":"string"}`
-		// accountUpdate has the properties of AccountUpdate in the spec plus liability_direction, which the overlay
-		// adds. The spec also requires type, but does not define it.
+		// accountUpdate has the properties of AccountUpdate in the spec plus liability_direction and the object
+		// group, which the overlay adds. The spec also requires type, but does not define it.
 		accountUpdate = `{"account_number":"string","account_role":"string, one of: ` + accountRoles + `",` +
 			`"active":"boolean","bic":"string","credit_card_type":"string, one of: monthlyFull",` +
 			`"currency_code":"string","currency_id":"string","iban":"string","include_net_worth":"boolean",` +
@@ -312,6 +312,7 @@ func (s *PrintFieldsSuite) TestShape() {
 			`yearly","latitude":"number","liability_direction":"string, one of: ` + liabilityDirections + `",` +
 			`"liability_type":"string, one of: debt, loan, mortgage","longitude":"number",` +
 			`"monthly_payment_date":"string","name":"string","notes":"string",` +
+			`"object_group_id":"string","object_group_title":"string",` +
 			`"opening_balance":"string","opening_balance_date":"string","order":"integer",` +
 			`"virtual_balance":"string","zoom_level":"integer"}`
 	)
@@ -391,7 +392,7 @@ func (s *PrintFieldsSuite) TestShape() {
 		})
 	}
 
-	s.Run("accounts update prints the fields of its help, with the one that the overlay adds", func() {
+	s.Run("accounts update prints the fields of its help, with those that the overlay adds", func() {
 		out := s.shape("accounts", "update")
 
 		s.JSONEq(accountUpdate, out)
