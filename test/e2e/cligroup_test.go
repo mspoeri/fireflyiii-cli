@@ -29,6 +29,9 @@ const (
 	dryRun = "--dry-run"
 	// confirmFlag is the flag without which `data destroy` and `data purge` refuse to run.
 	confirmFlag = "--yes"
+	// readOnlyFlag is the global flag that refuses every operation that changes something; envReadOnly is its variable.
+	readOnlyFlag = "--read-only"
+	envReadOnly  = "FIREFLY_READ_ONLY"
 	// unknownID is an object id that no instance of a test run reaches.
 	unknownID = "999999999"
 )
@@ -394,6 +397,12 @@ func (s *groupSuite) requirePlanned(res dockerResult, want ...string) {
 // plannedLine is the output line of `--batch --dry-run` for the valid line number of standard input.
 func plannedLine(number int) batchLine {
 	return batchLine{Input: "-", Line: number, Result: "planned", Kind: "dry-run"}
+}
+
+// readOnlyLine returns the usage error line of the command `group verb`, which `--read-only` refuses.
+func readOnlyLine(command string) string {
+	return "error: usage error: " + command +
+		": not allowed with --read-only, because it changes data, see 'ff3 help'"
 }
 
 // batch returns the lines of the output of a `--batch` run, one per stdout line. It does not check the exit code.

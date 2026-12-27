@@ -426,9 +426,12 @@ func TestFirefly(t *testing.T) {
 	t.Run("no-effect", func(t *testing.T) {
 		suite.Run(t, &NoEffectSuite{env: env})
 	})
-	// The same is true for this flag.
+	// The same is true for the switches against unwanted changes.
 	t.Run("dry-run", func(t *testing.T) {
 		suite.Run(t, &DryRunSuite{env: env})
+	})
+	t.Run("read-only", func(t *testing.T) {
+		suite.Run(t, &ReadOnlySuite{env: env})
 	})
 	// One subtest per command group, named exactly like the group (docs/development.md, "Writing end-to-end tests").
 	t.Run("about", func(t *testing.T) {

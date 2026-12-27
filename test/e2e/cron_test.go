@@ -61,8 +61,14 @@ func (s *CronSuite) TestGet() {
 		s.NotContains(res.stderr, wrong)
 	})
 
-	// That "get runs every job on a new instance" passes after this subtest proves that it sent nothing: the
+	// That "get runs every job on a new instance" passes after these two subtests proves that they sent nothing: the
 	// jobs do not run twice on a day.
+	s.Run("get with --read-only or FIREFLY_READ_ONLY is a usage error", func() {
+		s.requireUsage(s.run(fresh, readOnlyFlag, "cron", "get", token), readOnlyLine("cron get"))
+		s.requireUsage(s.runWith(fresh, cliInput{env: map[string]string{envReadOnly: "true"}}, "cron", "get", token),
+			readOnlyLine("cron get"))
+	})
+
 	s.Run("get --dry-run plans the request, and the token is not in the output", func() {
 		res := s.run(fresh, "cron", "get", dryRun, "--force", token)
 
