@@ -694,6 +694,40 @@ func (s *FireflySuite) TestErrors() {
 	}
 }
 
+// TestUnauthenticatedHint covers the hint of a 401 that Firefly III gives to a wrong token and to some unknown ids.
+func (s *FireflySuite) TestUnauthenticatedHint() {
+	unauthenticated := func(int, string) (port.FireflyResult, error) {
+		return port.FireflyResult{}, &port.ResponseError{
+			Kind: port.ErrUnauthorized, Message: "Unauthenticated.", Unauthenticated: true,
+		}
+	}
+
+	s.Run("a command with an argument names it", func() {
+		s.api.respond = unauthenticated
+
+		err := s.run("", cli.Invocation{Group: "accounts", Verb: "delete", Args: []string{"7"}})
+
+		s.Require().EqualError(err,
+			"firefly api: unauthorized: Unauthenticated.; check FIREFLY_TOKEN, or <id> if FIREFLY_TOKEN is right")
+	})
+
+	s.Run("a command without an argument names only the token", func() {
+		s.api.respond = unauthenticated
+
+		s.Require().EqualError(s.run("", list()),
+			"firefly api: unauthorized: Unauthenticated.; check FIREFLY_TOKEN")
+	})
+
+	s.Run("a batch line has no hint", func() {
+		s.api.respond = unauthenticated
+
+		s.Require().EqualError(s.run(`{"path":{"id":"7"}}`, batch("delete")), errBatch)
+		s.Equal([]string{
+			`{"input":"-","line":1,"result":"failed","kind":"unauthorized","error":"Unauthenticated."}`,
+		}, s.lines())
+	})
+}
+
 const (
 	errBatch       = "batch failed: at least one line is not ok, see the output"
 	errInterrupted = "batch interrupted: the remaining input was not read"

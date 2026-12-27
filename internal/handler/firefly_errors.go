@@ -66,7 +66,7 @@ func callError(spec *cli.OperationSpec, err error) error {
 func answerDetails(spec *cli.OperationSpec, answer *port.ResponseError) string {
 	switch {
 	case answer.Unauthenticated:
-		return "; check FIREFLY_TOKEN"
+		return tokenHint(spec)
 	case errors.Is(answer, port.ErrRedirected):
 		return "; check FIREFLY_URL (for example http against https)"
 	case answer.UnexpectedFormat:
@@ -79,6 +79,18 @@ func answerDetails(spec *cli.OperationSpec, answer *port.ResponseError) string {
 	default:
 		return ""
 	}
+}
+
+// tokenHint names the token and, if the command has one, its first argument. Two arguments are known to give the same
+// answer as a wrong token: the ID of a webhook that does not exist, and a wrong cron token. Only the first argument
+// does so; an unknown ID in a later one gives a 404.
+func tokenHint(spec *cli.OperationSpec) string {
+	const hint = "; check FIREFLY_TOKEN"
+	if len(spec.Args) == 0 {
+		return hint
+	}
+
+	return hint + ", or <" + spec.Args[0].Name + "> if FIREFLY_TOKEN is right"
 }
 
 func fieldLines(fields map[string][]string) string {

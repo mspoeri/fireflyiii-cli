@@ -107,7 +107,7 @@ Only the messages that need an explanation:
 | Message | What to check |
 | --- | --- |
 | `transport: ...` | No answer: wrong host or port, server down, or [timeout](#timeout) too short |
-| `unauthorized: Unauthenticated.; check FIREFLY_TOKEN` | The token is wrong or has expired. A [webhook ID that does not exist](known-limits.md#misleading-checks) gives the same message |
+| `unauthorized: Unauthenticated.; check FIREFLY_TOKEN` | `FIREFLY_TOKEN` is wrong or has expired. If the message also names an argument, such as `<id>`, that can be wrong instead: a [webhook ID that does not exist](known-limits.md#misleading-checks), or the token of `cron get`, which does not depend on `FIREFLY_TOKEN` |
 | `unauthorized: This action is unauthorized.` or `forbidden` | The token is valid, but your user may not do this |
 | `not found: Resource not found` | The ID does not exist. If it happens with every command, the address has a path too many, such as `/api` |
 | `redirected; check FIREFLY_URL` | Often `http` instead of `https` in the address |
