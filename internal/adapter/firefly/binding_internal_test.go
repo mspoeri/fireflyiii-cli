@@ -244,6 +244,7 @@ type BodySuite struct {
 func (s *BodySuite) TestCheckBody() {
 	transaction := reflect.TypeFor[client.TransactionStore]()
 	account := reflect.TypeFor[client.AccountUpdate]()
+	currency := reflect.TypeFor[client.CurrencyUpdate]()
 	rates := reflect.TypeFor[client.CurrencyExchangeRateStoreByPair]()
 	recurrence := reflect.TypeFor[client.RecurrenceStore]()
 	for name, in := range map[string]struct {
@@ -299,6 +300,7 @@ func (s *BodySuite) TestCheckBody() {
 		"array as body":           {account, `[]`, "expected object, got array"},
 		"null as body":            {account, `null`, "expected object, got null"},
 		"enum":                    {account, `{"account_role":"boss"}`, `account_role: invalid value "boss"`},
+		"enum of a boolean":       {currency, `{"primary":false}`, `primary: invalid value "false"`},
 		"wrong type before enum":  {account, `{"account_role":"boss","name":1}`, "name: expected string, got number"},
 		"empty":                   {account, ``, "not exactly one JSON value"},
 		"space only":              {account, " \n", "not exactly one JSON value"},

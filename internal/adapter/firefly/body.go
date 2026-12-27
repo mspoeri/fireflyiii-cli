@@ -160,7 +160,7 @@ func (c *bodyCheck) scalar(path string, raw json.RawMessage, t reflect.Type) {
 		return
 	}
 	if checked, ok := reflect.TypeAssert[validator](target); ok && !checked.Valid() {
-		c.enums = append(c.enums, prefixed(path, fmt.Sprintf("invalid value %q", target.Elem().String())))
+		c.enums = append(c.enums, prefixed(path, fmt.Sprintf("invalid value %q", fmt.Sprint(target.Elem()))))
 	}
 	c.day(path, target.Elem().String(), t)
 }
