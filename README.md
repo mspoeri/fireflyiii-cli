@@ -30,7 +30,13 @@ Credit card: -177.96 EUR
 
 ## Install
 
-For Linux on `amd64`:
+With [Homebrew](docs/reference.md#homebrew), on macOS and Linux:
+
+```sh
+brew install mspoeri/tap/ff3
+```
+
+Or download the program, here for Linux on `amd64`:
 
 ```sh
 curl -fLo ff3 \
