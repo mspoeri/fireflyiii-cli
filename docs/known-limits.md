@@ -64,6 +64,7 @@ The command reports success, but these fields change nothing:
 | Command | Field |
 | --- | --- |
 | `currencies store`, `currencies update` | `primary`. Use `currencies set-primary` |
+| `accounts update` | `latitude`, `longitude` and `zoom_level`, all three `null`. The location stays |
 | `link-types store` | `editable` |
 | `piggy-banks update` | `currency_id`, `currency_code` |
 | `budgets store-limit`, `budgets update-limit` | `period` |
