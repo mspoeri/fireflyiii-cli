@@ -5,11 +5,16 @@ package e2e_test
 import (
 	"encoding/json"
 	"net/http"
+	"strings"
 )
 
 // accountSearchFieldFilter is the value list of the query enum AccountSearchFieldFilter, the --field flag of `search
 // accounts`, in spec order.
 const accountSearchFieldFilter = "all, iban, name, number, id"
+
+// ignoredOperatorMessage is the message of the warning about an operator in the query of `search transactions` that
+// Firefly III drops, because it does not know the name or reads no value for it.
+const ignoredOperatorMessage = "search operator ignored by Firefly III"
 
 // SearchSuite covers the search group. Every test searches for objects it created itself, named with a marker of its
 // own, and asserts only that its own objects are, or are not, among the results. Transactions are booked in December
@@ -119,6 +124,227 @@ func (s *SearchSuite) TestTransactions() {
 	s.Run("a limit that is not a number is a usage error", func() {
 		s.requireUsage(s.run(shared, "search", "transactions", "--query", marker, "--limit", "ten"),
 			`error: usage error: search transactions: --limit: invalid value "ten", expected integer`)
+	})
+}
+
+// noBreakSpace is a space that other programs put into copied text.
+const noBreakSpace = "\u00a0"
+
+// leftToRightMark is an invisible character that other programs put in front of copied text.
+const leftToRightMark = "\u200e"
+
+// loggedOperator is a log line about a search operator, in the JSON format of `--log-format json`.
+type loggedOperator struct {
+	Level    string `json:"level"`
+	Message  string `json:"msg"`
+	Operator string `json:"operator"`
+}
+
+// jsonLog makes a run of the CLI write its log as JSON, for [SearchSuite.ignoredOperators].
+func jsonLog() map[string]string {
+	return map[string]string{"FIREFLY_LOG_FORMAT": "json"}
+}
+
+// ignoredOperators returns the operators that a run with [jsonLog] warned about, in the order of the log. Every line on
+// stderr must be such a warning.
+func (s *SearchSuite) ignoredOperators(res dockerResult) []string {
+	s.T().Helper()
+
+	var operators []string
+	for line := range strings.Lines(res.stderr) {
+		var logged loggedOperator
+		s.Require().NoError(json.Unmarshal([]byte(line), &logged), "log line %q", line)
+		s.Equal("WARN", logged.Level, "level of %q", line)
+		s.Equal(ignoredOperatorMessage, logged.Message, "message of %q", line)
+		operators = append(operators, logged.Operator)
+	}
+
+	return operators
+}
+
+// searchBatch runs `search transactions --batch` on f with one line per query and returns the ids that each line has
+// found, and the operators that the run warned about.
+func (s *SearchSuite) searchBatch(f *firefly, queries ...string) ([][]string, []string) {
+	s.T().Helper()
+
+	var stdin strings.Builder
+	for _, query := range queries {
+		stdin.WriteString(s.jsonBody(map[string]any{"query": map[string]string{"query": query}}) + "\n")
+	}
+	res := s.runWith(f, cliInput{stdin: stdin.String(), env: jsonLog()}, "search", "transactions", "--batch")
+	s.Require().Zero(res.exitCode, "exit code; stdout:\n%s\nstderr:\n%s", res.stdout, res.stderr)
+
+	lines := s.batch(res)
+	s.Require().Len(lines, len(queries), res.stdout)
+	found := make([][]string, 0, len(lines))
+	for _, line := range lines {
+		found = append(found, s.ids(s.items(s.decodeJSON(line.Body), "data")))
+	}
+
+	return found, s.ignoredOperators(res)
+}
+
+// operatorTransactions are the transactions that the tests of the search operators look for. The descriptions of all
+// three contain marker.
+type operatorTransactions struct {
+	marker string
+	// tag is the tag of tagged only.
+	tag string
+	// tagged, untagged and colon are ids. The description of colon is the marker, a space and `memo:paid`.
+	tagged, untagged, colon string
+}
+
+// storeOperatorTransactions books the transactions on f through the API, not the CLI.
+func (s *SearchSuite) storeOperatorTransactions(f *firefly) operatorTransactions {
+	s.T().Helper()
+
+	own := operatorTransactions{marker: newSearchMarker(), tag: newSearchMarker()}
+	account := s.storeAccount(f)
+	own.tagged, _ = s.storeMarkedTransaction(f, account, own.marker, map[string]any{"tags": []string{own.tag}})
+	own.untagged, _ = s.storeMarkedTransaction(f, account, own.marker, nil)
+	own.colon, _ = s.storeMarkedTransaction(f, account, own.marker,
+		map[string]any{"description": own.marker + " memo:paid"})
+
+	return own
+}
+
+// TestIgnoredOperators compares the warnings with the found transactions: Firefly III drops these operators without an
+// error, so the transactions show how it has read each query.
+func (s *SearchSuite) TestIgnoredOperators() {
+	shared := s.env.shared
+	own := s.storeOperatorTransactions(shared)
+	marked, tag := "description_contains:"+own.marker+" ", own.tag
+	all := []string{own.tagged, own.untagged, own.colon}
+
+	for _, tc := range []struct {
+		name, query string
+		want        []string
+		ignored     []string
+	}{
+		{"unknown, next to a valid one", marked + "tagg_is:" + tag, all, []string{"tagg_is"}},
+		{"unknown, alone", "tagg_is:" + tag, nil, []string{"tagg_is"}},
+		{"unknown, at the end without a value", marked + "tagg_is:", all, []string{"tagg_is"}},
+		{
+			"several unknown, in the order of the query, once each and in lower case",
+			marked + "Zeta:1 -alpha:2 (beta:3 zeta:4)", all,
+			[]string{"zeta", "alpha", "beta"},
+		},
+		{"unknown, another one follows after a space", "tagg_is: " + marked, all, []string{"tagg_is"}},
+		{"unknown, another one follows directly", "tagg_is:" + marked, all, []string{"tagg_is"}},
+		{"known, another one follows after a space", "tag_is: " + marked, all, []string{"tag_is"}},
+		{"known, another one follows directly", "tag_is:" + marked, all, []string{"tag_is"}},
+		// The text before the last colon outside quotes is the name, so the value of the first operator becomes one.
+		{
+			"a value with a colon and without quotes", "description_contains:memo:paid", nil,
+			[]string{"description_contains", "memo"},
+		},
+		// No transaction has the marker as its tag; the text in the brackets is searched in the descriptions.
+		{"unknown, before a bracket", "tagg_is:(" + own.marker + ")", all, []string{"tagg_is"}},
+		{"known, before a bracket", "tag_is:(" + own.marker + ")", all, []string{"tag_is"}},
+		{"known, a bracket closes before a value", marked + "(tag_is:)", all, []string{"tag_is"}},
+		// Firefly III has this operator in its list, but does nothing with it, so it does not narrow the result.
+		{"known, never applied", marked + "user_action:" + tag, all, []string{"user_action"}},
+		// Firefly III replaces this space before it reads the query, so a term and a quoted text start after it.
+		{
+			"unknown, before a no-break space", "tagg_is:" + tag + noBreakSpace + marked, all, []string{"tagg_is"},
+		},
+		{
+			"unknown, after a no-break space and a quoted text",
+			"description_contains:" + own.marker + noBreakSpace + `"memo " tagg_is:y`,
+			[]string{own.colon},
+			[]string{"tagg_is"},
+		},
+		// It removes this mark at the start, so the bracket is the first character.
+		{
+			"known, in brackets after an invisible character", leftToRightMark + "(" + own.marker + " tag_is:)", all,
+			[]string{"tag_is"},
+		},
+		// It removes a line feed without a replacement.
+		{
+			"known, joined with the word before a line feed", marked + own.marker + "\ntag_is:" + tag, all,
+			[]string{own.marker + "tag_is"},
+		},
+	} {
+		s.Run(tc.name, func() {
+			res := s.runWith(shared, cliInput{env: jsonLog()}, "search", "transactions", "--query", tc.query)
+
+			s.ElementsMatch(tc.want, s.ids(s.items(s.requireJSON(res), "data")))
+			s.Equal(tc.ignored, s.ignoredOperators(res))
+		})
+	}
+}
+
+// TestIgnoredOperatorsLog checks where the warning goes and which commands give it.
+func (s *SearchSuite) TestIgnoredOperatorsLog() {
+	shared := s.env.shared
+	own := s.storeOperatorTransactions(shared)
+	marked, tag := "description_contains:"+own.marker+" ", own.tag
+
+	s.Run("the warning is a normal log line", func() {
+		res := s.run(shared, "search", "transactions", "--query", "tagg_is:"+tag)
+
+		s.requireJSON(res)
+		s.Regexp(`^time=\S+ level=WARN msg="`+ignoredOperatorMessage+`" operator=tagg_is\n$`, res.stderr)
+	})
+
+	s.Run("--batch warns for each line", func() {
+		found, ignored := s.searchBatch(shared, marked+"tagg_is:"+tag, marked+"tag_is:"+tag, "tagg_is:"+tag)
+
+		s.ElementsMatch([]string{own.tagged, own.untagged, own.colon}, found[0])
+		s.Equal([]string{own.tagged}, found[1])
+		s.Empty(found[2])
+		s.Equal([]string{"tagg_is", "tagg_is"}, ignored)
+	})
+
+	s.Run("search accounts has no operators and gives no warning", func() {
+		res := s.run(shared, "search", "accounts", "--query", "tagg_is:"+tag, "--field", "name")
+
+		s.requireJSON(res)
+		s.Empty(res.stderr)
+	})
+}
+
+// TestKnownOperators checks that a query gives no warning if Firefly III applies all its operators.
+func (s *SearchSuite) TestKnownOperators() {
+	shared := s.env.shared
+	own := s.storeOperatorTransactions(shared)
+	marked, tag := "description_contains:"+own.marker+" ", own.tag
+	untagged := []string{own.untagged, own.colon}
+
+	cases := []struct {
+		name, query string
+		want        []string
+	}{
+		{"an operator", marked + "tag_is:" + tag, []string{own.tagged}},
+		{"an alias", marked + "tag:" + tag, []string{own.tagged}},
+		{"a negated operator", marked + "-tag_is:" + tag, untagged},
+		{"an operator in brackets", marked + "(tag_is:" + tag + ")", []string{own.tagged}},
+		{"negated brackets", marked + "-(tag_is:" + tag + ")", untagged},
+		{"upper case", "DESCRIPTION_CONTAINS:" + own.marker + " Tag_Is:" + tag, []string{own.tagged}},
+		{"a space after the colon", marked + "tag_is: " + tag, []string{own.tagged}},
+		{"an operator after a quote", `description_contains:"` + own.marker + `"tag_is:` + tag, []string{own.tagged}},
+		{"a no-break space between two", "tag_is:" + tag + noBreakSpace + marked, []string{own.tagged}},
+		{"a line break of Windows between two", "tag_is:" + tag + "\r\n" + marked, []string{own.tagged}},
+		// At the end, the operator is applied with an empty value, and no transaction has an empty tag.
+		{"no value at the end", marked + "tag_is:", nil},
+		{"no value, alone", "tag_is:", nil},
+		{"an empty value in quotes", marked + `tag_is:""`, nil},
+		{"a colon in quoted words", `"` + own.marker + ` memo:paid"`, []string{own.colon}},
+		{"a colon in a quoted value", `description_contains:"` + own.marker + ` memo:paid"`, []string{own.colon}},
+	}
+
+	s.Run("known operators and quoted colons give no warning", func() {
+		queries := make([]string, 0, len(cases))
+		for _, tc := range cases {
+			queries = append(queries, tc.query)
+		}
+
+		found, ignored := s.searchBatch(shared, queries...)
+
+		s.Empty(ignored)
+		for i, tc := range cases {
+			s.ElementsMatch(tc.want, found[i], "%s: %s", tc.name, tc.query)
+		}
 	})
 }
 
