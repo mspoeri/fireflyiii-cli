@@ -33,4 +33,9 @@ output-options:
     # A target that selects nothing fails the generation, so a spec upgrade cannot drop a fix silently.
     strict: true
   user-templates:
+    # The template of oapi-codegen v2.9.0 plus the method Values of every enum. After an upgrade of oapi-codegen, take
+    # over what changed upstream, so that this shows the method and nothing else (run in the root of the repository):
+    #   tools=$(go list -modfile=tools/go.mod -m -f '{{.Dir}}' github.com/oapi-codegen/oapi-codegen/v2)
+    #   diff "$tools/pkg/codegen/templates/constants.tmpl" api/firefly-iii/constants.tmpl
+    constants.tmpl: ../../../../api/firefly-iii/constants.tmpl
     client-with-responses.tmpl: ../../../../api/firefly-iii/no-client-with-responses.tmpl

@@ -237,6 +237,28 @@ func (s *BindingSuite) TestValueKind() {
 	})
 }
 
+// unsortedEnum has values that the generator would not write in this order.
+type unsortedEnum string
+
+func (unsortedEnum) Valid() bool      { return false }
+func (unsortedEnum) Values() []string { return []string{"b", "a b", "B"} }
+
+func (s *BindingSuite) TestEnumValues() {
+	for name, in := range map[string]struct {
+		t    reflect.Type
+		want []string
+	}{
+		"sorted by the text":           {reflect.TypeFor[unsortedEnum](), []string{"B", "a b", "b"}},
+		"without the null of the spec": {reflect.TypeFor[client.LiabilityDirectionProperty](), []string{"credit", "debit"}},
+		"a boolean":                    {reflect.TypeFor[client.CurrencyUpdatePrimary](), []string{"true"}},
+		"no enum":                      {reflect.TypeFor[string](), nil},
+	} {
+		s.Run(name, func() {
+			s.Equal(in.want, enumValues(in.t))
+		})
+	}
+}
+
 type BodySuite struct {
 	suite.Suite
 }
@@ -245,6 +267,7 @@ func (s *BodySuite) TestCheckBody() {
 	transaction := reflect.TypeFor[client.TransactionStore]()
 	account := reflect.TypeFor[client.AccountUpdate]()
 	currency := reflect.TypeFor[client.CurrencyUpdate]()
+	webhook := reflect.TypeFor[client.WebhookStore]()
 	rates := reflect.TypeFor[client.CurrencyExchangeRateStoreByPair]()
 	recurrence := reflect.TypeFor[client.RecurrenceStore]()
 	for name, in := range map[string]struct {
@@ -280,7 +303,8 @@ func (s *BodySuite) TestCheckBody() {
 			`2026-02-30: invalid value "2026-02-30", this day does not exist`,
 		},
 		"enum before missing day": {
-			account, `{"opening_balance_date":"2026-02-30","account_role":"boss"}`, `account_role: invalid value "boss"`,
+			account, `{"opening_balance_date":"2026-02-30","account_role":"boss"}`, `account_role: invalid value "boss", ` +
+				"expected one of cashWalletAsset, ccAsset, defaultAsset, savingAsset, sharedAsset",
 		},
 		"map":                   {rates, `{"2026-04-01":"1.1"}`, ""},
 		"unknown field":         {account, `{"foo":"x"}`, "unknown fields: foo"},
@@ -299,15 +323,23 @@ func (s *BodySuite) TestCheckBody() {
 		"wrong type in a map":     {rates, `{"2026-04-01":1}`, "2026-04-01: expected string, got number"},
 		"array as body":           {account, `[]`, "expected object, got array"},
 		"null as body":            {account, `null`, "expected object, got null"},
-		"enum":                    {account, `{"account_role":"boss"}`, `account_role: invalid value "boss"`},
-		"enum of a boolean":       {currency, `{"primary":false}`, `primary: invalid value "false"`},
-		"wrong type before enum":  {account, `{"account_role":"boss","name":1}`, "name: expected string, got number"},
-		"empty":                   {account, ``, "not exactly one JSON value"},
-		"space only":              {account, " \n", "not exactly one JSON value"},
-		"two values":              {account, `{} {}`, "not exactly one JSON value"},
-		"trailing garbage":        {account, `{} x`, "not exactly one JSON value"},
-		"no JSON":                 {account, `x`, "not exactly one JSON value"},
-		"cut off":                 {account, `{"name":`, "not exactly one JSON value"},
+		"enum": {
+			account, `{"account_role":"boss"}`, `account_role: invalid value "boss", expected one of ` +
+				"cashWalletAsset, ccAsset, defaultAsset, savingAsset, sharedAsset",
+		},
+		"enum of a boolean": {
+			currency, `{"primary":false}`, `primary: invalid value "false", expected one of true`,
+		},
+		"enum in a list": {
+			webhook, `{"deliveries":["JSON","XML"]}`, `deliveries[1]: invalid value "XML", expected one of JSON`,
+		},
+		"wrong type before enum": {account, `{"account_role":"boss","name":1}`, "name: expected string, got number"},
+		"empty":                  {account, ``, "not exactly one JSON value"},
+		"space only":             {account, " \n", "not exactly one JSON value"},
+		"two values":             {account, `{} {}`, "not exactly one JSON value"},
+		"trailing garbage":       {account, `{} x`, "not exactly one JSON value"},
+		"no JSON":                {account, `x`, "not exactly one JSON value"},
+		"cut off":                {account, `{"name":`, "not exactly one JSON value"},
 	} {
 		s.Run(name, func() {
 			err := checkBody([]byte(in.body), in.t, nil)

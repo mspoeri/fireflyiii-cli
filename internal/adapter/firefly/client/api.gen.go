@@ -45,6 +45,17 @@ func (e AccountRoleProperty) Valid() bool {
 	}
 }
 
+// Values returns the values of the AccountRoleProperty enum as text, without the null of the spec.
+func (AccountRoleProperty) Values() []string {
+	return []string{
+		"cashWalletAsset",
+		"ccAsset",
+		"defaultAsset",
+		"savingAsset",
+		"sharedAsset",
+	}
+}
+
 // Defines values for AccountSearchFieldFilter.
 const (
 	AccountSearchFieldFilterAll    AccountSearchFieldFilter = "all"
@@ -69,6 +80,17 @@ func (e AccountSearchFieldFilter) Valid() bool {
 		return true
 	default:
 		return false
+	}
+}
+
+// Values returns the values of the AccountSearchFieldFilter enum as text, without the null of the spec.
+func (AccountSearchFieldFilter) Values() []string {
+	return []string{
+		"all",
+		"iban",
+		"id",
+		"name",
+		"number",
 	}
 }
 
@@ -147,6 +169,33 @@ func (e AccountTypeFilter) Valid() bool {
 	}
 }
 
+// Values returns the values of the AccountTypeFilter enum as text, without the null of the spec.
+func (AccountTypeFilter) Values() []string {
+	return []string{
+		"all",
+		"asset",
+		"Asset account",
+		"Beneficiary account",
+		"cash",
+		"Cash account",
+		"Debt",
+		"Default account",
+		"expense",
+		"Expense account",
+		"hidden",
+		"Import account",
+		"Initial balance account",
+		"liabilities",
+		"liability",
+		"Loan",
+		"Mortgage",
+		"Reconciliation account",
+		"revenue",
+		"Revenue account",
+		"special",
+	}
+}
+
 // Defines values for AccountTypeProperty.
 const (
 	AccountTypePropertyAssetAccount          AccountTypeProperty = "Asset account"
@@ -195,6 +244,24 @@ func (e AccountTypeProperty) Valid() bool {
 	}
 }
 
+// Values returns the values of the AccountTypeProperty enum as text, without the null of the spec.
+func (AccountTypeProperty) Values() []string {
+	return []string{
+		"Asset account",
+		"Beneficiary account",
+		"Cash account",
+		"Debt",
+		"Default account",
+		"Expense account",
+		"Import account",
+		"Initial balance account",
+		"Loan",
+		"Mortgage",
+		"Reconciliation account",
+		"Revenue account",
+	}
+}
+
 // Defines values for AttachableType.
 const (
 	AttachableTypeAccount            AttachableType = "Account"
@@ -234,6 +301,21 @@ func (e AttachableType) Valid() bool {
 	}
 }
 
+// Values returns the values of the AttachableType enum as text, without the null of the spec.
+func (AttachableType) Values() []string {
+	return []string{
+		"Account",
+		"Bill",
+		"Budget",
+		"Category",
+		"PiggyBank",
+		"Recurrence",
+		"Tag",
+		"Transaction",
+		"TransactionJournal",
+	}
+}
+
 // Defines values for AutoBudgetPeriod.
 const (
 	AutoBudgetPeriodDaily       AutoBudgetPeriod = "daily"
@@ -267,6 +349,18 @@ func (e AutoBudgetPeriod) Valid() bool {
 	}
 }
 
+// Values returns the values of the AutoBudgetPeriod enum as text, without the null of the spec.
+func (AutoBudgetPeriod) Values() []string {
+	return []string{
+		"daily",
+		"half-year",
+		"monthly",
+		"quarterly",
+		"weekly",
+		"yearly",
+	}
+}
+
 // Defines values for AutoBudgetType.
 const (
 	AutoBudgetTypeLessThannil AutoBudgetType = "<nil>"
@@ -288,6 +382,15 @@ func (e AutoBudgetType) Valid() bool {
 		return true
 	default:
 		return false
+	}
+}
+
+// Values returns the values of the AutoBudgetType enum as text, without the null of the spec.
+func (AutoBudgetType) Values() []string {
+	return []string{
+		"none",
+		"reset",
+		"rollover",
 	}
 }
 
@@ -318,6 +421,17 @@ func (e BillRepeatFrequency) Valid() bool {
 	}
 }
 
+// Values returns the values of the BillRepeatFrequency enum as text, without the null of the spec.
+func (BillRepeatFrequency) Values() []string {
+	return []string{
+		"half-year",
+		"monthly",
+		"quarterly",
+		"weekly",
+		"yearly",
+	}
+}
+
 // Defines values for ChartDatasetPeriodProperty.
 const (
 	ChartDatasetPeriodPropertyCustom ChartDatasetPeriodProperty = "custom"
@@ -345,6 +459,18 @@ func (e ChartDatasetPeriodProperty) Valid() bool {
 		return true
 	default:
 		return false
+	}
+}
+
+// Values returns the values of the ChartDatasetPeriodProperty enum as text, without the null of the spec.
+func (ChartDatasetPeriodProperty) Values() []string {
+	return []string{
+		"custom",
+		"1D",
+		"1M",
+		"1W",
+		"1Y",
+		"3M",
 	}
 }
 
@@ -438,6 +564,38 @@ func (e ConfigValueFilter) Valid() bool {
 	}
 }
 
+// Values returns the values of the ConfigValueFilter enum as text, without the null of the spec.
+func (ConfigValueFilter) Values() []string {
+	return []string{
+		"app.timezone",
+		"cer.enabled",
+		"configuration.is_demo_site",
+		"configuration.last_update_check",
+		"configuration.permission_update_check",
+		"configuration.single_user_mode",
+		"firefly.accountRoles",
+		"firefly.account_to_transaction",
+		"firefly.allowed_opposing_types",
+		"firefly.bill_periods",
+		"firefly.context-rule-actions",
+		"firefly.credit_card_types",
+		"firefly.default_location",
+		"firefly.enable_external_map",
+		"firefly.expected_source_types",
+		"firefly.interest_periods",
+		"firefly.languages",
+		"firefly.preselected_accounts",
+		"firefly.rule-actions",
+		"firefly.valid_liabilities",
+		"firefly.valid_view_ranges",
+		"firefly.version",
+		"search.operators",
+		"webhook.deliveries",
+		"webhook.responses",
+		"webhook.triggers",
+	}
+}
+
 // Defines values for ConfigValueUpdateFilter.
 const (
 	ConfigValueUpdateFilterConfigurationAllowWebhooks         ConfigValueUpdateFilter = "configuration.allow_webhooks"
@@ -480,6 +638,22 @@ func (e ConfigValueUpdateFilter) Valid() bool {
 	}
 }
 
+// Values returns the values of the ConfigValueUpdateFilter enum as text, without the null of the spec.
+func (ConfigValueUpdateFilter) Values() []string {
+	return []string{
+		"configuration.allow_webhooks",
+		"configuration.enable_exchange_rates",
+		"configuration.enable_external_map",
+		"configuration.enable_external_rates",
+		"configuration.is_demo_site",
+		"configuration.last_update_check",
+		"configuration.permission_update_check",
+		"configuration.single_user_mode",
+		"configuration.use_running_balance",
+		"configuration.valid_url_protocols",
+	}
+}
+
 // Defines values for CreditCardTypeProperty.
 const (
 	CreditCardTypePropertyLessThannil CreditCardTypeProperty = "<nil>"
@@ -498,6 +672,13 @@ func (e CreditCardTypeProperty) Valid() bool {
 	}
 }
 
+// Values returns the values of the CreditCardTypeProperty enum as text, without the null of the spec.
+func (CreditCardTypeProperty) Values() []string {
+	return []string{
+		"monthlyFull",
+	}
+}
+
 // Defines values for CurrencyUpdatePrimary.
 const (
 	True CurrencyUpdatePrimary = true
@@ -510,6 +691,13 @@ func (e CurrencyUpdatePrimary) Valid() bool {
 		return true
 	default:
 		return false
+	}
+}
+
+// Values returns the values of the CurrencyUpdatePrimary enum as text, without the null of the spec.
+func (CurrencyUpdatePrimary) Values() []string {
+	return []string{
+		"true",
 	}
 }
 
@@ -579,6 +767,30 @@ func (e DataDestroyObject) Valid() bool {
 	}
 }
 
+// Values returns the values of the DataDestroyObject enum as text, without the null of the spec.
+func (DataDestroyObject) Values() []string {
+	return []string{
+		"accounts",
+		"asset_accounts",
+		"bills",
+		"budgets",
+		"categories",
+		"deposits",
+		"expense_accounts",
+		"liabilities",
+		"not_assets_liabilities",
+		"object_groups",
+		"piggy_banks",
+		"recurring",
+		"revenue_accounts",
+		"rules",
+		"tags",
+		"transactions",
+		"transfers",
+		"withdrawals",
+	}
+}
+
 // Defines values for ExportFileFilter.
 const (
 	Csv ExportFileFilter = "csv"
@@ -591,6 +803,13 @@ func (e ExportFileFilter) Valid() bool {
 		return true
 	default:
 		return false
+	}
+}
+
+// Values returns the values of the ExportFileFilter enum as text, without the null of the spec.
+func (ExportFileFilter) Values() []string {
+	return []string{
+		"csv",
 	}
 }
 
@@ -627,6 +846,18 @@ func (e InterestPeriodProperty) Valid() bool {
 	}
 }
 
+// Values returns the values of the InterestPeriodProperty enum as text, without the null of the spec.
+func (InterestPeriodProperty) Values() []string {
+	return []string{
+		"daily",
+		"half-year",
+		"monthly",
+		"quarterly",
+		"weekly",
+		"yearly",
+	}
+}
+
 // Defines values for LiabilityDirectionProperty.
 const (
 	LiabilityDirectionPropertyCredit      LiabilityDirectionProperty = "credit"
@@ -645,6 +876,14 @@ func (e LiabilityDirectionProperty) Valid() bool {
 		return true
 	default:
 		return false
+	}
+}
+
+// Values returns the values of the LiabilityDirectionProperty enum as text, without the null of the spec.
+func (LiabilityDirectionProperty) Values() []string {
+	return []string{
+		"credit",
+		"debit",
 	}
 }
 
@@ -669,6 +908,15 @@ func (e LiabilityTypeProperty) Valid() bool {
 		return true
 	default:
 		return false
+	}
+}
+
+// Values returns the values of the LiabilityTypeProperty enum as text, without the null of the spec.
+func (LiabilityTypeProperty) Values() []string {
+	return []string{
+		"debt",
+		"loan",
+		"mortgage",
 	}
 }
 
@@ -699,6 +947,17 @@ func (e RecurrenceRepetitionType) Valid() bool {
 	}
 }
 
+// Values returns the values of the RecurrenceRepetitionType enum as text, without the null of the spec.
+func (RecurrenceRepetitionType) Values() []string {
+	return []string{
+		"daily",
+		"monthly",
+		"ndom",
+		"weekly",
+		"yearly",
+	}
+}
+
 // Defines values for RecurrenceTransactionType.
 const (
 	RecurrenceTransactionTypeDeposit    RecurrenceTransactionType = "deposit"
@@ -717,6 +976,15 @@ func (e RecurrenceTransactionType) Valid() bool {
 		return true
 	default:
 		return false
+	}
+}
+
+// Values returns the values of the RecurrenceTransactionType enum as text, without the null of the spec.
+func (RecurrenceTransactionType) Values() []string {
+	return []string{
+		"deposit",
+		"transfer",
+		"withdrawal",
 	}
 }
 
@@ -795,6 +1063,34 @@ func (e RuleActionKeyword) Valid() bool {
 		return true
 	default:
 		return false
+	}
+}
+
+// Values returns the values of the RuleActionKeyword enum as text, without the null of the spec.
+func (RuleActionKeyword) Values() []string {
+	return []string{
+		"add_tag",
+		"append_description",
+		"append_notes",
+		"clear_budget",
+		"clear_category",
+		"clear_notes",
+		"convert_deposit",
+		"convert_transfer",
+		"convert_withdrawal",
+		"delete_transaction",
+		"link_to_bill",
+		"prepend_description",
+		"prepend_notes",
+		"remove_all_tags",
+		"remove_tag",
+		"set_budget",
+		"set_category",
+		"set_description",
+		"set_destination_account",
+		"set_notes",
+		"set_source_account",
+		"user_action",
 	}
 }
 
@@ -918,6 +1214,48 @@ func (e RuleTriggerKeyword) Valid() bool {
 	}
 }
 
+// Values returns the values of the RuleTriggerKeyword enum as text, without the null of the spec.
+func (RuleTriggerKeyword) Values() []string {
+	return []string{
+		"amount_exactly",
+		"amount_less",
+		"amount_more",
+		"any_notes",
+		"budget_is",
+		"category_is",
+		"currency_is",
+		"description_contains",
+		"description_ends",
+		"description_is",
+		"description_starts",
+		"destination_account_is",
+		"from_account_contains",
+		"from_account_ends",
+		"from_account_is",
+		"from_account_starts",
+		"has_any_budget",
+		"has_any_category",
+		"has_any_tag",
+		"has_attachments",
+		"has_no_budget",
+		"has_no_category",
+		"has_no_tag",
+		"no_notes",
+		"notes_are",
+		"notes_contains",
+		"notes_end",
+		"notes_starts",
+		"source_account_is",
+		"source_account_starts",
+		"tag_is",
+		"to_account_contains",
+		"to_account_ends",
+		"to_account_is",
+		"to_account_starts",
+		"transaction_type",
+	}
+}
+
 // Defines values for RuleTriggerType.
 const (
 	ManualActivation RuleTriggerType = "manual-activation"
@@ -936,6 +1274,15 @@ func (e RuleTriggerType) Valid() bool {
 		return true
 	default:
 		return false
+	}
+}
+
+// Values returns the values of the RuleTriggerType enum as text, without the null of the spec.
+func (RuleTriggerType) Values() []string {
+	return []string{
+		"manual-activation",
+		"store-journal",
+		"update-journal",
 	}
 }
 
@@ -975,6 +1322,21 @@ func (e ShortAccountTypeProperty) Valid() bool {
 		return true
 	default:
 		return false
+	}
+}
+
+// Values returns the values of the ShortAccountTypeProperty enum as text, without the null of the spec.
+func (ShortAccountTypeProperty) Values() []string {
+	return []string{
+		"asset",
+		"cash",
+		"expense",
+		"import",
+		"initial-balance",
+		"liabilities",
+		"liability",
+		"reconciliation",
+		"revenue",
 	}
 }
 
@@ -1032,6 +1394,26 @@ func (e TransactionTypeFilter) Valid() bool {
 	}
 }
 
+// Values returns the values of the TransactionTypeFilter enum as text, without the null of the spec.
+func (TransactionTypeFilter) Values() []string {
+	return []string{
+		"all",
+		"default",
+		"deposit",
+		"deposits",
+		"expense",
+		"income",
+		"opening_balance",
+		"reconciliation",
+		"special",
+		"specials",
+		"transfer",
+		"transfers",
+		"withdrawal",
+		"withdrawals",
+	}
+}
+
 // Defines values for TransactionTypeProperty.
 const (
 	TransactionTypePropertyDeposit        TransactionTypeProperty = "deposit"
@@ -1059,6 +1441,17 @@ func (e TransactionTypeProperty) Valid() bool {
 	}
 }
 
+// Values returns the values of the TransactionTypeProperty enum as text, without the null of the spec.
+func (TransactionTypeProperty) Values() []string {
+	return []string{
+		"deposit",
+		"opening balance",
+		"reconciliation",
+		"transfer",
+		"withdrawal",
+	}
+}
+
 // Defines values for UserBlockedCodeProperty.
 const (
 	UserBlockedCodePropertyEmailChanged UserBlockedCodeProperty = "email_changed"
@@ -1074,6 +1467,13 @@ func (e UserBlockedCodeProperty) Valid() bool {
 		return true
 	default:
 		return false
+	}
+}
+
+// Values returns the values of the UserBlockedCodeProperty enum as text, without the null of the spec.
+func (UserBlockedCodeProperty) Values() []string {
+	return []string{
+		"email_changed",
 	}
 }
 
@@ -1152,6 +1552,33 @@ func (e UserGroupReadRole) Valid() bool {
 	}
 }
 
+// Values returns the values of the UserGroupReadRole enum as text, without the null of the spec.
+func (UserGroupReadRole) Values() []string {
+	return []string{
+		"full",
+		"mng_budgets",
+		"mng_currencies",
+		"mng_meta",
+		"mng_piggies",
+		"mng_recurring",
+		"mng_rules",
+		"mng_subscriptions",
+		"mng_trx",
+		"mng_webhooks",
+		"owner",
+		"read_budgets",
+		"read_currencies",
+		"read_piggies",
+		"read_recurring",
+		"read_rules",
+		"read_subscriptions",
+		"read_webhooks",
+		"ro",
+		"view_memberships",
+		"view_reports",
+	}
+}
+
 // Defines values for UserRoleProperty.
 const (
 	UserRolePropertyDemo        UserRoleProperty = "demo"
@@ -1173,6 +1600,14 @@ func (e UserRoleProperty) Valid() bool {
 	}
 }
 
+// Values returns the values of the UserRoleProperty enum as text, without the null of the spec.
+func (UserRoleProperty) Values() []string {
+	return []string{
+		"demo",
+		"owner",
+	}
+}
+
 // Defines values for WebhookDelivery.
 const (
 	JSON WebhookDelivery = "JSON"
@@ -1185,6 +1620,13 @@ func (e WebhookDelivery) Valid() bool {
 		return true
 	default:
 		return false
+	}
+}
+
+// Values returns the values of the WebhookDelivery enum as text, without the null of the spec.
+func (WebhookDelivery) Values() []string {
+	return []string{
+		"JSON",
 	}
 }
 
@@ -1212,6 +1654,17 @@ func (e WebhookResponse) Valid() bool {
 		return true
 	default:
 		return false
+	}
+}
+
+// Values returns the values of the WebhookResponse enum as text, without the null of the spec.
+func (WebhookResponse) Values() []string {
+	return []string{
+		"ACCOUNTS",
+		"BUDGET",
+		"NONE",
+		"RELEVANT",
+		"TRANSACTIONS",
 	}
 }
 
@@ -1251,6 +1704,20 @@ func (e WebhookTrigger) Valid() bool {
 	}
 }
 
+// Values returns the values of the WebhookTrigger enum as text, without the null of the spec.
+func (WebhookTrigger) Values() []string {
+	return []string{
+		"ANY",
+		"DESTROY_BUDGET",
+		"DESTROY_TRANSACTION",
+		"STORE_BUDGET",
+		"STORE_TRANSACTION",
+		"STORE_UPDATE_BUDGET_LIMIT",
+		"UPDATE_BUDGET",
+		"UPDATE_TRANSACTION",
+	}
+}
+
 // Defines values for GetChartAccountOverviewParamsPeriod.
 const (
 	GetChartAccountOverviewParamsPeriodN1D GetChartAccountOverviewParamsPeriod = "1D"
@@ -1281,6 +1748,18 @@ func (e GetChartAccountOverviewParamsPeriod) Valid() bool {
 	}
 }
 
+// Values returns the values of the GetChartAccountOverviewParamsPeriod enum as text, without the null of the spec.
+func (GetChartAccountOverviewParamsPeriod) Values() []string {
+	return []string{
+		"1D",
+		"1M",
+		"1W",
+		"1Y",
+		"3M",
+		"6M",
+	}
+}
+
 // Defines values for GetChartAccountOverviewParamsPreselected.
 const (
 	GetChartAccountOverviewParamsPreselectedAll         GetChartAccountOverviewParamsPreselected = "all"
@@ -1299,6 +1778,15 @@ func (e GetChartAccountOverviewParamsPreselected) Valid() bool {
 		return true
 	default:
 		return false
+	}
+}
+
+// Values returns the values of the GetChartAccountOverviewParamsPreselected enum as text, without the null of the spec.
+func (GetChartAccountOverviewParamsPreselected) Values() []string {
+	return []string{
+		"all",
+		"assets",
+		"liabilities",
 	}
 }
 
@@ -1332,6 +1820,18 @@ func (e GetChartBalanceParamsPeriod) Valid() bool {
 	}
 }
 
+// Values returns the values of the GetChartBalanceParamsPeriod enum as text, without the null of the spec.
+func (GetChartBalanceParamsPeriod) Values() []string {
+	return []string{
+		"1D",
+		"1M",
+		"1W",
+		"1Y",
+		"3M",
+		"6M",
+	}
+}
+
 // Defines values for GetChartBalanceParamsPreselected.
 const (
 	GetChartBalanceParamsPreselectedAll         GetChartBalanceParamsPreselected = "all"
@@ -1350,6 +1850,15 @@ func (e GetChartBalanceParamsPreselected) Valid() bool {
 		return true
 	default:
 		return false
+	}
+}
+
+// Values returns the values of the GetChartBalanceParamsPreselected enum as text, without the null of the spec.
+func (GetChartBalanceParamsPreselected) Values() []string {
+	return []string{
+		"all",
+		"assets",
+		"liabilities",
 	}
 }
 
