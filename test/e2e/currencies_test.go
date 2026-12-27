@@ -211,6 +211,17 @@ func (s *CurrenciesSuite) TestUpdate() {
 		s.Equal("renamed "+code, s.str(s.requireJSON(res), "data", "attributes", "name"))
 	})
 
+	// The spec has an enum of the single value true for this boolean.
+	s.Run("update rejects primary false with the allowed value and sends nothing", func() {
+		code := s.storeCurrency(shared)
+		body := `{"primary":false,"name":"renamed ` + code + `"}`
+
+		res := s.runWith(shared, cliInput{stdin: body}, "currencies", "update", code)
+
+		s.requireUsage(res, `error: usage error: -: invalid request: primary: invalid value "false", expected one of true`)
+		s.NotEqual("renamed "+code, s.str(s.currency(shared, code), "name"), "the currency must be unchanged")
+	})
+
 	s.Run("help lists the path argument, the flags and the body fields that update accepts", func() {
 		s.requireOperationHelp(s.run(shared, "help", "currencies", "update"), operationHelp{
 			usage: "Usage: ff3 [global flags] currencies update [flags] <code> [input...]",

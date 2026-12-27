@@ -15,6 +15,17 @@ func ruleUpdateFields() []string {
 	}
 }
 
+// The values of enums in the body of a rule, sorted by name as the CLI prints them.
+const (
+	// ruleMoments are the values of the field trigger, which says when the rule runs.
+	ruleMoments = "manual-activation, store-journal, update-journal"
+	// ruleActionTypes are the types of the items of actions.
+	ruleActionTypes = "add_tag, append_description, append_notes, clear_budget, clear_category, clear_notes, " +
+		"convert_deposit, convert_transfer, convert_withdrawal, delete_transaction, link_to_bill, prepend_description, " +
+		"prepend_notes, remove_all_tags, remove_tag, set_budget, set_category, set_description, " +
+		"set_destination_account, set_notes, set_source_account, user_action"
+)
+
 // RulesSuite covers the rules group. Rules belong to the owner, whom all suites share, so every test works on rules it
 // created itself, in rule groups it created itself, whose triggers match only journals with a unique marker in the
 // description on the test's own accounts. `rules fire` changes journals and runs on a fresh instance
@@ -188,7 +199,8 @@ func (s *RulesSuite) TestStore() {
 
 		res := s.runWith(shared, cliInput{stdin: s.jsonBody(body)}, "rules", "store")
 
-		s.requireUsage(res, `error: usage error: -: invalid request: trigger: invalid value "bogus"`)
+		s.requireUsage(res, `error: usage error: -: invalid request: trigger: invalid value "bogus", expected one of `+
+			ruleMoments)
 		s.NotContains(s.ruleTitles(shared), title, "the rule must not exist")
 	})
 
@@ -199,7 +211,8 @@ func (s *RulesSuite) TestStore() {
 
 		res := s.runWith(shared, cliInput{stdin: s.jsonBody(body)}, "rules", "store")
 
-		s.requireUsage(res, `error: usage error: -: invalid request: actions[0].type: invalid value "bogus"`)
+		s.requireUsage(res, `error: usage error: -: invalid request: actions[0].type: invalid value "bogus", `+
+			"expected one of "+ruleActionTypes)
 		s.NotContains(s.ruleTitles(shared), title, "the rule must not exist")
 	})
 
@@ -337,7 +350,8 @@ func (s *RulesSuite) TestUpdate() {
 
 		res := s.runWith(shared, cliInput{stdin: `{"trigger":"sometimes"}`}, "rules", "update", id)
 
-		s.requireUsage(res, `error: usage error: -: invalid request: trigger: invalid value "sometimes"`)
+		s.requireUsage(res, `error: usage error: -: invalid request: trigger: invalid value "sometimes", `+
+			"expected one of "+ruleMoments)
 		s.Equal("update-journal", s.str(s.ruleAttributes(shared, id), "trigger"), "the rule must be unchanged")
 	})
 

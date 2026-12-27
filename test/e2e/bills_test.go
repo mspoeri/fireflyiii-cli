@@ -11,6 +11,9 @@ func billUpdateFields() []string {
 	}
 }
 
+// billRepeatFrequencies is the value list of the body enum BillRepeatFrequency, sorted by name as the CLI prints it.
+const billRepeatFrequencies = "half-year, monthly, quarterly, weekly, yearly"
+
 // billSuite holds the tests of the bills and the subscriptions group. Both groups have the same eight operations on
 // the same objects, with the bodies BillStore and BillUpdate; the server answers both with objects of type bills.
 // Bills belong to the owner, whom all suites share, so every test works on bills it created itself with a unique
@@ -134,7 +137,8 @@ func (s *billSuite) TestStore() {
 
 		res := s.runWith(shared, cliInput{stdin: s.jsonBody(body)}, s.group, "store")
 
-		s.requireUsage(res, `error: usage error: -: invalid request: repeat_freq: invalid value "fortnightly"`)
+		s.requireUsage(res, `error: usage error: -: invalid request: repeat_freq: invalid value "fortnightly", `+
+			"expected one of "+billRepeatFrequencies)
 		s.NotContains(s.billNames(shared), name, "the bill must not exist")
 	})
 

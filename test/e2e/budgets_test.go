@@ -15,6 +15,10 @@ func budgetUpdateFields() []string {
 	}
 }
 
+// autoBudgetPeriods is the value list of the body enum AutoBudgetPeriod, sorted by name as the CLI prints it, without
+// the null of the spec.
+const autoBudgetPeriods = "daily, half-year, monthly, quarterly, weekly, yearly"
+
 // BudgetsSuite covers the budgets group, including the limits of a budget. Budgets belong to the owner, whom all
 // suites share, so every test works on budgets it created itself with a unique name, books only on its own asset
 // accounts, and uses a month of 2027 that no other test of the run uses for its limits and transactions.
@@ -149,7 +153,8 @@ func (s *BudgetsSuite) TestStore() {
 		res := s.runWith(shared, cliInput{stdin: `{"name":"` + name + `","auto_budget_period":"fortnightly"}`},
 			"budgets", "store")
 
-		s.requireUsage(res, `error: usage error: -: invalid request: auto_budget_period: invalid value "fortnightly"`)
+		s.requireUsage(res, `error: usage error: -: invalid request: auto_budget_period: invalid value "fortnightly", `+
+			"expected one of "+autoBudgetPeriods)
 		s.NotContains(s.budgetNames(shared), name, "the budget must not exist")
 	})
 
