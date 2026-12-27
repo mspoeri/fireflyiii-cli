@@ -554,6 +554,33 @@ actions:
       the CLI refuses it. The moments of the other types are no dates and pass.
     update:
       format: date
+  - target: $.components.schemas.AccountStore.properties
+    description: The server puts the account into an object group.
+    update:
+      object_group_id:
+        type: string
+        example: '5'
+        description: The ID of the object group. If the title is sent too, the ID wins.
+      object_group_title:
+        type: string
+        nullable: true
+        example: Example Group
+        description: The title of the object group. The group is created if there is none with this title.
+  - target: $.components.schemas.AccountUpdate.properties
+    description: The server changes the object group of the account.
+    update:
+      object_group_id:
+        type: string
+        example: '5'
+        description: >-
+          The ID of the object group. It wins over a title, but an empty title removes the account from its group.
+      object_group_title:
+        type: string
+        nullable: true
+        example: Example Group
+        description: >-
+          The title of the object group. The group is created if there is none with this title. An empty title removes
+          the account from its group.
   - target: $.components.schemas.TransactionStore.properties
     description: Creates uncompleted journals for batch finish.
     update:

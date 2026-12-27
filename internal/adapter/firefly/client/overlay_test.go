@@ -195,6 +195,18 @@ func (s *OverlaySuite) TestBodyProperties() {
 			reflect.TypeFor[client.AccountUpdate](), "liability_direction",
 			reflect.TypeFor[*client.LiabilityDirectionProperty](),
 		},
+		"object group id of a new account": {
+			reflect.TypeFor[client.AccountStore](), "object_group_id", reflect.TypeFor[*string](),
+		},
+		"object group title of a new account": {
+			reflect.TypeFor[client.AccountStore](), "object_group_title", reflect.TypeFor[*string](),
+		},
+		"object group id of a changed account": {
+			reflect.TypeFor[client.AccountUpdate](), "object_group_id", reflect.TypeFor[*string](),
+		},
+		"object group title of a changed account": {
+			reflect.TypeFor[client.AccountUpdate](), "object_group_title", reflect.TypeFor[*string](),
+		},
 		"transaction store in a batch": {
 			reflect.TypeFor[client.TransactionStore](), "batch_submission", reflect.TypeFor[*bool](),
 		},
