@@ -215,7 +215,8 @@ The handler turns that into output, and `cmd/internal/exitcode` into the exit co
   passing broken output to the next program. For this, the handler holds a JSON answer in memory, up to 64 MiB, before
   it prints it. Binary answers are copied to the output as they arrive.
 - "check FIREFLY_TOKEN" appears only if the message of a 401 is exactly `Unauthenticated.`. Other messages with that
-  status are about rights.
+  status are about rights. If the command has an argument, the hint names it too, because Firefly III gives the same
+  answer to a webhook ID that does not exist and to a wrong cron token.
 - Exit code 2 belongs to `apperror.ErrUsage` and the errors below it. Only the main asks for exit codes.
 - Failed requests are not repeated. After a broken connection nobody knows whether a booking was made.
 

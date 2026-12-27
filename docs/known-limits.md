@@ -52,8 +52,8 @@ The command reports success, but these fields change nothing:
 ### Misleading checks
 
 - `rules validate-action-expression` answers `{"valid":true}` to invalid expressions too.
-- A webhook ID that does not exist gives `unauthorized: Unauthenticated.; check FIREFLY_TOKEN`, although the token
-  is valid.
+- A webhook ID that does not exist and a wrong token of `cron get` give `unauthorized: Unauthenticated.`, the same
+  answer as a wrong `FIREFLY_TOKEN`. Without `--batch`, the message therefore names both.
 
 ### Unexpected values
 
