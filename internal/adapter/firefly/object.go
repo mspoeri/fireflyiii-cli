@@ -60,6 +60,16 @@ func (o object) integer(name string) (int, bool) {
 	return value, err == nil
 }
 
+// text returns the string in a member, and false if there is none.
+func (o object) text(name string) (string, bool) {
+	var value *string
+	if json.Unmarshal(o.get(name), &value) != nil || value == nil {
+		return "", false
+	}
+
+	return *value, true
+}
+
 // with returns a copy of o in which the member has the value. A new member is the last one.
 func (o object) with(name string, value json.RawMessage) object {
 	changed := slices.Clone(o)

@@ -54,6 +54,15 @@ func (g *guardedAPI) CallAll(ctx context.Context, req port.FireflyRequest) (port
 	return g.FireflyAPI.CallAll(ctx, req)
 }
 
+// StoreLink is [port.LinkAPI.StoreLink], unless allow forbids the operation.
+func (g *guardedAPI) StoreLink(ctx context.Context, link port.Link) (string, error) {
+	if err := g.allow(port.OperationStoreTransactionLink); err != nil {
+		return "", err
+	}
+
+	return g.FireflyAPI.StoreLink(ctx, link)
+}
+
 // allow returns [ErrReadOnly] if the read-only mode forbids the operation. An operation that is not known to change
 // nothing counts as one that does.
 func (g *guardedAPI) allow(operationID string) error {
