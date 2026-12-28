@@ -10,7 +10,8 @@ import (
 type FireflyAPI interface {
 	// Operations returns the available operations, sorted by ID.
 	Operations() []FireflyOperation
-	// Check reports missing or unusable settings as an error that matches [ErrNotConfigured].
+	// Check reports missing or unusable settings as an error that matches [ErrNotConfigured] and the finding, for
+	// example [ErrTokenEmpty].
 	Check() error
 	// Validate checks the request as Call does, but sends nothing. A failed check is an [*InvalidRequestError].
 	// The body of an operation with a binary body is not read and may be nil.
