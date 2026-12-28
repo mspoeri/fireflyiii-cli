@@ -61,8 +61,10 @@ only the server is new, start at step 3 below.
    [Required fields](#required-fields).
 8. If `TestPathArgs` fails, the new spec has another path with arguments. Look up in the server what each one is:
    `routes/api.php` has the route, and `config/bindables.php` the class whose `routeBinder` reads the value. Add the
-   path to `pathArgs`, and the name of an ID to `isID` in `internal/adapter/firefly/path.go`. Only a value that the
+   path to `pathArgs`, and the name of an ID to `isPathID` in `internal/adapter/firefly/id.go`. Only a value that the
    server converts with `(int)` and nothing else is an ID.
+   If `TestBodyNames` or `TestQueryNames` fails, there is a new field that looks like an ID, or a new flag, see
+   [IDs](#ids).
 9. Run the checks for Go changes of [AGENTS.md](../AGENTS.md). [Which check reports what](#which-check-reports-what)
    helps with a failure. The end-to-end tests expect most known errors of the server, so a fixed one shows up as a
    failed test. If `search-operators` fails, add or remove the names that it reports in `searchOperators` in
@@ -119,6 +121,7 @@ An operation that the overlay adds probably gets another ID when upstream adds i
 | `TestGolden` (unit) | Commands, flags or routes that were added, removed or renamed |
 | `TestCompleteness` (unit) | An operation of the spec or the overlay without a command |
 | `TestOverlay` (unit) | An overlay action without its effect in the generated client |
+| `TestBodyNames`, `TestQueryNames` (unit) | A body field that looks like an ID, or a query parameter, that is new or gone, see [IDs](#ids) |
 | `TestPathArgs` (unit) | A path with arguments that is new or gone |
 | `TestTable` (unit) | A required body field of the overlay that did not reach the table of operations |
 | `TestSometimesRequired` (unit) | An entry of `sometimesRequired` without effect, see [Required fields](#required-fields) |
@@ -313,6 +316,35 @@ the correction, but its help would announce no output.
 The help shows the summary of the spec. `users delete`: the spec says only `Delete a user.` The server also deletes all
 accounts, transactions, categories, tags, budgets, bills, rules, webhooks and preferences of the user. On PostgreSQL and
 MariaDB the rows are gone, without a `deleted_at`; on SQLite most of them stay, but Firefly III cannot reach them.
+
+## IDs
+
+The spec describes most IDs as any other text. `ff3` recognises them by their names (`internal/adapter/firefly/id.go`)
+and refuses what has other characters than digits. A body field is an ID if it is called `id` or ends in `_id`, but for
+`external_id`, `sepa_ct_id` and `sepa_batch_id`, which hold the IDs of other systems. Path arguments and query
+parameters with IDs are listed one by one, because their names do not tell: `tags[]` in the query holds IDs, `tags` in a
+body holds names.
+
+For a new name, look up in `app/Api/V1/Requests` of the server how it converts the value, and add the name to
+`bodyNames` or `queryNames` in `id_internal_test.go`:
+
+- With `(int)`, `convertInteger` or `integerFromValue`, or with a rule such as `exists:accounts,id`, it is an ID. If the
+  tests still fail, add the name to `isBodyID` or `isQueryID`, or to `isQueryIDList` if one text holds several IDs.
+- With `clearString`, it is free text. If the name ends in `_id`, add it to the exceptions in `isBodyID`.
+
+No test notices a new body field with an ID and another kind of name, such as `account` or `owner`. Look for these
+yourself among the new fields of an upgrade.
+
+| Field | Evidence |
+| --- | --- |
+| `source_id`, `destination_id` | `"1e1"` books on the account 10 |
+| `budget_id`, `category_id`, `bill_id` | `"abc"` removes the budget. `""` and `null` remove all three, `"0"` the budget and the bill |
+| `id` of a transaction of a recurrence | `"abc"`, `""`, `null` and an unknown number delete the transaction. `"0"` adds one |
+| `transaction_journal_id` | `"0"` adds a split |
+| `object_group_id` | The server does not check it for bills: `"abc"` and `"0"` remove the group. `"0"` also removes the one of an account |
+| `rule_group_id`, `account_id`, `attachable_id`, `link_type_id`, `inward_id`, `outward_id`, `piggy_bank_id`, `currency_id` and the other fields for currencies | Converted with `(int)` (source). On MariaDB, `12abc` is found as 12 in many of them |
+| `--accounts` of `data export-transactions` | `abc` exports the transactions of all accounts. Spaces around an ID and empty entries are skipped |
+| `--accounts` and the other lists of `insight` | 0 and negative values are dropped. Without another one, there is no filter |
 
 ## Differences without a correction
 

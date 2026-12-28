@@ -76,7 +76,10 @@ func (s *APISuite) noTransport() http.RoundTripper {
 }
 
 // sampleValue returns a value for a parameter that needs escaping where the type allows it.
-func sampleValue(t reflect.Type, enum []string) string {
+func sampleValue(name string, t reflect.Type, enum []string) string {
+	if isQueryIDList(name) {
+		return "4, 2"
+	}
 	switch valueKind(t) {
 	case port.ValueInteger:
 		return "42"
@@ -151,7 +154,7 @@ func (s *APISuite) fullRequest(b *binding) (port.FireflyRequest, string, url.Val
 	path := b.Meta.Path
 	for i, arg := range b.Meta.Args {
 		value := "a b/c"
-		if isID(arg.Name) {
+		if isPathID(arg.Name) {
 			value = "42"
 		}
 		if checked, ok := b.Path[i].(enum); ok && !checked.Valid() {
@@ -165,7 +168,7 @@ func (s *APISuite) fullRequest(b *binding) (port.FireflyRequest, string, url.Val
 	query := url.Values{}
 	for _, param := range b.Meta.Query {
 		elem, list := elemType(b.paramField(param.Name).Type())
-		value := sampleValue(elem, param.Enum)
+		value := sampleValue(param.Name, elem, param.Enum)
 		values := []string{value}
 		if list {
 			values = append(values, value)

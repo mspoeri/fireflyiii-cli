@@ -57,6 +57,9 @@ $ ff3 users store --print-fields
 - A value is described by its type: `string`, `integer`, `number` or `boolean`. `any` stands for a value that `ff3` does
   not describe further, such as an object with free keys. The type always comes first; later versions can add further
   parts.
+- A field for an ID, such as `source_id`, takes only digits. Most are a `string`, some an `integer`. `null`, and `""` or
+  `"0"` in a `string`, go to the server, which removes the link in many fields. Only the field `id` cannot be empty or
+  `null`.
 - `one of` lists the allowed values. `ff3` refuses any other except `null`, which the server decides on.
 - `required` marks fields that a command which creates something needs. It is a hint from the API description, which can
   be wrong or incomplete: `ff3` does not check it, and the server decides. Some fields that are needed only in certain

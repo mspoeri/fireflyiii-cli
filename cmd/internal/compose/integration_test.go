@@ -155,6 +155,9 @@ func (s *WireSuite) call(d *spec, operation *cli.OperationSpec, r *route) call {
 		if !isList {
 			values = values[:1]
 		}
+		if name == "accounts" { // several IDs in one text
+			values = []string{"4, 2"}
+		}
 		if parameter["in"] == "path" {
 			if strings.HasSuffix(strings.ToLower(name), "id") {
 				values = []string{"7"}
@@ -577,6 +580,52 @@ func (s *WireSuite) TestInvalidID() {
 	_, err = s.run(s.T().Context(), strings.NewReader(`{"path":{"id":7}}`), "accounts", "delete", "--batch")
 	s.Require().NoError(err)
 	s.Equal("/api/v1/accounts/7", s.only("a JSON number").path)
+}
+
+// TestInvalidBodyID has IDs in bodies and in the query that Firefly III would read as another ID or as none.
+func (s *WireSuite) TestInvalidBodyID() {
+	const (
+		reason   = ", expected an ID, written in digits only, of at most 64 bits"
+		noIDList = ", expected IDs separated by commas, written in digits only"
+	)
+	for _, in := range []struct {
+		stdin, want string
+		args        []string
+	}{
+		{
+			`{"transactions":[{"source_id":"1e0"}]}`,
+			`-: invalid request: transactions[0].source_id: invalid value "1e0"` + reason,
+			[]string{"transactions", "store"},
+		},
+		{
+			`{"transactions":[{"id":null}]}`, `-: invalid request: transactions[0].id: invalid value null` + reason,
+			[]string{"recurrences", "update", "1"},
+		},
+		{
+			`{"transactions":[{"id":"abc"}]}`, `-: invalid request: transactions[0].id: invalid value "abc"` + reason,
+			[]string{"recurrences", "update", "1"},
+		},
+		{
+			"", `insight expense-total: --accounts: invalid value "0"` + reason,
+			[]string{"insight", "expense-total", "--start=2026-01-01", "--end=2026-01-31", "--accounts=1", "--accounts=0"},
+		},
+		{
+			"",
+			`data export-transactions: --accounts: invalid value "abc"` + noIDList,
+			[]string{"data", "export-transactions", "--start=2026-01-01", "--end=2026-01-31", "--accounts=abc"},
+		},
+	} {
+		_, err := s.run(s.T().Context(), strings.NewReader(in.stdin), in.args...)
+
+		s.Require().EqualError(err, "usage error: "+in.want)
+		s.Empty(s.got, "nothing is sent")
+	}
+
+	line := `{"body":{"transactions":[{"source_id":"1e0"}]}}`
+	stdout, err := s.run(s.T().Context(), strings.NewReader(line), "transactions", "store", "--batch")
+	s.Require().Error(err)
+	s.Contains(stdout, `transactions[0].source_id: invalid value \"1e0\"`+reason)
+	s.Empty(s.got, "nothing is sent")
 }
 
 // TestMissingBatchFile has a second input that does not exist, such as a mistyped switch.

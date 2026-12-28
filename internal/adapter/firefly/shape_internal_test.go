@@ -303,7 +303,11 @@ func shapeMismatches(t reflect.Type, shape port.FireflyField, path, body string)
 	}
 	fields := make([]string, 0, len(shape.Fields)+1)
 	for _, inner := range shape.Fields {
-		fields = append(fields, fmt.Sprintf("%q:null", inner.Name))
+		value := "null"
+		if inner.Name == ownID { // the only field that refuses null
+			value = `"0"`
+		}
+		fields = append(fields, fmt.Sprintf("%q:%s", inner.Name, value))
 		found = append(found, shapeMismatches(t, inner, fieldPath(path, inner.Name),
 			fmt.Sprintf(body, fmt.Sprintf("{%q:%%s}", inner.Name)))...)
 	}
