@@ -163,6 +163,7 @@ const (
 	helpFlags      = "Flags:"
 	helpBodyFields = "Body fields (JSON from stdin or files):"
 	helpRawBody    = "Body: raw bytes from stdin or one file"
+	helpExamples   = "Examples:"
 	// helpIndent is the indent of an entry line; descriptions and value lists are indented by two of them and more.
 	helpIndent = "  "
 	// helpDetail is the indent of the description line and of the value list of an entry.
@@ -225,6 +226,8 @@ type operationHelp struct {
 	changes bool
 	// confirm tells whether the operation must list `--yes`.
 	confirm bool
+	// examples tells whether the help ends with two examples: a call with `--dry-run`, then the same call without it.
+	examples bool
 }
 
 // allFlags returns the entries of the whole Flags section: flags with `--all`, then the ones that the other fields
@@ -284,6 +287,13 @@ func (s *groupSuite) requireOperationHelp(res dockerResult, want operationHelp) 
 	if want.rawBody {
 		wantHeaders = append(wantHeaders, helpRawBody)
 		s.Require().Empty(sections[helpRawBody], "lines after %q; help:\n%s", helpRawBody, res.stdout)
+	}
+	if want.examples {
+		wantHeaders = append(wantHeaders, helpExamples)
+		s.Require().Len(sections[helpExamples], 2, "examples; help:\n%s", res.stdout)
+		first, second := sections[helpExamples][0], sections[helpExamples][1]
+		s.Require().Contains(first, " "+dryRun, "first example")
+		s.Require().Equal(strings.Replace(first, " "+dryRun, "", 1), second, "second example")
 	}
 	s.Require().Equal(wantHeaders, headers, "sections; help:\n%s", res.stdout)
 }
