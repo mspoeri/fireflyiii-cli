@@ -1,6 +1,7 @@
 package config
 
 import (
+	"errors"
 	"flag"
 	"fmt"
 	"io"
@@ -17,6 +18,9 @@ const (
 	stdinArg        = "-"
 	endOfFlags      = "--"
 )
+
+// errNoValue has the text of the flag package for a flag at the end of the arguments.
+var errNoValue = errors.New("flag needs an argument")
 
 // LoadOperation parses the arguments of a command group: the verb, its flags, its positional arguments and its
 // inputs. For a command that is no group of specs it returns the zero value. The flags of an operation have no
@@ -98,12 +102,28 @@ func operationFlags(spec *cli.OperationSpec, inv *cli.Invocation, repeated *[]st
 			fs.Func(param.Flag, param.Usage, set)
 		}
 	}
-	fs.BoolVar(&inv.Batch, batchFlag, false, "")
-	if spec.Body == cli.BodyJSON {
-		fs.BoolVar(&inv.PrintFields, printFieldsFlag, false, "")
+	for _, s := range switches(spec, inv) {
+		if s.available {
+			fs.BoolVar(s.dst, s.name, false, "")
+		}
 	}
 
 	return fs
+}
+
+// operationSwitch is a flag that does not come from the API.
+type operationSwitch struct {
+	name      string
+	dst       *bool
+	available bool // for the operation
+}
+
+// switches returns all switches, also those that the operation does not have.
+func switches(spec *cli.OperationSpec, inv *cli.Invocation) []operationSwitch {
+	return []operationSwitch{
+		{batchFlag, &inv.Batch, true},
+		{printFieldsFlag, &inv.PrintFields, spec.Body == cli.BodyJSON},
+	}
 }
 
 // loadBatch takes every positional argument as an input: the values of arguments and flags come from the lines.
@@ -214,6 +234,39 @@ func flagName(arg string) string {
 	return name
 }
 
+// missingValue returns an error if a flag in the parsed arguments took a switch or a global flag for its value, as in
+// --limit --batch, where the value has been forgotten or a variable of the shell is empty. In --limit=--batch it is
+// meant as the value.
+func missingValue(fs *flag.FlagSet, parsed []string) error {
+	for i := 0; i < len(parsed)-1; i++ {
+		name, _, hasValue := strings.Cut(strings.TrimLeft(parsed[i], "-"), "=")
+		if hasValue || isSwitch(fs, name) {
+			continue
+		}
+		i++
+		if isReserved(parsed[i]) {
+			return fmt.Errorf("%w: %w: -%s, or write --%s=<value>", apperror.ErrInvalidFlag, errNoValue, name, name)
+		}
+	}
+
+	return nil
+}
+
+// isReserved tells whether arg is a switch of any operation, a global flag or a request for help. It can have one or
+// two dashes and a value of its own.
+func isReserved(arg string) bool {
+	name, ok := strings.CutPrefix(arg, "-")
+	if !ok {
+		return false
+	}
+	name, _, _ = strings.Cut(strings.TrimPrefix(name, "-"), "=")
+
+	return name == "h" || name == "help" || slices.Contains(GlobalFlags(), name) ||
+		slices.ContainsFunc(switches(&cli.OperationSpec{}, &cli.Invocation{}), func(s operationSwitch) bool {
+			return s.name == name
+		})
+}
+
 // endedExplicitly reports whether the parsed arguments end in "--" as the end of the flags, not as a flag value.
 func endedExplicitly(fs *flag.FlagSet, parsed []string) bool {
 	for i := 0; i < len(parsed); i++ {
@@ -221,8 +274,7 @@ func endedExplicitly(fs *flag.FlagSet, parsed []string) bool {
 			return true
 		}
 		name, _, hasValue := strings.Cut(strings.TrimLeft(parsed[i], "-"), "=")
-		boolean, ok := fs.Lookup(name).Value.(interface{ IsBoolFlag() bool })
-		if !hasValue && (!ok || !boolean.IsBoolFlag()) {
+		if !hasValue && !isSwitch(fs, name) {
 			i++ // the next argument is the value
 		}
 	}

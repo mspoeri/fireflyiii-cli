@@ -185,6 +185,39 @@ func (s *OperationSuite) TestErrors() {
 		s.Require().EqualError(err, `usage error: accounts list: unexpected argument "-y", see 'ff3 help accounts list'`)
 	})
 
+	s.Run("the name of a switch or a global flag behind a flag is no value", func() {
+		for _, value := range []string{
+			"--batch", "--print-fields", "--token", "-url",
+			"--batch=true", "-batch=", "--token=SECRET", "-token=SECRET=a", "--help", "-help", "-h", "--h",
+		} {
+			for _, args := range [][]string{
+				{"accounts", "list", "--limit", value, "SECRET"},
+				{"accounts", "list", "--type", "all", "--limit", value, "SECRET"},
+			} {
+				_, err := s.load(args...)
+
+				s.Require().ErrorIs(err, apperror.ErrInvalidFlag, args)
+				s.Require().EqualError(err, "invalid flag: flag needs an argument: -limit, or write --limit=<value>", args)
+			}
+		}
+		_, err := s.load("insight", "asset", "--accounts", "1", "--accounts", "--batch")
+		s.Require().EqualError(err, "invalid flag: flag needs an argument: -accounts, or write --accounts=<value>")
+	})
+
+	s.Run("any other text behind a flag is its value", func() {
+		for _, value := range []string{
+			"batch", "---batch", "--batch-x", "--batch-x=true", "---token=a", "--type", "-1", "-", "--", "",
+		} {
+			inv, err := s.load("accounts", "list", "--limit", value)
+
+			s.Require().NoError(err, value)
+			s.Equal([]string{value}, inv.Query["limit"])
+		}
+		inv, err := s.load("accounts", "list", "--limit=--batch")
+		s.Require().NoError(err)
+		s.Equal([]string{"--batch"}, inv.Query["limit"])
+	})
+
 	s.Run("a flag with a bad syntax is shown without its value", func() {
 		for _, args := range [][]string{
 			{"accounts", "update", "---token=a", "42"},

@@ -156,6 +156,9 @@ func versionSet() *internal.Set {
 func parse(fs *flag.FlagSet, args []string) error {
 	err := fs.Parse(args)
 	rest := fs.Args()
+	if missing := missingValue(fs, args[:len(args)-len(rest)]); missing != nil {
+		return missing
+	}
 	switch {
 	case err == nil:
 		return nil
@@ -168,6 +171,17 @@ func parse(fs *flag.FlagSet, args []string) error {
 	default:
 		return fmt.Errorf("%w: %w", apperror.ErrInvalidFlag, err)
 	}
+}
+
+// isSwitch tells whether fs has a flag called name that needs no value.
+func isSwitch(fs *flag.FlagSet, name string) bool {
+	f := fs.Lookup(name)
+	if f == nil {
+		return false
+	}
+	boolean, ok := f.Value.(interface{ IsBoolFlag() bool })
+
+	return ok && boolean.IsBoolFlag()
 }
 
 // loadFile reads the config file named by --config or FIREFLY_CONFIG. Without a path it returns an empty file.

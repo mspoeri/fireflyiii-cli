@@ -3,11 +3,14 @@
 package compose_test
 
 import (
+	"bytes"
 	"flag"
 	"io/fs"
 	"log/slog"
+	"maps"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -17,6 +20,7 @@ import (
 
 	"github.com/mspoeri/fireflyiii-cli/cmd/internal/compose"
 	"github.com/mspoeri/fireflyiii-cli/cmd/internal/compose/config"
+	"github.com/mspoeri/fireflyiii-cli/internal/apperror"
 	"github.com/mspoeri/fireflyiii-cli/internal/cli"
 	"github.com/mspoeri/fireflyiii-cli/internal/handler"
 )
@@ -190,6 +194,29 @@ func (s *FireflyCommandsSuite) TestNames() {
 			}
 		}
 	})
+}
+
+// TestSwitchesAreNoValues requires that every flag in the help that does not come from the API is refused in the place
+// of a value, so that a new switch is not forgotten there.
+func (s *FireflyCommandsSuite) TestSwitchesAreNoValues() {
+	entry := regexp.MustCompile(`(?m)^ {2}--([a-z-]+)$`)
+	switches := map[string]bool{}
+	for i := range s.specs {
+		spec := &s.specs[i]
+		var help bytes.Buffer
+		config.CLIUsage(s.specs)(&help, spec.Group, spec.Verb)
+		_, flags, _ := strings.Cut(help.String(), "\nFlags:\n")
+		for _, match := range entry.FindAllStringSubmatch(flags, -1) {
+			if !slices.ContainsFunc(spec.Params, func(p cli.ParamSpec) bool { return p.Flag == match[1] }) {
+				switches[match[1]] = true
+			}
+		}
+	}
+	s.Subset(slices.Collect(maps.Keys(switches)), []string{"batch", "print-fields"})
+	for name := range switches {
+		_, err := config.LoadOperation("accounts", []string{"list", "--limit", "--" + name}, s.specs)
+		s.Require().ErrorIs(err, apperror.ErrInvalidFlag, name)
+	}
 }
 
 // TestGlobalFlags keeps the names of the global flags free: behind the arguments, a global flag gets a hint of its own,
