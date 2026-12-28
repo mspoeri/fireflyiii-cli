@@ -12,7 +12,7 @@ generate:
 output-options:
   # The server validates formats, and it accepts more than the spec says: a plain date in a date-time field, for
   # example. Typed as strings, the values pass through unchanged. Date is a string too, declared in operations.tmpl: the
-  # adapter refuses a day that does not exist in it.
+  # adapter refuses a day that does not exist, and in the path and the query everything but YYYY-MM-DD.
   type-mapping:
     string:
       formats:

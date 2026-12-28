@@ -26,6 +26,15 @@ ff3 transactions list --start 2026-07-01 --end 2026-07-31 \
   | jq -c '.data[].attributes.transactions[] | {date, amount, description}'
 ```
 
+Let the shell calculate dates, for example the last 30 days:
+
+```sh
+# Linux (GNU date)
+ff3 transactions list --start "$(date -d '30 days ago' +%F)" --end "$(date +%F)"
+# macOS
+ff3 transactions list --start "$(date -v-30d +%F)" --end "$(date +%F)"
+```
+
 ## Read all pages of a list
 
 A list command returns 50 entries, for transactions 50 splits. `--limit` raises that, up to 65536:

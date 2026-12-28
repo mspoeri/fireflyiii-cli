@@ -292,9 +292,11 @@ func (s *FireflyCommandsSuite) runBatch(url string, spec *cli.OperationSpec, lin
 }
 
 // refusedExamples returns the operations whose example is refused, with the error. If somebody replaces only the ID in
-// it, or nothing, it would delete data, grant a right, book a transaction or run rules.
+// it, or nothing, it would delete data, grant a right, book a transaction or run rules. An example
+// with a date in the path is refused too.
 func refusedExamples() map[string]string {
 	const noDay = `query date: invalid value "0000-00-00", this day does not exist`
+	const noDate = `path date: invalid value "<date>", expected a date YYYY-MM-DD`
 	const noAccount = `query accounts[]: invalid value "<accounts[]>", expected integer`
 
 	return map[string]string{
@@ -304,6 +306,9 @@ func refusedExamples() map[string]string {
 		"getCron":                     noDay,
 		"fireRule":                    noAccount,
 		"fireRuleGroup":               noAccount,
+		"deleteSpecificCurrencyExchangeRateOnDate": noDate,
+		"storeCurrencyExchangeRatesByDate":         noDate,
+		"updateCurrencyExchangeRateByDate":         noDate,
 	}
 }
 

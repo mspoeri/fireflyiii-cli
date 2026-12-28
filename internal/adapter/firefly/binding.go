@@ -38,7 +38,7 @@ func (b *binding) bindPath(values []string) error {
 		if value == "" || value == "." || value == ".." {
 			return &port.InvalidRequestError{Arg: name, Reason: fmt.Sprintf("invalid value %q", value)}
 		}
-		if reason := missingDay(value, reflect.TypeOf(b.Path[i]).Elem()); reason != "" {
+		if reason := invalidDate(value, reflect.TypeOf(b.Path[i]).Elem()); reason != "" {
 			return &port.InvalidRequestError{Arg: name, Reason: reason}
 		}
 		err := runtime.BindStyledParameterWithOptions("simple", name, value, b.Path[i],
@@ -154,7 +154,7 @@ func parseValue(value string, t reflect.Type, param client.QueryMeta) (reflect.V
 	if strings.TrimSpace(value) == "" {
 		return reflect.Value{}, emptyValue(param.Required)
 	}
-	if reason := missingDay(value, t); reason != "" {
+	if reason := invalidDate(value, t); reason != "" {
 		return reflect.Value{}, reason
 	}
 	target := reflect.New(t)
@@ -171,12 +171,29 @@ func parseValue(value string, t reflect.Type, param client.QueryMeta) (reflect.V
 	return target.Elem(), ""
 }
 
+// invalidDate returns the reason to refuse the path or query value as a t, or an empty string: t is [client.Date], and
+// value is not an existing day YYYY-MM-DD. Firefly III would ignore some other values and read some as another day, for
+// example 2026-01-0x as 2025-12-31. Bodies have only the check of missingDay.
+func invalidDate(value string, t reflect.Type) string {
+	if reason := missingDay(value, t); reason != "" {
+		return reason
+	}
+	if t != reflect.TypeFor[client.Date]() {
+		return ""
+	}
+	if _, err := time.Parse(time.DateOnly, value); err != nil {
+		return fmt.Sprintf("invalid value %q, expected a date YYYY-MM-DD", value)
+	}
+
+	return ""
+}
+
 // dayForm matches a text that starts with a day in the form YYYY-MM-DD.
 var dayForm = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}(\D|$)`)
 
 // missingDay returns the reason to refuse value as a t, or an empty string: t is [client.Date], and value starts with a
 // day YYYY-MM-DD that does not exist. Firefly III would ignore 2026-13-01 and read 2026-02-30 as 2026-03-02, with or
-// without a time. Any other form passes, because the server also reads "today" and more, and only PHP knows what.
+// without a time. Any other form passes, because a body also takes a time, and the server reads "today" and more there.
 // Spaces around the date do not count, because the server drops them.
 func missingDay(value string, t reflect.Type) string {
 	day := strings.TrimSpace(value)

@@ -9,8 +9,8 @@ import (
 	"net/http"
 )
 
-// Date is a value with the format date or date-time, as text. It is a type of its own only to be found by the check for
-// days that do not exist.
+// Date is a value with the format date or date-time, as text. It is a type of its own only to be found by the checks of
+// dates.
 type Date string
 
 // Binding holds the typed values of one call of an operation and the client method that sends them.

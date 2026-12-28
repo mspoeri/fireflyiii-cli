@@ -36,6 +36,9 @@ one entry: `accounts list-transaction 1` lists the transactions of account 1.
   `--accounts 1 --accounts 2`.
 - `data export-transactions --accounts` is not repeatable. It takes one list: `--accounts 1,2`.
 - Write `--active` or `--active=false`, not `--active false`.
+- A date in a flag or an argument is a day that exists, written as `YYYY-MM-DD`. `ff3` refuses anything else, such as
+  `tomorrow` or a date with a time. The shell can [calculate a date](scripting.md#read-values). A date in a JSON body can
+  have a time.
 - An empty value such as `--start ''`, or one of only spaces, is an error, because Firefly III would ignore the
   filter.
 
