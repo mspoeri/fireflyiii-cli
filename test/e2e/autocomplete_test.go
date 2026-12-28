@@ -196,11 +196,9 @@ func (s *AutocompleteSuite) TestGetAccounts() {
 		s.LessOrEqual(len(found), 1, "suggestions with --limit 1: %v", found)
 	})
 
-	// The server sends two messages on date; the CLI prints both in the server's order.
-	s.Run("a date the server cannot read is rejected with both messages of the field in server order", func() {
-		s.requireFailure(s.run(shared, "autocomplete", "get-accounts", "--query", marker, "--date", "bogus"), 1,
-			`(?m)^error: firefly api: rejected: The date is not a valid date\. \(and 1 more error\)\n`+
-				`  date: The date is not a valid date\.\n`+
+	s.Run("a date that is too early is rejected by the server", func() {
+		s.requireFailure(s.run(shared, "autocomplete", "get-accounts", "--query", marker, "--date", "1970-01-01"), 1,
+			`(?m)^error: firefly api: rejected: The date must be a date after 1970-01-02\.\n`+
 				`  date: The date must be a date after 1970-01-02\.$`)
 	})
 

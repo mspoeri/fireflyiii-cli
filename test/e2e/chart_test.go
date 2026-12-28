@@ -282,12 +282,10 @@ func (s *ChartSuite) TestUsage() {
 			s.requireUsage(s.run(shared, "chart", verb), missingFlagsLine("chart "+verb, "flags --start, --end"))
 		})
 
-		s.Run(verb+" with a date the server cannot read is rejected with both messages of the field", func() {
-			res := s.run(shared, "chart", verb, "--start", "bogus", "--end", "2035-03-31")
+		s.Run(verb+" with a start that is too early is rejected by the server", func() {
+			res := s.run(shared, "chart", verb, "--start", "1970-01-01", "--end", "2035-03-31")
 
-			s.requireFailure(res, 1, `(?m)^error: firefly api: rejected: The start is not a valid date\. `+
-				`\(and 1 more error\)\n`+
-				`  start: The start is not a valid date\.\n`+
+			s.requireFailure(res, 1, `(?m)^error: firefly api: rejected: The start must be a date after 1970-01-02\.\n`+
 				`  start: The start must be a date after 1970-01-02\.$`)
 		})
 	}

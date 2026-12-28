@@ -378,14 +378,6 @@ func (s *InsightSuite) TestDates() {
 			"error: usage error: insight expense-asset: --start: empty value")
 	})
 
-	// Dates are not checked locally.
-	s.Run("dates the server cannot read are rejected with one line per field, sorted", func() {
-		s.requireFailure(s.run(shared, "insight", "expense-asset", "--start", "bogus", "--end", "bogus"), 1,
-			`(?m)^error: firefly api: rejected: The start is not a valid date\. \(and 1 more error\)\n`+
-				`  end: The end is not a valid date\.\n`+
-				`  start: The start is not a valid date\.$`)
-	})
-
 	// 6.7.23 has no text for this rule and answers with its translation key.
 	s.Run("an end before the start is rejected with the message of the server", func() {
 		s.requireFailure(s.run(shared, "insight", "expense-asset", "--start", "2034-03-31", "--end", "2034-03-01"), 1,
@@ -400,7 +392,7 @@ func (s *InsightSuite) TestBatch() {
 	s.Run("expense-asset --batch runs one insight per envelope and reports the rejected one", func() {
 		const march = `"start":"2034-03-01","end":"2034-03-31"`
 		stdin := `{"query":{` + march + `,"accounts[]":[` + d.source + `,` + d.target + `]}}` + "\n" +
-			`{"query":{"start":"bogus","end":"2034-03-31"}}` + "\n" +
+			`{"query":{"start":"2034-03-31","end":"2034-03-01"}}` + "\n" +
 			`{"query":{` + march + `,"accounts[]":"` + d.third + `"}}` + "\n"
 
 		res := s.runWith(s.env.shared, cliInput{stdin: stdin}, "insight", "expense-asset", "--batch")
@@ -418,8 +410,8 @@ func (s *InsightSuite) TestBatch() {
 		}
 		s.Equal("failed", lines[1].Result)
 		s.Equal("rejected", lines[1].Kind)
-		s.Equal("The start is not a valid date.", lines[1].Error)
-		s.Equal(map[string][]string{"start": {"The start is not a valid date."}}, lines[1].Fields)
+		s.Equal("validation.after_or_equal", lines[1].Error)
+		s.Equal(map[string][]string{"end": {"validation.after_or_equal"}}, lines[1].Fields)
 	})
 
 	s.Run("expense-asset --batch reports an empty value of a required parameter as an invalid line", func() {

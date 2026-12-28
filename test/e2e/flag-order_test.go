@@ -68,6 +68,7 @@ func (s *FlagOrderSuite) TestPlanned() {
 		update  = `{"command":"accounts update","result":"planned","path":{"id":"1"},"query":{},"body":{"notes":"x"}}`
 		pairOf  = `{"command":"exchange-rates delete-pair","result":"planned","query":{},"path":{"from":"EUR","to":`
 		trigger = `{"command":"recurrences trigger","result":"planned","path":{"id":"1"},"query":{"date":`
+		bulk    = `{"command":"data bulk-update-transactions","result":"planned","path":{},"query":{"query":`
 	)
 
 	for name, tc := range map[string]struct {
@@ -89,13 +90,14 @@ func (s *FlagOrderSuite) TestPlanned() {
 			want: `{"command":"rules fire","result":"planned","path":{"id":"7"},"query":{"accounts[]":["2","1"]}}`,
 		},
 		"the value of a flag is not an argument": {
-			args: []string{"recurrences", "trigger", dryRun, "--date", "2", "1"}, want: trigger + `"2"}}`,
+			args: []string{"recurrences", "trigger", dryRun, "--date", "2026-01-31", "1"},
+			want: trigger + `"2026-01-31"}}`,
 		},
 		"the name of a switch behind = is the value of a flag": {
-			args: []string{"recurrences", "trigger", "1", "--date=--dry-run", dryRun}, want: trigger + `"--dry-run"}}`,
+			args: []string{"data", "bulk-update-transactions", "--query=--dry-run", dryRun}, want: bulk + `"--dry-run"}}`,
 		},
 		"-- as the value of a flag does not end the flags": {
-			args: []string{"recurrences", "trigger", "1", "--date", "--", dryRun}, want: trigger + `"--"}}`,
+			args: []string{"data", "bulk-update-transactions", "--query", "--", dryRun}, want: bulk + `"--"}}`,
 		},
 		"an argument that starts with a dash after --": {
 			args: []string{"tags", "delete", dryRun, "--", "-x"},

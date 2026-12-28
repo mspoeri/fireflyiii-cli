@@ -231,6 +231,41 @@ func (s *DryRunSuite) TestQuotedValue() {
 			"give it separately, or write --start=<value>, see 'ff3 help rules fire'")
 	})
 
+	for title, tc := range map[string]struct{ value, flag string }{
+		"behind the text":            {"{} " + dryRun, dryRun},
+		"in front of the text":       {dryRun + " {}", dryRun},
+		"behind a space":             {" " + dryRun + " {}", dryRun},
+		"in front of a tab":          {dryRun + "\t{}", dryRun},
+		"in front of a line break":   {dryRun + "\n{}", dryRun},
+		"in front of a space":        {dryRun + " ", dryRun},
+		"with one dash":              {"-dry-run {}", "-dry-run"},
+		"another switch":             {confirmFlag + " {}", confirmFlag},
+		"a global flag":              {"--read-only {}", "--read-only"},
+		"a global flag with a value": {"--token SECRET", "--token"},
+	} {
+		s.Run("data bulk-update-transactions refuses a flag inside the value of --query, "+title, func() {
+			res := s.run(unreachable(), "data", "bulk-update-transactions", "--query", tc.value)
+
+			s.requireUsage(res, "error: usage error: data bulk-update-transactions: the flag "+tc.flag+
+				" is part of the value of --query; give it separately, or write --query=<value>, "+
+				"see 'ff3 help data bulk-update-transactions'")
+			s.NotContains(res.stderr, "SECRET")
+		})
+	}
+
+	s.Run("data bulk-update-transactions takes --dry-run=true in front of a text for a flag of its own", func() {
+		res := s.run(unreachable(), "data", "bulk-update-transactions", "--query", dryRun+"=true {}")
+
+		s.requireUsage(res, "error: invalid flag: flag needs an argument: -query, or write --query=<value>")
+	})
+
+	s.Run("data bulk-update-transactions takes such a text behind --query=", func() {
+		res := s.run(unreachable(), "data", "bulk-update-transactions", dryRun, "--query="+dryRun+" {}")
+
+		s.requirePlanned(res, `{"command":"data bulk-update-transactions","result":"planned","path":{},`+
+			`"query":{"query":"`+dryRun+` {}"}}`)
+	})
+
 	s.Run("search transactions takes such a text", func() {
 		s.requireJSON(s.run(s.env.shared, "search", "transactions", "--query", "e2e "+dryRun+" "+randomSuffix()))
 		s.requireJSON(s.run(s.env.shared, "search", "transactions", "--query", dryRun+" "+randomSuffix()))

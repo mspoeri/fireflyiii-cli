@@ -440,6 +440,10 @@ func TestFirefly(t *testing.T) {
 	t.Run("batch-example", func(t *testing.T) {
 		suite.Run(t, &BatchExampleSuite{env: env})
 	})
+	// The dates in flags and arguments have one rule for all groups.
+	t.Run("dates", func(t *testing.T) {
+		suite.Run(t, &DatesSuite{env: env})
+	})
 	// One subtest per command group, named exactly like the group (docs/development.md, "Writing end-to-end tests").
 	t.Run("about", func(t *testing.T) {
 		suite.Run(t, &AboutSuite{env: env})

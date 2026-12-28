@@ -337,11 +337,13 @@ func (s *DataSuite) TestExportTransactions() {
 			missingFlagsLine("data export-transactions", "flag --end"))
 	})
 
-	s.Run("a date that the server rejects is reported with the field message and prints nothing on stdout", func() {
-		res := export("bogus", "2041-03-31")
+	s.Run("dates that the server rejects are reported with the field messages, and nothing is on stdout", func() {
+		res := export("2041-03-31", "2041-03-01")
 
-		s.requireFailure(res, 1, `(?m)^error: firefly api: rejected: The start is not a valid date\.\n`+
-			`  start: The start is not a valid date\.$`)
+		s.requireFailure(res, 1, `(?m)^error: firefly api: rejected: The start must be a date before end\. `+
+			`\(and 1 more error\)\n`+
+			`  end: The end must be a date after start\.\n`+
+			`  start: The start must be a date before end\.$`)
 	})
 
 	// The server drops what is no account ID; without any left it exports the transactions of all accounts.
@@ -426,6 +428,18 @@ func (s *DataSuite) bulkUpdate(fresh *firefly) {
 		s.requireFailure(res, 1, `(?m)^error: firefly api: rejected: JSON contains an invalid key for the `+
 			`"update"-clause\n  query: JSON contains an invalid key for the "update"-clause$`)
 		s.Equal(from, s.sourceID(fresh, moved))
+	})
+
+	// ff3 does not check whether the query is JSON. In the form with "=", a switch in it reaches the server too, which
+	// has only an exception for invalid JSON.
+	s.Run("bulk-update-transactions with a query that is no JSON is a server error and changes nothing", func() {
+		valid := bulkQuery(from, to)
+		for _, query := range []string{"nonsense", valid + " " + dryRun, valid + " " + confirmFlag} {
+			res := s.run(fresh, "data", "bulk-update-transactions", "--query="+query)
+
+			s.requireFailure(res, 1, `(?m)^error: firefly api: server error: Internal Firefly III Exception: Syntax error `)
+			s.Equal(from, s.sourceID(fresh, moved), query)
+		}
 	})
 
 	s.Run("bulk-update-transactions rejects accounts of different types and changes nothing", func() {
