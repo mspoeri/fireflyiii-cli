@@ -24,6 +24,15 @@ var (
 const unexpectedFormat = "the server answered in a format this command does not return (for example a web page); " +
 	"check FIREFLY_URL"
 
+// appliedNote returns the end of the message about an answer that cannot be shown: a change was made nevertheless.
+func appliedNote(spec *cli.OperationSpec) string {
+	if !spec.Changes {
+		return ""
+	}
+
+	return " (the request was applied)"
+}
+
 // settingsError adds the exit class to an error of the settings check, and how to set the setting.
 func settingsError(err error) error {
 	if errors.Is(err, port.ErrNotConfigured) {

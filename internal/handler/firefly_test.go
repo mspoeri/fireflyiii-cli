@@ -677,10 +677,18 @@ func (s *FireflySuite) TestSingleOutput() {
 
 		err := s.run("", list())
 
-		s.Require().EqualError(err, "response too large: JSON body over 64 MiB, not shown (the request was applied)")
+		s.Require().EqualError(err, "response too large: JSON body over 64 MiB, not shown")
 		s.Require().NotErrorIs(err, apperror.ErrUsage)
 		s.Empty(s.out.String())
 		s.Equal(1, s.api.closed)
+	})
+
+	s.Run("a change with an answer over 64 MiB was made", func() {
+		respond(port.ResultJSON, io.LimitReader(zeros{}, 64*mebibyte+1))
+
+		s.Require().EqualError(s.run("{}", store()),
+			"response too large: JSON body over 64 MiB, not shown (the request was applied)")
+		s.Empty(s.out.String())
 	})
 
 	s.Run("an answer that breaks off is a transport error", func() {
@@ -718,7 +726,7 @@ func (s *FireflySuite) TestSingleOutput() {
 func (s *FireflySuite) TestSingleBrokenJSON() {
 	const (
 		marker = "s3cret"
-		want   = "response body is not valid JSON, not shown (the request was applied)"
+		want   = "response body is not valid JSON, not shown"
 	)
 
 	for name, body := range map[string]string{
@@ -760,7 +768,7 @@ func (s *FireflySuite) TestSingleBrokenJSON() {
 
 		err := s.run("", store("a", "b", "c"))
 
-		s.Require().EqualError(err, want)
+		s.Require().EqualError(err, want+" (the request was applied)")
 		s.Equal("{\"n\":1}\n", s.out.String())
 		s.Equal([]string{"validate 1", "validate 2", "validate 3", "call 1", "call 2"}, s.api.calls)
 		s.Equal(2, s.api.closed)
