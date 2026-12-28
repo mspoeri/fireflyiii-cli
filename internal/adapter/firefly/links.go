@@ -16,7 +16,8 @@ const (
 	keyOutward  = "outward_id"
 )
 
-// Splits returns all splits of a transaction, at least one.
+// Splits returns all splits of a transaction, at least one. It asks only for what a link needs, so an answer may lack
+// what [API.Transaction] insists on.
 func (a *API) Splits(ctx context.Context, transactionID string) ([]port.Split, error) {
 	result, err := a.Call(ctx, port.FireflyRequest{
 		OperationID: port.OperationGetTransaction, Args: []string{transactionID},
@@ -31,8 +32,8 @@ func (a *API) Splits(ctx context.Context, transactionID string) ([]port.Split, e
 	var splits []port.Split
 	for _, raw := range splitsOf(answer.get(keyData)) {
 		split, _ := parseObject(raw)
-		journal, hasJournal := split.text("transaction_journal_id")
-		description, hasDescription := split.text("description")
+		journal, hasJournal := split.text(keyJournal)
+		description, hasDescription := split.text(keyDescription)
 		if !hasJournal || !hasDescription || invalidPathID(journal) != "" {
 			return nil, fmt.Errorf("%w: incomplete split", port.ErrAnswer)
 		}

@@ -63,9 +63,20 @@ var (
 	ErrNoList = errors.New("the answer is not a page of a list")
 )
 
-// ErrAnswer marks an answer of [LinkAPI] that cannot be read or lacks something that is needed to go on. After a
-// change, it does not tell whether the change was made.
+// ErrAnswer marks an answer of [LinkAPI] or [EditAPI] that cannot be read or lacks something that is needed to go on.
+// After a change, it does not tell whether the change was made.
 var ErrAnswer = errors.New("unusable answer")
+
+// The reasons in [Transaction.NotUpdatable].
+var (
+	// ErrOtherAccounts marks a transaction whose splits have different accounts where Firefly III makes them equal with
+	// every update. A change would move money from one account to another.
+	ErrOtherAccounts = errors.New("the splits of the transaction have different accounts, " +
+		"and Firefly III would give all of them the same one")
+	// ErrNoTitle marks a transaction of several splits without a title. Firefly III refuses to update it.
+	ErrNoTitle = errors.New("the transaction has several splits, but no group title, " +
+		"so Firefly III refuses every update")
+)
 
 // InvalidRequestError says why a request failed its check. It matches [ErrInvalidRequest].
 type InvalidRequestError struct {

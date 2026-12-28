@@ -63,6 +63,17 @@ func (g *guardedAPI) StoreLink(ctx context.Context, link port.Link) (string, err
 	return g.FireflyAPI.StoreLink(ctx, link)
 }
 
+// UpdateTransaction is [port.EditAPI.UpdateTransaction], unless allow forbids the operation.
+func (g *guardedAPI) UpdateTransaction(
+	ctx context.Context, before *port.Transaction, changes []port.SplitChange,
+) (port.Transaction, error) {
+	if err := g.allow(port.OperationUpdateTransaction); err != nil {
+		return port.Transaction{}, err
+	}
+
+	return g.FireflyAPI.UpdateTransaction(ctx, before, changes)
+}
+
 // allow returns [ErrReadOnly] if the read-only mode forbids the operation. An operation that is not known to change
 // nothing counts as one that does.
 func (g *guardedAPI) allow(operationID string) error {

@@ -70,6 +70,17 @@ func (o object) text(name string) (string, bool) {
 	return *value, true
 }
 
+// texts returns the strings in several members, and false if one is missing.
+func (o object) texts(names ...string) ([]string, bool) {
+	values, complete := make([]string, 0, len(names)), true
+	for _, name := range names {
+		value, ok := o.text(name)
+		values, complete = append(values, value), complete && ok
+	}
+
+	return values, complete
+}
+
 // with returns a copy of o in which the member has the value. A new member is the last one.
 func (o object) with(name string, value json.RawMessage) object {
 	changed := slices.Clone(o)
