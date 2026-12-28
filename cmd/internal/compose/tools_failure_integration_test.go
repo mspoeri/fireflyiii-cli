@@ -41,6 +41,13 @@ func onePageOf(entries ...string) string {
 		`"total_pages":1}}}`, strings.Join(entries, ","), len(entries))
 }
 
+// fullSplit returns a split with the given tags, category and note, which are JSON.
+func fullSplit(journal, tags, category, notes string) string {
+	return fmt.Sprintf(`{"transaction_journal_id":%q,"description":"d","date":"2026-07-03T00:00:00+02:00",`+
+		`"amount":"1.00","type":"withdrawal","source_id":"5","destination_id":"6","tags":%s,"category_name":%s,"notes":%s}`,
+		journal, tags, category, notes)
+}
+
 func (s *ToolsFailureSuite) SetupSubTest() {
 	s.got, s.bodies = nil, nil
 	transaction := func(id, journal string) reply {
@@ -55,6 +62,7 @@ func (s *ToolsFailureSuite) SetupSubTest() {
 		"GET /api/v1/transaction-journals/14/links": {http.StatusOK, onePageOf()},
 		postLink: {http.StatusOK, `{"data":{"id":"31"}}`},
 	}
+	s.addHits()
 	t := s.T()
 	s.server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		key := r.Method + " " + r.URL.Path
@@ -75,6 +83,36 @@ func (s *ToolsFailureSuite) SetupSubTest() {
 		w.WriteHeader(answer.status)
 		fmt.Fprint(w, answer.body)
 	}))
+}
+
+// otherSplits are the splits of transaction 1 that the search does not find.
+func otherSplits() string {
+	return fullSplit("12", `["a"]`, `null`, `null`) + "," + fullSplit("13", `[]`, `null`, `null`)
+}
+
+// addHits adds the replies for a search that finds the split 11 of transaction 1, which also has 12 and 13, and the
+// split 21, the only one of transaction 2.
+func (s *ToolsFailureSuite) addHits() {
+	first := fullSplit("11", `["a"]`, `null`, `"n"`)
+	second := fullSplit("21", `["a"]`, `null`, `null`)
+	for key, body := range map[string]string{
+		"GET /api/v1/tags":                onePageOf(),
+		"GET /api/v1/categories":          onePageOf(),
+		"GET /api/v1/search/transactions": onePageOf(editGroup("1", `"t"`, first), editGroup("2", `null`, second)),
+		getFirst:                          editAnswer("1", `"t"`, first, otherSplits()),
+		getSecond:                         editAnswer("2", `null`, second),
+	} {
+		s.replies[key] = reply{http.StatusOK, body}
+	}
+	s.addStored(`["a"]`, `"Food"`, `"n"`, `null`)
+}
+
+// addStored adds the answers to the updates: the splits 11 and 21 with these tags and this category, and with a note
+// each.
+func (s *ToolsFailureSuite) addStored(tags, category, firstNote, secondNote string) {
+	first, second := fullSplit("11", tags, category, firstNote), fullSplit("21", tags, category, secondNote)
+	s.replies[putFirst] = reply{http.StatusOK, editAnswer("1", `"t"`, first, otherSplits())}
+	s.replies[putSecond] = reply{http.StatusOK, editAnswer("2", `null`, second)}
 }
 
 func (s *ToolsFailureSuite) TearDownSubTest() { s.server.Close() }
@@ -114,6 +152,67 @@ func (s *ToolsFailureSuite) TestLink() {
 	}
 }
 
+func (s *ToolsFailureSuite) TestEdit() {
+	const (
+		notAll  = "not every transaction was changed as planned, see the output"
+		stopped = "stopped (transactions left: 1), changes may have been made, see the output: transaction 1: "
+	)
+	args := []string{"edit-transactions", "--query", "q", "--category", "Food"}
+	for _, tc := range []struct {
+		reply              reply
+		result, kind, text string
+		goesOn             bool
+	}{
+		{reply{http.StatusUnprocessableEntity, `{"message":"no"}`}, "failed", "rejected", notAll, true},
+		{reply{http.StatusNotFound, `{}`}, "failed", "not-found", notAll, true},
+		{
+			reply{http.StatusInternalServerError, `{"message":"boom"}`},
+			"unknown", "server",
+			"firefly api: " + stopped + "server error: boom", false,
+		},
+		{
+			reply{http.StatusOK, `{}`},
+			"unknown", "unexpected",
+			stopped + "unusable answer: not a complete transaction", false,
+		},
+	} {
+		s.Run(fmt.Sprint("the PUT answers ", tc.reply), func() {
+			s.replies[putFirst] = tc.reply
+
+			out, text := s.run(args...)
+
+			s.Equal(tc.text, text)
+			s.Contains(out, `"kind":"`+tc.kind+`","result":"`+tc.result+`"`)
+			if tc.goesOn {
+				s.Contains(s.got, putSecond)
+			} else {
+				s.Equal(putFirst, s.got[len(s.got)-1])
+			}
+		})
+	}
+
+	s.Run("the last tag, and all splits in the body", func() {
+		s.addStored(`[]`, `null`, `"n"`, `null`)
+
+		_, text := s.run("edit-transactions", "--query", "q", "--remove-tag", "a")
+
+		s.Empty(text)
+		s.JSONEq(`{"apply_rules":false,"group_title":"t","transactions":[{"transaction_journal_id":"11","tags":[]},`+
+			`{"transaction_journal_id":"12"},{"transaction_journal_id":"13"}]}`, s.bodies[0])
+	})
+
+	s.Run("a category and a note, without tags", func() {
+		s.addStored(`["a"]`, `"Food"`, `"n\n\nm"`, `"m"`)
+
+		_, text := s.run(append(args, "--append-note", "m")...)
+
+		s.Empty(text)
+		s.JSONEq(`{"apply_rules":false,"group_title":"t","transactions":[{"transaction_journal_id":"11",`+
+			`"category_name":"Food","notes":"n\n\nm"},{"transaction_journal_id":"12"},{"transaction_journal_id":"13"}]}`,
+			s.bodies[0])
+	})
+}
+
 // TestReadOnlyService calls the service itself, because the handler refuses first.
 func (s *ToolsFailureSuite) TestReadOnlyService() {
 	service := func() *domain.Firefly {
@@ -124,6 +223,14 @@ func (s *ToolsFailureSuite) TestReadOnlyService() {
 
 	s.Run("link", func() {
 		_, err := service().LinkTransactions(s.T().Context(), domain.LinkRequest{From: "12", To: "7", Type: "Refund"})
+
+		s.Require().ErrorIs(err, domain.ErrReadOnly)
+		s.Empty(s.bodies)
+	})
+
+	s.Run("edit", func() {
+		err := service().EditTransactions(s.T().Context(), &domain.EditRequest{Query: "q", RemoveTags: []string{"a"}},
+			func(*domain.SplitEdit) error { return nil })
 
 		s.Require().ErrorIs(err, domain.ErrReadOnly)
 		s.Empty(s.bodies)
