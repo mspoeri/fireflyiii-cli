@@ -2,7 +2,11 @@ package handler
 
 import (
 	"bytes"
+	"encoding/json"
+	"errors"
+	"io"
 	"strconv"
+	"strings"
 	"unicode"
 	"unicode/utf16"
 	"unicode/utf8"
@@ -17,7 +21,7 @@ const utf8BOM = "\ufeff"
 // that are not UTF-8 and unpaired surrogates. Decoding would silently put U+FFFD in their place, and the decoder of
 // Firefly III, that of PHP, takes such a body as empty, after which the server can still report success. It also
 // refuses a byte order mark at the start, which encoding/json would report as an invalid character. The error is a
-// [*port.InvalidRequestError]. Any other mistake in data, such as a syntax error, is left to the decoder.
+// [*port.InvalidRequestError]. Any other mistake in data, such as a syntax error, is left to [checkJSONValue].
 func checkJSONText(data []byte) error {
 	if !utf8.Valid(data) {
 		return &port.InvalidRequestError{
@@ -34,6 +38,42 @@ func checkJSONText(data []byte) error {
 	}
 
 	return nil
+}
+
+// checkJSONValue checks that data is exactly one JSON value in which no object has a field twice. All duplicate fields
+// are reported together, because the server would silently apply only one of the values. The error is a
+// [*port.InvalidRequestError].
+func checkJSONValue(data []byte) error {
+	raw, err := singleValue(data)
+	if err != nil {
+		return err
+	}
+	if twice := duplicateFields(raw); len(twice) > 0 {
+		return &port.InvalidRequestError{Reason: "duplicate fields: " + strings.Join(twice, ", ")}
+	}
+
+	return nil
+}
+
+func singleValue(data []byte) (json.RawMessage, error) {
+	dec := json.NewDecoder(bytes.NewReader(data))
+	var raw json.RawMessage
+	if err := dec.Decode(&raw); err != nil {
+		if errors.Is(err, io.EOF) {
+			return nil, &port.InvalidRequestError{Reason: "no JSON value"}
+		}
+
+		return nil, &port.InvalidRequestError{Reason: "invalid JSON: " + err.Error()}
+	}
+	var next json.RawMessage
+	switch err := dec.Decode(&next); {
+	case errors.Is(err, io.EOF):
+		return raw, nil
+	case err != nil:
+		return nil, &port.InvalidRequestError{Reason: "invalid JSON: " + err.Error()}
+	default:
+		return nil, &port.InvalidRequestError{Reason: "more than one JSON value"}
+	}
 }
 
 // Lengths of the escape sequences in a JSON string.

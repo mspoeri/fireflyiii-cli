@@ -3,9 +3,7 @@ package firefly
 import (
 	"bytes"
 	"encoding/json"
-	"errors"
 	"fmt"
-	"io"
 	"reflect"
 	"slices"
 	"strconv"
@@ -15,20 +13,17 @@ import (
 	"github.com/mspoeri/fireflyiii-cli/internal/port"
 )
 
-// checkBody checks that data is exactly one JSON value of the generated type t. All duplicate fields are reported
-// together, because the server would silently apply only one of the values; without any, all unknown fields are, then
-// all missing fields of required, then the first value of a wrong JSON type, then the first invalid enum value, and
-// then the first date whose day does not exist. required holds the fields whose values are lost without an error when
-// they are absent. The required lists of the spec are not enforced, because several are wrong; the server enforces
-// its own.
+// checkBody checks that data is a JSON value of the generated type t. All unknown fields are reported together; without
+// any, all missing fields of required are, then the first value of a wrong JSON type, then the first invalid enum
+// value, and then the first date whose day does not exist. required holds the fields whose values are lost without an
+// error when they are absent. The required lists of the spec are not enforced, because several are wrong; the server
+// enforces its own.
 func checkBody(data []byte, t reflect.Type, required []string) error {
-	raw, err := singleValue(data)
-	if err != nil {
-		return err
+	// The handler has checked the text and says what is wrong with it. The walk would panic on input that nobody checked.
+	if !json.Valid(data) {
+		return &port.InvalidRequestError{Reason: "not exactly one JSON value"}
 	}
-	if twice := duplicateFields(raw); len(twice) > 0 {
-		return &port.InvalidRequestError{Reason: "duplicate fields: " + strings.Join(twice, ", ")}
-	}
+	raw := json.RawMessage(bytes.TrimSpace(data))
 
 	var c bodyCheck
 	if isNull(raw) {
@@ -68,27 +63,6 @@ func missingFields(raw json.RawMessage, required []string) []string {
 	})
 
 	return missing
-}
-
-func singleValue(data []byte) (json.RawMessage, error) {
-	dec := json.NewDecoder(bytes.NewReader(data))
-	var raw json.RawMessage
-	if err := dec.Decode(&raw); err != nil {
-		if errors.Is(err, io.EOF) {
-			return nil, &port.InvalidRequestError{Reason: "no JSON value"}
-		}
-
-		return nil, &port.InvalidRequestError{Reason: "invalid JSON: " + err.Error()}
-	}
-	var next json.RawMessage
-	switch err := dec.Decode(&next); {
-	case errors.Is(err, io.EOF):
-		return raw, nil
-	case err != nil:
-		return nil, &port.InvalidRequestError{Reason: "invalid JSON: " + err.Error()}
-	default:
-		return nil, &port.InvalidRequestError{Reason: "more than one JSON value"}
-	}
 }
 
 // bodyFields returns the top-level fields of a body type, sorted by name; none for a map.

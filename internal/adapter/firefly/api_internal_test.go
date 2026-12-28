@@ -316,7 +316,7 @@ func (s *APISuite) TestValidate() {
 				"invalid request: the operation takes no body",
 			},
 			"missing body": {
-				port.FireflyRequest{OperationID: "storeTransaction"}, "invalid request: no JSON value",
+				port.FireflyRequest{OperationID: "storeTransaction"}, "invalid request: not exactly one JSON value",
 			},
 			"unknown operation": {port.FireflyRequest{OperationID: "nope"}, "unknown operation: nope"},
 			"path count": {

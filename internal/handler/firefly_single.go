@@ -64,6 +64,9 @@ func (r *fireflyRun) singleJSON(ctx context.Context) error {
 		if err := checkJSONText(doc.data); err != nil {
 			return requestError(r.spec, doc.input, err)
 		}
+		if err := checkJSONValue(doc.data); err != nil {
+			return requestError(r.spec, doc.input, err)
+		}
 		if err := r.svc.Validate(r.request(bytes.NewReader(doc.data))); err != nil {
 			return requestError(r.spec, doc.input, err)
 		}

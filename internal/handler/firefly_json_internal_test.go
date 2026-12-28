@@ -3,6 +3,8 @@
 package handler
 
 import (
+	"runtime"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/suite"
@@ -66,6 +68,86 @@ func (s *JSONSuite) TestCheckJSONText() {
 			s.Require().EqualError(err, "invalid request: invalid JSON: "+in.want)
 		})
 	}
+}
+
+func (s *JSONSuite) TestCheckJSONValue() {
+	for name, in := range map[string]struct {
+		body string
+		want string // empty for a valid body
+	}{
+		"object":                             {`{"name":"x"}`, ""},
+		"any other value":                    {`null`, ""},
+		"surrounding space":                  {" \n{}\n ", ""},
+		"empty":                              {``, "no JSON value"},
+		"space only":                         {" \n", "no JSON value"},
+		"two values":                         {`{} {}`, "more than one JSON value"},
+		"trailing garbage":                   {`{} x`, "invalid JSON: invalid character 'x' looking for beginning of value"},
+		"no JSON":                            {`x`, "invalid JSON: invalid character 'x' looking for beginning of value"},
+		"cut off":                            {`{"name":`, "invalid JSON: unexpected EOF"},
+		"two values before duplicate fields": {`{"a":1,"a":2} {}`, "more than one JSON value"},
+	} {
+		s.Run(name, func() { s.checkValue(in.body, in.want) })
+	}
+}
+
+// checkValue requires that the check of body fails with want, or passes if want is empty.
+func (s *JSONSuite) checkValue(body, want string) {
+	s.T().Helper()
+	err := checkJSONValue([]byte(body))
+	if want == "" {
+		s.Require().NoError(err)
+
+		return
+	}
+
+	s.Require().ErrorIs(err, port.ErrInvalidRequest)
+	s.Require().EqualError(err, "invalid request: "+want)
+}
+
+func (s *JSONSuite) TestDuplicateFields() {
+	for name, in := range map[string]struct {
+		body string
+		want string // empty without a duplicate
+	}{
+		"one field":                 {`{"name":"A","name":"B"}`, "name"},
+		"the same value":            {`{"name":"A","name":"A"}`, "name"},
+		"three times, named once":   {`{"name":"A","name":"B","name":"C"}`, "name"},
+		"an escaped key":            {`{"name":"A","n\u0061me":"B"}`, "name"},
+		"another case is no repeat": {`{"Name":"A","name":"B"}`, ""},
+		"map":                       {`{"2026-04-01":"1","2026-04-01":"2"}`, "2026-04-01"},
+		"every level, sorted": {
+			`{"transactions":[{"amount":"1","amount":"2"}],"group_title":"a","group_title":"b"}`,
+			"group_title, transactions[0].amount",
+		},
+		"the same field of two items":        {`{"transactions":[{"amount":"1"},{"amount":"2"}]}`, ""},
+		"both values of a field are scanned": {`{"a":{"b":1,"b":2},"a":{"c":1,"c":2}}`, "a, a.b, a.c"},
+		"inside a value of any type":         {`{"a":[[],[1,{"b":{"c":1,"c":2}}]]}`, "a[1][1].b.c"},
+		"after a number beyond a float":      {`{"a":1e999,"b":1,"b":2}`, "b"},
+		"after nested values":                {`{"a":{"x":[{}]},"b":[],"a":1}`, "a"},
+	} {
+		s.Run(name, func() {
+			want := in.want
+			if want != "" {
+				want = "duplicate fields: " + want
+			}
+			s.checkValue(in.body, want)
+		})
+	}
+
+	s.Run("a deeply nested value takes memory in proportion to its size", func() {
+		const levels = 9_999 // the JSON decoder allows 10,000
+		key := strings.Repeat("k", 100)
+		body := []byte(strings.Repeat(`{"`+key+`":`, levels-1) + `{"a":1,"a":2}` + strings.Repeat("}", levels-1))
+		var before, after runtime.MemStats
+
+		runtime.ReadMemStats(&before)
+		found := duplicateFields(body)
+		runtime.ReadMemStats(&after)
+
+		s.Equal([]string{strings.Repeat(key+".", levels-1) + "a"}, found)
+		// About 15 times the input is allocated; a path per level would take some thousand times.
+		s.Less(after.TotalAlloc-before.TotalAlloc, uint64(100*len(body)))
+	})
 }
 
 func TestJSON(t *testing.T) {

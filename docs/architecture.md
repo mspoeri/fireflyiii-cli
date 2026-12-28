@@ -38,10 +38,10 @@ command line, and adapters connect it to Firefly III.
 | `cmd/ff3` | Reads the process environment, handles signals, turns an error into an exit code | Commands, settings |
 | `cmd/internal/compose` | Loads the settings, creates all components and connects them | What an operation does |
 | `internal/cli` | Selects the command, prints the help, opens inputs; holds commands without a domain service, such as `version` | Firefly III |
-| `internal/handler` | Names the commands, runs them, checks that JSON input is readable text, writes output and error texts | HTTP, the generated types |
+| `internal/handler` | Names the commands, runs them, checks the text of JSON input, writes output and error texts | HTTP, the generated types |
 | `internal/domain` | Passes calls to the port | Command line, HTTP |
 | `internal/port` | Defines the interface `FireflyAPI`, the kinds of results and of errors | Status codes, content types, headers |
-| `internal/adapter/firefly` | Checks values and bodies, sends requests, turns answers into results or errors | Command names, exit codes |
+| `internal/adapter/firefly` | Checks values and bodies against the API, sends requests, turns answers into results or errors | Command names, exit codes |
 | `internal/adapter/firefly/client` | Generated code only: client, models and table of operations | |
 
 - `internal/domain` adds nothing to a call, because the business logic is in Firefly III. The layer keeps the direction
@@ -59,6 +59,8 @@ not import, with the reason. The idea behind them:
 
 - Dependencies point to the port: handler to domain to port, and adapter to port. Handlers and adapters do not know each
   other; only compose sees both.
+- Validation of the input as such belongs in the handler. What depends on the API belongs in the adapter. No linter
+  checks this.
 - The domain has an allow list (`domain-allow`): the standard library and `internal/port`. A library that the domain
   needs is added there, after asking. A second rule (`domain`) also covers its tests and takes `net/http` and
   `database/sql` out of the standard library.
@@ -165,16 +167,19 @@ the server.
 flags. This happens before the address and the token are checked. An argument that begins with a dash is refused,
 because the flag package stops at the first argument and would take a later flag for a file name.
 
-For each input, the handler first checks the text of the JSON (`firefly_json.go`), because this does not depend on the
-API. It refuses bytes that are not UTF-8, a byte order mark at the start, and half of a surrogate pair, such as
-`\ud800`.
+For each input, the handler first checks the text of the JSON (`firefly_json.go`, `firefly_duplicates.go`):
 
-- PHP cannot read such a body: the server takes it as empty and can report success.
+| Refused | Reason |
+| --- | --- |
+| Bytes that are not UTF-8, a byte order mark at the start, half of a surrogate pair such as `\ud800` | PHP cannot read such a body: the server takes it as empty and can report success |
+| No value, a syntax error, more than one value | A body is exactly one JSON value |
+| Duplicate fields, at every level | The server applies only the last one |
+
 - In a batch, the whole line is checked before it is decoded. Go would put U+FFFD in place of what is not readable in the
-  path and query.
+  path and query. Duplicates are refused in the envelope, in `path` and `query`, and at every level of the body.
 - The text of an upload is not checked.
 
-Then the adapter checks what depends on the API (`binding.go`, `body.go`, `duplicates.go`):
+Then the adapter checks what depends on the API (`binding.go`, `body.go`):
 
 | Part | Refused | Reason |
 | --- | --- | --- |
@@ -182,12 +187,11 @@ Then the adapter checks what depends on the API (`binding.go`, `body.go`, `dupli
 | Query names | Unknown; required and missing | In a batch the names come from the user |
 | Query values | Empty or only spaces; the wrong type; not in the enum | The server drops an empty filter and returns everything |
 | Path and query values with the format `date` | A day `YYYY-MM-DD` that does not exist, with or without a time | The server ignores 2026-13-01 or reads 2026-02-30 as 2026-03-02, and would delete the exchange rate of that day |
-| Body fields | Duplicate | The server applies only the last one |
 | Body fields | Unknown | The server ignores them: with `nmae` for `name`, an update would report success and change nothing |
 | Body fields and keys of a map | The same day as above, in a field with the format `date` or `date-time` | The server would book a transaction of 2026-13-01 on today |
 | Body fields | Missing, if the overlay lists them under `x-ff3-required` | Their values are lost without an error: an update of a user without `role` removes the role |
 
-A body must also be exactly one JSON value, with the right types and with values from the enums.
+A body must also have the right types and values from the enums.
 
 - `null` passes in every field below the top. The server decides whether it accepts it.
 - The bytes of the input are sent unchanged. Encoding the checked value again would lose an explicit `null`.

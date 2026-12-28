@@ -33,7 +33,8 @@ type FireflyRequest struct {
 	Args []string
 	// Query holds the parameter values by API parameter name.
 	Query map[string][]string
-	// Body is one JSON document or raw bytes, depending on the body kind of the operation, and nil without a body.
+	// Body is one JSON document or raw bytes, depending on the body kind of the operation, and nil without a body. The
+	// caller has checked the text of a document: a duplicate field is not noticed here.
 	Body io.Reader
 }
 

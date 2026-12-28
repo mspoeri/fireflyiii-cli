@@ -4,7 +4,6 @@ package firefly
 
 import (
 	"reflect"
-	"runtime"
 	"strings"
 	"testing"
 
@@ -301,12 +300,12 @@ func (s *BodySuite) TestCheckBody() {
 		"null as body":            {account, `null`, "expected object, got null"},
 		"enum":                    {account, `{"account_role":"boss"}`, `account_role: invalid value "boss"`},
 		"wrong type before enum":  {account, `{"account_role":"boss","name":1}`, "name: expected string, got number"},
-		"empty":                   {account, ``, "no JSON value"},
-		"space only":              {account, " \n", "no JSON value"},
-		"two values":              {account, `{} {}`, "more than one JSON value"},
-		"trailing garbage":        {account, `{} x`, "invalid JSON: invalid character 'x' looking for beginning of value"},
-		"no JSON":                 {account, `x`, "invalid JSON: invalid character 'x' looking for beginning of value"},
-		"cut off":                 {account, `{"name":`, "invalid JSON: unexpected EOF"},
+		"empty":                   {account, ``, "not exactly one JSON value"},
+		"space only":              {account, " \n", "not exactly one JSON value"},
+		"two values":              {account, `{} {}`, "not exactly one JSON value"},
+		"trailing garbage":        {account, `{} x`, "not exactly one JSON value"},
+		"no JSON":                 {account, `x`, "not exactly one JSON value"},
+		"cut off":                 {account, `{"name":`, "not exactly one JSON value"},
 	} {
 		s.Run(name, func() {
 			err := checkBody([]byte(in.body), in.t, nil)
@@ -344,7 +343,6 @@ func (s *BodySuite) TestCheckBodyRequired() {
 		"null passes":                    {account, one, `{"name":null}`, ""},
 		"two, in the order of the list":  {account, two, `{}`, missing + "name, active" + hint},
 		"only the absent one of two":     {account, two, `{"name":"x"}`, missing + "active" + hint},
-		"after duplicate fields":         {account, one, `{"order":1,"order":2}`, "duplicate fields: order"},
 		"after unknown fields":           {account, one, `{"foo":"x"}`, "unknown fields: foo"},
 		"before a wrong type":            {account, one, `{"active":"yes"}`, missing + "name" + hint},
 		"before an invalid enum value":   {account, one, `{"account_role":"boss"}`, missing + "name" + hint},
@@ -378,100 +376,6 @@ func (s *BodySuite) TestRequiredFieldsExist() {
 			s.Contains(operation.BodyFields, name, id)
 		}
 	}
-}
-
-func (s *BodySuite) TestDuplicateFields() {
-	account := reflect.TypeFor[client.AccountUpdate]()
-	transaction := reflect.TypeFor[client.TransactionStore]()
-	rates := reflect.TypeFor[client.CurrencyExchangeRateStoreByPair]()
-	anything := reflect.TypeFor[map[string]any]()
-	for name, in := range map[string]struct {
-		t    reflect.Type
-		body string
-		want string // empty for a valid body
-	}{
-		"one field":                 {account, `{"name":"A","name":"B"}`, "name"},
-		"the same value":            {account, `{"name":"A","name":"A"}`, "name"},
-		"three times, named once":   {account, `{"name":"A","name":"B","name":"C"}`, "name"},
-		"an escaped key":            {account, `{"name":"A","n\u0061me":"B"}`, "name"},
-		"another case is no repeat": {anything, `{"Name":"A","name":"B"}`, ""},
-		"map":                       {rates, `{"2026-04-01":"1","2026-04-01":"2"}`, "2026-04-01"},
-		"every level, sorted": {
-			transaction, `{"transactions":[{"amount":"1","amount":"2"}],"group_title":"a","group_title":"b"}`,
-			"group_title, transactions[0].amount",
-		},
-		"the same field of two items":        {transaction, `{"transactions":[{"amount":"1"},{"amount":"2"}]}`, ""},
-		"both values of a field are scanned": {anything, `{"a":{"b":1,"b":2},"a":{"c":1,"c":2}}`, "a, a.b, a.c"},
-		"inside a value of any type":         {anything, `{"a":[[],[1,{"b":{"c":1,"c":2}}]]}`, "a[1][1].b.c"},
-		"after a number beyond a float":      {anything, `{"a":1e999,"b":1,"b":2}`, "b"},
-		"after nested values":                {anything, `{"a":{"x":[{}]},"b":[],"a":1}`, "a"},
-		"before unknown fields":              {account, `{"foo":1,"foo":2,"bar":1}`, "foo"},
-		"before a wrong type":                {account, `{"name":1,"name":"x"}`, "name"},
-		"before a wrong type of the body":    {account, `[{"a":1,"a":2}]`, "[0].a"},
-		"before an invalid enum value": {
-			account, `{"account_role":"boss","account_role":"boss"}`, "account_role",
-		},
-	} {
-		s.Run(name, func() {
-			err := checkBody([]byte(in.body), in.t, nil)
-			if in.want == "" {
-				s.Require().NoError(err)
-
-				return
-			}
-
-			s.Require().ErrorIs(err, port.ErrInvalidRequest)
-			s.Require().EqualError(err, "invalid request: duplicate fields: "+in.want)
-		})
-	}
-
-	s.Run("a deeply nested value takes memory in proportion to its size", func() {
-		const levels = 9_999 // the JSON decoder allows 10,000
-		key := strings.Repeat("k", 100)
-		body := []byte(strings.Repeat(`{"`+key+`":`, levels-1) + `{"a":1,"a":2}` + strings.Repeat("}", levels-1))
-		var before, after runtime.MemStats
-
-		runtime.ReadMemStats(&before)
-		found := duplicateFields(body)
-		runtime.ReadMemStats(&after)
-
-		s.Equal([]string{strings.Repeat(key+".", levels-1) + "a"}, found)
-		// About 15 times the input is allocated; a path per level would take some thousand times.
-		s.Less(after.TotalAlloc-before.TotalAlloc, uint64(100*len(body)))
-	})
-
-	s.Run("inside a field of a generated type that the type walk does not enter", func() {
-		fields := opaqueFields(client.Bindings())
-		s.Require().NotEmpty(fields)
-		for field, t := range fields {
-			body := `{"` + field + `":{"a":1,"a":2}}`
-
-			s.Require().EqualError(checkBody([]byte(body), t, nil), "invalid request: duplicate fields: "+field+".a")
-		}
-	})
-}
-
-// opaqueFields returns the top-level body fields whose values the type walk skips, with the type of their body.
-func opaqueFields(table map[string]func() client.Binding) map[string]reflect.Type {
-	fields := map[string]reflect.Type{}
-	for _, create := range table {
-		body := create().Body
-		if body == nil || reflect.TypeOf(body).Elem().Kind() != reflect.Struct {
-			continue
-		}
-		t := reflect.TypeOf(body).Elem()
-		for field := range t.Fields() {
-			fieldType := field.Type
-			if fieldType.Kind() == reflect.Pointer {
-				fieldType = fieldType.Elem()
-			}
-			if isOpaque(fieldType) {
-				fields[jsonName(field)] = t
-			}
-		}
-	}
-
-	return fields
 }
 
 // TestGeneratedTypes checks the walk against every body type of the table: a body of unknown fields only is refused.
