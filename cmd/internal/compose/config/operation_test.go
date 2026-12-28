@@ -75,7 +75,7 @@ func operationSpecs() []cli.OperationSpec {
 			Group: "tools", Verb: "join", Summary: "Join two things.",
 			Args:   []cli.ArgSpec{{Name: "id", Usage: "The first."}, {Name: "id", Usage: "The second."}},
 			Params: []cli.ParamSpec{{Flag: "type", Name: "type", Type: "string", Required: true, Usage: "How."}},
-			Tool:   true, Changes: true,
+			Tool:   true, Changes: true, Example: "--type 'a b' 1 2",
 		},
 	}
 }
@@ -700,11 +700,12 @@ func (s *OperationSuite) TestUsage() {
 			s.usage("data", "destroy"))
 	})
 
-	s.Run("a tool shows no --batch, and what its dry run does", func() {
+	s.Run("a tool shows no --batch, what its dry run does, and its example with --dry-run first", func() {
 		s.Equal("Usage: ff3 [global flags] tools join [flags] <id> <id>\n\nJoin two things.\n\n"+
 			"Arguments:\n  <id>\n        The first.\n  <id>\n        The second.\n\n"+
 			"Flags:\n  --type string\n        How. (required)\n"+
-			"  --dry-run\n        read and check everything, print the planned change as JSON, change nothing and exit\n",
+			"  --dry-run\n        read and check everything, print the planned change as JSON, change nothing and exit\n"+
+			"\nExamples:\n  ff3 tools join --dry-run --type 'a b' 1 2\n  ff3 tools join --type 'a b' 1 2\n",
 			s.usage("tools", "join"))
 	})
 
