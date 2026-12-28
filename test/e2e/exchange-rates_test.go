@@ -371,4 +371,55 @@ func (s *ExchangeRatesSuite) TestOnDate() {
 		s.Nil(s.rate(shared, id), "the rate on the date must be deleted")
 		s.NotNil(s.rate(shared, kept), "the rate on another date must remain")
 	})
+
+	// The server would read February 30 as March 2 and change the rate of that day.
+	s.Run("a day that does not exist is a usage error and changes no rate", func() {
+		from, to := s.pair(shared)
+		id := s.storeRate(shared, from, to, "2026-03-02", "1.5")
+
+		for verb, in := range map[string]struct {
+			args []string
+			body string
+		}{
+			"get-on-date":    {[]string{from, to, "2026-02-30"}, ""},
+			"delete-on-date": {[]string{from, to, "2026-02-30"}, ""},
+			"update-on-date": {[]string{from, to, "2026-02-30"}, `{"rate":"9"}`},
+			"store-by-date":  {[]string{"2026-02-30"}, `{"from":"` + from + `","rates":{"` + to + `":"9"}}`},
+		} {
+			res := s.runWith(shared, cliInput{stdin: in.body}, append([]string{"exchange-rates", verb}, in.args...)...)
+
+			s.requireUsage(res, "error: usage error: exchange-rates "+verb+
+				`: <date>: invalid value "2026-02-30", this day does not exist`)
+		}
+
+		for _, date := range []string{" 2026-02-30", "2026-02-30T10:00:00+01:00", "2026-02-30Z"} {
+			res := s.run(shared, "exchange-rates", "delete-on-date", from, to, date)
+
+			s.requireUsage(res, `error: usage error: exchange-rates delete-on-date: <date>: invalid value "`+date+
+				`", this day does not exist`)
+		}
+
+		s.equalDecimal("1.5", s.str(s.rate(shared, id), "rate"), "the rate of 2026-03-02 must be unchanged")
+	})
+
+	s.Run("delete-on-date --batch reports a day that does not exist as invalid and sends the other lines", func() {
+		from, to := s.pair(shared)
+		id := s.storeRate(shared, from, to, "2026-03-01", "1.5")
+		kept := s.storeRate(shared, from, to, "2026-03-02", "1.6")
+		line := func(date string) string {
+			return s.jsonBody(map[string]any{"path": map[string]string{"from": from, "to": to, "date": date}}) + "\n"
+		}
+
+		res := s.runWith(shared, cliInput{stdin: line("2026-02-30") + line("2026-03-01")}, "exchange-rates",
+			"delete-on-date", "--batch")
+
+		s.Require().Equal(1, res.exitCode, res.stderr)
+		lines := s.batch(res)
+		s.Require().Len(lines, 2)
+		s.Equal("invalid", lines[0].Result)
+		s.Equal(`path date: invalid value "2026-02-30", this day does not exist`, lines[0].Error)
+		s.Equal("ok", lines[1].Result)
+		s.Nil(s.rate(shared, id), "the rate of the valid line must be deleted")
+		s.NotNil(s.rate(shared, kept), "the rate of 2026-03-02 must remain")
+	})
 }
