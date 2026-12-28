@@ -30,7 +30,14 @@ question. [`--dry-run`](reference.md#dry-run) shows what a command would change 
 - `preferences get` and `preferences update` do the same: without a preference `2x`, `preferences update 2x` changes the
   preference with the ID 2. `preferences list` shows the names.
 - After a timeout, the change may have been made. If you repeat it, you may get it twice.
-  [`tools link-transactions`](reference.md#tools) can be repeated safely.
+  The commands of [`tools`](reference.md#tools) can be repeated safely.
+- `tools edit-transactions` changes everything that its query finds. It refuses a query with an ignored operator or an
+  empty value, but it cannot see that a value [has no effect](#ignored-filters). Look at the result of `--dry-run`
+  first.
+- The search of `tools edit-transactions` runs once at the start: a split that no longer matches when its turn comes is
+  changed all the same.
+- `tools edit-transactions` reads a transaction and then updates it. A split that someone adds in between is deleted, and
+  a title, tag, category or note that someone changes in between is overwritten.
 
 ## Answers that mislead
 
@@ -54,6 +61,13 @@ question. [`--dry-run`](reference.md#dry-run) shows what a command would change 
 - `search transactions` also returns transactions that have an external URL for `no_external_url:true`,
   `any_external_url:false` and `-any_external_url:true`. The [scripting guide](scripting.md#search-transactions) shows
   how to find those without one.
+- Firefly III does not report a value that an operator cannot use, and `ff3` does not check it: `amount_more:abc` finds
+  every transaction, and `tag_is_not:"typo"` excludes nothing if there is no such tag.
+- Operators for yes or no, such as `has_any_tag` and `reconciled`, take every value but `false` in lower case for true.
+  `has_any_tag:no` and `reconciled:False` find the opposite of what they say.
+- `%` and `_` are wildcards for any text and any character in words and in most operators that search for a part of a
+  text, such as `description_contains`. The query `%` finds every transaction.
+- A single dash excludes the word behind it: `RAILWAY - TICKET` finds what contains "RAILWAY" and not "TICKET".
 - `search count-transactions --description` only counts descriptions that match exactly.
 - These commands do not report a `--start` later than `--end`. Some return nothing, others swap the two dates:
   - `transactions list`, `currencies list-budget-limit`
@@ -113,6 +127,9 @@ send `null` in all three.
 
 - `transactions store` turns a time with an offset into the time zone of the server, so the day can change:
   `2026-01-31T23:30:00-05:00` is stored as `2026-02-01T04:30:00+00:00` if the server runs in UTC.
+- With MariaDB and MySQL, names that differ only in case or accents are the same. If there is a tag `Fööd`, a
+  transaction gets it instead of a new tag `Food`. `tools edit-transactions` refuses a name in another case, but
+  notices accents only after the first change, and stops then.
 - A new bill or webhook is inactive unless you send `"active": true`.
 - `budgets store-limit` wants `currency_id` as a number, but `budgets get-limit` returns it as text. Send
   `currency_code` instead.

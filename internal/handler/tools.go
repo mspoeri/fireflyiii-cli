@@ -9,6 +9,9 @@ import (
 // toolGroup is the command group of the tools.
 const toolGroup = "tools"
 
+// typeText is the type word of a flag with a text in the help.
+const typeText = "string"
+
 // tool is a command that combines several operations: its description and its run, which finds the parsed command line
 // in the inv of the [fireflyRun].
 type tool struct {
@@ -19,6 +22,7 @@ type tool struct {
 // tools returns the tools, sorted by verb.
 func tools() []tool {
 	return []tool{
+		{spec: editTransactionsSpec(), run: (*fireflyRun).editTransactions},
 		{spec: linkTransactionsSpec(), run: (*fireflyRun).linkTransactions},
 	}
 }

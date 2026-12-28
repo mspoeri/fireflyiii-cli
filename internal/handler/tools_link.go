@@ -31,7 +31,7 @@ func linkTransactionsSpec() cli.OperationSpec {
 			{Name: toArg, Usage: `The ID of the second transaction, the 7 in "12 refunds 7".`},
 		},
 		Params: []cli.ParamSpec{{
-			Flag: typeParam, Name: typeParam, Type: "string", Required: true,
+			Flag: typeParam, Name: typeParam, Type: typeText, Required: true,
 			Usage: "The name of the link type, such as Refund, in upper or lower case.",
 		}},
 		Results: []cli.ResultKind{cli.ResultJSON},

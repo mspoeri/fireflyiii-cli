@@ -326,31 +326,35 @@ line 3: failed: The transaction amount must be a number.
 - The rules of Firefly III run on the new transactions. To prevent that, add `apply_rules: false` next to
   `error_if_duplicate_hash`.
 
-### Set a category on search results
+### Change what a search finds
 
-This finds the withdrawals that begin with "RAILWAY" and have no category, and shows them:
+`tools edit-transactions` changes the tags, the category or the note of all splits that a search finds. This finds the
+withdrawals that begin with "RAILWAY" and have no category, and shows what would change:
 
-```sh
-ff3 search transactions --all \
-  --query 'has_no_category:true type:withdrawal description_starts:"RAILWAY"' > found.json
-jq -c '.data[].attributes.transactions[] | {date, amount, description}' found.json
+```console
+$ ff3 tools edit-transactions --dry-run \
+    --query 'has_no_category:true type:withdrawal description_starts:"RAILWAY"' \
+    --category Transport --add-tag train | jq -c '[.date[:10], .amount, .description, .changes.tags.new]'
+["2026-07-06","49.90","RAILWAY TICKET 0815",["train"]]
+["2026-07-04","5.20","RAILWAY SNACKS",["food","train"]]
 ```
 
-If the list is right, set the category of these transactions. A search returns only the splits that match, so this reads
-each transaction again and skips [split transactions](#split-transactions):
+If the list is right, run the same command without `--dry-run`. It changes all of these splits at once, and `ff3` cannot
+undo that. If the list is not right, make the query narrower, for example with
+`-description_contains:"SNACKS"`:
 
 ```sh
-jq -c '.data[] | {path: {id}}' found.json \
-  | ff3 transactions get --batch \
-  | jq -c '.body.data // error(.error)
-      | select(.attributes.transactions | length == 1)
-      | {path: {id}, body: {transactions: [{category_name: "Transport"}]}}' \
-  | ff3 transactions update --batch \
-  | jq -r '"\(.result) \(.error // .body.data.attributes.transactions[0].description)"'
+ff3 tools edit-transactions \
+  --query 'has_no_category:true type:withdrawal description_starts:"RAILWAY" -description_contains:"SNACKS"' \
+  --category Transport --add-tag train > changes.ndjson
 ```
 
-Split transactions get no line in the output. To find them, run the search again: they still have no category. If a
-transaction cannot be read, `jq` and `ff3` both print an error, and the others are still changed.
+`changes.ndjson` has the old and the new values of every split that was changed. In a
+[split transaction](#split-transactions), only the splits that match change. The
+[reference](reference.md#tools-edit-transactions) describes what happens after an error.
+
+For other fields, combine `search transactions`, `transactions get` and `transactions update`, as in
+[Split transactions](#split-transactions).
 
 ### Check the results
 
@@ -499,6 +503,8 @@ changes transactions:
 - Before you update a transaction, read it with `ff3 transactions get`, because searches and
   lists can leave out splits. If it has several, send its `group_title` and all splits with
   their `transaction_journal_id`. Splits you leave out are deleted.
+- Tags, categories and notes of several transactions: `ff3 tools edit-transactions`. Run it
+  with `--dry-run` first and show me the result.
 - Totals: `ff3 insight expense-category --start 2026-07-01 --end 2026-07-31`.
   Uncategorized expenses are only in `insight expense-no-category`.
 - Never use `users`, `data destroy` or `data purge` without asking me.

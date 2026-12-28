@@ -253,6 +253,7 @@ Not checked:
 - Dates in the text of a search or of a rule trigger. Only the server knows which part of the text is a date.
 - Operators in the query of `search transactions`. One that the server ignores only gives a warning, because a newer
   server can know more of them. To find them, `search.go` cleans and splits a copy of the query as the server does.
+  `tools edit-transactions` refuses such a query, because it changes what the search finds.
 - Whether an ID exists. The server reports most unknown ones, [but not all](known-limits.md#answers-that-mislead).
 - Whether a tag or preference has the name in the path. Without it, the server reads the number at the start as an ID,
   see [Known limits](known-limits.md#commands-that-can-lose-data).
@@ -535,10 +536,11 @@ To check, run `make lint unit-test integration-test` and `make run-ff3 ARGS=help
 
 `tools` holds the commands that need several operations of the API. They are described with the same `cli.OperationSpec`
 as the operations, so parsing and help are the same, but in a list of their own: the golden file covers only the API.
-`link-transactions` is the example.
+`link-transactions` is the example, and `edit-transactions` the one for several changes.
 
 1. Add what the command reads and changes to the port, as methods with plain types: an interface such as `LinkAPI`,
-   embedded in `FireflyAPI`. The words of the API, such as the names of its fields, stay in the adapter.
+   embedded in `FireflyAPI`, which is full at five entries: embed a further one in one of them. The words of the API,
+   such as the names of its fields, stay in the adapter.
 2. Write these methods in the adapter, such as `links.go`: the requests, the bodies and the reading of the answers.
    - Send every request with `Call`, and read lists with `CallAll`, which finds what is not on the first page.
    - Return `port.ErrAnswer` for an answer that lacks something, also if an ID in it is not valid. The next request
@@ -559,8 +561,9 @@ as the operations, so parsing and help are the same, but in a list of their own:
    - Check the input as such before the call: IDs with `Validate`, which has the rule for them, and texts for UTF-8.
      Return a wrong value as a `port.InvalidRequestError`.
    - Everything in an error that names a command or a flag, or says what to do, is added here.
-   - If the command makes several changes, the domain hands over the result of each one before it sends the next, and
-     the handler prints it at once. Otherwise an interruption hides what was already done.
+   - If the command makes several changes, the domain hands over the result of each one before it sends the next, as
+     `EditTransactions` does with its function `report`, and the handler prints it at once. Otherwise an interruption
+     hides what was already done.
 5. Add both to `tools()` in `tools.go`. This sets `Group` and `Tool`; `Tool` means no `--batch`, and a dry run that
    needs address and token.
 6. Test the requests and the unusable answers in the adapter, the rules in the domain, the output and the error texts in

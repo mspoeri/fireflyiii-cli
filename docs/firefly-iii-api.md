@@ -74,9 +74,13 @@ only the server is new, start at step 3 below.
    `operatorsWithoutEffect` in the same file lists the operators that the server knows but never applies. The `search`
    tests fail if it starts to apply one. To find new ones, look in `updateCollector` of `OperatorQuerySearch.php` for a
    branch that does nothing.
-10. Compare the rules in `text.go` of the adapter with the sources that its comments name.
-11. Update the versions and the facts in the comments of `overlay.yaml`, `search.go` and `text.go`, in
-    [Known limits](known-limits.md), in [Search transactions](scripting.md#search-transactions) and on this page.
+10. Compare the rules in `text.go` and `transactions.go` of the adapter with the sources that their comments name.
+    `notUpdatable` in `transactions.go` prevents that an update moves money. If the server starts to give the same account
+    to the splits of further transaction types, `tools edit-transactions` stops only after the first such transaction,
+    and no test finds it before.
+11. Update the versions and the facts in the comments of `overlay.yaml`, `search.go`, `text.go` and
+    `transactions.go`, in [Known limits](known-limits.md), in
+    [Search transactions](scripting.md#search-transactions) and on this page.
 
 ### New, renamed and removed operations
 

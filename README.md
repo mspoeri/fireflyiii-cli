@@ -120,6 +120,8 @@ Use `ff3` for everything in Firefly III. Address and token are set. Never print 
   call, nothing sent.
 - Before you update a transaction, read it with `ff3 transactions get`: searches and lists
   can leave out splits, and an update deletes the splits you leave out.
+- To change tags, categories or notes of several transactions, use
+  `ff3 tools edit-transactions`, first with `--dry-run`.
 - Nothing asks for confirmation. Ask me before you delete anything, change more than ten
   entries or use `--yes`.
 ```
