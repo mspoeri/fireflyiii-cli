@@ -6,7 +6,7 @@ import (
 )
 
 // FireflyAPI is the Firefly III API as the domain needs it: a catalogue of operations, a check that sends nothing,
-// and a call.
+// a call, and a check of search queries.
 type FireflyAPI interface {
 	// Operations returns the available operations, sorted by ID.
 	Operations() []FireflyOperation
@@ -18,6 +18,12 @@ type FireflyAPI interface {
 	// Call checks the request and sends it. The caller closes the body of the result. The error matches
 	// [ErrInvalidRequest], [ErrTransport] or, as a [*ResponseError], the kind of the API's answer.
 	Call(ctx context.Context, req FireflyRequest) (FireflyResult, error)
+	// IgnoredSearchOperators returns the operators in a query for transactions that Firefly III drops without an error:
+	// names that it does not know or never applies, and any name that is followed by another name or a bracket before it
+	// has a value. Each name is there once, in the order of the query and in lower case. Such a query can find more
+	// transactions than intended, or none. An operator without a value at the end of the query is applied, so it is not in
+	// the result unless it is ignored anyway. The method sends nothing.
+	IgnoredSearchOperators(query string) []string
 }
 
 // FireflyRequest is one call of an operation.

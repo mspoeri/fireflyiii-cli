@@ -107,6 +107,8 @@ func (f *fakeAPI) Call(_ context.Context, req port.FireflyRequest) (port.Firefly
 	return f.result(port.ResultJSON, strings.NewReader(`{"n":`+string(rune('0'+n))+`}`)), nil
 }
 
+func (*fakeAPI) IgnoredSearchOperators(string) []string { return nil }
+
 // result returns a result whose Close is counted.
 func (f *fakeAPI) result(kind port.ResultKind, body io.Reader) port.FireflyResult {
 	return port.FireflyResult{Kind: kind, Body: closer{Reader: body, close: func() error {
