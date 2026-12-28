@@ -99,6 +99,53 @@ func (s *OperationSuite) TestInvocation() {
 				Group: "accounts", Verb: "update", Query: none, Args: []string{"42"}, Inputs: []string{"a.json", "-"},
 			},
 		},
+		"flags after and between the arguments": {
+			[]string{"accounts", "update", "42", "--print-fields=false", "b.json", "--dry-run", "a.json"},
+			cli.Invocation{
+				Group: "accounts", Verb: "update", Query: none, Args: []string{"42"}, Inputs: []string{"b.json", "a.json"},
+				DryRun: true,
+			},
+		},
+		"a list keeps the order of its values": {
+			[]string{"insight", "asset", "--batch=false", "--accounts", "2", "--start", "a", "--end", "-", "--accounts=1"},
+			cli.Invocation{Group: "insight", Verb: "asset", Query: map[string][]string{
+				"accounts[]": {"2", "1"}, "start": {"a"}, "end": {"-"},
+			}},
+		},
+		"the value of a flag after an argument": {
+			[]string{"accounts", "write", "a", "--limit=--print-fields", "-"},
+			cli.Invocation{
+				Group: "accounts", Verb: "write", Query: map[string][]string{"limit": {"--print-fields"}},
+				Inputs: []string{"a", "-"},
+			},
+		},
+		"stdin before a flag": {
+			[]string{"accounts", "update", "42", "-", "--dry-run"},
+			cli.Invocation{
+				Group: "accounts", Verb: "update", Query: none, Args: []string{"42"}, Inputs: []string{"-"}, DryRun: true,
+			},
+		},
+		"literal after an argument and --": {
+			[]string{"accounts", "update", "42", "--dry-run", "--", "--batch", "--", "-"},
+			cli.Invocation{
+				Group: "accounts", Verb: "update", Query: none, Args: []string{"42"},
+				Inputs: []string{"--batch", "--", "-"}, DryRun: true,
+			},
+		},
+		"nothing after --": {
+			[]string{"accounts", "update", "42", "--"},
+			cli.Invocation{Group: "accounts", Verb: "update", Query: none, Args: []string{"42"}},
+		},
+		"batch after the file": {
+			[]string{"data", "destroy", "a.ndjson", "--batch", "--yes"},
+			cli.Invocation{
+				Group: "data", Verb: "destroy", Query: none, Inputs: []string{"a.ndjson"}, Batch: true, Yes: true,
+			},
+		},
+		"batch takes an ID for a file": {
+			[]string{"accounts", "update", "42", "--batch"},
+			cli.Invocation{Group: "accounts", Verb: "update", Query: none, Inputs: []string{"42"}, Batch: true},
+		},
 		"literal after --": {
 			[]string{"accounts", "update", "--", "-x", "--y"},
 			cli.Invocation{Group: "accounts", Verb: "update", Query: none, Args: []string{"-x"}, Inputs: []string{"--y"}},
@@ -167,12 +214,6 @@ func (s *OperationSuite) TestErrors() {
 		"accounts list: unexpected argument \"x\", see 'ff3 help accounts list'": {
 			"accounts", "list", "x",
 		},
-		"accounts update: unexpected argument \"--x\", see 'ff3 help accounts update'": {
-			"accounts", "update", "42", "--x",
-		},
-		"accounts update: unexpected argument \"-x\", see 'ff3 help accounts update'": {
-			"accounts", "update", "--batch", "a", "-x",
-		},
 		"accounts update: unexpected argument \"--token=\"; global flags go before the command, see 'ff3 help'": {
 			"accounts", "update", "42", "--token=a",
 		},
@@ -191,6 +232,9 @@ func (s *OperationSuite) TestErrors() {
 		"insight asset: unexpected argument \"x\", see 'ff3 help insight asset'": {
 			"insight", "asset", "x",
 		},
+		"insight asset: --accounts not supported with --batch, see 'ff3 help insight asset'": {
+			"insight", "asset", "--batch", "a", "--accounts", "1",
+		},
 		"insight asset: --start, --accounts not supported with --batch, see 'ff3 help insight asset'": {
 			"insight", "asset", "--batch", "--accounts", "1", "--start", "a",
 		},
@@ -207,8 +251,15 @@ func (s *OperationSuite) TestErrors() {
 		_, err := s.load("accounts", "list", "--limit", "--", "-x")
 		s.Require().ErrorIs(err, apperror.ErrInvalidFlag)
 
-		_, err = s.load("accounts", "list", "--active", "--type", "--", "x", "-y")
-		s.Require().EqualError(err, `usage error: accounts list: unexpected argument "-y", see 'ff3 help accounts list'`)
+		inv, err := s.load("accounts", "update", "-", "--dry-run", "--", "--batch")
+		s.Require().NoError(err)
+		s.Equal([]string{"-"}, inv.Args)
+		s.Equal([]string{"--batch"}, inv.Inputs)
+		s.False(inv.Batch)
+
+		inv, err = s.load("insight", "asset", "--start", "--", "--end", "b", "--accounts", "1")
+		s.Require().NoError(err)
+		s.Equal([]string{"--"}, inv.Query["start"])
 	})
 
 	s.Run("the name of a switch or a global flag behind a flag is no value", func() {
@@ -219,6 +270,7 @@ func (s *OperationSuite) TestErrors() {
 			for _, args := range [][]string{
 				{"accounts", "list", "--limit", value, "SECRET"},
 				{"accounts", "list", "--type", "all", "--limit", value, "SECRET"},
+				{"accounts", "list", "in", "--type", "all", "--limit", value, "SECRET"},
 			} {
 				_, err := s.load(args...)
 
@@ -308,6 +360,7 @@ func (s *OperationSuite) TestErrors() {
 		for _, args := range [][]string{
 			{"accounts", "update", "---token=a", "42"},
 			{"accounts", "list", "--batch", "--limit", "1", "--limit", "2", "---token=a"},
+			{"accounts", "update", "42", "--dry-run", "---token=a", "b"},
 		} {
 			_, err := s.load(args...)
 
@@ -320,63 +373,47 @@ func (s *OperationSuite) TestErrors() {
 		s.Equal([]string{"---token=a"}, inv.Args, "after -- it is an argument")
 	})
 
-	s.Run("an argument with a dash gets the hint that is true for it", func() {
-		const (
-			plain  = `, see 'ff3 help accounts list'`
-			order  = `; flags go before arguments, see 'ff3 help accounts list'`
-			global = `; global flags go before the command, see 'ff3 help'`
-		)
+	s.Run("a global flag behind the command gets a hint at its place and is shown without its value", func() {
 		for _, in := range []struct {
-			before []string
-			arg    string
-			shown  string
-			hint   string
+			args  []string
+			shown string
 		}{
-			{[]string{"in"}, "--limit", "--limit", order},
-			{[]string{"in"}, "-limit=2", "-limit=", order},
-			{[]string{"in"}, "--batch", "--batch", plain},
-			{[]string{"in"}, "-h", "-h", order},
-			{[]string{"in"}, "--help", "--help", order},
-			{[]string{"in"}, "--timeout", "--timeout", global},
-			{[]string{"in"}, "--timeout=5s", "--timeout=", global},
-			{[]string{"in"}, "-url", "-url", global},
-			{[]string{"in"}, "--bogus", "--bogus", plain},
-			{[]string{"in"}, "-5", "-5", plain},
-			{[]string{"in"}, "-neg.csv", "-neg.csv", plain},
-			{[]string{"in"}, "--", "--", plain},
-			{[]string{"in"}, "--=x", "--=", plain},
-			{[]string{"in"}, "---limit", "---limit", plain},
-			{[]string{"--batch", "in"}, "--limit", "--limit", plain},
-			{[]string{"--batch", "in"}, "--batch", "--batch", plain},
-			{[]string{"--batch", "in"}, "--help", "--help", order},
-			{[]string{"--batch", "in"}, "--timeout", "--timeout", global},
-			{[]string{"--batch", "in"}, "--bogus", "--bogus", plain},
+			{[]string{"--timeout"}, "--timeout"},
+			{[]string{"--timeout=SECRET"}, "--timeout="},
+			{[]string{"-url", "SECRET"}, "-url"},
+			{[]string{"--token", "SECRET", "in"}, "--token"},
+			{[]string{"in", "--token", "SECRET"}, "--token"},
+			{[]string{"in", "-token=SECRET", "in"}, "-token="},
+			{[]string{"in", "--limit", "1", "--token", "SECRET", "in", "--limit", "2"}, "--token"},
+			{[]string{"--batch", "in", "--token", "SECRET"}, "--token"},
+			{[]string{"in", "--read-only"}, "--read-only"},
 		} {
-			args := slices.Concat([]string{"accounts", "list"}, in.before, []string{in.arg, "2"})
-			_, err := s.load(args...)
+			_, err := s.load(append([]string{"accounts", "list"}, in.args...)...)
 
-			s.Require().ErrorIs(err, apperror.ErrUsage, args)
-			s.Require().EqualError(err, `usage error: accounts list: unexpected argument "`+in.shown+`"`+in.hint)
+			s.Require().ErrorIs(err, apperror.ErrUsage, in.args)
+			s.Require().EqualError(err, `usage error: accounts list: unexpected argument "`+in.shown+
+				`"; global flags go before the command, see 'ff3 help'`, in.args)
 		}
 	})
 
-	s.Run("behind -- there is no hint at the order of flags", func() {
-		_, err := s.load("attachments", "upload", "--", "1", "a", "-b")
+	s.Run("behind -- a flag is an argument, shown without its value", func() {
+		_, err := s.load("accounts", "list", "--", "--token=SECRET")
 
 		s.Require().EqualError(err,
-			`usage error: attachments upload: unexpected argument "-b", see 'ff3 help attachments upload'`)
+			`usage error: accounts list: unexpected argument "--token=", see 'ff3 help accounts list'`)
 	})
 
 	s.Run("--print-fields stands alone", func() {
 		for name, args := range map[string][]string{
-			"an argument":          {"update", "--print-fields", "42"},
-			"stdin":                {"update", "--print-fields", "-"},
-			"an argument after --": {"update", "--print-fields", "--", "-x"},
-			"--batch":              {"update", "--print-fields", "--batch"},
-			"--batch before it":    {"update", "--batch", "--print-fields"},
-			"--dry-run":            {"update", "--print-fields", "--dry-run"},
-			"a query flag":         {"write", "--limit", "1", "--print-fields"},
-			"a repeated flag":      {"write", "--limit", "1", "--limit", "2", "--print-fields"},
+			"an argument":           {"update", "--print-fields", "42"},
+			"an argument before it": {"update", "42", "--print-fields"},
+			"stdin":                 {"update", "--print-fields", "-"},
+			"an argument after --":  {"update", "--print-fields", "--", "-x"},
+			"--batch":               {"update", "--print-fields", "--batch"},
+			"--batch before it":     {"update", "--batch", "--print-fields"},
+			"--dry-run":             {"update", "--print-fields", "--dry-run"},
+			"a query flag":          {"write", "--limit", "1", "--print-fields"},
+			"a repeated flag":       {"write", "--limit", "1", "--limit", "2", "--print-fields"},
 		} {
 			_, err := s.load(append([]string{"accounts"}, args...)...)
 
@@ -386,45 +423,17 @@ func (s *OperationSuite) TestErrors() {
 		}
 	})
 
-	s.Run("--print-fields behind an argument gets no hint, because it would not work before it either", func() {
-		for _, in := range []struct {
-			args []string
-			arg  string
-		}{
-			{[]string{"42", "--print-fields"}, "--print-fields"},
-			{[]string{"42", "in.json", "--print-fields"}, "--print-fields"},
-			{[]string{"--batch", "in.ndjson", "--print-fields"}, "--print-fields"},
-			{[]string{"42", "--batch", "--print-fields"}, "--batch"},
-		} {
-			_, err := s.load(append([]string{"accounts", "update"}, in.args...)...)
-
-			s.Require().ErrorIs(err, apperror.ErrUsage, in.args)
-			s.Require().EqualError(err, `usage error: accounts update: unexpected argument "`+in.arg+`", `+
-				`see 'ff3 help accounts update'`)
-		}
-	})
-
-	s.Run("--dry-run behind an argument gets the hint, also in a batch", func() {
-		for _, before := range [][]string{{"42"}, {"--batch", "in.ndjson"}} {
-			_, err := s.load(slices.Concat([]string{"accounts", "update"}, before, []string{"--dry-run"})...)
-
-			s.Require().EqualError(err, `usage error: accounts update: unexpected argument "--dry-run"; `+
-				`flags go before arguments, see 'ff3 help accounts update'`)
-		}
-	})
-
 	s.Run("--dry-run is unknown if the operation changes nothing", func() {
 		_, err := s.load("accounts", "list", "--dry-run")
 		s.Require().EqualError(err, "invalid flag: flag provided but not defined: -dry-run")
 
 		_, err = s.load("accounts", "list", "x", "--dry-run")
-		s.Require().EqualError(err,
-			`usage error: accounts list: unexpected argument "--dry-run", see 'ff3 help accounts list'`)
+		s.Require().EqualError(err, "invalid flag: flag provided but not defined: -dry-run")
 	})
 
 	s.Run("--yes is missed last, in both modes", func() {
 		for _, args := range [][]string{
-			{"--objects", "tags"}, {"--yes=false", "--objects", "tags"}, {"--batch"}, {"--batch", "in.ndjson"},
+			{"--objects", "tags"}, {"--yes=false", "--objects", "tags"}, {"--batch"}, {"in.ndjson", "--batch"},
 		} {
 			_, err := s.load(slices.Concat([]string{"data", "destroy"}, args)...)
 
@@ -433,11 +442,10 @@ func (s *OperationSuite) TestErrors() {
 				"see 'ff3 help data destroy'", args)
 		}
 		for want, args := range map[string][]string{
-			"missing flag --objects":                                 {},
-			`unexpected argument "x"`:                                {"--objects", "tags", "x"},
-			"--objects given more than once":                         {"--objects", "tags", "--objects", "bills"},
-			"--objects not supported with --ba":                      {"--batch", "--objects", "tags"},
-			`unexpected argument "--yes"; flags go before arguments`: {"--batch", "in.ndjson", "--yes"},
+			"missing flag --objects":            {},
+			`unexpected argument "x"`:           {"--objects", "tags", "x"},
+			"--objects given more than once":    {"--objects", "tags", "--objects", "bills"},
+			"--objects not supported with --ba": {"--batch", "--objects", "tags"},
 		} {
 			_, err := s.load(slices.Concat([]string{"data", "destroy"}, args)...)
 
@@ -470,6 +478,7 @@ func (s *OperationSuite) TestErrors() {
 			"bool, then false":    {[]string{"--active", "--active=false"}, "--active"},
 			"before --batch":      {[]string{"--batch", "--limit", "1", "--limit", "2"}, "--limit"},
 			"before the argument": {[]string{"--limit", "1", "--limit", "2", "extra"}, "--limit"},
+			"around the argument": {[]string{"--limit", "1", "extra", "--limit", "2"}, "--limit"},
 			"the first of two":    {[]string{"--active", "--limit=1", "--limit=2", "--active"}, "--limit"},
 		} {
 			_, err := s.load(append([]string{"accounts", "list"}, in.args...)...)
@@ -504,32 +513,38 @@ func (s *OperationSuite) TestErrors() {
 	})
 
 	s.Run("a switch takes only true or false", func() {
-		_, err := s.load("accounts", "update", "--dry-run=maybe", "42")
+		for _, args := range [][]string{{"--dry-run=SECRET", "42"}, {"42", "--dry-run=SECRET"}, {"42", "-dry-run=", "a"}} {
+			_, err := s.load(append([]string{"accounts", "update"}, args...)...)
 
-		s.Require().ErrorIs(err, apperror.ErrInvalidFlag)
-		s.Require().EqualError(err, "invalid flag: --dry-run: expected true or false")
+			s.Require().ErrorIs(err, apperror.ErrInvalidFlag)
+			s.Require().EqualError(err, "invalid flag: --dry-run: expected true or false")
+		}
 	})
 
 	s.Run("an unknown flag is an invalid flag", func() {
-		_, err := s.load("accounts", "list", "--bogus")
+		for _, args := range [][]string{{"--bogus"}, {"--bogus=SECRET", "in"}, {"in", "--bogus", "SECRET"}} {
+			_, err := s.load(append([]string{"accounts", "list"}, args...)...)
 
-		s.Require().ErrorIs(err, apperror.ErrInvalidFlag)
-		s.Require().EqualError(err, "invalid flag: flag provided but not defined: -bogus")
+			s.Require().ErrorIs(err, apperror.ErrInvalidFlag)
+			s.Require().EqualError(err, "invalid flag: flag provided but not defined: -bogus")
+		}
 	})
 
 	s.Run("an unknown flag is shown without what follows it in the same argument", func() {
 		for _, white := range []string{" ", "\t", "\n", "\u00a0"} {
-			_, err := s.load("accounts", "update", "--token"+white+"SECRET", "42")
-			s.Require().EqualError(err, "invalid flag: flag provided but not defined: -token")
+			for _, args := range [][]string{{"--token" + white + "SECRET"}, {"42", "--token" + white + "SECRET", "in"}} {
+				_, err := s.load(append([]string{"accounts", "update"}, args...)...)
 
-			_, err = s.load("accounts", "update", "--dry-run"+white+"--token=SECRET", "42")
+				s.Require().EqualError(err, "invalid flag: flag provided but not defined: -token")
+			}
+			_, err := s.load("accounts", "update", "42", "--dry-run"+white+"--token=SECRET")
 			s.Require().EqualError(err, "invalid flag: flag provided but not defined: -dry-run")
 		}
 	})
 
 	s.Run("asking for help names the verb", func() {
-		for _, arg := range []string{"-h", "--help"} {
-			inv, err := s.load("accounts", "update", arg)
+		for _, args := range [][]string{{"-h"}, {"--help"}, {"42", "--help"}, {"42", "--dry-run", "-h", "--batch"}} {
+			inv, err := s.load(append([]string{"accounts", "update"}, args...)...)
 
 			s.Require().ErrorIs(err, flag.ErrHelp)
 			s.Equal("accounts", inv.Group)

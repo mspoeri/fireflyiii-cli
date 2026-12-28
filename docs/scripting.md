@@ -462,7 +462,8 @@ The README has a [short block](../README.md#ai-agents) for every agent. Add thes
 changes transactions:
 
 ```markdown
-- Flags go before the ID: `ff3 accounts list-transaction --limit 5 1`.
+- Global flags such as `--timeout` go before the group, all others anywhere after the
+  command: `ff3 accounts list-transaction 1 --limit 5`.
 - `ff3 <group> store --print-fields` prints the accepted fields, also for `update`, without
   an ID. Lists have 50 entries per page (`--limit`, `--page`).
 - Book: `echo '{"transactions": [{"type": "withdrawal", "date": "2026-07-03",

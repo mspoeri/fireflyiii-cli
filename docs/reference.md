@@ -17,12 +17,14 @@ For example, `ff3 --timeout 1m accounts update 1 changes.json`:
 | arguments | `1` | Usually an ID, a number in digits only |
 | inputs | `changes.json` | Files with the data to send; `-` or nothing means stdin |
 
-The order is fixed. A flag after an argument is an error. What follows a flag with a value is its value, but not if it is
-a switch such as `--dry-run`, a global flag or `--help`: that is an error, because the value is missing. To search for such
-a text, write `--query=--batch`. An argument such as `"1 --dry-run"` is an error too: the quotes make one argument of the
-ID and the flag, and so does a variable in zsh. If the argument is meant like that, write `--` before the arguments.
-Commands that change something also refuse a flag inside the value of another one, as in `--date "2026-07-01 --dry-run"`.
-If it is meant, write `--date=...`.
+Global flags go before the group. The flags of a command may stand anywhere after the verb, also behind or between the
+arguments: `ff3 accounts list-transaction 1 --limit 5`. The arguments keep their order, and the inputs come last.
+
+What follows a flag with a value is its value, but not if it is a switch such as `--dry-run`, a global flag or `--help`:
+that is an error, because the value is missing. To search for such a text, write `--query=--batch`. An argument such as
+`"1 --dry-run"` is an error too: the quotes make one argument of the ID and the flag, and so does a variable in zsh. If
+the argument is meant like that, write `--` before the arguments. Commands that change something also refuse a flag
+inside the value of another one, as in `--date "2026-07-01 --dry-run"`. If it is meant, write `--date=...`.
 
 `list`, `get`, `store` (create), `update` and `delete` mean the same in every group. `list-<name>` lists what belongs to
 one entry: `accounts list-transaction 1` lists the transactions of account 1.
@@ -38,8 +40,8 @@ one entry: `accounts list-transaction 1` lists the transactions of account 1.
 
 ### Arguments and inputs
 
-An argument that begins with a dash needs `--` in front. `ff3 tags get -- -x` reads the tag `-x`. For a file whose
-name begins with a dash, write `./-name`.
+An argument that begins with a dash needs `--` in front, because nothing after `--` is a flag. `ff3 tags get -- -x` reads
+the tag `-x`. For a file whose name begins with a dash, write `./-name`.
 
 JSON inputs are checked before anything is sent. An input may be up to 10 MiB. If a required input is missing, the
 command fails; it does not wait for input from the terminal.
@@ -118,7 +120,7 @@ environment variable counts as not set.
 ### Token
 
 Prefer the config file or `FIREFLY_TOKEN` to `--token`: other users of the computer can see flags in the process list,
-your shell keeps them in its history, and a token in the wrong place on the command line appears in the error message.
+your shell keeps them in its history, and a token in the wrong place on the command line can appear in the error message.
 
 `ff3` hides the token in its logs and in error messages about the answers of the server. It sends the token only to the
 address in `url`, because it does not follow redirects.
@@ -251,8 +253,9 @@ echo '{"query": {"start": "2026-07-01", "end": "2026-07-31", "accounts[]": [1, 2
 A line is not sent if it contains an unknown name, an empty list, an empty value in `query` (or one of only spaces), or
 a key that appears twice, in `body` too. A line may be up to 10 MiB. The number of lines is not limited.
 
-After `--batch`, `ff3` expects only file names. Flags and arguments go into the lines. Only `--dry-run`
-and `--yes` stay on the command line and apply to all of them.
+With `--batch`, every argument is a file name, wherever the flag stands: `ff3 accounts update 1 --batch` reads the file
+`1`, not the account. The arguments and flags of the command go into the lines. Only `--dry-run` and `--yes` stay on the
+command line and apply to all of them.
 
 Differences from a normal call:
 

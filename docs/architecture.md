@@ -180,14 +180,15 @@ What Firefly III would misunderstand or silently ignore is refused with exit cod
 the server.
 
 `LoadOperation` checks the command line first and reports the first mistake in this order: unknown verb, flag syntax,
-`--print-fields` with other arguments, a flag given twice, `--batch` where it is not supported, arguments, required
-flags, a missing `--yes`. An argument that begins with a dash is refused, because the flag package stops at the first
-argument and would take a later flag for a file name. A flag does not take the name of a switch or a global flag for its
-value: `recurrences trigger --date --dry-run 1`, with a forgotten date, would send the request. An argument with such a
-name behind white space, as in `"1 --dry-run"`, is refused for the same reason. So is such a value of a flag, but only
-if the operation changes something: a search can look for any text. A value that begins with such a name and goes on
-behind white space is not found: `--date "--dry-run "` is passed on as the date, and only the type of the flag can refuse
-it.
+`--print-fields` with other arguments, a flag given twice, a flag inside an argument or a value, `--batch` where it is
+not supported, arguments, required flags, a missing `--yes`. The flag package stops at the first argument, so
+`LoadOperation` starts it again behind each one. It also knows the global flags there, only to refuse them:
+`accounts get 1 --token ...` has to fail before the token counts as an argument, which an error message would show. A
+flag does not take the name of a switch or a global flag for its value: `recurrences trigger 1 --date --dry-run`, with a
+forgotten date, would send the request. An argument with such a name behind white space, as in `"1 --dry-run"`, is
+refused for the same reason. So is such a value of a flag, but only if the operation changes something: a search can look
+for any text. A value that begins with such a name and goes on behind white space is not found: `--date "--dry-run "` is
+passed on as the date, and only the type of the flag can refuse it.
 
 The handler goes on with the read-only mode, and after it the address and the token. It reads no input before that. A
 dry run skips these two steps, and `--yes`.
