@@ -3,9 +3,11 @@
 package e2e_test
 
 import (
+	"crypto/rand"
 	"encoding/json"
 	"net/http"
 	"strings"
+	"unicode"
 )
 
 // accountSearchFieldFilter is the value list of the query enum AccountSearchFieldFilter, the --field flag of `search
@@ -26,6 +28,17 @@ type SearchSuite struct {
 // newSearchMarker returns a unique word for the names of the objects of one test, the query that finds them.
 func newSearchMarker() string {
 	return "e2esearch" + randomSuffix()
+}
+
+// randomLetters returns a unique word without digits.
+func randomLetters() string {
+	return strings.Map(func(r rune) rune {
+		if unicode.IsDigit(r) {
+			return r - '2' + 'a' // the digits of rand.Text are 2 to 7, its letters upper case
+		}
+
+		return r
+	}, rand.Text())
 }
 
 // storeMarkedAccount creates an account of the type (asset or expense) named with marker on f through the API, not
@@ -373,18 +386,21 @@ func (s *SearchSuite) TestAccounts() {
 	})
 
 	s.Run("search accounts searches only the field of --field", func() {
-		named := s.storeMarkedAccount(shared, "asset", "named after "+first)
+		// The search for the id finds it anywhere in a name, so the name of this account has no digit.
+		unnamed := s.str(s.apiStore(shared, "/v1/accounts",
+			`{"name":"search by id `+randomLetters()+`","type":"asset","account_role":"defaultAsset"}`), "id")
+		named := s.storeMarkedAccount(shared, "asset", "named after "+unnamed)
 		search := func(field string) []string {
-			return s.ids(s.items(s.requireJSON(s.run(shared, "search", "accounts", "--query", first, "--field",
+			return s.ids(s.items(s.requireJSON(s.run(shared, "search", "accounts", "--query", unnamed, "--field",
 				field)), "data"))
 		}
 
 		byID := search("id")
-		s.Contains(byID, first)
+		s.Contains(byID, unnamed)
 		s.NotContains(byID, named, "an account with the id in its name must not be found by id")
 		byName := search("name")
 		s.Contains(byName, named)
-		s.NotContains(byName, first, "the account with the id must not be found by name")
+		s.NotContains(byName, unnamed, "the account with the id must not be found by name")
 	})
 
 	// 6.7.23 ignores limit and page here and returns all results on one page, so only the run is asserted.
