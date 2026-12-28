@@ -169,9 +169,9 @@ jobs:
     # when a needed job did not succeed.
     if: ${{ always() && github.event.pull_request.state == 'open' }}
     runs-on: ubuntu-26.04
-    timeout-minutes: 5
+    timeout-minutes: 10
     permissions:
-      contents: read   # Required to check out the script that writes the badge values
+      contents: read   # Required to check out the scripts and the test sources that the summary links to
     needs: [files, code, commits, version, dist, e2e, container]
     steps:
       - name: Verify all needed jobs succeeded
@@ -194,11 +194,15 @@ jobs:
           echo "# All needed jobs have succeeded" >> "${GITHUB_STEP_SUMMARY}"
       # The values of the README badges come from the reports of this run, and the release attaches them. This happens
       # here, because this job runs after all tests, and a value that cannot be read must stop the merge.
+      # The checkout and the reports are also there after a failed verification, for the test summary below.
       - name: Checkout
+        if: ${{ !cancelled() }}
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 2    # The links in the test summary need the commit of the pull request, a parent of HEAD
           persist-credentials: false
       - name: Download Test Reports
+        if: ${{ !cancelled() }}
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: "*-test-reports"
@@ -216,3 +220,41 @@ jobs:
           path: build/badges.json
           if-no-files-found: error
           overwrite: true   # Re-runs of the pull request run replace the artifact
+      # The summary of the tests only informs: whatever happens in these steps, the result of the job stays the same.
+      # Their limits add up to less than the one of the job, which would fail it. GitHub limits the size of the summary
+      # and the number of annotations per step, so each suite has a step of its own.
+      - name: Summarize Tests
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        timeout-minutes: 1
+        env:
+          CODE_RESULT: ${{ needs.code.result }}
+          E2E_RESULT: ${{ needs.e2e.result }}
+        run: bash .github/scripts/test-summary.sh table >> "${GITHUB_STEP_SUMMARY}"
+      - name: Summarize Unit Tests
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        timeout-minutes: 1
+        env:
+          CODE_RESULT: ${{ needs.code.result }}
+        run: |
+          bash .github/scripts/test-summary.sh list unit >> "${GITHUB_STEP_SUMMARY}"
+          bash .github/scripts/test-summary.sh errors unit
+      - name: Summarize Integration Tests
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        timeout-minutes: 1
+        env:
+          CODE_RESULT: ${{ needs.code.result }}
+        run: |
+          bash .github/scripts/test-summary.sh list integration >> "${GITHUB_STEP_SUMMARY}"
+          bash .github/scripts/test-summary.sh errors integration
+      - name: Summarize E2E Tests
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        timeout-minutes: 1
+        env:
+          E2E_RESULT: ${{ needs.e2e.result }}
+        run: |
+          bash .github/scripts/test-summary.sh list e2e >> "${GITHUB_STEP_SUMMARY}"
+          bash .github/scripts/test-summary.sh errors e2e
