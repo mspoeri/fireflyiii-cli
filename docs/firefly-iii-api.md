@@ -258,7 +258,7 @@ mark the commit as a breaking change. Also add it to the commands named under
 | --- | --- | --- |
 | `users update` | `role` | Without it, 200 and the role `demo` is gone. A later update with `"role": "demo"` does not bring it back |
 | `users update` | `blocked` | Without it, 200 and a blocked user is unblocked, also if the body has a `role`. `null` gives 422 |
-| `preferences store` | `data` | Without it, 200 with the ID 0, and an existing preference of that name is gone. `null` and an empty text do the same. `preferences update` needs no entry: the server answers 422 |
+| `preferences store` | `data` | Without it, 200 with the ID 0, and an existing preference of that name is gone. `null` and an empty text do the same. `language` and `locale` stay, and the answer is a 500. `preferences update` needs no entry: the server answers 422 |
 
 ### Answers
 
