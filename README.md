@@ -19,7 +19,7 @@
 
 `ff3` is a command line tool for [Firefly III](https://www.firefly-iii.org/). Use it in a terminal, in a script or
 through an AI agent to list accounts, book expenses, edit rules and do nearly everything else the Firefly III API
-offers. If a request fails, it prints the reason and returns an exit code that a script can check.
+offers.
 
 This is not an official Firefly III project. It builds on the work of
 [Firefly III](https://github.com/firefly-iii/firefly-iii) by James Cole and its contributors: the commands are generated
