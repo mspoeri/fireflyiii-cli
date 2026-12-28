@@ -241,6 +241,7 @@ the message says so. A new entry refuses bodies that were accepted before, so ma
 | --- | --- | --- |
 | `users update` | `role` | Without it, 200 and the role `demo` is gone. A later update with `"role": "demo"` does not bring it back |
 | `users update` | `blocked` | Without it, 200 and a blocked user is unblocked, also if the body has a `role`. `null` gives 422 |
+| `preferences store` | `data` | Without it, 200 with the ID 0, and an existing preference of that name is gone. `null` and an empty text do the same. `preferences update` needs no entry: the server answers 422 |
 
 ### Answers
 

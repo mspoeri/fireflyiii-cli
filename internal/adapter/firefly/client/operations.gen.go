@@ -3876,11 +3876,12 @@ func Bindings() map[string]func() Binding {
 			return Binding{
 				Meta: OperationMeta{
 					ID: "storePreference", Method: "POST", Path: "/v1/preferences",
-					Summary:   "Store a new preference for this user.",
-					Args:      []ArgMeta{},
-					Query:     []QueryMeta{},
-					Body:      "application/json",
-					Responses: []string{"application/vnd.api+json"},
+					Summary:      "Store a new preference for this user.",
+					Args:         []ArgMeta{},
+					Query:        []QueryMeta{},
+					Body:         "application/json",
+					BodyRequired: []string{"data"},
+					Responses:    []string{"application/vnd.api+json"},
 				},
 				Path:   []any{},
 				Params: &params,

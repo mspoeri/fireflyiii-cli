@@ -517,6 +517,11 @@ actions:
       x-ff3-required:
         - role
         - blocked
+  - target: $.paths['/v1/preferences'].post.requestBody
+    description: Without data the server deletes an existing preference of that name.
+    update:
+      x-ff3-required:
+        - data
   - target: $.components.schemas.TransactionStore.properties
     description: Creates uncompleted journals for batch finish.
     update:
