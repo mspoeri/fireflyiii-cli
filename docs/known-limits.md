@@ -28,7 +28,7 @@ No command asks for confirmation.
   types.
 - `search accounts` ignores `--limit` and `--page`.
 - `rule-groups test` ignores `--limit`, `--search-limit` and `--triggered-limit`.
-- `search transactions` ignores a [misspelled operator](scripting.md#search-transactions).
+- `search transactions` ignores a [misspelled operator](scripting.md#search-transactions). `ff3` warns about it.
 - `search transactions` also returns transactions that have an external URL for `no_external_url:true`,
   `any_external_url:false` and `-any_external_url:true`. The [scripting guide](scripting.md#search-transactions) shows
   how to find those without one.

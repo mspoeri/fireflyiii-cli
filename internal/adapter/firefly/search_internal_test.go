@@ -4,11 +4,15 @@ package firefly
 
 import (
 	"log/slog"
+	"net/http"
 	"slices"
 	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/suite"
+
+	"github.com/mspoeri/fireflyiii-cli/internal/adapter/firefly/client"
+	"github.com/mspoeri/fireflyiii-cli/internal/port"
 )
 
 type SearchSuite struct {
@@ -230,4 +234,60 @@ func (s *SearchSuite) TestLongQueries() {
 		s.Require().NotEmpty(ignored, name)
 		s.Equal("foo", ignored[len(ignored)-1], name)
 	}
+}
+
+func (s *APISuite) TestIgnoredOperatorWarning() {
+	call := func(transport http.RoundTripper, operationID string, query map[string][]string) error {
+		api := s.api(transport)
+		api.table = client.Bindings()
+		_, err := api.Call(s.T().Context(), port.FireflyRequest{OperationID: operationID, Query: query})
+
+		return err
+	}
+	const query = "Foo:1\u00a0tag:2 bar:3 foo:4 type: from:x"
+
+	s.Run("one line per operator before the request, which is sent unchanged", func() {
+		sent := 0
+		err := call(roundTrip(func(r *http.Request) (*http.Response, error) {
+			sent++
+			s.Equal(query, r.URL.Query().Get("query"))
+			lines := strings.Split(strings.TrimSpace(s.logs.String()), "\n")
+			s.Require().Len(lines, 3)
+			for i, operator := range []string{"foo", "bar", "type"} {
+				_, line, _ := strings.Cut(lines[i], " ")
+				s.Equal(`level=WARN msg="search operator ignored by Firefly III" operator=`+operator, line)
+			}
+
+			return answer(http.StatusNoContent, "", ""), nil
+		}), "searchTransactions", map[string][]string{"query": {query}})
+
+		s.Require().NoError(err)
+		s.Equal(1, sent)
+	})
+
+	s.Run("nothing for a request that is refused", func() {
+		err := call(s.noTransport(), "searchTransactions", map[string][]string{"query": {query}, "page": {"x"}})
+
+		s.Require().ErrorIs(err, port.ErrInvalidRequest)
+		s.Empty(s.logs.String())
+	})
+
+	s.Run("nothing from Validate", func() {
+		api := s.api(s.noTransport())
+		api.table = client.Bindings()
+
+		s.Require().NoError(api.Validate(port.FireflyRequest{
+			OperationID: "searchTransactions", Query: map[string][]string{"query": {query}},
+		}))
+		s.Empty(s.logs.String())
+	})
+
+	s.Run("nothing for another search", func() {
+		err := call(roundTrip(func(*http.Request) (*http.Response, error) {
+			return answer(http.StatusNoContent, "", ""), nil
+		}), "searchAccounts", map[string][]string{"query": {query}, "field": {"name"}})
+
+		s.Require().NoError(err)
+		s.NotContains(s.logs.String(), "level=WARN")
+	})
 }

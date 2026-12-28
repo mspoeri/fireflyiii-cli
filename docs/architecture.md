@@ -187,6 +187,8 @@ Not checked:
 - Required body fields, because [the lists in the API description are wrong](firefly-iii-api.md#required-fields).
 - Formats. Firefly III accepts more than its description says, for example `2026-07-01` in a field of the format
   `date-time`, and a Go type for dates would refuse it.
+- Operators in the query of `search transactions`. One that the server ignores only gives a warning, because a newer
+  server can know more of them. To find them, `search.go` cleans and splits a copy of the query as the server does.
 - Path values against their enum. The server knows names that the description lacks, for example
   `configuration.enable_exchange_rates` for `configuration get-single`.
 
