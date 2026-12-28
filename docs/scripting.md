@@ -113,7 +113,8 @@ $ ff3 search transactions --query 'has_no_categry:true type:withdrawal' > found.
 time=2026-07-01T12:00:00.000+02:00 level=WARN msg="search operator ignored by Firefly III" operator=has_no_categry
 ```
 
-A query with nothing but ignored operators gives an empty list.
+A query with nothing but ignored operators gives an empty list. There is no warning about an operator without a value at
+the end of the query, because Firefly III [applies it](known-limits.md#ignored-filters).
 
 Put a value with a colon in quotes, as in `description_contains:"memo:paid"`. Otherwise Firefly III takes `memo` for the
 operator. `ff3` knows the operators of Firefly III 6.7.23, so it also warns about one that a newer version has added.

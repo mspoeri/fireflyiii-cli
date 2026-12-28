@@ -28,7 +28,13 @@ No command asks for confirmation.
   types.
 - `search accounts` ignores `--limit` and `--page`.
 - `rule-groups test` ignores `--limit`, `--search-limit` and `--triggered-limit`.
-- `search transactions` ignores a [misspelled operator](scripting.md#search-transactions). `ff3` warns about it.
+- `search transactions` ignores these operators, and `ff3` [warns](scripting.md#search-transactions) about them:
+  - a misspelled one
+  - one in front of a bracket: `tag:(a b)` searches for the words `a` and `b`
+  - one without a value in front of another one: `tag_is: type:withdrawal` finds all withdrawals
+  - `user_action`, which Firefly III knows but never applies
+- An operator without a value at the end of the query is applied with an empty value. Some then match everything:
+  `type:withdrawal description_contains:` finds all withdrawals. `ff3` does not warn about it.
 - `search transactions` also returns transactions that have an external URL for `no_external_url:true`,
   `any_external_url:false` and `-any_external_url:true`. The [scripting guide](scripting.md#search-transactions) shows
   how to find those without one.
