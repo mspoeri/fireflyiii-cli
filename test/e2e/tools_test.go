@@ -3,6 +3,7 @@
 package e2e_test
 
 import (
+	"net/http"
 	"regexp"
 	"slices"
 	"strings"
@@ -336,6 +337,24 @@ func (s *ToolsSuite) TestRefused() {
 
 		s.requireRefused(shared, "Paid", from.id, to.id, word(from.id+" "+refunds+" "+to.id))
 		s.Equal([]string{id}, s.journalLinks(shared, from.journal))
+	})
+
+	// Firefly III keeps the links of a deleted link type, and they still block the pair.
+	s.Run("a link whose type is deleted is an error with its id, and the pair can be linked after its deletion", func() {
+		from, to := s.newPair(shared)
+		name := newLinkTypeName()
+		linkTypeID := s.str(s.apiStore(shared, "/v1/link-types", linkType(name)), "id")
+		id := s.storeLink(shared, name, from, to)
+		status, _ := s.api(shared, http.MethodDelete, "/v1/link-types/"+linkTypeID, "")
+		s.Require().Equal(http.StatusNoContent, status, "delete the link type")
+
+		s.requireRefused(shared, refund, from.id, to.id, `(?m)^error: already linked: link `+id+
+			`, whose type no longer exists; delete it with 'ff3 transaction-links delete'$`)
+		s.Equal([]string{id}, s.journalLinks(shared, from.journal))
+
+		deleted := s.run(shared, "transaction-links", "delete", id)
+		s.Require().Zero(deleted.exitCode, deleted.stderr)
+		s.requireLinked(shared, s.link(shared, refund, from.id, to.id), refund, refunds, from, to)
 	})
 
 	s.Run("a transaction with several splits is refused with its journal ids and the command for one split", func() {
