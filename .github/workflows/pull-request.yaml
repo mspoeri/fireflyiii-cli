@@ -176,18 +176,24 @@ jobs:
     steps:
       - name: Verify all needed jobs succeeded
         env:
+          NEEDS: ${{ toJSON(needs) }}   # Only for the text
           NEEDS_RESULTS: ${{ join(needs.*.result, ' ') }}
           IS_DRAFT: ${{ github.event.pull_request.draft }}
         run: |
+          # The jobs without success, except the one named in $1, as "code: failure, dist: skipped"
+          unsuccessful() {
+            jq -r --arg except "$1" '[to_entries[] | select(.key != $except and .value.result != "success")
+              | "\(.key): \(.value.result)"] | join(", ")' <<<"${NEEDS}" || true
+          }
           if [[ "${IS_DRAFT}" == "true" ]]; then
             echo "::error::Draft: the E2E tests did not run, so this check cannot pass. Mark the pull request as" \
               "ready for review to start a complete run. Re-running this run does not help."
-            echo "# Draft without E2E tests (job results: ${NEEDS_RESULTS})" >> "${GITHUB_STEP_SUMMARY}"
+            printf '# Draft: the end-to-end tests did not run\n\n%s\n' "$(unsuccessful e2e)" >> "${GITHUB_STEP_SUMMARY}"
             exit 1
           fi
           for result in ${NEEDS_RESULTS}; do
             if [[ "${result}" != "success" ]]; then
-              echo "# Pull request checks have failed (job results: ${NEEDS_RESULTS})" >> "${GITHUB_STEP_SUMMARY}"
+              printf '# Checks have failed\n\n%s\n' "$(unsuccessful "")" >> "${GITHUB_STEP_SUMMARY}"
               exit 1
             fi
           done
