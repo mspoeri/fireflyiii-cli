@@ -32,8 +32,8 @@ func FireflyAdapter(logger *slog.Logger, cfg config.Firefly) *firefly.API {
 }
 
 // FireflyDomain creates the service on top of the Firefly III API.
-func FireflyDomain(api port.FireflyAPI) *domain.Firefly {
-	return domain.NewFirefly(api)
+func FireflyDomain(api port.FireflyAPI, cfg config.Firefly) *domain.Firefly {
+	return domain.NewFirefly(api, domain.FireflyOptions{ReadOnly: cfg.ReadOnly})
 }
 
 // FireflyCommands creates the command groups of the Firefly III API. inv is the parsed command line of the group to
@@ -46,7 +46,7 @@ func FireflyCommands(
 
 // CLICommands creates the command set of the CLI: the commands without a domain component, set up from the effective
 // configuration, and the given command groups. Add new commands here.
-func CLICommands(streams cli.IO, cfg config.CLIConfig, groups []cli.Command) []cli.Command {
+func CLICommands(streams cli.IO, cfg *config.CLIConfig, groups []cli.Command) []cli.Command {
 	return append([]cli.Command{
 		cli.NewVersionCommand(streams, cli.VersionOptions{Short: cfg.Version.Short}),
 		cli.NewLicensesCommand(streams, cli.LicensesOptions{

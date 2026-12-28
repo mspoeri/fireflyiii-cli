@@ -123,7 +123,9 @@ Use `ff3` for everything in Firefly III. Address and token are set. Never print 
   ten entries.
 ```
 
-The agent has all rights of your user, because Firefly III has no read-only tokens. The scripting guide has
+The agent has all rights of your user, because Firefly III has no read-only tokens. For an agent that should only read,
+also set `FIREFLY_READ_ONLY=true`: `ff3` then refuses every command that changes something. This prevents mistakes, but
+an agent that has the token can get around it. The scripting guide has
 [more instructions](docs/scripting.md#instructions-for-ai-agents) for agents that book or change transactions.
 
 ## Documentation

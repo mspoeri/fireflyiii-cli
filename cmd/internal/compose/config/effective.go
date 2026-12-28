@@ -63,6 +63,7 @@ func LoadCLI(args []string, src Sources) (CLIConfig, error) {
 	get(l, &cfg.Firefly.URL, file.URL, internal.URL())
 	get(l, &cfg.Firefly.Token, file.Token, internal.Token())
 	get(l, &cfg.Firefly.Timeout, file.Timeout, internal.Timeout())
+	get(l, &cfg.Firefly.ReadOnly, file.ReadOnly, internal.ReadOnly())
 	if err := l.err(); err != nil {
 		return CLIConfig{}, err
 	}
@@ -259,7 +260,9 @@ func parseEnv(raw string, dst any) error {
 	case *string:
 		*p = raw
 	case *bool:
-		*p, err = strconv.ParseBool(raw)
+		if *p, err = strconv.ParseBool(raw); err != nil {
+			err = errNotBoolean // the text of strconv names its function
+		}
 	case *time.Duration:
 		if internal.MissesUnit(raw) {
 			return fmt.Errorf("%q: %w", raw, internal.ErrMissingUnit)

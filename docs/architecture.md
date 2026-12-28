@@ -14,6 +14,7 @@ sequenceDiagram
     participant D as domain
     participant A as adapter/firefly
     participant F as Firefly III
+    H->>D: Allow: read-only mode
     H->>D: Check: address and token
     D->>A: Check
     H->>D: Validate: every input
@@ -26,7 +27,7 @@ sequenceDiagram
     H->>H: JSON to standard output
 ```
 
-With `--dry-run`, the handler leaves out `Check` and `Call` and prints the request after `Validate`.
+With `--dry-run`, the handler leaves out `Allow`, `Check` and `Call` and prints the request after `Validate`.
 
 An error goes back the same way to `cmd/ff3`, which turns it into the exit code.
 
@@ -41,18 +42,19 @@ command line, and adapters connect it to Firefly III.
 | `cmd/internal/compose` | Loads the settings, creates all components and connects them | What an operation does |
 | `internal/cli` | Selects the command, prints the help, opens inputs; holds commands without a domain service, such as `version` | Firefly III |
 | `internal/handler` | Names the commands, runs them, checks the text of JSON input, writes output and error texts | HTTP, the generated types |
-| `internal/domain` | Passes calls to the port | Command line, HTTP |
+| `internal/domain` | Refuses changes in read-only mode, passes calls to the port | Command line, HTTP |
 | `internal/port` | Defines the interface `FireflyAPI`, the kinds of results and of errors | Status codes, content types, headers |
 | `internal/adapter/firefly` | Checks values and bodies against the API, sends requests, turns answers into results or errors | Command names, exit codes, flags, environment variables |
 | `internal/adapter/firefly/client` | Generated code only: client, models and table of operations | |
 
-- `internal/domain` adds nothing to a call, because the business logic is in Firefly III. The layer keeps the direction
-  from handler to domain to port the same for every component.
+- `internal/domain` has one rule of its own, the [read-only mode](reference.md#read-only-mode); the business logic is in
+  Firefly III. `Call` itself refuses the change, so that no command can bypass the rule. `Allow` gives the same answer
+  before a handler reads any input. An operation that the domain does not know as reading is refused.
 - `Validate` of the port does everything that `Call` does except sending. The handler needs it to check all inputs
   before the first request, and a dry run ends there.
 - The adapter marks every operation that changes something (`Changes`): all but the GET requests, and two GET requests
-  that make the server act, `getCron` and `testNotification`. Only these have `--dry-run`. Check a new GET operation:
-  if it acts, add it to `changes` in `meta.go` and to `TestSafetyFlags`.
+  that make the server act, `getCron` and `testNotification`. Exactly these have `--dry-run` and are refused in
+  read-only mode. Check a new GET operation: if it acts, add it to `changes` in `meta.go` and to `TestSafetyFlags`.
 - An answer crosses the port as a kind of result or a kind of error, never as a status code. A new kind of error needs a
   sentinel in `internal/port/firefly_errors.go`, a case in `statusKind` (`outcome.go` of the adapter) and a word in
   `answerKind` (`firefly_errors.go` of the handler).
@@ -175,11 +177,13 @@ the server.
 
 `LoadOperation` checks the command line first and reports the first mistake in this order: unknown verb, flag syntax,
 `--print-fields` with other arguments, a flag given twice, `--batch` where it is not supported, arguments, required
-flags. This happens before the address and the token are checked. An argument that begins with a dash is refused,
-because the flag package stops at the first argument and would take a later flag for a file name. A flag does not take
-the name of a switch or a global flag for its value: `recurrences trigger --date --dry-run 1`, with a forgotten date,
-would send the request. An argument with such a name behind white space, as in `"1 --dry-run"`, is refused for the same
-reason.
+flags. An argument that begins with a dash is refused, because the flag package stops at the first
+argument and would take a later flag for a file name. A flag does not take the name of a switch or a global flag for its
+value: `recurrences trigger --date --dry-run 1`, with a forgotten date, would send the request. An argument with such a
+name behind white space, as in `"1 --dry-run"`, is refused for the same reason.
+
+The handler goes on with the read-only mode, and after it the address and the token. It reads no input before that. A
+dry run skips these two steps.
 
 For each input, the handler first checks the text of the JSON (`firefly_json.go`, `firefly_duplicates.go`):
 
@@ -414,9 +418,6 @@ missing step:
 | `TestEverySettingThroughEverySource` | The line in `effective.go` or the case in the test |
 | Your case in `factories_test.go` | The value in `factories.go` |
 | `TestGlobalFlags` | The list of names in that test |
-
-`CLIConfig` grows with every setting. If `make lint` then reports `hugeParam` for `CLICommands`, let that function take
-a pointer to it.
 
 A setting can be a `string`, a `bool` or a `time.Duration`. Another type needs a member of `SettingValue` and a case in
 `Define` (both in `flags.go`) and a case in `parseEnv` (`effective.go`).

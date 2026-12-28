@@ -46,8 +46,8 @@ type fireflyRun struct {
 	inv     cli.Invocation
 }
 
-// run checks the settings before it reads any input. Printing the fields of the body needs neither, and a dry run needs
-// no settings.
+// run checks before it reads any input that the operation is allowed, and then the settings. Printing the fields of the
+// body and a dry run send nothing: they are always allowed and need no settings.
 func (r *fireflyRun) run(ctx context.Context) error {
 	if r.inv.PrintFields {
 		if _, err := fmt.Fprintln(r.streams.Out, r.spec.BodyShape); err != nil {
@@ -57,6 +57,9 @@ func (r *fireflyRun) run(ctx context.Context) error {
 		return nil
 	}
 	if !r.inv.DryRun {
+		if err := r.svc.Allow(r.spec.OperationID); err != nil {
+			return readOnlyError(r.spec)
+		}
 		if err := r.svc.Check(); err != nil {
 			return settingsError(err)
 		}

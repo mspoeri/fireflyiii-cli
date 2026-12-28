@@ -60,6 +60,11 @@ func Timeout() Setting[time.Duration] {
 	}
 }
 
+// ReadOnly refuses every command that changes something.
+func ReadOnly() Setting[bool] {
+	return Setting[bool]{"read-only", EnvReadOnly, "refuse every command that changes something", DefaultReadOnly}
+}
+
 // VersionShort is the --short flag of the version command.
 func VersionShort() Setting[bool] {
 	return Setting[bool]{"short", EnvVersionShort, "print only the version number", DefaultVersionShort}
@@ -117,6 +122,7 @@ func RegisterCLI(s *Set) {
 	Define(s, URL())
 	Define(s, Token())
 	Define(s, Timeout())
+	Define(s, ReadOnly())
 }
 
 // RegisterVersion defines the flags of the version command.

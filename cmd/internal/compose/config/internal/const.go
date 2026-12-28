@@ -15,6 +15,7 @@ const (
 	DefaultURL          = ""
 	DefaultToken        = ""
 	DefaultTimeout      = 30 * time.Second
+	DefaultReadOnly     = false
 
 	DefaultVersionShort = false
 )

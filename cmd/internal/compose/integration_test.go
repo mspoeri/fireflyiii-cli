@@ -297,6 +297,7 @@ func (s *WireSuite) TestNothingIsSent() {
 		c := s.call(d, operation, &r)
 		for _, in := range c.inputs(s.T(), operation) {
 			s.dryRun(in)
+			s.refused(in, "not allowed with --read-only", "--read-only")
 			in.args = append([]string{"--dry-run", "--dry-run=false"}, in.args...)
 			s.refused(in, "--dry-run given more than once")
 		}
@@ -340,7 +341,7 @@ func (s *WireSuite) TestDryRunAfterValue() {
 }
 
 // noValues returns flags that no flag in front of them takes for its value.
-func noValues() []string { return []string{"--dry-run", "--dry-run=true", "--help"} }
+func noValues() []string { return []string{"--dry-run", "--dry-run=true", "--read-only", "--help"} }
 
 // TestForgottenValue covers calls that are right but for a forgotten value, so nothing else would stop the request.
 func (s *WireSuite) TestForgottenValue() {
@@ -355,6 +356,9 @@ func (s *WireSuite) TestForgottenValue() {
 			s.refused(input{command: args[:2], args: args[2:]}, "flag needs an argument: -"+args[2][2:]+", or write ")
 		}
 		for _, name := range config.GlobalFlags() {
+			if name == "read-only" { // needs no value
+				continue
+			}
 			s.refused(input{command: []string{"rules", "fire"}, args: []string{"5"}},
 				"flag needs an argument: -"+name+", or write ", "--"+name, next)
 		}
@@ -482,6 +486,15 @@ func (s *WireSuite) TestDryRunRefuses() {
 			s.Equal("invalid", line.Result)
 			s.Contains(line.Error, tc.reason)
 		})
+	}
+}
+
+// TestReadOnlyComesFirst requires that read-only mode is reported and not the mistake in the input.
+func (s *WireSuite) TestReadOnlyComesFirst() {
+	for _, tc := range unsendables() {
+		for _, in := range []input{tc.single, tc.batch} {
+			s.refused(in, "not allowed with --read-only", "--read-only")
+		}
 	}
 }
 

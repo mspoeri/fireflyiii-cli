@@ -17,12 +17,14 @@ type Logging struct {
 	Format string
 }
 
-// Firefly holds the settings of the connection to Firefly III. An empty URL or Token is not an error here, because not
-// every command needs them.
+// Firefly holds the settings of the connection to Firefly III and of its use. An empty URL or Token is not an error
+// here, because not every command needs them.
 type Firefly struct {
 	URL     string
 	Token   string
 	Timeout time.Duration
+	// ReadOnly refuses every operation that changes something.
+	ReadOnly bool
 }
 
 // Version holds the settings of the version command.

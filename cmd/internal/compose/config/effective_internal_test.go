@@ -31,6 +31,12 @@ func (s *ParseEnvSuite) TestParseEnv() {
 		s.Contains(err.Error(), `"soon"`)
 	})
 
+	s.Run("invalid bool says what is expected", func() {
+		var b bool
+
+		s.Require().EqualError(parseEnv("yes", &b), `parse "yes": expected true or false`)
+	})
+
 	s.Run("unsupported type", func() {
 		var n int
 

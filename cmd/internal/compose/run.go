@@ -44,7 +44,7 @@ func RunCLI(ctx context.Context, p CLIProcess) error {
 
 	logger.DebugContext(ctx, "run command", slog.String("command", cfg.Command))
 
-	svc := FireflyDomain(FireflyAdapter(logger, cfg.Firefly))
+	svc := FireflyDomain(FireflyAdapter(logger, cfg.Firefly), cfg.Firefly)
 	specs := handler.FireflySpecs(svc.Operations())
 	// The flags of an operation are known only now, because they come from the operations of the service.
 	inv, err := config.LoadOperation(cfg.Command, cfg.Args, specs)
@@ -59,7 +59,7 @@ func RunCLI(ctx context.Context, p CLIProcess) error {
 	streams := cli.IO{
 		In: p.Stdin, Out: p.Stdout, Err: p.Stderr, InIsTerminal: p.StdinIsTerminal, Open: p.OpenFile, Stat: p.StatFile,
 	}
-	commands := CLICommands(streams, cfg, FireflyCommands(streams, logger, svc, specs, inv))
+	commands := CLICommands(streams, &cfg, FireflyCommands(streams, logger, svc, specs, inv))
 
 	return cli.New(p.Stdout, config.CLIUsage(specs), commands...).Run(ctx, cfg.Command, cfg.Args)
 }

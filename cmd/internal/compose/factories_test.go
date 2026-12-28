@@ -15,6 +15,7 @@ import (
 	"github.com/mspoeri/fireflyiii-cli/cmd/internal/compose/config"
 	"github.com/mspoeri/fireflyiii-cli/internal/apperror"
 	"github.com/mspoeri/fireflyiii-cli/internal/cli"
+	"github.com/mspoeri/fireflyiii-cli/internal/domain"
 	"github.com/mspoeri/fireflyiii-cli/internal/licenses"
 	"github.com/mspoeri/fireflyiii-cli/internal/port"
 )
@@ -49,14 +50,22 @@ func (s *FactorySuite) TestFirefly() {
 			s.Require().ErrorIs(compose.FireflyAdapter(logger, cfg).Check(), port.ErrNotConfigured)
 		}
 		api := compose.FireflyAdapter(logger, config.Firefly{URL: "http://f.test", Token: "t"})
-		s.Require().NoError(compose.FireflyDomain(api).Check())
+		s.Require().NoError(compose.FireflyDomain(api, config.Firefly{}).Check())
 	})
+}
+
+func (s *FactorySuite) TestReadOnly() {
+	api := compose.FireflyAdapter(slog.New(slog.DiscardHandler), config.Firefly{})
+
+	s.Require().ErrorIs(compose.FireflyDomain(api, config.Firefly{ReadOnly: true}).Allow("storeAccount"),
+		domain.ErrReadOnly)
+	s.Require().NoError(compose.FireflyDomain(api, config.Firefly{}).Allow("storeAccount"))
 }
 
 func (s *FactorySuite) TestCLICommands() {
 	s.Run("version options are mapped", func() {
 		var out bytes.Buffer
-		cfg := config.CLIConfig{Version: config.Version{Short: true}}
+		cfg := &config.CLIConfig{Version: config.Version{Short: true}}
 		commands := compose.CLICommands(cli.IO{Out: &out}, cfg, nil)
 
 		s.Require().NoError(commands[0].Run(s.T().Context(), nil))
@@ -66,7 +75,7 @@ func (s *FactorySuite) TestCLICommands() {
 
 	s.Run("the license texts are mapped", func() {
 		var out bytes.Buffer
-		commands := compose.CLICommands(cli.IO{Out: &out}, config.CLIConfig{}, nil)
+		commands := compose.CLICommands(cli.IO{Out: &out}, &config.CLIConfig{}, nil)
 
 		s.Require().NoError(commands[1].Run(s.T().Context(), nil))
 
@@ -76,7 +85,7 @@ func (s *FactorySuite) TestCLICommands() {
 	})
 
 	s.Run("contains the commands without a domain service and the groups", func() {
-		commands := compose.CLICommands(cli.IO{Out: io.Discard}, config.CLIConfig{}, []cli.Command{{Name: "about"}})
+		commands := compose.CLICommands(cli.IO{Out: io.Discard}, &config.CLIConfig{}, []cli.Command{{Name: "about"}})
 		names := make([]string, 0, len(commands))
 		for _, c := range commands {
 			names = append(names, c.Name)

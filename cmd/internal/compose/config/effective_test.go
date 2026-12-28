@@ -105,6 +105,15 @@ func (s *CLISuite) TestGlobalSettings() {
 		s.Equal("warn", cfg.Logging.Level)
 	})
 
+	s.Run("the flag turns off a read-only mode of the environment", func() {
+		vars := map[string]string{internal.EnvReadOnly: "true"}
+
+		cfg, err := s.load(inputs{args: []string{"--read-only=false", "version"}, vars: vars})
+
+		s.Require().NoError(err)
+		s.False(cfg.Firefly.ReadOnly)
+	})
+
 	s.Run("missing config file", func() {
 		_, err := s.load(inputs{args: []string{flagConfig, "/missing.yaml", "version"}})
 
@@ -349,6 +358,7 @@ func (s *CLISuite) TestEverySettingThroughEverySource() {
 		"url":        {"url", "http://f.test", func(c config.CLIConfig) any { return c.Firefly.URL }, "http://f.test"},
 		"token":      {"token", "secret", func(c config.CLIConfig) any { return c.Firefly.Token }, "secret"},
 		"timeout":    {"timeout", "5s", func(c config.CLIConfig) any { return c.Firefly.Timeout }, 5 * time.Second},
+		"read-only":  {"read-only", "true", func(c config.CLIConfig) any { return c.Firefly.ReadOnly }, true},
 	}
 	command := map[string]cliCase{
 		"short": {"version:\n  short", "true", func(c config.CLIConfig) any { return c.Version.Short }, true},
@@ -484,7 +494,8 @@ func (s *CLISuite) TestBadFlagSyntax() {
 	s.Run("the name of a flag is no value", func() {
 		for _, args := range [][]string{
 			{"--url", "--token", "SECRET", "version"},
-			{"--url", "-dry-run", "SECRET"},
+			{"--read-only", "--url", "-dry-run", "SECRET"},
+			{"--url", "--read-only", "SECRET"},
 			{"--log-level", "info", "--url", "--batch", "---token=SECRET"},
 			{"--url", "--token=SECRET", "version"},
 			{"--url", "--help"},

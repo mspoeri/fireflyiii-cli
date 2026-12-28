@@ -19,10 +19,14 @@ var (
 	errCall     = errors.New("call")
 )
 
+func operations() []port.FireflyOperation {
+	return []port.FireflyOperation{{ID: "read"}, {ID: "change", Changes: true}}
+}
+
 // fakeAPI answers every call with an error of its own and records the requests.
 type fakeAPI struct{ got []string }
 
-func (*fakeAPI) Operations() []port.FireflyOperation { return []port.FireflyOperation{{ID: "one"}} }
+func (*fakeAPI) Operations() []port.FireflyOperation { return operations() }
 
 func (*fakeAPI) Check() error { return errCheck }
 
@@ -51,16 +55,39 @@ type FireflySuite struct {
 func (s *FireflySuite) TestFirefly() {
 	s.Run("passes requests, results and errors through", func() {
 		api := &fakeAPI{}
-		svc := domain.NewFirefly(api)
+		svc := domain.NewFirefly(api, domain.FireflyOptions{})
 
-		s.Equal([]port.FireflyOperation{{ID: "one"}}, svc.Operations())
+		s.Equal(operations(), svc.Operations())
 		s.Require().ErrorIs(svc.Check(), errCheck)
 		s.Require().ErrorIs(svc.Validate(port.FireflyRequest{OperationID: "a"}), errValidate)
-		result, err := svc.Call(s.T().Context(), port.FireflyRequest{OperationID: "b"})
+		result, err := svc.Call(s.T().Context(), port.FireflyRequest{OperationID: "change"})
 		s.Require().ErrorIs(err, errCall)
 		s.Equal(port.ResultJSON, result.Kind)
 		s.Equal([]string{"foo"}, svc.IgnoredSearchOperators("foo:1"))
-		s.Equal([]string{"validate a", "call b", "operators foo:1"}, api.got)
+		s.Equal([]string{"validate a", "call change", "operators foo:1"}, api.got)
+		s.Require().NoError(svc.Allow("change"))
+	})
+}
+
+func (s *FireflySuite) TestReadOnly() {
+	api := &fakeAPI{}
+	svc := domain.NewFirefly(api, domain.FireflyOptions{ReadOnly: true})
+
+	s.Run("refuses what changes something, and what it does not know", func() {
+		for _, id := range []string{"change", "unknown"} {
+			s.Require().ErrorIs(svc.Allow(id), domain.ErrReadOnly)
+			_, err := svc.Call(s.T().Context(), port.FireflyRequest{OperationID: id})
+			s.Require().ErrorIs(err, domain.ErrReadOnly)
+		}
+		s.Empty(api.got)
+	})
+
+	s.Run("allows what changes nothing, and every check", func() {
+		s.Require().NoError(svc.Allow("read"))
+		_, err := svc.Call(s.T().Context(), port.FireflyRequest{OperationID: "read"})
+		s.Require().ErrorIs(err, errCall)
+		s.Require().ErrorIs(svc.Validate(port.FireflyRequest{OperationID: "change"}), errValidate)
+		s.Equal([]string{"call read", "validate change"}, api.got)
 	})
 }
 
