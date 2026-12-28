@@ -4,8 +4,8 @@
 //
 // CLI commands are one <component>_cli.go per component with a constructor that returns []cli.Command, and further
 // files with the same prefix where it grows: [NewFireflyCommands] is in firefly_cli.go, the names of the commands are
-// in firefly_names.go, the runs in firefly_single.go and firefly_batch.go, the texts of the errors in
-// firefly_errors.go.
+// in firefly_names.go, the runs in firefly_single.go and firefly_batch.go, the check of the JSON text in
+// firefly_json.go, the texts of the errors in firefly_errors.go.
 //
 // It may import internal/domain, internal/port and internal/cli (for the Command type), and it must not import
 // internal/adapter. Options arrive as plain structs that a factory in cmd/internal/compose fills from the effective

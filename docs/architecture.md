@@ -38,7 +38,7 @@ command line, and adapters connect it to Firefly III.
 | `cmd/ff3` | Reads the process environment, handles signals, turns an error into an exit code | Commands, settings |
 | `cmd/internal/compose` | Loads the settings, creates all components and connects them | What an operation does |
 | `internal/cli` | Selects the command, prints the help, opens inputs; holds commands without a domain service, such as `version` | Firefly III |
-| `internal/handler` | Names the commands, runs them, writes output and error texts | HTTP, the generated types |
+| `internal/handler` | Names the commands, runs them, checks that JSON input is readable text, writes output and error texts | HTTP, the generated types |
 | `internal/domain` | Passes calls to the port | Command line, HTTP |
 | `internal/port` | Defines the interface `FireflyAPI`, the kinds of results and of errors | Status codes, content types, headers |
 | `internal/adapter/firefly` | Checks values and bodies, sends requests, turns answers into results or errors | Command names, exit codes |
@@ -164,7 +164,12 @@ the server.
 flags. This happens before the address and the token are checked. An argument that begins with a dash is refused,
 because the flag package stops at the first argument and would take a later flag for a file name.
 
-Then the adapter checks the values (`binding.go`, `body.go`, `duplicates.go`):
+For each input, the handler first checks the text of the JSON (`firefly_json.go`), because this does not depend on the
+API. It refuses bytes that are not UTF-8, a byte order mark at the start, and half of a surrogate pair, such as
+`\ud800`. PHP cannot read such a body: the server takes it as empty and can report success. The text of an upload is
+not checked.
+
+Then the adapter checks what depends on the API (`binding.go`, `body.go`, `duplicates.go`):
 
 | Part | Refused | Reason |
 | --- | --- | --- |

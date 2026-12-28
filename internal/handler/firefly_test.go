@@ -291,6 +291,22 @@ func (s *FireflySuite) TestSingleOrder() {
 		s.Empty(s.out.String())
 	})
 
+	s.Run("an unreadable input is neither checked nor sent, and nor is a valid one next to it", func() {
+		s.files = map[string]string{"valid.json": `{}`, "latin1.json": "{\"a\":\"K\xfcche\"}"}
+		const want = "usage error: latin1.json: invalid request: invalid JSON: not valid UTF-8; save the input as UTF-8 " +
+			"without a byte order mark"
+
+		err := s.run("", store("latin1.json", "valid.json"))
+
+		s.Require().ErrorIs(err, apperror.ErrUsage)
+		s.Require().EqualError(err, want)
+		s.Empty(s.api.calls)
+
+		s.Require().EqualError(s.run("", store("valid.json", "latin1.json")), want)
+		s.Equal([]string{"validate {}"}, s.api.calls)
+		s.Empty(s.out.String())
+	})
+
 	s.Run("a missing file stops the run before any check", func() {
 		s.files = map[string]string{"a": `{"bad":1}`}
 
@@ -413,6 +429,11 @@ func (s *FireflySuite) TestUpload() {
 
 		s.Require().NoError(s.run("", upload("r.pdf")))
 		s.Equal([]string{"validate", "call \x00raw"}, s.api.calls)
+	})
+
+	s.Run("may hold bytes that are no JSON text", func() {
+		s.Require().NoError(s.run("\xff\\ud800", upload()))
+		s.Equal([]string{"validate", "call \xff\\ud800"}, s.api.calls)
 	})
 
 	s.Run("has no size limit", func() {
@@ -751,6 +772,13 @@ func (s *FireflySuite) TestBatch() {
 			`{"input":"a","line":4,"result":"ok","kind":"json","body":{"n":2}}`,
 		}, s.lines())
 		s.Equal(2, s.api.closed)
+	})
+
+	s.Run("an unreadable body is neither checked nor sent", func() {
+		s.Require().EqualError(s.run(`{"body":{"a":"\ud800"}}`+"\n"+`{"body":{"b":1}}`, batch("store")), errBatch)
+
+		s.Equal([]string{`validate {"b":1}`, `call {"b":1}`}, s.api.calls)
+		s.Contains(s.lines()[0], `"result":"invalid","kind":"invalid-request","error":"invalid JSON: unpaired surrogate`)
 	})
 
 	s.Run("the values come from the line, with numbers as written", func() {

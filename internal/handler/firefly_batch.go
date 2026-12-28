@@ -82,6 +82,9 @@ func (r *fireflyRun) batchCall(ctx context.Context, line []byte) batchLine {
 	if err != nil {
 		return batchError(err)
 	}
+	if err = checkJSONText(req.body); err != nil {
+		return batchError(err)
+	}
 	if err = r.svc.Validate(req.build()); err != nil {
 		return batchError(err)
 	}
