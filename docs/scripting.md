@@ -336,7 +336,7 @@ what you leave out, so read it, change it and send all of it back. This adds a t
 
 ```sh
 ff3 rules get 1 \
-  | jq '.data.attributes.triggers | map(del(.id, .created_at, .updated_at))
+  | jq '.data.attributes.triggers | map(del(.id, .order, .created_at, .updated_at))
       | {triggers: (. + [{type: "amount_more", value: "10"}])}' \
   | ff3 rules update 1
 ```

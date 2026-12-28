@@ -1,6 +1,7 @@
 ---
 # Overlay on the vendored spec, applied by oapi-codegen (client.yaml): routes and fields that Firefly III 6.7.23 serves
-# or needs and that spec 6.7.8 lacks or gets wrong. docs/firefly-iii-api.md has the evidence for every action.
+# or needs and that spec 6.7.8 lacks or gets wrong, and, at the end, the fields that the server ignores.
+# docs/firefly-iii-api.md has the evidence for every action.
 #
 # Rules ("Rules for the overlay" on the same page):
 #   - An added operation is a whole path entry in an update of `$.paths`; no action targets a path item or an operation.
@@ -666,12 +667,6 @@ actions:
       batch_submission:
         type: boolean
         description: Store the journals as part of a batch.
-  - target: $.components.schemas.TransactionUpdate.properties
-    description: Creates uncompleted journals for batch finish.
-    update:
-      batch_submission:
-        type: boolean
-        description: Store the journals as part of a batch.
   - target: $.components.schemas.RuleTriggerUpdate.properties
     description: >-
       6.7.23 reads prohibited on update as on store; without it get | update loses the negation of a trigger.
@@ -688,3 +683,142 @@ actions:
       - Category
       - Transaction
       - Recurrence
+  # From here on: what the server accepts and ignores. ff3 refuses what is removed here, instead of reporting success.
+  #
+  # Body fields that the server takes from the path or sets itself.
+  - target: $.components.schemas.BudgetStore.properties.order
+    description: A new budget always becomes the last one.
+    remove: true
+  - target: $.components.schemas.BudgetUpdate.properties.order
+    description: The server does not change the order of a budget.
+    remove: true
+  - target: $.components.schemas.BudgetLimitStore.properties.budget_id
+    description: The server takes the budget from the path.
+    remove: true
+  - target: $.components.schemas.BudgetLimitUpdate.properties.budget_id
+    description: The server takes the budget from the path.
+    remove: true
+  - target: $.components.schemas.CurrencyExchangeRateUpdate.properties.from
+    description: An update changes only the date and the rate.
+    remove: true
+  - target: $.components.schemas.CurrencyExchangeRateUpdate.properties.to
+    description: An update changes only the date and the rate.
+    remove: true
+  - target: $.components.schemas.RuleTriggerStore.properties.order
+    description: The server numbers the triggers by their position in the list.
+    remove: true
+  - target: $.components.schemas.RuleTriggerUpdate.properties.order
+    description: The server numbers the triggers by their position in the list.
+    remove: true
+  - target: $.components.schemas.RuleActionStore.properties.order
+    description: The server numbers the actions by their position in the list.
+    remove: true
+  - target: $.components.schemas.RuleActionUpdate.properties.order
+    description: The server numbers the actions by their position in the list.
+    remove: true
+  # The same in schemas that also describe an answer. Answers are passed on unread, so they keep these fields.
+  - target: $.components.schemas.LinkType.properties.editable
+    description: A new link type is always editable.
+    remove: true
+  - target: $.components.schemas.User.properties.created_at
+    description: The server sets the times itself.
+    remove: true
+  - target: $.components.schemas.User.properties.updated_at
+    description: The server sets the times itself.
+    remove: true
+  - target: $.components.schemas.Preference.properties.created_at
+    description: The server sets the times itself.
+    remove: true
+  - target: $.components.schemas.Preference.properties.updated_at
+    description: The server sets the times itself.
+    remove: true
+  # The server does not read these, or reads them and does not use them.
+  - target: $.components.schemas.BudgetStore.properties.fire_webhooks
+    description: The webhooks of a new budget fire with false too.
+    remove: true
+  - target: $.components.schemas.BudgetUpdate.properties.fire_webhooks
+    description: The webhooks of a changed budget fire with false too.
+    remove: true
+  - target: $.components.schemas.BudgetLimitStore.properties.period
+    description: The server does not store a period.
+    remove: true
+  - target: $.components.schemas.PiggyBankStore.properties.active
+    description: A new piggy bank is always active.
+    remove: true
+  - target: $.components.schemas.PiggyBankStore.properties.current_amount
+    description: The server reads current_amount only in the items of accounts.
+    remove: true
+  - target: $.components.schemas.PiggyBankAccountStore.properties.id
+    description: The server reads account_id, not id.
+    remove: true
+  - target: $.components.schemas.PiggyBankAccountStore.properties.name
+    description: The server reads account_id, not the name.
+    remove: true
+  - target: $.components.schemas.PiggyBankUpdate.properties.active
+    description: The server does not change active.
+    remove: true
+  - target: $.components.schemas.PiggyBankAccountUpdate.properties.name
+    description: The server reads account_id, not the name.
+    remove: true
+  - target: $.components.schemas.WebhookUpdate.properties.secret
+    description: An update does not change the secret.
+    remove: true
+  # An update of a budget limit ignores these fields of the answer.
+  - target: $.components.schemas.BudgetLimitUpdate.properties.created_at
+    description: The server sets the times itself.
+    remove: true
+  - target: $.components.schemas.BudgetLimitUpdate.properties.updated_at
+    description: The server sets the times itself.
+    remove: true
+  - target: $.components.schemas.BudgetLimitUpdate.properties.period
+    description: The server does not store a period.
+    remove: true
+  - target: $.components.schemas.BudgetLimitUpdate.properties.spent
+    description: The server calculates the amount.
+    remove: true
+  - target: $.components.schemas.BudgetLimitUpdate.properties.pc_amount
+    description: The server calculates the amount.
+    remove: true
+  - target: $.components.schemas.BudgetLimitUpdate.properties.object_has_currency_setting
+    description: The server sets it itself.
+    remove: true
+  - target: $.components.schemas.BudgetLimitUpdate.properties.currency_name
+    description: The server reads only the ID and the code of the currency.
+    remove: true
+  - target: $.components.schemas.BudgetLimitUpdate.properties.currency_symbol
+    description: The server reads only the ID and the code of the currency.
+    remove: true
+  - target: $.components.schemas.BudgetLimitUpdate.properties.currency_decimal_places
+    description: The server reads only the ID and the code of the currency.
+    remove: true
+  - target: $.components.schemas.BudgetLimitUpdate.properties.primary_currency_id
+    description: A budget limit cannot change the primary currency.
+    remove: true
+  - target: $.components.schemas.BudgetLimitUpdate.properties.primary_currency_code
+    description: A budget limit cannot change the primary currency.
+    remove: true
+  - target: $.components.schemas.BudgetLimitUpdate.properties.primary_currency_name
+    description: A budget limit cannot change the primary currency.
+    remove: true
+  - target: $.components.schemas.BudgetLimitUpdate.properties.primary_currency_symbol
+    description: A budget limit cannot change the primary currency.
+    remove: true
+  - target: $.components.schemas.BudgetLimitUpdate.properties.primary_currency_decimal_places
+    description: A budget limit cannot change the primary currency.
+    remove: true
+  # An update of a transaction ignores these fields of the answer.
+  - target: $.components.schemas.TransactionSplitUpdate.properties.currency_name
+    description: The server reads only the ID and the code of the currency.
+    remove: true
+  - target: $.components.schemas.TransactionSplitUpdate.properties.currency_symbol
+    description: The server reads only the ID and the code of the currency.
+    remove: true
+  - target: $.components.schemas.TransactionSplitUpdate.properties.currency_decimal_places
+    description: The server reads only the ID and the code of the currency.
+    remove: true
+  - target: $.components.schemas.TransactionSplitUpdate.properties.foreign_currency_symbol
+    description: The server reads only the ID and the code of the foreign currency.
+    remove: true
+  - target: $.components.schemas.TransactionSplitUpdate.properties.foreign_currency_decimal_places
+    description: The server reads only the ID and the code of the foreign currency.
+    remove: true

@@ -174,7 +174,6 @@ func (s *ShapeSuite) TestRequired() {
 			"required":                {"storeCategory", "name", true},
 			"not in an update":        {"updateCategory", "name", false},
 			"required and nullable":   {"storeRecurrence", "repeat_until", false},
-			"required and read-only":  {"storeBudgetLimit", "budget_id", false},
 			"required and write-only": {"storeTransactionLink", "link_type_id", false},
 			"required in some cases":  {"storeRule", "rule_group_id", false},
 			"required by the overlay": {"updateUser", "role", true},
