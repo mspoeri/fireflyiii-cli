@@ -262,9 +262,9 @@ Differences from a normal call:
 | One input has a mistake | nothing is sent, exit code 2 | the others are sent, exit code 1 |
 | Firefly III refuses one | the call stops, exit code 1 | the others are sent, exit code 1 |
 
-In both cases, all files are checked before the first request. If one does not exist, cannot be read or is a directory,
-nothing is sent, exit code 1. A file must therefore exist when `ff3` starts, even if it comes after `-` in the
-arguments.
+In both cases, all files are checked before the first request. If one does not exist, is a directory or is a
+regular file that cannot be read, nothing is sent, exit code 1. A file must therefore exist when `ff3` starts, even if
+it comes after `-` in the arguments.
 
 ## Batch output
 
