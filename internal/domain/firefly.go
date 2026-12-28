@@ -15,26 +15,7 @@ type FireflyOptions struct {
 // Firefly gives access to the operations of a Firefly III instance. Its only rule is [FireflyOptions.ReadOnly]:
 // Firefly III holds the business logic.
 type Firefly struct {
-	api  port.FireflyAPI
-	opts FireflyOptions
-	// reading holds the IDs of the operations that change nothing. It is filled only for ReadOnly.
-	reading map[string]bool
-}
-
-// NewFirefly returns the service on top of api.
-func NewFirefly(api port.FireflyAPI, opts FireflyOptions) *Firefly {
-	f := &Firefly{api: api, opts: opts, reading: map[string]bool{}}
-	if !opts.ReadOnly {
-		return f
-	}
-	operations := api.Operations()
-	for i := range operations {
-		if !operations[i].Changes {
-			f.reading[operations[i].ID] = true
-		}
-	}
-
-	return f
+	api *guardedAPI
 }
 
 // Operations returns the available operations, sorted by ID.
@@ -42,13 +23,7 @@ func (f *Firefly) Operations() []port.FireflyOperation { return f.api.Operations
 
 // Allow returns [ErrReadOnly] if the settings forbid to call the operation, so that a caller can stop before it reads
 // any input. An operation that is not known to change nothing counts as one that does.
-func (f *Firefly) Allow(operationID string) error {
-	if f.opts.ReadOnly && !f.reading[operationID] {
-		return ErrReadOnly
-	}
-
-	return nil
-}
+func (f *Firefly) Allow(operationID string) error { return f.api.allow(operationID) }
 
 // Check reports missing or unusable settings.
 func (f *Firefly) Check() error { return f.api.Check() }
@@ -58,9 +33,16 @@ func (f *Firefly) Validate(req port.FireflyRequest) error { return f.api.Validat
 
 // Call checks a request and sends it, unless [Firefly.Allow] forbids it. The caller closes the body of the result.
 func (f *Firefly) Call(ctx context.Context, req port.FireflyRequest) (port.FireflyResult, error) {
-	if err := f.Allow(req.OperationID); err != nil {
-		return port.FireflyResult{}, err
-	}
-
 	return f.api.Call(ctx, req)
 }
+
+// CallAll requests all pages of a list operation and returns one document with their entries, see
+// [port.ListAPI.CallAll]. Like [Firefly.Call], it is refused if [Firefly.Allow] forbids the operation. The caller
+// closes the body of the result.
+func (f *Firefly) CallAll(ctx context.Context, req port.FireflyRequest) (port.FireflyResult, error) {
+	return f.api.CallAll(ctx, req)
+}
+
+// ExtentOf returns the extent of the list in an answer of [Firefly.Call]. It is zero for a whole list, and for an
+// answer that is not a page of a list.
+func (f *Firefly) ExtentOf(answer []byte) port.ListExtent { return f.api.ExtentOf(answer) }
