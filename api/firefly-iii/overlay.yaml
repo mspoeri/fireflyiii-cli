@@ -506,6 +506,30 @@ actions:
     update:
       type: integer
       example: 5
+  - target: $.components.schemas.CurrencyStore.properties.primary
+    description: The server reads default, not primary.
+    remove: true
+  - target: $.components.schemas.CurrencyStore.properties
+    description: The server reads default, not primary.
+    update:
+      default:
+        type: boolean
+        enum:
+          - true
+        example: true
+        description: Makes the new currency the primary currency. The server ignores false.
+  - target: $.components.schemas.CurrencyUpdate.properties.primary
+    description: The server reads default, not primary.
+    remove: true
+  - target: $.components.schemas.CurrencyUpdate.properties
+    description: The server reads default, not primary.
+    update:
+      default:
+        type: boolean
+        enum:
+          - true
+        example: true
+        description: Makes the currency the primary currency. The server ignores false.
   - target: $.components.schemas.PiggyBankAccountStore.properties
     description: The server requires account_id.
     update:

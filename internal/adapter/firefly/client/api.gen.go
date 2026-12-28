@@ -679,23 +679,45 @@ func (CreditCardTypeProperty) Values() []string {
 	}
 }
 
-// Defines values for CurrencyUpdatePrimary.
+// Defines values for CurrencyStoreDefault.
 const (
-	True CurrencyUpdatePrimary = true
+	CurrencyStoreDefaultTrue CurrencyStoreDefault = true
 )
 
-// Valid indicates whether the value is a known member of the CurrencyUpdatePrimary enum.
-func (e CurrencyUpdatePrimary) Valid() bool {
+// Valid indicates whether the value is a known member of the CurrencyStoreDefault enum.
+func (e CurrencyStoreDefault) Valid() bool {
 	switch e {
-	case True:
+	case CurrencyStoreDefaultTrue:
 		return true
 	default:
 		return false
 	}
 }
 
-// Values returns the values of the CurrencyUpdatePrimary enum as text, without the null of the spec.
-func (CurrencyUpdatePrimary) Values() []string {
+// Values returns the values of the CurrencyStoreDefault enum as text, without the null of the spec.
+func (CurrencyStoreDefault) Values() []string {
+	return []string{
+		"true",
+	}
+}
+
+// Defines values for CurrencyUpdateDefault.
+const (
+	CurrencyUpdateDefaultTrue CurrencyUpdateDefault = true
+)
+
+// Valid indicates whether the value is a known member of the CurrencyUpdateDefault enum.
+func (e CurrencyUpdateDefault) Valid() bool {
+	switch e {
+	case CurrencyUpdateDefaultTrue:
+		return true
+	default:
+		return false
+	}
+}
+
+// Values returns the values of the CurrencyUpdateDefault enum as text, without the null of the spec.
+func (CurrencyUpdateDefault) Values() []string {
 	return []string{
 		"true",
 	}
@@ -4509,6 +4531,11 @@ type CurrencyStore struct {
 	// Example: 2
 	DecimalPlaces *int32 `json:"decimal_places,omitempty"`
 
+	// Default Makes the new currency the primary currency. The server ignores false.
+	//
+	// Example: true
+	Default *CurrencyStoreDefault `json:"default,omitempty"`
+
 	// Enabled Defaults to true
 	//
 	// Example: true
@@ -4517,14 +4544,14 @@ type CurrencyStore struct {
 	// Name Example: Ankh-Morpork dollar
 	Name string `json:"name"`
 
-	// Primary Make this currency the primary currency for the current administration. You can set this value to FALSE, in which case nothing will change to the primary currency. If you set it to TRUE, the current primary currency will no longer be the primary currency.
-	//
-	// Example: true
-	Primary *bool `json:"primary,omitempty"`
-
 	// Symbol Example: AM$
 	Symbol string `json:"symbol"`
 }
+
+// CurrencyStoreDefault Makes the new currency the primary currency. The server ignores false.
+//
+// Example: true
+type CurrencyStoreDefault bool
 
 // CurrencyUpdate defines model for CurrencyUpdate.
 type CurrencyUpdate struct {
@@ -4538,6 +4565,11 @@ type CurrencyUpdate struct {
 	// Example: 2
 	DecimalPlaces *int32 `json:"decimal_places,omitempty"`
 
+	// Default Makes the currency the primary currency. The server ignores false.
+	//
+	// Example: true
+	Default *CurrencyUpdateDefault `json:"default,omitempty"`
+
 	// Enabled If the currency is enabled
 	//
 	// Example: true
@@ -4548,21 +4580,16 @@ type CurrencyUpdate struct {
 	// Example: Ankh-Morpork dollar
 	Name *string `json:"name,omitempty"`
 
-	// Primary If the currency must be the primary for the user. You can only submit TRUE. Submitting FALSE will not drop this currency as the primary currency, because then the system would be without one.
-	//
-	// Example: true
-	Primary *CurrencyUpdatePrimary `json:"primary,omitempty"`
-
 	// Symbol The currency symbol
 	//
 	// Example: AM$
 	Symbol *string `json:"symbol,omitempty"`
 }
 
-// CurrencyUpdatePrimary If the currency must be the primary for the user. You can only submit TRUE. Submitting FALSE will not drop this currency as the primary currency, because then the system would be without one.
+// CurrencyUpdateDefault Makes the currency the primary currency. The server ignores false.
 //
 // Example: true
-type CurrencyUpdatePrimary bool
+type CurrencyUpdateDefault bool
 
 // DataDestroyObject defines model for DataDestroyObject.
 type DataDestroyObject string
