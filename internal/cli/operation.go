@@ -73,6 +73,8 @@ type OperationSpec struct {
 	Body        BodyKind
 	// BodyFields are the top-level fields of a JSON body.
 	BodyFields []string
+	// BodyRequired are the fields of BodyFields that a body must contain, because their values are lost otherwise.
+	BodyRequired []string
 	// BodyShape holds the fields of a JSON body at every level, as JSON text.
 	BodyShape string
 	Results   []ResultKind

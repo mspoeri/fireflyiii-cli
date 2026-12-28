@@ -172,7 +172,11 @@ func (s *WireSuite) call(d *spec, operation *cli.OperationSpec, r *route) call {
 	}
 	c.path = replaceAll(c.path, path)
 	if len(r.body) > 0 {
-		c.body = `{ }` // the space would be lost if the CLI wrote the body anew
+		fields := make([]string, 0, len(r.required))
+		for _, name := range r.required {
+			fields = append(fields, fmt.Sprintf("%q:null", name))
+		}
+		c.body = "{ " + strings.Join(fields, ",") + "}" // the space would be lost if the CLI wrote the body anew
 		c.envelope.Body = json.RawMessage(c.body)
 	}
 
@@ -230,7 +234,11 @@ func (s *WireSuite) TestEveryOperation() {
 		line, err := json.Marshal(c.envelope)
 		s.Require().NoError(err)
 		// Marshal writes the body anew, but the batch must not.
-		line = bytes.Replace(line, []byte(`"body":{}`), []byte(`"body":`+c.body), 1)
+		if c.body != "" {
+			var compact bytes.Buffer
+			s.Require().NoError(json.Compact(&compact, []byte(c.body)))
+			line = bytes.Replace(line, []byte(`"body":`+compact.String()), []byte(`"body":`+c.body), 1)
+		}
 		stdout, err = s.run(s.T().Context(), bytes.NewReader(line), operation.Group, operation.Verb, "--batch")
 		s.Require().NoError(err, "%s", line)
 		s.JSONEq(`{"input":"-","line":1,"result":"ok","kind":"json","body":{}}`, stdout, "%s", line)

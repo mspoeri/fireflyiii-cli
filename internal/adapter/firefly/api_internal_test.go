@@ -120,7 +120,7 @@ func (s *APISuite) TestEveryOperation() {
 			s.Require().NoError(api.Validate(req))
 			body := ""
 			if req.Body != nil {
-				body = "{}"
+				body = requiredBody(&b)
 				req.Body = strings.NewReader(body)
 			}
 			result, err := api.Call(s.T().Context(), req)
@@ -177,10 +177,20 @@ func (s *APISuite) fullRequest(b *binding) (port.FireflyRequest, string, url.Val
 		query[param.Name] = values
 	}
 	if b.meta().bodyKind() != port.BodyNone {
-		req.Body = strings.NewReader("{}")
+		req.Body = strings.NewReader(requiredBody(b))
 	}
 
 	return req, path, query
+}
+
+// requiredBody returns the smallest body that the check of b accepts: every required field with null.
+func requiredBody(b *binding) string {
+	fields := make([]string, 0, len(b.Meta.BodyRequired))
+	for _, name := range b.Meta.BodyRequired {
+		fields = append(fields, fmt.Sprintf("%q:null", name))
+	}
+
+	return "{" + strings.Join(fields, ",") + "}"
 }
 
 func (s *APISuite) TestOperations() {
@@ -334,6 +344,48 @@ func (s *APISuite) TestValidate() {
 			OperationID: "uploadAttachment", Args: []string{"1"}, Body: failingReader{},
 		}))
 	})
+}
+
+// TestMissingFields covers a body without a required field, for the real operation and for one that requires two.
+func (s *APISuite) TestMissingFields() {
+	table := client.Bindings()
+	table["requiresTwo"] = func() client.Binding {
+		b := sampleBindings()["updateAccount"]()
+		b.Meta.BodyRequired = []string{"name", "active"}
+
+		return b
+	}
+	for name, in := range map[string]struct{ id, body, missing string }{
+		"a user without a role":  {"updateUser", `{"blocked":true}`, "role"},
+		"a user without blocked": {"updateUser", `{"role":"demo"}`, "blocked"},
+		"two missing fields":     {"requiresTwo", `{}`, "name, active"},
+	} {
+		request := func() port.FireflyRequest {
+			return port.FireflyRequest{OperationID: in.id, Args: []string{"1"}, Body: strings.NewReader(in.body)}
+		}
+		want := "invalid request: missing fields: " + in.missing +
+			"; without them Firefly III loses the current values"
+
+		s.Run("Validate refuses "+name, func() {
+			api := s.api(s.noTransport())
+			api.table = table
+
+			err := api.Validate(request())
+
+			s.Require().ErrorIs(err, port.ErrInvalidRequest)
+			s.Require().EqualError(err, want)
+		})
+
+		s.Run("Call refuses "+name+" and sends nothing", func() {
+			api := s.api(s.noTransport())
+			api.table = table
+
+			_, err := api.Call(s.T().Context(), request())
+
+			s.Require().ErrorIs(err, port.ErrInvalidRequest)
+			s.Require().EqualError(err, want)
+		})
+	}
 }
 
 var errRead = errors.New("broken input")

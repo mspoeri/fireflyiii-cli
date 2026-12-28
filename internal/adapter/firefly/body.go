@@ -16,9 +16,10 @@ import (
 
 // checkBody checks that data is exactly one JSON value of the generated type t. All duplicate fields are reported
 // together, because the server would silently apply only one of the values; without any, all unknown fields are, then
-// the first value of a wrong JSON type, and then the first invalid enum value. The required lists of the spec are not
-// enforced, because several are wrong; the server enforces its own.
-func checkBody(data []byte, t reflect.Type) error {
+// all missing fields of required, then the first value of a wrong JSON type, and then the first invalid enum value.
+// required holds the fields whose values are lost without an error when they are absent. The required lists of the
+// spec are not enforced, because several are wrong; the server enforces its own.
+func checkBody(data []byte, t reflect.Type, required []string) error {
 	raw, err := singleValue(data)
 	if err != nil {
 		return err
@@ -33,12 +34,18 @@ func checkBody(data []byte, t reflect.Type) error {
 	} else {
 		c.value(rootPath, raw, t)
 	}
+	missing := missingFields(raw, required)
 
 	switch {
 	case len(c.unknown) > 0:
 		slices.Sort(c.unknown)
 
 		return &port.InvalidRequestError{Reason: "unknown fields: " + strings.Join(c.unknown, ", ")}
+	case len(missing) > 0:
+		return &port.InvalidRequestError{
+			Reason: "missing fields: " + strings.Join(missing, ", ") +
+				"; without them Firefly III loses the current values",
+		}
 	case len(c.types) > 0:
 		return &port.InvalidRequestError{Reason: c.types[0]}
 	case len(c.enums) > 0:
@@ -46,6 +53,20 @@ func checkBody(data []byte, t reflect.Type) error {
 	default:
 		return nil
 	}
+}
+
+// missingFields returns the names of required that the JSON object raw does not contain, in the order of required. A
+// null counts as present. A value of another type has no missing fields, because its type is the mistake.
+func missingFields(raw json.RawMessage, required []string) []string {
+	if jsonTypeOf(raw) != wordObject {
+		return nil
+	}
+	missing := slices.Clone(required)
+	members(raw, func(key string, _ json.RawMessage) {
+		missing = slices.DeleteFunc(missing, func(name string) bool { return name == key })
+	})
+
+	return missing
 }
 
 func singleValue(data []byte) (json.RawMessage, error) {

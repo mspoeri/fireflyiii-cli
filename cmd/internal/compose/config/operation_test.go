@@ -30,7 +30,8 @@ func operationSpecs() []cli.OperationSpec {
 		{
 			Group: "accounts", Verb: "update", Summary: "Update existing account.",
 			Args: []cli.ArgSpec{{Name: "id", Usage: "The ID of the account."}},
-			Body: cli.BodyJSON, BodyFields: []string{"active", "name"}, Results: []cli.ResultKind{cli.ResultJSON},
+			Body: cli.BodyJSON, BodyFields: []string{"active", "name"}, BodyRequired: []string{"name"},
+			Results: []cli.ResultKind{cli.ResultJSON},
 		},
 		{
 			Group: "accounts", Verb: "write", Summary: "No real operation: a JSON body, a flag and bytes as its answer.",
@@ -370,10 +371,12 @@ func (s *OperationSuite) TestUsage() {
 			s.usage("insight", "asset"))
 	})
 
-	s.Run("a verb shows its arguments and body fields", func() {
+	s.Run("a verb shows its arguments and body fields, with the reason at a required one", func() {
 		s.Equal("Usage: ff3 [global flags] accounts update [flags] <id> [input...]\n\nUpdate existing account.\n\n"+
 			"Arguments:\n  <id>\n        The ID of the account.\n\nFlags:\n"+batch+printFields+
-			"\nBody fields (JSON from stdin or files):\n  active\n  name\n", s.usage("accounts", "update"))
+			"\nBody fields (JSON from stdin or files):\n  active\n"+
+			"  name (required: without it Firefly III loses the current value, which 'get' shows)\n",
+			s.usage("accounts", "update"))
 	})
 
 	s.Run("a verb with a JSON body and no batch mode shows --print-fields only", func() {

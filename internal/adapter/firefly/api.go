@@ -181,7 +181,7 @@ func (a *API) prepare(req port.FireflyRequest) (binding, io.Reader, error) {
 	}
 	switch b.meta().bodyKind() {
 	case port.BodyJSON:
-		body, err := readBody(req.Body, reflect.TypeOf(b.Body).Elem())
+		body, err := readBody(req.Body, reflect.TypeOf(b.Body).Elem(), b.Meta.BodyRequired)
 
 		return b, body, err
 	case port.BodyBinary:
@@ -198,7 +198,7 @@ func (a *API) prepare(req port.FireflyRequest) (binding, io.Reader, error) {
 
 // readBody reads and checks a JSON body. It returns the original bytes: encoding the typed value again would drop an
 // explicit null.
-func readBody(r io.Reader, t reflect.Type) (io.Reader, error) {
+func readBody(r io.Reader, t reflect.Type, required []string) (io.Reader, error) {
 	if r == nil {
 		r = http.NoBody
 	}
@@ -206,7 +206,7 @@ func readBody(r io.Reader, t reflect.Type) (io.Reader, error) {
 	if err != nil {
 		return nil, fmt.Errorf("read body: %w", err)
 	}
-	if err := checkBody(data, t); err != nil {
+	if err := checkBody(data, t, required); err != nil {
 		return nil, err
 	}
 
@@ -302,6 +302,7 @@ func describe(b *binding) port.FireflyOperation {
 	if b.Body != nil {
 		t := reflect.TypeOf(b.Body).Elem()
 		operation.BodyFields, operation.BodyShape = bodyFields(t), bodyShape(t)
+		operation.BodyRequired = b.Meta.BodyRequired
 	}
 
 	return operation

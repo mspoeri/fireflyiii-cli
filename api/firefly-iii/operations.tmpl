@@ -21,6 +21,8 @@ type OperationMeta struct {
 	Query   []QueryMeta
 	// Body is the content type of the request body, empty without one.
 	Body string
+	// BodyRequired are the top-level fields that a JSON body must contain, from x-ff3-required in the overlay.
+	BodyRequired []string
 	// Responses are the content types of the 2xx responses.
 	Responses []string
 }
@@ -75,6 +77,9 @@ func Bindings() map[string]func() Binding {
 {{- end}}
 					},
 					Body: {{printf "%q" $body}},
+{{- if .HasBody}}{{with index .Spec.RequestBody.Value.Extensions "x-ff3-required"}}
+					BodyRequired: []string{ {{- range .}}{{printf "%q" .}}, {{end -}} },
+{{- end}}{{end}}
 					Responses: []string{
 {{- range .Responses}}{{if hasPrefix .StatusCode "2"}}{{range .Contents}}{{printf "%q" .ContentType}}, {{end}}{{end}}{{end -}}
 					},

@@ -32,6 +32,8 @@ type OperationMeta struct {
 	Query   []QueryMeta
 	// Body is the content type of the request body, empty without one.
 	Body string
+	// BodyRequired are the top-level fields that a JSON body must contain, from x-ff3-required in the overlay.
+	BodyRequired []string
 	// Responses are the content types of the 2xx responses.
 	Responses []string
 }
@@ -5467,9 +5469,10 @@ func Bindings() map[string]func() Binding {
 					Args: []ArgMeta{
 						{Name: "id", Usage: "The user ID."},
 					},
-					Query:     []QueryMeta{},
-					Body:      "application/json",
-					Responses: []string{"application/vnd.api+json"},
+					Query:        []QueryMeta{},
+					Body:         "application/json",
+					BodyRequired: []string{"role", "blocked"},
+					Responses:    []string{"application/vnd.api+json"},
 				},
 				Path:   []any{&id},
 				Params: &params,

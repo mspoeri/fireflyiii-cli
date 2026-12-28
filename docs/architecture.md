@@ -182,6 +182,7 @@ Then the adapter checks what depends on the API (`binding.go`, `body.go`, `dupli
 | Query values | Empty or only spaces; the wrong type; not in the enum | The server drops an empty filter and returns everything |
 | Body fields | Duplicate | The server applies only the last one |
 | Body fields | Unknown | The server ignores them: with `nmae` for `name`, an update would report success and change nothing |
+| Body fields | Missing, if the overlay lists them under `x-ff3-required` | Their values are lost without an error: an update of a user without `role` removes the role |
 
 A body must also be exactly one JSON value, with the right types and with values from the enums.
 
@@ -193,7 +194,7 @@ A body must also be exactly one JSON value, with the right types and with values
 
 Not checked:
 
-- Required body fields, because [the lists in the API description are wrong](firefly-iii-api.md#required-fields).
+- The `required` lists of the API description, because [several are wrong](firefly-iii-api.md#required-fields).
 - Formats. Firefly III accepts more than its description says, for example `2026-07-01` in a field of the format
   `date-time`, and a Go type for dates would refuse it.
 - Operators in the query of `search transactions`. One that the server ignores only gives a warning, because a newer

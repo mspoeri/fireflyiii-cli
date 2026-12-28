@@ -86,6 +86,8 @@ type FireflyOperation struct {
 	Body     BodyKind
 	// BodyFields are the top-level fields of a JSON body, sorted by name.
 	BodyFields []string
+	// BodyRequired are the fields of BodyFields that a body must contain, because their values are lost otherwise.
+	BodyRequired []string
 	// BodyShape holds the fields of a JSON body at every level, as JSON text: an object has the shapes of its fields, an
 	// array has the shape of its items, and any other value is true.
 	BodyShape string

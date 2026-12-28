@@ -22,6 +22,7 @@ type route struct {
 	method, path string
 	parameters   []object // of the path and the query
 	body         []string // content types, empty without a body
+	required     []string // body fields of x-ff3-required
 	answers      []string // content types of the 2xx answers
 }
 
@@ -141,6 +142,9 @@ func (d *spec) routes() map[string]route {
 				}
 			}
 			r.body = contentTypes(d.resolve(mapping(operation["requestBody"])))
+			for _, name := range listOf(mapping(operation["requestBody"])["x-ff3-required"]) {
+				r.required = append(r.required, text(name))
+			}
 			for status, answer := range mapping(operation["responses"]) {
 				if strings.HasPrefix(status, "2") {
 					r.answers = append(r.answers, contentTypes(d.resolve(mapping(answer)))...)
