@@ -10,10 +10,9 @@ import (
 )
 
 // userFields returns the body fields of `users store` and `users update`, the properties of User in the spec, sorted
-// by name as the operation help prints them. The spec uses one schema for both and for the answer, so the read-only
-// timestamps are among them.
+// by name as the operation help prints them, without the read-only timestamps of the answer.
 func userFields() []string {
-	return []string{"blocked", "blocked_code", "created_at", "email", "role", "updated_at"}
+	return []string{"blocked", "blocked_code", "email", "role"}
 }
 
 // userRequiredFields returns the body fields that ff3 requires for `users update`, in the order of x-ff3-required in
@@ -374,8 +373,7 @@ func (s *UsersSuite) TestUpdate() {
 		s.Equal(before, s.attributes(shared, id), "the user must not change")
 	})
 
-	// The spec has one schema for body and answer, so no field of the answer is unknown.
-	s.Run("the attributes of get without nulls are a valid update", func() {
+	s.Run("the attributes of get without nulls and without the times are a valid update", func() {
 		id, email := s.storeBlockedDemoUser(shared), newUserEmail()
 		got := s.requireJSON(s.run(shared, "users", "get", id))
 		body := s.withoutNulls(s.field(got, "data", "attributes"), userFields())

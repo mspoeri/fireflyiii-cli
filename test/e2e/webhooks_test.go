@@ -34,7 +34,7 @@ func webhookStoreFields() []string {
 // webhookUpdateFields returns the body fields of `webhooks update`, the properties of WebhookUpdate in the spec,
 // sorted by name.
 func webhookUpdateFields() []string {
-	return []string{"active", "deliveries", "responses", "secret", "title", "triggers", "url"}
+	return []string{"active", "deliveries", "responses", "title", "triggers", "url"}
 }
 
 // unauthenticatedLine is the stderr line of a run on a webhook id that does not exist: 6.7.23 answers 401

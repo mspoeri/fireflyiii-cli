@@ -74,23 +74,16 @@ type goldenCommand struct {
 	route string
 }
 
-// ignoredFlags are flags of a command that the server does not read, with the reason why the command has them anyway.
+// ignoredFlags are flags of a command that the server does not read.
 type ignoredFlags struct {
 	command string
 	flags   []string
-	reason  string
 }
 
-// knownIgnored returns the flags that the server is known to ignore.
+// knownIgnored returns the flags that the server is known to ignore and that the command has anyway. An entry needs a
+// comment with the reason. A flag without effect is normally removed with the overlay and listed in [noEffectQueries].
 func knownIgnored() []ignoredFlags {
-	return []ignoredFlags{
-		{"exchange-rates get", []string{"--limit", "--page"}, "single object; nothing to page"},
-		{"exchange-rates get-on-date", []string{"--limit", "--page"}, "single object; nothing to page"},
-		{"tags get", []string{"--limit", "--page"}, "single object; nothing to page"},
-		{"search accounts", []string{"--limit", "--page"}, "the server ignores them"},
-		{"rule-groups test", []string{"--limit"}, "the server ignores it: one page with per_page 31337"},
-		{"rule-groups test", []string{"--search-limit", "--triggered-limit"}, "not read by the action (static check)"},
-	}
+	return []ignoredFlags{}
 }
 
 // notServed returns the operations of the spec that the server does not have yet or no longer has, as

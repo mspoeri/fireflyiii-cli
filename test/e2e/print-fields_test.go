@@ -49,7 +49,7 @@ jq -c '.data[].attributes.transactions[] | {date, amount, description}' found.js
 `
 	// recipeList is from "Change a list inside an entry".
 	recipeList = `ff3 rules get 1 \
-  | jq '.data.attributes.triggers | map(del(.id, .created_at, .updated_at))
+  | jq '.data.attributes.triggers | map(del(.id, .order, .created_at, .updated_at))
       | {triggers: (. + [{type: "amount_more", value: "10"}])}' \
   | ff3 rules update 1
 `
@@ -299,9 +299,9 @@ func accountKinds() map[string]map[string]any {
 // tests of their groups prove that for each of them: search for "leaves out".
 func (s *PrintFieldsSuite) TestShape() {
 	const (
-		ruleAction = `{"active":"boolean","order":"integer","stop_processing":"boolean",` +
+		ruleAction = `{"active":"boolean","stop_processing":"boolean",` +
 			`"type":"string, one of: ` + ruleActionTypes + `","value":"string"}`
-		ruleTrigger = `{"active":"boolean","order":"integer","prohibited":"boolean","stop_processing":"boolean",` +
+		ruleTrigger = `{"active":"boolean","prohibited":"boolean","stop_processing":"boolean",` +
 			`"type":"string, one of: ` + ruleTriggerTypes + `","value":"string"}`
 		// accountUpdate has the properties of AccountUpdate in the spec plus liability_direction and the object
 		// group, which the overlay adds. The spec also requires type, but does not define it.
@@ -351,27 +351,26 @@ func (s *PrintFieldsSuite) TestShape() {
 		},
 		"an enum of a boolean": {
 			group: "currencies", verb: "update",
-			want: `{"code":"string","decimal_places":"integer","enabled":"boolean","name":"string",` +
-				`"primary":"boolean, one of: true","symbol":"string"}`,
+			want: `{"code":"string","decimal_places":"integer","default":"boolean, one of: true",` +
+				`"enabled":"boolean","name":"string","symbol":"string"}`,
 		},
-		// budget_id is read-only, and OpenAPI 3.0 applies required to a read-only field in responses only. The
-		// overlay makes currency_id an integer.
-		"a required field that is read-only": {
+		// The spec requires budget_id too. The overlay removes it, with other fields that the server ignores, and makes
+		// currency_id an integer.
+		"a body without a required field that the overlay removes": {
 			group: "budgets", verb: "store-limit",
-			want: `{"amount":"string, required","budget_id":"string","currency_code":"string",` +
+			want: `{"amount":"string, required","currency_code":"string",` +
 				`"currency_id":"integer","end":"string, required","fire_webhooks":"boolean","notes":"string",` +
-				`"period":"string","start":"string, required"}`,
+				`"start":"string, required"}`,
 		},
 		"a union": {
 			group: "preferences", verb: "store",
-			want: `{"created_at":"string","data":"any, required","name":"string, required","updated_at":"string"}`,
+			want: `{"data":"any, required","name":"string, required"}`,
 		},
 		// The overlay requires role and blocked, the spec nothing but email.
 		"an update that the CLI refuses without some fields": {
 			group: "users", verb: "update",
 			want: `{"blocked":"boolean, required","blocked_code":"string, one of: email_changed",` +
-				`"created_at":"string","email":"string","role":"string, required, one of: demo, owner",` +
-				`"updated_at":"string"}`,
+				`"email":"string","role":"string, required, one of: demo, owner"}`,
 		},
 		// The spec requires value here too.
 		"a union in an update": {

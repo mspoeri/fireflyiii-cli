@@ -217,7 +217,7 @@ func (s *PreferencesSuite) TestHelp() {
 		s.requireOperationHelp(s.run(s.env.shared, "help", "preferences", "store"), operationHelp{
 			usage: "Usage: ff3 [global flags] preferences store [flags] [input...]",
 			flags: []helpFlag{batchFlag()},
-			body:  []string{"created_at", "data" + helpRequired, "name", "updated_at"},
+			body:  []string{"data" + helpRequired, "name"},
 		})
 	})
 }

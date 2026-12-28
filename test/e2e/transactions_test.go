@@ -539,8 +539,7 @@ func (s *TransactionsSuite) TestUpdate() {
 			usage: "Usage: ff3 [global flags] transactions update [flags] <id> [input...]",
 			args:  []string{"<id>"},
 			flags: []helpFlag{batchFlag()},
-			// The fields of TransactionUpdate and batch_submission, which the overlay adds, sorted by name.
-			body: []string{"apply_rules", "batch_submission", "fire_webhooks", "group_title", "transactions"},
+			body:  []string{"apply_rules", "fire_webhooks", "group_title", "transactions"},
 		})
 	})
 

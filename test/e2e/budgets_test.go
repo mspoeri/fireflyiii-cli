@@ -11,7 +11,7 @@ import (
 func budgetUpdateFields() []string {
 	return []string{
 		"active", "auto_budget_amount", "auto_budget_currency_code", "auto_budget_currency_id", "auto_budget_period",
-		"auto_budget_type", "fire_webhooks", "name", "notes", "order",
+		"auto_budget_type", "name", "notes",
 	}
 }
 
@@ -376,7 +376,7 @@ func (s *BudgetsSuite) TestUpdate() {
 			flags: []helpFlag{batchFlag()},
 			body: []string{
 				"active", "auto_budget_amount", "auto_budget_currency_code", "auto_budget_currency_id",
-				"auto_budget_period", "auto_budget_type", "fire_webhooks", "name", "notes", "order",
+				"auto_budget_period", "auto_budget_type", "name", "notes",
 			},
 		})
 	})

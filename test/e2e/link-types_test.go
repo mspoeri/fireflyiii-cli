@@ -85,10 +85,10 @@ func (s *LinkTypesSuite) TestStore() {
 	s.Run("store rejects a field of the wrong JSON type with exit code 2 and sends nothing", func() {
 		name := newLinkTypeName()
 
-		res := s.runWith(shared, cliInput{stdin: strings.Replace(linkType(name), "{", `{"editable":"yes",`, 1)},
+		res := s.runWith(shared, cliInput{stdin: `{"name":"` + name + `","inward":true,"outward":"x"}`},
 			"link-types", "store")
 
-		s.requireUsage(res, "error: usage error: -: invalid request: editable: expected boolean, got string")
+		s.requireUsage(res, "error: usage error: -: invalid request: inward: expected string, got boolean")
 		s.NotContains(s.linkTypeNames(shared), name, "the link type must not exist")
 	})
 
@@ -348,7 +348,7 @@ func (s *LinkTypesSuite) TestHelp() {
 		s.requireOperationHelp(s.run(shared, "help", "link-types", "store"), operationHelp{
 			usage: "Usage: ff3 [global flags] link-types store [flags] [input...]",
 			flags: []helpFlag{batchFlag()},
-			body:  []string{"editable", "inward", "name", "outward"},
+			body:  []string{"inward", "name", "outward"},
 		})
 	})
 

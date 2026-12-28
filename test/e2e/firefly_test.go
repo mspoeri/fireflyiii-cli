@@ -422,6 +422,10 @@ func TestFirefly(t *testing.T) {
 	t.Run("print-fields", func(t *testing.T) {
 		suite.Run(t, &PrintFieldsSuite{env: env})
 	})
+	// So do the fields and flags that ff3 leaves out because the server ignores them.
+	t.Run("no-effect", func(t *testing.T) {
+		suite.Run(t, &NoEffectSuite{env: env})
+	})
 	// One subtest per command group, named exactly like the group (docs/development.md, "Writing end-to-end tests").
 	t.Run("about", func(t *testing.T) {
 		suite.Run(t, &AboutSuite{env: env})

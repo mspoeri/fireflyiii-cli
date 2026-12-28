@@ -12,15 +12,15 @@ import (
 // piggyBankUpdateFields returns the body fields of `piggy-banks update`, the properties of PiggyBankUpdate in the spec.
 func piggyBankUpdateFields() []string {
 	return []string{
-		"accounts", "active", "currency_code", "currency_id", "name", "notes", "object_group_id", "object_group_title",
-		"order", "start_date", "target_amount", "target_date",
+		"accounts", "name", "notes", "object_group_id", "object_group_title", "order", "start_date", "target_amount",
+		"target_date", "transaction_currency_id",
 	}
 }
 
 // piggyBankAccountUpdateFields returns the fields of an item of accounts in the body of `piggy-banks update`, the
 // properties of PiggyBankAccountUpdate in the spec.
 func piggyBankAccountUpdateFields() []string {
-	return []string{"account_id", "current_amount", "name"}
+	return []string{"account_id", "current_amount"}
 }
 
 // PiggyBanksSuite covers the piggy-banks group. Piggy banks belong to the owner, whom all suites share, so every test
@@ -40,11 +40,11 @@ func newPiggyBankName() string {
 // currency on the asset account accountID, with nothing saved yet.
 func piggyBank(name, accountID string) map[string]any {
 	return map[string]any{
-		"name":                      name,
-		"accounts":                  []any{map[string]any{"account_id": accountID, "current_amount": "0"}},
-		"target_amount":             "100",
-		"start_date":                "2030-01-01",
-		"transaction_currency_code": seededPrimaryCurrency,
+		"name":                    name,
+		"accounts":                []any{map[string]any{"account_id": accountID, "current_amount": "0"}},
+		"target_amount":           "100",
+		"start_date":              "2030-01-01",
+		"transaction_currency_id": seededPrimaryCurrencyID,
 	}
 }
 
@@ -127,6 +127,20 @@ func (s *PiggyBanksSuite) TestStore() {
 		s.Equal(name, s.str(s.piggy(shared, s.str(stored, "data", "id")), "name"), "the piggy bank must exist")
 	})
 
+	// The account has the same currency, because the server refuses another one.
+	s.Run("store takes the currency as transaction_currency_id", func() {
+		usd := s.str(s.apiData(shared, "/v1/currencies/USD"), "id")
+		account := s.str(s.apiStore(shared, "/v1/accounts", s.jsonBody(map[string]any{
+			"name": newAccountName(), "type": "asset", "account_role": "defaultAsset", "currency_id": usd,
+		})), "id")
+		body := piggyBank(newPiggyBankName(), account)
+		body["transaction_currency_id"] = usd
+
+		stored := s.requireJSON(s.runWith(shared, cliInput{stdin: s.jsonBody(body)}, "piggy-banks", "store"))
+
+		s.Equal("USD", s.str(s.piggy(shared, s.str(stored, "data", "id")), "currency_code"))
+	})
+
 	s.Run("store rejects an unknown body field with exit code 2 and sends nothing", func() {
 		name := newPiggyBankName()
 		body := piggyBank(name, s.storeAccount(shared))
@@ -164,7 +178,7 @@ func (s *PiggyBanksSuite) TestStore() {
 
 	s.Run("a piggy bank without currency is rejected with one line per field and message", func() {
 		body := piggyBank(newPiggyBankName(), s.storeAccount(shared))
-		delete(body, "transaction_currency_code")
+		delete(body, "transaction_currency_id")
 
 		res := s.runWith(shared, cliInput{stdin: s.jsonBody(body)}, "piggy-banks", "store")
 
@@ -344,6 +358,17 @@ func (s *PiggyBanksSuite) TestUpdate() {
 		s.equalDecimal("200", s.str(s.piggy(shared, id), "target_amount"))
 	})
 
+	// The spec offers currency_id and currency_code, which the server ignores.
+	s.Run("update changes the currency with transaction_currency_id", func() {
+		id := s.storePiggyBank(shared, s.storeAccount(shared))
+		usd := s.str(s.apiData(shared, "/v1/currencies/USD"), "id")
+
+		s.requireJSON(s.runWith(shared, cliInput{stdin: `{"transaction_currency_id":"` + usd + `"}`}, "piggy-banks",
+			"update", id))
+
+		s.Equal("USD", s.str(s.piggy(shared, id), "currency_code"))
+	})
+
 	s.Run("update of the saved amount of an account creates an event", func() {
 		account := s.fundedAccount(shared)
 		id := s.storePiggyBank(shared, account)
@@ -394,7 +419,7 @@ func (s *PiggyBanksSuite) TestUpdate() {
 		s.requireUsage(res, "error: usage error: -: invalid request: unknown fields: "+strings.Join(unknown, ", "))
 		s.Equal(name, s.str(s.piggy(shared, id), "name"), "the piggy bank must be unchanged")
 
-		stripped := s.withoutNulls(attributes, []string{"name", "notes", "target_amount", "active"})
+		stripped := s.withoutNulls(attributes, []string{"name", "notes", "target_amount"})
 		res = s.runWith(shared, cliInput{stdin: s.jsonBody(stripped)}, "piggy-banks", "update", id)
 
 		s.Equal(attributes["name"], s.str(s.requireJSON(res), "data", "attributes", "name"))
@@ -407,8 +432,8 @@ func (s *PiggyBanksSuite) TestUpdate() {
 			args:  []string{"<id>"},
 			flags: []helpFlag{batchFlag()},
 			body: []string{
-				"accounts", "active", "currency_code", "currency_id", "name", "notes", "object_group_id",
-				"object_group_title", "order", "start_date", "target_amount", "target_date",
+				"accounts", "name", "notes", "object_group_id", "object_group_title", "order", "start_date",
+				"target_amount", "target_date", "transaction_currency_id",
 			},
 		})
 	})

@@ -223,15 +223,6 @@ func (s *TagsSuite) TestGet() {
 		s.Equal(id, s.str(got, "data", "attributes", "tag"))
 	})
 
-	// The spec gives this single read the paging flags of a list; the server ignores them.
-	s.Run("get takes the paging flags", func() {
-		id := s.storeTag(shared, newTagName())
-
-		got := s.requireJSON(s.run(shared, "tags", "get", "--limit", "1", "--page", "2", id))
-
-		s.Equal(id, s.str(got, "data", "id"))
-	})
-
 	s.Run("get of an unknown id is not found", func() {
 		s.requireNotFound(s.run(shared, "tags", "get", unknownID))
 	})
@@ -554,12 +545,15 @@ func (s *TagsSuite) TestHelp() {
 		})
 	})
 
-	for _, verb := range []string{"get", "list-attachment"} {
-		s.Run("help tags "+verb+" lists the path argument and the paging flags", func() {
+	for verb, flags := range map[string][]helpFlag{
+		"get":             {batchFlag()},
+		"list-attachment": {{entry: "--limit integer"}, {entry: "--page integer"}, batchFlag()},
+	} {
+		s.Run("help tags "+verb+" lists the path argument and the flags", func() {
 			s.requireOperationHelp(s.run(shared, "help", "tags", verb), operationHelp{
 				usage: "Usage: ff3 [global flags] tags " + verb + " [flags] <tag>",
 				args:  []string{"<tag>"},
-				flags: []helpFlag{{entry: "--limit integer"}, {entry: "--page integer"}, batchFlag()},
+				flags: flags,
 			})
 		})
 	}
