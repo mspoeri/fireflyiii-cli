@@ -99,6 +99,13 @@ func (s *OperationsSuite) TestTable() {
 		s.Equal(map[string][]string{"storePreference": {"data"}, "updateUser": {"role", "blocked"}}, required)
 	})
 
+	s.Run("deleting a user says that the data goes too, as the overlay says", func() {
+		create, ok := client.Bindings()["deleteUser"]
+		s.Require().True(ok)
+
+		s.Contains(create().Meta.Summary, "all data of the user")
+	})
+
 	s.Run("setting the primary currency answers with JSON, as the overlay says", func() {
 		create, ok := client.Bindings()["primaryCurrency"]
 		s.Require().True(ok)

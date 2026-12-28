@@ -572,6 +572,9 @@ actions:
       x-ff3-required:
         - role
         - blocked
+  - target: $.paths['/v1/users/{id}'].delete.summary
+    description: The server also deletes all data of the user, and the spec does not say so.
+    update: Delete a user and all data of the user, such as accounts and transactions. This cannot be undone.
   - target: $.paths['/v1/preferences'].post.requestBody
     description: Without data the server deletes an existing preference of that name.
     update:

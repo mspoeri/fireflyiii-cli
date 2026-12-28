@@ -144,8 +144,8 @@ An action belongs in `overlay.yaml` only if a command would otherwise not work, 
 it says. That includes fields and parameters that the server ignores: the overlay removes them, so that `ff3` refuses
 them. Style and lint findings in the spec are no reason. Every action needs
 
-- a test for its effect in `internal/adapter/firefly/client/overlay_test.go`, or in `operations_test.go` for an answer
-  or a required body field.
+- a test for its effect in `internal/adapter/firefly/client/overlay_test.go`, or in `operations_test.go` for an
+  answer, a required body field or a summary.
   `make generate` only fails if a target selects nothing, not if it selects the wrong node;
 - its [evidence](#evidence-for-the-overlay) on this page: what was sent and what the server answered.
 
@@ -307,6 +307,12 @@ With these flags, the answer was the same as without them, apart from the page n
 
 `currencies set-primary`: the spec says 204, the server answers 200 with the currency. The command would work without
 the correction, but its help would announce no output.
+
+### Summaries
+
+The help shows the summary of the spec. `users delete`: the spec says only `Delete a user.` The server also deletes all
+accounts, transactions, categories, tags, budgets, bills, rules, webhooks and preferences of the user. On PostgreSQL and
+MariaDB the rows are gone, without a `deleted_at`; on SQLite most of them stay, but Firefly III cannot reach them.
 
 ## Differences without a correction
 

@@ -5411,7 +5411,7 @@ func Bindings() map[string]func() Binding {
 			return Binding{
 				Meta: OperationMeta{
 					ID: "deleteUser", Method: "DELETE", Path: "/v1/users/{id}",
-					Summary: "Delete a user.",
+					Summary: "Delete a user and all data of the user, such as accounts and transactions. This cannot be undone.",
 					Args: []ArgMeta{
 						{Name: "id", Usage: "The user ID."},
 					},
