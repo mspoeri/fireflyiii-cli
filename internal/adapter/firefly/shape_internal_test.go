@@ -146,7 +146,7 @@ func (s *ShapeSuite) mismatches(t reflect.Type) []string {
 // shapeMismatches walks the shape at path. The format body puts a value at that path into a whole body.
 func shapeMismatches(t reflect.Type, shape any, path, body string) []string {
 	const unknown = "no such field"
-	check := func(value string) error { return checkBody(fmt.Appendf(nil, body, value), t) }
+	check := func(value string) error { return checkBody(fmt.Appendf(nil, body, value), t, nil) }
 	var found []string
 	switch shape := shape.(type) {
 	case map[string]any:

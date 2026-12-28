@@ -509,6 +509,14 @@ actions:
     update:
       liability_direction:
         $ref: '#/components/schemas/LiabilityDirectionProperty'
+  - target: $.paths['/v1/users/{id}'].put.requestBody
+    description: >-
+      Without role the server removes the role of the user, and the API cannot give it back. Without blocked it unblocks
+      the user.
+    update:
+      x-ff3-required:
+        - role
+        - blocked
   - target: $.components.schemas.TransactionStore.properties
     description: Creates uncompleted journals for batch finish.
     update:

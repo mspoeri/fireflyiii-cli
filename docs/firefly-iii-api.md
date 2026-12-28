@@ -112,6 +112,7 @@ An operation that the overlay adds probably gets another ID when upstream adds i
 | `TestGolden` (unit) | Commands, flags or routes that were added, removed or renamed |
 | `TestCompleteness` (unit) | An operation of the spec or the overlay without a command |
 | `TestOverlay` (unit) | An overlay action without its effect in the generated client |
+| `TestTable` (unit) | A required body field of the overlay that did not reach the table of operations |
 | `WireSuite` (integration) | A request that does not match the spec with the overlay; an overlay target of a form it does not know |
 | `spec-routes` (e2e) | Routes that the server has and the spec with the overlay lacks, and the reverse |
 | `spec-params` (e2e) | Flags that the server does not read. It does not report parameters that the spec lacks |
@@ -132,7 +133,8 @@ go test -tags e2e -count=1 -run '^TestFirefly$/^(spec-routes|spec-params|search-
 An action belongs in `overlay.yaml` only if a command would otherwise not work, lose data, or do something else than
 it says. Style and lint findings in the spec are no reason. Every action needs
 
-- a test for its effect in `internal/adapter/firefly/client/overlay_test.go`, or in `operations_test.go` for an answer.
+- a test for its effect in `internal/adapter/firefly/client/overlay_test.go`, or in `operations_test.go` for an answer
+  or a required body field.
   `make generate` only fails if a target selects nothing, not if it selects the wrong node;
 - its [evidence](#evidence-for-the-overlay) on this page: what was sent and what the server answered.
 
@@ -229,6 +231,17 @@ list needs the right `explode`:
 | `AttachableType` | `Transaction` | 200, but it needs the ID of a database row that the API never shows. The usable type is `TransactionJournal` with the `transaction_journal_id` |
 | `AttachableType` | `Recurrence` | In `valid_attachment_models` of the server, but `IsValidAttachmentModel` has no case for it. Every ID gives 422 |
 
+### Required body fields
+
+`x-ff3-required` at the request body of an operation is our own extension. `ff3` refuses a body that lacks one of these
+fields; `null` passes. List only top-level fields whose values are lost without an error when they are absent, because
+the message says so. A new entry refuses bodies that were accepted before, so mark the commit as a breaking change.
+
+| Command | Field | Evidence |
+| --- | --- | --- |
+| `users update` | `role` | Without it, 200 and the role `demo` is gone. A later update with `"role": "demo"` does not bring it back |
+| `users update` | `blocked` | Without it, 200 and a blocked user is unblocked, also if the body has a `role`. `null` gives 422 |
+
 ### Answers
 
 `currencies set-primary`: the spec says 204, the server answers 200 with the currency. The command would work without
@@ -243,8 +256,9 @@ test fails if it starts to read one.
 
 ### Required fields
 
-Several schemas require fields that they do not define. `ff3` does not check required fields, so these mistakes do no
-harm. The check can be added when none of them is left:
+Several schemas require fields that they do not define. `ff3` does not check the `required` lists of the spec, only the
+[fields that the overlay lists](#required-body-fields), so these mistakes do no harm. A check of the lists can be added
+when none of the mistakes is left:
 
 | Schema | Requires, but does not define | Server |
 | --- | --- | --- |

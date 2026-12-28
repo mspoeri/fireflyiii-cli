@@ -86,6 +86,19 @@ func (s *OperationsSuite) TestTable() {
 		}
 	})
 
+	// The list is exact, because `make generate` does not report it when the check disappears: if the spec moves the
+	// request body behind a $ref, the target of the overlay still exists, but the template no longer finds the extension.
+	s.Run("only the update of a user requires body fields, as the overlay says", func() {
+		required := map[string][]string{}
+		for id, create := range client.Bindings() {
+			if fields := create().Meta.BodyRequired; len(fields) > 0 {
+				required[id] = fields
+			}
+		}
+
+		s.Equal(map[string][]string{"updateUser": {"role", "blocked"}}, required)
+	})
+
 	s.Run("setting the primary currency answers with JSON, as the overlay says", func() {
 		create, ok := client.Bindings()["primaryCurrency"]
 		s.Require().True(ok)

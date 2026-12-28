@@ -20,8 +20,8 @@ const server = "http://firefly.test/api/"
 // OverlaySuite checks the effect of every action of api/firefly-iii/overlay.yaml in the generated code. The strict
 // mode of oapi-codegen only guarantees that a target selects something, not that it selects the right node.
 //
-// The two actions that give primaryCurrency a 200 response instead of 204 are checked in operations_test.go: responses
-// leave no trace in the models and the client.
+// The two actions that give primaryCurrency a 200 response instead of 204, and the one that requires body fields, are
+// checked in operations_test.go: they leave no trace in the models and the client.
 type OverlaySuite struct {
 	suite.Suite
 }

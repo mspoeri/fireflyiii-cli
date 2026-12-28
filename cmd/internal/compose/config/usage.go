@@ -3,6 +3,7 @@ package config
 import (
 	"fmt"
 	"io"
+	"slices"
 	"strings"
 
 	"github.com/mspoeri/fireflyiii-cli/internal/cli"
@@ -64,6 +65,9 @@ func writeOperation(w io.Writer, spec *cli.OperationSpec) {
 	case cli.BodyJSON:
 		fmt.Fprint(w, "\nBody fields (JSON from stdin or files):\n")
 		for _, field := range spec.BodyFields {
+			if slices.Contains(spec.BodyRequired, field) {
+				field += " (required: without it Firefly III loses the current value, which 'get' shows)"
+			}
 			fmt.Fprintf(w, "  %s\n", field)
 		}
 	case cli.BodyBinary:

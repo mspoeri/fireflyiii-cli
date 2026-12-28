@@ -10,7 +10,7 @@ No command asks for confirmation.
   permanently removes what was deleted before. Make a backup of your Firefly III first.
 - Deleting a rule group deletes its rules. `data destroy --objects rules` also deletes the rule groups.
 - An update of a transaction can delete [splits](scripting.md#split-transactions).
-- An update of a user can remove their [role](scripting.md#users), and the API cannot give it back.
+- `users update` with `"role": null` removes the [role](scripting.md#users), and the API cannot give it back.
 - `tags get`, `tags update` and `tags delete` look for the name first and then for the ID. If there is a tag *named*
   `1`, `tags delete 1` deletes it and not the tag with the ID 1. A tag with a `/` in its name can only be reached by its
   ID.

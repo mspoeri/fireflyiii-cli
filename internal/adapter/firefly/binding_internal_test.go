@@ -241,7 +241,7 @@ func (s *BodySuite) TestCheckBody() {
 		"cut off":                 {account, `{"name":`, "invalid JSON: unexpected EOF"},
 	} {
 		s.Run(name, func() {
-			err := checkBody([]byte(in.body), in.t)
+			err := checkBody([]byte(in.body), in.t, nil)
 			if in.want == "" {
 				s.Require().NoError(err)
 
@@ -251,6 +251,64 @@ func (s *BodySuite) TestCheckBody() {
 			s.Require().ErrorIs(err, port.ErrInvalidRequest)
 			s.Require().EqualError(err, "invalid request: "+in.want)
 		})
+	}
+}
+
+func (s *BodySuite) TestCheckBodyRequired() {
+	const (
+		missing = "missing fields: "
+		hint    = "; without them Firefly III loses the current values"
+	)
+	account := reflect.TypeFor[client.AccountUpdate]()
+	nested := reflect.TypeFor[struct {
+		A    map[string]int `json:"a"`
+		Role string         `json:"role"`
+	}]()
+	one, two := []string{"name"}, []string{"name", "active"}
+	for name, in := range map[string]struct {
+		t        reflect.Type
+		required []string
+		body     string
+		want     string // empty for a valid body
+	}{
+		"absent":                         {account, one, `{"active":true}`, missing + "name" + hint},
+		"present":                        {account, one, `{"name":"x"}`, ""},
+		"null passes":                    {account, one, `{"name":null}`, ""},
+		"two, in the order of the list":  {account, two, `{}`, missing + "name, active" + hint},
+		"only the absent one of two":     {account, two, `{"name":"x"}`, missing + "active" + hint},
+		"after duplicate fields":         {account, one, `{"order":1,"order":2}`, "duplicate fields: order"},
+		"after unknown fields":           {account, one, `{"foo":"x"}`, "unknown fields: foo"},
+		"before a wrong type":            {account, one, `{"active":"yes"}`, missing + "name" + hint},
+		"before an invalid enum value":   {account, one, `{"account_role":"boss"}`, missing + "name" + hint},
+		"an array has only a wrong type": {account, one, `[]`, "expected object, got array"},
+		"null has only a wrong type":     {account, one, `null`, "expected object, got null"},
+		"a nested field does not count":  {nested, []string{"role"}, `{"a":{"role":1}}`, missing + "role" + hint},
+	} {
+		s.Run(name, func() {
+			err := checkBody([]byte(in.body), in.t, in.required)
+			if in.want == "" {
+				s.Require().NoError(err)
+
+				return
+			}
+
+			s.Require().ErrorIs(err, port.ErrInvalidRequest)
+			s.Require().EqualError(err, "invalid request: "+in.want)
+		})
+	}
+}
+
+// TestRequiredFieldsExist checks the names of the overlay: a field that is required and unknown would make the command
+// unusable.
+func (s *BodySuite) TestRequiredFieldsExist() {
+	for id, create := range client.Bindings() {
+		b := binding(create())
+		operation := describe(&b)
+
+		s.Equal(b.Meta.BodyRequired, operation.BodyRequired, id)
+		for _, name := range b.Meta.BodyRequired {
+			s.Contains(operation.BodyFields, name, id)
+		}
 	}
 }
 
@@ -287,7 +345,7 @@ func (s *BodySuite) TestDuplicateFields() {
 		},
 	} {
 		s.Run(name, func() {
-			err := checkBody([]byte(in.body), in.t)
+			err := checkBody([]byte(in.body), in.t, nil)
 			if in.want == "" {
 				s.Require().NoError(err)
 
@@ -320,7 +378,7 @@ func (s *BodySuite) TestDuplicateFields() {
 		for field, t := range fields {
 			body := `{"` + field + `":{"a":1,"a":2}}`
 
-			s.Require().EqualError(checkBody([]byte(body), t), "invalid request: duplicate fields: "+field+".a")
+			s.Require().EqualError(checkBody([]byte(body), t, nil), "invalid request: duplicate fields: "+field+".a")
 		}
 	})
 }
@@ -356,7 +414,7 @@ func (s *BodySuite) TestGeneratedTypes() {
 			continue
 		}
 		s.Run(id, func() {
-			err := checkBody([]byte(`{"no such field":1}`), reflect.TypeOf(b.Body).Elem())
+			err := checkBody([]byte(`{"no such field":1}`), reflect.TypeOf(b.Body).Elem(), b.Meta.BodyRequired)
 
 			s.Require().EqualError(err, "invalid request: unknown fields: no such field")
 			s.NotContains(strings.Join(bodyFields(reflect.TypeOf(b.Body).Elem()), " "), "-")

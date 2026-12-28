@@ -26,13 +26,14 @@ func FireflySpecs(operations []port.FireflyOperation) []cli.OperationSpec {
 
 func fireflySpec(operation *port.FireflyOperation) cli.OperationSpec {
 	spec := cli.OperationSpec{
-		Group:       operation.Resource,
-		Verb:        verbName(operation.ID, operation.Resource),
-		OperationID: operation.ID,
-		Summary:     operation.Summary,
-		Body:        bodyKind(operation.Body),
-		BodyFields:  operation.BodyFields,
-		BodyShape:   operation.BodyShape,
+		Group:        operation.Resource,
+		Verb:         verbName(operation.ID, operation.Resource),
+		OperationID:  operation.ID,
+		Summary:      operation.Summary,
+		Body:         bodyKind(operation.Body),
+		BodyFields:   operation.BodyFields,
+		BodyRequired: operation.BodyRequired,
+		BodyShape:    operation.BodyShape,
 	}
 	for _, arg := range operation.Args {
 		spec.Args = append(spec.Args, cli.ArgSpec{Name: arg.Name, Usage: arg.Usage})
