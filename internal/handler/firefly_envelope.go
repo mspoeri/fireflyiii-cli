@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"maps"
 	"slices"
 	"strconv"
@@ -85,46 +84,18 @@ func envelopeKeys(line []byte) (map[string]json.RawMessage, error) {
 
 // decodeObject decodes exactly one JSON object and keeps the text of its numbers.
 func decodeObject[T any](data []byte) (map[string]T, error) {
-	dec := json.NewDecoder(bytes.NewReader(data))
-	dec.UseNumber()
 	var object map[string]T
-	if err := dec.Decode(&object); err != nil {
-		if typeErr, ok := errors.AsType[*json.UnmarshalTypeError](err); ok {
-			return nil, &port.InvalidRequestError{Reason: "expected object, got " + typeErr.Value}
-		}
-
-		return nil, &port.InvalidRequestError{Reason: "invalid JSON: " + err.Error()}
-	}
-	if object == nil {
+	rest, err := decodeFirst(data, &object)
+	switch {
+	case err != nil:
+		return nil, err
+	case object == nil:
 		return nil, &port.InvalidRequestError{Reason: "expected object, got null"}
+	case len(rest) > 0:
+		return nil, &port.InvalidRequestError{Reason: moreThanOneValue}
+	default:
+		return object, nil
 	}
-	if err := dec.Decode(new(json.RawMessage)); !errors.Is(err, io.EOF) {
-		return nil, &port.InvalidRequestError{Reason: "more than one JSON value"}
-	}
-
-	return object, nil
-}
-
-// duplicateKeys returns the keys that a valid JSON object has more than once, sorted. A map keeps the last value only,
-// which would silently change the request.
-func duplicateKeys(object []byte) []string {
-	dec := json.NewDecoder(bytes.NewReader(object))
-	if _, err := dec.Token(); err != nil {
-		return nil // not reachable: object is a valid object
-	}
-	count := map[string]int{}
-	for dec.More() {
-		token, err := dec.Token()
-		key, ok := token.(string)
-		var value json.RawMessage
-		if err != nil || !ok || dec.Decode(&value) != nil {
-			return nil // not reachable: object is a valid object
-		}
-		count[key]++
-	}
-	maps.DeleteFunc(count, func(_ string, n int) bool { return n == 1 })
-
-	return slices.Sorted(maps.Keys(count))
 }
 
 // decodeValues adds the values of a JSON object to values, as text. An array gives several values.
