@@ -187,6 +187,19 @@ func (s *PreferencesSuite) TestStoreWithoutData() {
 		s.Equal(http.StatusNotFound, status)
 	})
 
+	// The value of language is English too, because the errors of the server follow it.
+	for name, value := range map[string]string{seededPreference: "en_GB", "locale": "de_DE"} {
+		s.Run("store with null data fails for "+name+" and keeps its value on 6.7.23", func() {
+			status, body := s.api(fresh, http.MethodPut, "/v1/preferences/"+name, `{"data":"`+value+`"}`)
+			s.Require().Equal(http.StatusOK, status, "update preference: %v", body)
+
+			res := s.runWith(fresh, cliInput{stdin: `{"name":"` + name + `","data":null}`}, "preferences", "store")
+
+			s.requireFailure(res, 1, `(?m)^error: firefly api: server error: `)
+			s.requireData(fresh, name, value)
+		})
+	}
+
 	// The server checks an update itself, so ff3 does not require the field there.
 	s.Run("update without data is rejected by the server and changes nothing", func() {
 		name := s.storePreference(fresh, "kept")
