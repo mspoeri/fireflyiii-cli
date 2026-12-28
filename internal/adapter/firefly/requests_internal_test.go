@@ -170,7 +170,7 @@ type RequestsSuite struct {
 }
 
 // TestEveryMethod calls every method of the port. The read-only mode of the domain relies on the methods that read to
-// change nothing, and nothing may be sent without [API.Call].
+// change nothing, and nothing may be sent without [API.send].
 func (s *RequestsSuite) TestEveryMethod() {
 	operations := client.Bindings()
 	methods := portMethods()
@@ -192,7 +192,7 @@ func (s *RequestsSuite) TestEveryMethod() {
 				want = []string{method.changes}
 			}
 			s.Equal(want, calls)
-			s.Len(server.queries, len(calls), "a request went around API.Call")
+			s.Len(server.queries, len(calls), "a request went around API.send")
 			for _, id := range calls {
 				b := binding(operations[id]())
 				s.Equal(method.changes != "", b.meta().changes(), id)

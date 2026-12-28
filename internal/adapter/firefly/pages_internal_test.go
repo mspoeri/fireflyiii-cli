@@ -271,6 +271,12 @@ func (s *PagesSuite) TestErrors() {
 			},
 			port.ErrListChanged,
 		},
+		"a page in the middle is empty, and nothing else shows it": {
+			[]string{
+				pageOf(1, 3, 3, transaction("1", "1")), pageOf(2, 3, 3), pageOf(3, 3, 3, transaction("3", "3")),
+			},
+			port.ErrListChanged,
+		},
 		"the last page is empty": {[]string{first, pageOf(2, 2, 3)}, port.ErrListChanged},
 		"the only page is empty": {[]string{pageOf(1, 1, 3)}, port.ErrListChanged},
 		"a page in the middle is too short": {
