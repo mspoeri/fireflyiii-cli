@@ -132,6 +132,92 @@ func (s *PreferencesSuite) TestStoreAndUpdate() {
 	})
 }
 
+// TestStoreWithoutData covers the bodies of `preferences store` that delete an existing preference of that name: 6.7.23
+// takes null, also from a missing field or an empty text, as a request to delete, and answers 200 with the id 0.
+func (s *PreferencesSuite) TestStoreWithoutData() {
+	fresh := s.env.fresh(s.T())
+
+	// This is why ff3 requires the data (docs/firefly-iii-api.md, "Required body fields"), so the bodies go through the
+	// API.
+	s.Run("the API deletes the preference without data on 6.7.23", func() {
+		for _, data := range []string{``, `,"data":null`, `,"data":""`, `,"data":" "`} {
+			name := s.storePreference(fresh, "kept")
+
+			status, answer := s.api(fresh, http.MethodPost, "/v1/preferences", `{"name":"`+name+`"`+data+`}`)
+
+			s.Require().Equal(http.StatusOK, status, "answer to %q: %v", data, answer)
+			s.Equal("0", s.str(answer, "data", "id"), "id after %q", data)
+			status, _ = s.api(fresh, http.MethodGet, "/v1/preferences/"+name, "")
+			s.Equal(http.StatusNotFound, status, "the preference after %q", data)
+		}
+	})
+
+	s.Run("store without data exits 2, names the field and sends nothing", func() {
+		name := s.storePreference(fresh, "kept")
+
+		res := s.runWith(fresh, cliInput{stdin: `{"name":"` + name + `"}`}, "preferences", "store")
+
+		s.requireUsage(res, "error: usage error: -: invalid request: "+missingFields("data"))
+		s.requireData(fresh, name, "kept")
+	})
+
+	s.Run("store --batch sends the valid line and reports the one without data", func() {
+		names := []string{s.storePreference(fresh, "kept"), s.storePreference(fresh, "kept")}
+		stdin := `{"body":{"name":"` + names[0] + `"}}` + "\n" + `{"body":{"name":"` + names[1] + `","data":"new"}}` + "\n"
+
+		res := s.runWith(fresh, cliInput{stdin: stdin}, "preferences", "store", "--batch")
+
+		s.Equal(1, res.exitCode, "exit code; stderr:\n%s", res.stderr)
+		lines := s.batch(res)
+		s.Require().Len(lines, 2, res.stdout)
+		s.Equal("invalid", lines[0].Result)
+		s.Equal("invalid-request", lines[0].Kind)
+		s.Equal(missingFields("data"), lines[0].Error)
+		s.Equal("ok", lines[1].Result)
+		s.requireData(fresh, names[0], "kept")
+		s.requireData(fresh, names[1], "new")
+	})
+
+	s.Run("store with null data deletes the preference on 6.7.23", func() {
+		name := s.storePreference(fresh, "kept")
+
+		s.requireJSON(s.runWith(fresh, cliInput{stdin: `{"name":"` + name + `","data":null}`}, "preferences", "store"))
+
+		status, _ := s.api(fresh, http.MethodGet, "/v1/preferences/"+name, "")
+		s.Equal(http.StatusNotFound, status)
+	})
+
+	// The server checks an update itself, so ff3 does not require the field there.
+	s.Run("update without data is rejected by the server and changes nothing", func() {
+		name := s.storePreference(fresh, "kept")
+		for _, body := range []string{`{}`, `{"data":null}`, `{"data":""}`} {
+			res := s.runWith(fresh, cliInput{stdin: body}, "preferences", "update", name)
+
+			s.requireFailure(res, 1, `(?m)^error: firefly api: rejected: The data field is required\.$`)
+			s.requireData(fresh, name, "kept")
+		}
+	})
+}
+
+func (s *PreferencesSuite) TestHelp() {
+	s.Run("help preferences store prints the body fields, with the reason at the required one", func() {
+		s.requireOperationHelp(s.run(s.env.shared, "help", "preferences", "store"), operationHelp{
+			usage: "Usage: ff3 [global flags] preferences store [flags] [input...]",
+			flags: []helpFlag{batchFlag()},
+			body:  []string{"created_at", "data" + helpRequired, "name", "updated_at"},
+		})
+	})
+}
+
+// requireData requires that the preference name on f, read through the API, has the string data.
+func (s *PreferencesSuite) requireData(f *firefly, name, data string) {
+	s.T().Helper()
+
+	status, body := s.api(f, http.MethodGet, "/v1/preferences/"+name, "")
+	s.Require().Equal(http.StatusOK, status, "get preference: %v", body)
+	s.Equal(data, s.str(body, "data", "attributes", "data"))
+}
+
 // storePreference creates a preference with a unique name and the string data on f through the API, not the CLI,
 // and returns its name.
 func (s *PreferencesSuite) storePreference(f *firefly, data string) string {
