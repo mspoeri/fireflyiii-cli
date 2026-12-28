@@ -79,7 +79,9 @@ type OperationSpec struct {
 	BodyRequired []string
 	// BodyShape is the output of --print-fields: the fields of a JSON body at every level, as JSON text.
 	BodyShape string
-	Results   []ResultKind
+	// BatchExample is an input line for the batch mode, for the help; empty without a batch mode.
+	BatchExample string
+	Results      []ResultKind
 	// Changes tells whether the operation changes something, so that it has a dry run.
 	Changes bool
 	// Confirm tells whether the operation runs only with [Invocation.Yes] or as a dry run.

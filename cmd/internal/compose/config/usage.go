@@ -102,8 +102,8 @@ func writeOperationFlags(w io.Writer, spec *cli.OperationSpec) {
 		writeParam(w, &spec.Params[i])
 	}
 	if spec.Batch() {
-		fmt.Fprintf(w, "  --%s\n%sread NDJSON request envelopes from the inputs, one request per line\n", batchFlag,
-			detailIndent)
+		fmt.Fprintf(w, "  --%s\n%sread NDJSON request envelopes from the inputs, one request per line\n%s%s: %s\n",
+			batchFlag, detailIndent, detailIndent, exampleLabel(spec), spec.BatchExample)
 	}
 	if spec.Body == cli.BodyJSON {
 		fmt.Fprintf(w, "  --%s\n%sprint the fields the body accepts as JSON, send nothing and exit\n", printFieldsFlag,
@@ -116,6 +116,16 @@ func writeOperationFlags(w io.Writer, spec *cli.OperationSpec) {
 	if spec.Confirm {
 		fmt.Fprintf(w, "  --%s\n%sconfirm that data is deleted in bulk; without it, nothing is sent\n", yesFlag, detailIndent)
 	}
+}
+
+// exampleLabel returns the text in front of the example line. The API description does not name every field that the
+// server requires in a body.
+func exampleLabel(spec *cli.OperationSpec) string {
+	if spec.Body == cli.BodyJSON {
+		return "example, Firefly III can require more fields"
+	}
+
+	return "example"
 }
 
 func writeParam(w io.Writer, param *cli.ParamSpec) {

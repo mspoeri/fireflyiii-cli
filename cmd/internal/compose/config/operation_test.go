@@ -25,12 +25,14 @@ func operationSpecs() []cli.OperationSpec {
 				{Flag: "active", Name: "active", Kind: cli.ParamBool, Type: "boolean"},
 				{Flag: "type", Name: "type", Kind: cli.ParamString, Type: "string", Enum: []string{"all", "asset"}},
 			},
-			Results: []cli.ResultKind{cli.ResultJSON},
+			BatchExample: `{"query":{"limit":10}}`,
+			Results:      []cli.ResultKind{cli.ResultJSON},
 		},
 		{
 			Group: "accounts", Verb: "update", Summary: "Update existing account.",
 			Args: []cli.ArgSpec{{Name: "id", Usage: "The ID of the account."}},
-			Body: cli.BodyJSON, BodyFields: []string{"active", "name"}, BodyRequired: []string{"name"},
+			Body: cli.BodyJSON, BodyFields: []string{"active", "name"},
+			BodyRequired: []string{"name"}, BatchExample: `{"path":{"id":"1"},"body":{"name":"x"}}`,
 			Results: []cli.ResultKind{cli.ResultJSON}, Changes: true,
 		},
 		{
@@ -51,12 +53,16 @@ func operationSpecs() []cli.OperationSpec {
 				{Flag: "accounts", Name: "accounts[]", Kind: cli.ParamList, Type: "integer", Usage: "The accounts."},
 				{Flag: "search-limit", Name: "search_limit", Type: "string", Enum: []string{"a", "b"}},
 			},
-			Results: []cli.ResultKind{cli.ResultJSON},
+			BatchExample: `{"query":{"start":"a<b","end":"c"}}`,
+			Results:      []cli.ResultKind{cli.ResultJSON},
 		},
 		{
 			Group: "data", Verb: "destroy", Summary: "Destroy data.",
-			Params:  []cli.ParamSpec{{Flag: "objects", Name: "objects", Type: "string", Required: true, Usage: "What."}},
-			Results: []cli.ResultKind{cli.ResultEmpty}, Changes: true, Confirm: true,
+			Params: []cli.ParamSpec{{
+				Flag: "objects", Name: "objects", Type: "string", Required: true, Usage: "What.",
+			}},
+			BatchExample: `{"query":{"objects":"tags"}}`,
+			Results:      []cli.ResultKind{cli.ResultEmpty}, Changes: true, Confirm: true,
 		},
 	}
 }
@@ -563,10 +569,14 @@ func (s *OperationSuite) usage(command, verb string) string {
 
 func (s *OperationSuite) TestUsage() {
 	const (
-		batch       = "  --batch\n        read NDJSON request envelopes from the inputs, one request per line\n"
 		printFields = "  --print-fields\n        print the fields the body accepts as JSON, send nothing and exit\n"
 		dryRun      = "  --dry-run\n        check the input and print the request as JSON, send nothing and exit\n"
 	)
+	const entry = "  --batch\n        read NDJSON request envelopes from the inputs, one request per line\n        example"
+	batch := func(example string) string { return entry + ": " + example + "\n" }
+	bodyBatch := func(example string) string {
+		return entry + ", Firefly III can require more fields: " + example + "\n"
+	}
 
 	s.Run("a group lists its verbs", func() {
 		s.Equal("\nVerbs:\n  list   List all accounts.\n  update Update existing account.\n"+
@@ -578,20 +588,23 @@ func (s *OperationSuite) TestUsage() {
 	s.Run("a verb shows its flags", func() {
 		s.Equal("Usage: ff3 [global flags] accounts list [flags]\n\nList all accounts.\n\nFlags:\n"+
 			"  --limit integer\n        Items per page.\n  --active\n        \n"+
-			"  --type string\n        \n        one of: all, asset\n"+batch, s.usage("accounts", "list"))
+			"  --type string\n        \n        one of: all, asset\n"+
+			batch(`{"query":{"limit":10}}`), s.usage("accounts", "list"))
 	})
 
 	s.Run("a verb shows required and repeatable flags", func() {
 		s.Equal("Usage: ff3 [global flags] insight asset [flags]\n\nInsight.\n\nFlags:\n"+
 			"  --start string\n        First day. (required)\n  --end string\n        (required)\n"+
 			"  --accounts integer (repeatable)\n        The accounts.\n        batch query key: accounts[]\n"+
-			"  --search-limit string\n        \n        one of: a, b\n        batch query key: search_limit\n"+batch,
+			"  --search-limit string\n        \n        one of: a, b\n        batch query key: search_limit\n"+
+			batch(`{"query":{"start":"a<b","end":"c"}}`),
 			s.usage("insight", "asset"))
 	})
 
 	s.Run("a verb shows its arguments and body fields, with the reason at a required one", func() {
 		s.Equal("Usage: ff3 [global flags] accounts update [flags] <id> [input...]\n\nUpdate existing account.\n\n"+
-			"Arguments:\n  <id>\n        The ID of the account.\n\nFlags:\n"+batch+printFields+dryRun+
+			"Arguments:\n  <id>\n        The ID of the account.\n\nFlags:\n"+
+			bodyBatch(`{"path":{"id":"1"},"body":{"name":"x"}}`)+printFields+dryRun+
 			"\nBody fields (JSON from stdin or files):\n  active\n"+
 			"  name (required: without it Firefly III loses the current value, which 'get' shows)\n",
 			s.usage("accounts", "update"))
@@ -606,7 +619,7 @@ func (s *OperationSuite) TestUsage() {
 
 	s.Run("--yes is the last flag", func() {
 		s.Equal("Usage: ff3 [global flags] data destroy [flags]\n\nDestroy data.\n\nFlags:\n"+
-			"  --objects string\n        What. (required)\n"+batch+dryRun+
+			"  --objects string\n        What. (required)\n"+batch(`{"query":{"objects":"tags"}}`)+dryRun+
 			"  --yes\n        confirm that data is deleted in bulk; without it, nothing is sent\n",
 			s.usage("data", "destroy"))
 	})

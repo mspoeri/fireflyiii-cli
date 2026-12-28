@@ -97,21 +97,22 @@ func (s *NamesSuite) TestSpecs() {
 	s.Run("carries the description of the operation", func() {
 		specs := handler.FireflySpecs([]port.FireflyOperation{{
 			ID: "updateAccount", Resource: "accounts", Summary: "Update.",
-			Args: []port.FireflyArg{{Name: "id", Usage: "The ID."}},
+			Args: []port.FireflyArg{{Name: "id", Usage: "The ID.", Mask: "[id]", Example: "1"}},
 			Params: []port.FireflyParam{
-				{Name: "accounts[]", Kind: port.ValueInteger, List: true, Usage: "Some."},
+				{Name: "accounts[]", Kind: port.ValueInteger, List: true, Usage: "Some.", Example: "7"},
 				{Name: "apply_rules", Kind: port.ValueBoolean},
 				{Name: "rate", Kind: port.ValueNumber, Required: true},
 				{Name: "type", Enum: []string{"a", "b"}},
 			},
 			Body: port.BodyJSON, BodyRequired: []string{"role"},
-			BodyFields: []port.FireflyField{{Name: "name"}, {Name: "role", Required: true}},
-			Results:    []port.ResultKind{port.ResultJSON, port.ResultBinary, port.ResultEmpty},
+			BodyFields:  []port.FireflyField{{Name: "name"}, {Name: "role", Required: true}},
+			BodyExample: `{"name":"x"}`,
+			Results:     []port.ResultKind{port.ResultJSON, port.ResultBinary, port.ResultEmpty},
 		}, {ID: "uploadAccount", Resource: "accounts", Body: port.BodyBinary}})
 
 		s.Equal(cli.OperationSpec{
 			Group: "accounts", Verb: "update", OperationID: "updateAccount", Summary: "Update.",
-			Args: []cli.ArgSpec{{Name: "id", Usage: "The ID."}},
+			Args: []cli.ArgSpec{{Name: "id", Usage: "The ID.", Mask: "[id]"}},
 			Params: []cli.ParamSpec{
 				{Flag: "accounts", Name: "accounts[]", Kind: cli.ParamList, Type: "integer", Usage: "Some."},
 				{Flag: "apply-rules", Name: "apply_rules", Kind: cli.ParamBool, Type: "boolean"},
@@ -119,11 +120,39 @@ func (s *NamesSuite) TestSpecs() {
 				{Flag: "type", Name: "type", Type: "string", Enum: []string{"a", "b"}},
 			},
 			Body: cli.BodyJSON, BodyFields: []string{"name", "role"}, BodyRequired: []string{"role"},
-			BodyShape: `{"name":"string","role":"string, required"}`,
-			Results:   []cli.ResultKind{cli.ResultJSON, cli.ResultBinary, cli.ResultEmpty},
+			BodyShape:    `{"name":"string","role":"string, required"}`,
+			BatchExample: `{"path":{"id":"1"},"query":{"accounts[]":[7]},"body":{"name":"x"}}`,
+			Results:      []cli.ResultKind{cli.ResultJSON, cli.ResultBinary, cli.ResultEmpty},
 		}, specs[0])
 		s.Equal(cli.BodyBinary, specs[1].Body)
+		s.Empty(specs[1].BatchExample)
 	})
+}
+
+func (s *NamesSuite) TestBatchExample() {
+	kind := port.FireflyParam{Name: "kind", Enum: []string{"tags"}, Example: "tags"}
+	for want, operation := range map[string]*port.FireflyOperation{
+		`{}`: {ID: "purgeData"},
+		`{"path":{"to":"b<c","from":"a"}}`: {
+			ID: "getRate", Args: []port.FireflyArg{{Name: "to", Example: "b<c"}, {Name: "from", Example: "a"}},
+		},
+		`{"query":{"start":"a","active":false,"types":["all"]}}`: {ID: "listTag", Params: []port.FireflyParam{
+			{Name: "start", Example: "a"},
+			{Name: "left_out"},
+			{Name: "active", Kind: port.ValueBoolean, Example: "false"},
+			{Name: "types", List: true, Example: "all"},
+		}},
+		`{"query":{"kind":"tags"}}`: {ID: "fireRule", Changes: true, Params: []port.FireflyParam{kind}},
+		`{"query":{"ids[]":["<ids[]>"]}}`: {ID: "fireRule", Changes: true, Params: []port.FireflyParam{
+			{Name: "ids[]", Kind: port.ValueInteger, List: true, Example: "<ids[]>"},
+		}},
+		`{"query":{"kind":"<kind>"}}`: {ID: "destroyData", Changes: true, Params: []port.FireflyParam{kind}},
+	} {
+		operation.Resource = "data"
+		specs := handler.FireflySpecs([]port.FireflyOperation{*operation})
+
+		s.Equal(want, specs[0].BatchExample)
+	}
 }
 
 func TestNames(t *testing.T) {

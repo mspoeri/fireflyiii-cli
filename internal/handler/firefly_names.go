@@ -47,6 +47,9 @@ func fireflySpec(operation *port.FireflyOperation) cli.OperationSpec {
 	for _, kind := range operation.Results {
 		spec.Results = append(spec.Results, resultKind(kind))
 	}
+	if spec.Batch() {
+		spec.BatchExample = exampleLine(operation, spec.Confirm)
+	}
 
 	return spec
 }

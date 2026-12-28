@@ -242,6 +242,11 @@ For examples, see [Many changes at once](scripting.md#many-changes-at-once).
 | `query` | The flags, with their names in the API |
 | `body` | The JSON to send |
 
+`ff3 help <group> <verb>` shows an example line under `--batch`. Replace its values with your own. Commands that change
+something show placeholders such as `<tag>` or `0000-00-00`, or the ID 999999999, which no object has. `ff3` refuses some
+of these lines until you have replaced all placeholders. Each part has the fields that the API description calls
+required, or another one if there are none. Firefly III can require more.
+
 The name in the API is the name of the flag, unless the help shows a `batch query key`. In
 `ff3 help insight expense-asset`, for example, `--accounts` has the line `batch query key: accounts[]`:
 

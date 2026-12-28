@@ -127,9 +127,9 @@ client:
 | `operations.gen.go` | `operations.yaml`, `operations.tmpl` | The table of operations: `Bindings()` |
 
 `Bindings()` returns a constructor per operation. It creates typed variables for path arguments, query parameters and
-body, and a function that passes them to the client. `binding.go` in the adapter fills these variables by reflection,
-one implementation for all operations. The table contains no logic, and `TestNoLogic` of that
-package fails if the template adds some.
+body, and a function that passes them to the client. It also describes the fields of the JSON body, for the
+[example in the help](#batch). `binding.go` in the adapter fills these variables by reflection, one implementation for
+all operations. The table contains no logic, and `TestNoLogic` of that package fails if the template adds some.
 
 The API description is not read at run time, so the types are checked when `ff3` is built.
 
@@ -297,6 +297,20 @@ writes the result before it reads the next line.
 - An interrupted batch fails even if every line so far is `ok`: the end of the input does not show that it was
   complete.
 - Requests are sent one at a time, so the last result shows how far the batch came.
+
+The help shows an example line for every command with `--batch`. Nobody maintains these lines: `example.go` of the adapter
+takes the values from the enums, formats and examples of the API description, and `firefly_example.go` of the handler
+puts the line together. `TestBatchExamples` runs each line through its command. If the command changes something, the
+arguments and the IDs in the body are placeholders that name no object, such as `<tag>` and the ID 999999999, so that a
+copied line does not change a real one.
+
+A line must also do no harm if somebody replaces only its ID. `ff3` therefore refuses some lines until the other
+placeholders are replaced too: a kind of data to delete, and a date or an account in the query of a command that changes
+something, such as `recurrences trigger` and `rules fire`. `refusedExamples` in the test lists these lines. In a command
+with arguments, the values in the body are placeholders too, such as `<rate>`: Firefly III refuses it as a rate, but takes
+`<name>` as a new name. Two values are set by hand: the name in `preferences store`, because the command replaces a
+preference that has the name already, and `null` in `configuration set`, because Firefly III reads any text there as
+`false` or 0.
 
 ## Secrets
 
