@@ -486,6 +486,28 @@ func (s *TagsSuite) TestDelete() {
 	})
 }
 
+// TestUnreadableBatchPath covers path values that Go decodes with U+FFFD in place of what it cannot read: the line
+// would delete the tag that really has this character in its name.
+func (s *TagsSuite) TestUnreadableBatchPath() {
+	shared := s.env.shared
+	suffix := " " + newTagName()
+	other, own := s.storeTag(shared, "K\ufffdche"+suffix), s.storeTag(shared, newTagName())
+	stdin := "{\"path\":{\"tag\":\"K\xfcche" + suffix + "\"}}\n" +
+		`{"path":{"tag":"K\ud800che` + suffix + `"}}` + "\n" +
+		`{"path":{"tag":` + own + `}}` + "\n"
+
+	res := s.runWith(shared, cliInput{stdin: stdin}, "tags", "delete", "--batch")
+
+	s.Require().Equal(1, res.exitCode, res.stderr)
+	lines := s.batch(res)
+	s.Require().Len(lines, 3)
+	s.Equal([]string{"invalid", "invalid", "ok"}, []string{lines[0].Result, lines[1].Result, lines[2].Result})
+	s.Equal("invalid JSON: not valid UTF-8; save the input as UTF-8 without a byte order mark", lines[0].Error)
+	s.Equal(`invalid JSON: unpaired surrogate \ud800`, lines[1].Error)
+	s.NotNil(s.tag(shared, other), "the tag with the replacement character must not be deleted")
+	s.Nil(s.tag(shared, own), "the tag of the valid line must be deleted")
+}
+
 func (s *TagsSuite) TestHelp() {
 	shared := s.env.shared
 

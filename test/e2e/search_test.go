@@ -122,6 +122,21 @@ func (s *SearchSuite) TestTransactions() {
 		s.Equal(`query limit: invalid value "ten", expected integer`, lines[1].Error)
 	})
 
+	// Go decodes what it cannot read as U+FFFD, so the search would look for another text and find nothing.
+	s.Run("search transactions --batch reports unreadable queries as invalid and sends the others", func() {
+		stdin := "{\"query\":{\"query\":\"K\xfcche\"}}\n" + `{"query":{"query":"K\ud800che"}}` + "\n" +
+			s.jsonBody(map[string]any{"query": map[string]string{"query": "description_contains:" + marker}}) + "\n"
+
+		res := s.runWith(shared, cliInput{stdin: stdin}, "search", "transactions", "--batch")
+
+		s.Require().Equal(1, res.exitCode, res.stderr)
+		lines := s.batch(res)
+		s.Require().Len(lines, 3)
+		s.Equal([]string{"invalid", "invalid", "ok"}, []string{lines[0].Result, lines[1].Result, lines[2].Result})
+		s.Equal("invalid JSON: not valid UTF-8; save the input as UTF-8 without a byte order mark", lines[0].Error)
+		s.Equal(`invalid JSON: unpaired surrogate \ud800`, lines[1].Error)
+	})
+
 	s.Run("search transactions without --query is a usage error", func() {
 		s.requireUsage(s.run(shared, "search", "transactions"),
 			"error: usage error: search transactions: missing flag --query, see 'ff3 help search transactions'")
