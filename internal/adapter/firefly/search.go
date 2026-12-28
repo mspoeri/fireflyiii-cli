@@ -4,7 +4,6 @@ import (
 	"context"
 	"log/slog"
 	"strings"
-	"unicode"
 )
 
 // opSearchTransactions is the ID of the operation whose query has search operators.
@@ -55,16 +54,6 @@ updated_on_on user_action
 // by white space: their branch in updateCollector of OperatorQuerySearch.php only writes a log line.
 const operatorsWithoutEffect = `user_action`
 
-// spaceLike holds the characters that Firefly III replaces by a space, besides the control characters below U+0020.
-const spaceLike = "\u007f\u00a0\u1680\u180e\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u200b" +
-	"\u202f\u3000\ufeff"
-
-// invisible holds the characters that Laravel trims from both ends of a query, besides those of [unicode.IsSpace]: NUL
-// and the rest of INVISIBLE_CHARACTERS in Str.php of Laravel 13.48.
-const invisible = "\x00\u00ad\u034f\u061c\u115f\u1160\u17b4\u17b5\u180e\u200b\u200c\u200d\u200e\u200f" +
-	"\u2060\u2061\u2062\u2063\u2064\u2065\u206a\u206b\u206c\u206d\u206e\u206f\u2800\u3164\ufeff\uffa0" +
-	"\U0001d159\U0001d173\U0001d174\U0001d175\U0001d176\U0001d177\U0001d178\U0001d179\U0001d17a\U000e0020"
-
 // ignoredSearchOperators returns the operators in query that Firefly III drops: names that it does not know or never
 // applies, and any name that it loses because another name or a bracket follows before a value. Each name is there
 // once, in the order of the query and in lower case.
@@ -87,7 +76,7 @@ func ignoredSearchOperators(query string) []string {
 		seen[name] = true
 		ignored = append(ignored, name)
 	}
-	scan := queryScan{query: cleanQuery(query)}
+	scan := queryScan{query: cleanLine(query)}
 	for scan.pos < len(scan.query) {
 		scan.term(report)
 	}
@@ -104,37 +93,6 @@ func (a *API) warnIgnoredOperators(ctx context.Context, operationID string, quer
 	for _, name := range ignoredSearchOperators(strings.Join(query["query"], " ")) {
 		a.logger.WarnContext(ctx, "search operator ignored by Firefly III", slog.String("operator", name))
 	}
-}
-
-// cleanQuery changes a query as Firefly III 6.7.23 does before the search reads it. TrimStrings of Laravel removes
-// white space and invisible characters at both ends. Then clearString in ConvertsDataTypes.php turns many characters
-// into a space, removes tabs and line feeds, and leaves only two of several combining marks in a row. The spaces that
-// this makes at both ends stay here, because the scan skips them.
-func cleanQuery(query string) string {
-	query = strings.TrimFunc(query, func(r rune) bool {
-		return unicode.IsSpace(r) || strings.ContainsRune(invisible, r)
-	})
-	marks := 0
-
-	return strings.Map(func(r rune) rune {
-		if unicode.Is(unicode.M, r) {
-			marks++
-			if marks > 2 {
-				return -1
-			}
-
-			return r
-		}
-		marks = 0
-		switch {
-		case r == '\t' || r == '\n':
-			return -1
-		case r < ' ' || strings.ContainsRune(spaceLike, r):
-			return ' '
-		default:
-			return r
-		}
-	}, query)
 }
 
 // lowerASCII is strtolower of PHP for one character. [strings.ToLower] would also turn other letters, such as the

@@ -90,6 +90,16 @@ func portMethods() map[string]portMethod {
 			},
 			answers: []string{`{"data":{"id":"31"}}`}, changes: "storeTransactionLink",
 		},
+		"StoredText": {call: func(_ context.Context, a *API) error {
+			a.StoredText(port.TextTag, "a")
+
+			return nil
+		}},
+		"MaxLength": {call: func(_ context.Context, a *API) error {
+			a.MaxLength(port.TextTag)
+
+			return nil
+		}},
 		"ExtentOf": {call: func(_ context.Context, a *API) error {
 			a.ExtentOf([]byte(pageOf(1, 1, 0)))
 
