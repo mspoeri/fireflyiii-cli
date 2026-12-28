@@ -114,11 +114,20 @@ func (s *CLISuite) TestCommands() {
 		},
 		`unknown command "accounts --token=", see 'ff3 help accounts'`: {"accounts", "--token=SECRET", "get", "42"},
 		`unknown command "--token=", see 'ff3 help'`:                   {"help", "--token=SECRET"},
+		`unknown command "accounts --token", see 'ff3 help accounts'`:  {"accounts", "--token SECRET", "get", "42"},
 	} {
 		s.Run("a usage error does not show the value of a flag: "+line, func() {
 			s.requireNoValue(s.run(nil, args...), "usage error: "+line)
 		})
 	}
+
+	s.Run("a usage error does not show a flag with its value as the value of another one", func() {
+		// ff3 needs an address and a token before it reads the value, but sends nothing.
+		res := s.run(map[string]string{"FIREFLY_URL": "http://localhost", "FIREFLY_TOKEN": "unused"},
+			"accounts", "list", "--limit", "--token SECRET")
+
+		s.requireNoValue(res, `usage error: accounts list: --limit: invalid value "--token", expected integer`)
+	})
 
 	s.Run("a usage error does not show the value of a flag in place of the command, after --", func() {
 		s.requireNoValue(s.run(nil, "--", "--token=SECRET"),
@@ -130,6 +139,18 @@ func (s *CLISuite) TestCommands() {
 		"invalid flag: bad flag syntax: ---token=":                     {"accounts", "get", "---token=SECRET", "42"},
 	} {
 		s.Run("an error about the syntax of a flag does not show its value: "+line, func() {
+			s.requireNoValue(s.run(nil, args...), line)
+		})
+	}
+
+	for line, args := range map[string][]string{
+		"load configuration: invalid flag: flag provided but not defined: -token": {"--token SECRET", "accounts", "list"},
+		`load configuration: invalid flag: invalid value "--token" for flag -timeout: parse error`: {
+			"--timeout", "--token SECRET", "accounts", "list",
+		},
+		"invalid flag: flag provided but not defined: -token": {"accounts", "get", "--token\tSECRET"},
+	} {
+		s.Run("an error about an unknown flag does not show what follows in the same argument: "+line, func() {
 			s.requireNoValue(s.run(nil, args...), line)
 		})
 	}
