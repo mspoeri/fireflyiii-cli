@@ -132,7 +132,7 @@ func (s *ProcessSuite) TestFailures() {
 		},
 		"the JSON is cut off, although the answer is complete": {
 			url:  s.serve(answer(http.StatusOK, "application/json", `{"data":"`+token)).URL,
-			want: `response body is not valid JSON, not shown \(the request was applied\)`,
+			want: `response body is not valid JSON, not shown`,
 		},
 	} {
 		s.Run(name, func() {

@@ -151,9 +151,9 @@ func (r *fireflyRun) writeJSON(body io.Reader) error {
 	case err != nil:
 		return outputError(err)
 	case len(data) > maxJSONResult:
-		return fmt.Errorf("%w: JSON body over 64 MiB, not shown (the request was applied)", errResponseTooLarge)
+		return fmt.Errorf("%w: JSON body over 64 MiB, not shown%s", errResponseTooLarge, appliedNote(r.spec))
 	case !json.Valid(data):
-		return fmt.Errorf("%w (the request was applied)", errInvalidJSON)
+		return fmt.Errorf("%w%s", errInvalidJSON, appliedNote(r.spec))
 	}
 	if !bytes.HasSuffix(data, []byte("\n")) {
 		data = append(data, '\n')
