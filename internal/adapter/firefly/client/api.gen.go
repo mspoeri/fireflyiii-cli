@@ -1381,7 +1381,7 @@ type AccountProperties struct {
 	Bic *string `json:"bic"`
 
 	// CreatedAt Example: 2026-11-01T00:00:00+00:00
-	CreatedAt *string `json:"created_at,omitempty"`
+	CreatedAt *Date `json:"created_at,omitempty"`
 
 	// CreditCardType Mandatory when the account_role is ccAsset. Can only be monthlyFull or null.
 	//
@@ -1417,7 +1417,7 @@ type AccountProperties struct {
 	// CurrentBalanceDate The timestamp for this date is always 23:59:59, to indicate it's the balance at the very END of that particular day.
 	//
 	// Example: 2026-11-30T23:59:59+00:00
-	CurrentBalanceDate *string `json:"current_balance_date,omitempty"`
+	CurrentBalanceDate *Date `json:"current_balance_date,omitempty"`
 
 	// DebtAmount In liability accounts (loans, debts and mortgages), this is the amount of debt in the account's currency (see the `currency_*` fields). In asset accounts, this is NULL.
 	//
@@ -1443,7 +1443,7 @@ type AccountProperties struct {
 	// LastActivity Last activity of the account.
 	//
 	// Example: 2026-11-01T00:00:00+00:00
-	LastActivity *string `json:"last_activity"`
+	LastActivity *Date `json:"last_activity"`
 
 	// Latitude Latitude of the accounts's location, if applicable. Can be used to draw a map.
 	//
@@ -1468,7 +1468,7 @@ type AccountProperties struct {
 	// MonthlyPaymentDate Mandatory when the account_role is ccAsset. Moment at which CC payment installments are asked for by the bank.
 	//
 	// Example: 2026-11-01T00:00:00+00:00
-	MonthlyPaymentDate *string `json:"monthly_payment_date"`
+	MonthlyPaymentDate *Date `json:"monthly_payment_date"`
 
 	// Name Example: My checking account
 	Name string `json:"name"`
@@ -1504,7 +1504,7 @@ type AccountProperties struct {
 	// OpeningBalanceDate Represents the date of the opening balance.
 	//
 	// Example: 2026-11-01T00:00:00+00:00
-	OpeningBalanceDate *string `json:"opening_balance_date"`
+	OpeningBalanceDate *Date `json:"opening_balance_date"`
 
 	// Order Order of the account. Is NULL if account is not asset or liability.
 	//
@@ -1567,7 +1567,7 @@ type AccountProperties struct {
 	Type ShortAccountTypeProperty `json:"type"`
 
 	// UpdatedAt Example: 2026-11-01T00:00:00+00:00
-	UpdatedAt *string `json:"updated_at,omitempty"`
+	UpdatedAt *Date `json:"updated_at,omitempty"`
 
 	// VirtualBalance The virtual balance of the account in the account's currency or the administration's primary currency if the account has no currency.
 	//
@@ -1680,7 +1680,7 @@ type AccountStore struct {
 	// MonthlyPaymentDate Mandatory when the account_role is ccAsset. Moment at which CC payment installments are asked for by the bank.
 	//
 	// Example: 2026-11-01T00:00:00+00:00
-	MonthlyPaymentDate *string `json:"monthly_payment_date"`
+	MonthlyPaymentDate *Date `json:"monthly_payment_date"`
 
 	// Name Example: My checking account
 	Name string `json:"name"`
@@ -1696,7 +1696,7 @@ type AccountStore struct {
 	// OpeningBalanceDate Represents the date of the opening balance.
 	//
 	// Example: 2026-11-01T00:00:00+00:00
-	OpeningBalanceDate *string `json:"opening_balance_date"`
+	OpeningBalanceDate *Date `json:"opening_balance_date"`
 
 	// Order Order of the account
 	//
@@ -1797,7 +1797,7 @@ type AccountUpdate struct {
 	// MonthlyPaymentDate Mandatory when the account_role is ccAsset. Moment at which CC payment installments are asked for by the bank.
 	//
 	// Example: 2026-11-01T00:00:00+00:00
-	MonthlyPaymentDate *string `json:"monthly_payment_date"`
+	MonthlyPaymentDate *Date `json:"monthly_payment_date"`
 
 	// Name Example: My checking account
 	Name string `json:"name"`
@@ -1809,7 +1809,7 @@ type AccountUpdate struct {
 	OpeningBalance *string `json:"opening_balance,omitempty"`
 
 	// OpeningBalanceDate Example: 2026-11-01T00:00:00+00:00
-	OpeningBalanceDate *string `json:"opening_balance_date"`
+	OpeningBalanceDate *Date `json:"opening_balance_date"`
 
 	// Order Order of the account
 	//
@@ -1871,7 +1871,7 @@ type AttachmentProperties struct {
 	AttachableType *AttachableType `json:"attachable_type,omitempty"`
 
 	// CreatedAt Example: 2026-11-01T00:00:00+00:00
-	CreatedAt *string `json:"created_at,omitempty"`
+	CreatedAt *Date `json:"created_at,omitempty"`
 
 	// DownloadUrl Example: https://demo.firefly-iii.org/api/v1/attachments/191/download
 	DownloadUrl *string `json:"download_url,omitempty"`
@@ -1897,7 +1897,7 @@ type AttachmentProperties struct {
 	Title *string `json:"title"`
 
 	// UpdatedAt Example: 2026-11-01T00:00:00+00:00
-	UpdatedAt *string `json:"updated_at,omitempty"`
+	UpdatedAt *Date `json:"updated_at,omitempty"`
 
 	// UploadUrl Example: https://demo.firefly-iii.org/api/v1/attachments/191/download
 	UploadUrl *string `json:"upload_url,omitempty"`
@@ -2339,7 +2339,7 @@ type AutocompleteTransactionWithMeta struct {
 	CurrencyCode *string `json:"currency_code,omitempty"`
 
 	// Date Example: 2026-11-01T00:00:00+00:00
-	Date *string `json:"date,omitempty"`
+	Date *Date `json:"date,omitempty"`
 
 	// Description Transaction description with ID in the name.
 	//
@@ -2379,7 +2379,7 @@ type AvailableBudgetProperties struct {
 	Amount *string `json:"amount,omitempty"`
 
 	// CreatedAt Example: 2026-11-01T00:00:00+00:00
-	CreatedAt *string `json:"created_at,omitempty"`
+	CreatedAt *Date `json:"created_at,omitempty"`
 
 	// CurrencyCode The currency code of the currency associated with this object.
 	//
@@ -2405,7 +2405,7 @@ type AvailableBudgetProperties struct {
 	// End End date of the available budget.
 	//
 	// Example: 2026-11-30T23:59:59+00:00
-	End *string `json:"end,omitempty"`
+	End *Date `json:"end,omitempty"`
 
 	// ObjectHasCurrencySetting Indicates whether the object has a currency setting. If false, the object uses the administration's primary currency.
 	//
@@ -2453,10 +2453,10 @@ type AvailableBudgetProperties struct {
 	// Start Start date of the available budget.
 	//
 	// Example: 2026-11-01T00:00:00+00:00
-	Start *string `json:"start,omitempty"`
+	Start *Date `json:"start,omitempty"`
 
 	// UpdatedAt Example: 2026-11-01T00:00:00+00:00
-	UpdatedAt *string `json:"updated_at,omitempty"`
+	UpdatedAt *Date `json:"updated_at,omitempty"`
 }
 
 // AvailableBudgetRead defines model for AvailableBudgetRead.
@@ -2567,7 +2567,7 @@ type BillProperties struct {
 	AmountMin *string `json:"amount_min,omitempty"`
 
 	// CreatedAt Example: 2026-11-01T00:00:00+00:00
-	CreatedAt *string `json:"created_at,omitempty"`
+	CreatedAt *Date `json:"created_at,omitempty"`
 
 	// CurrencyCode The currency code of the currency associated with this object.
 	//
@@ -2591,17 +2591,17 @@ type BillProperties struct {
 	CurrencySymbol *string `json:"currency_symbol,omitempty"`
 
 	// Date Example: 2026-11-01T00:00:00+00:00
-	Date *string `json:"date,omitempty"`
+	Date *Date `json:"date,omitempty"`
 
 	// EndDate The date after which this subscription is no longer valid or applicable
 	//
 	// Example: 2026-11-30T23:59:59+00:00
-	EndDate *string `json:"end_date"`
+	EndDate *Date `json:"end_date"`
 
 	// ExtensionDate The date before which the subscription must be renewed (or cancelled)
 	//
 	// Example: 2026-11-30T23:59:59+00:00
-	ExtensionDate *string `json:"extension_date"`
+	ExtensionDate *Date `json:"extension_date"`
 
 	// Name The name of the subscription.
 	//
@@ -2611,7 +2611,7 @@ type BillProperties struct {
 	// NextExpectedMatch When the subscription is expected to be due.
 	//
 	// Example: 2026-11-01T00:00:00+00:00
-	NextExpectedMatch *string `json:"next_expected_match"`
+	NextExpectedMatch *Date `json:"next_expected_match"`
 
 	// NextExpectedMatchDiff Formatted (locally) when the subscription is due.
 	//
@@ -2677,7 +2677,7 @@ type BillProperties struct {
 		// Date Date the bill was paid.
 		//
 		// Example: 2026-11-01T00:00:00+00:00
-		Date *string `json:"date,omitempty"`
+		Date *Date `json:"date,omitempty"`
 
 		// ForeignAmount The foreign amount that was paid for this subscription in the subscription's currency.
 		//
@@ -2736,7 +2736,7 @@ type BillProperties struct {
 	} `json:"paid_dates,omitempty"`
 
 	// PayDates Array of future dates when the bill is expected to be paid. Autogenerated.
-	PayDates *[]string `json:"pay_dates,omitempty"`
+	PayDates *[]Date `json:"pay_dates,omitempty"`
 
 	// PcAmountAvg The average amount that is expected for this subscription in the administration's primary currency.
 	//
@@ -2789,7 +2789,7 @@ type BillProperties struct {
 	Skip *int32 `json:"skip,omitempty"`
 
 	// UpdatedAt Example: 2026-11-01T00:00:00+00:00
-	UpdatedAt *string `json:"updated_at,omitempty"`
+	UpdatedAt *Date `json:"updated_at,omitempty"`
 }
 
 // BillRead defines model for BillRead.
@@ -2839,17 +2839,17 @@ type BillStore struct {
 	CurrencyId *string `json:"currency_id,omitempty"`
 
 	// Date Example: 2026-11-01T00:00:00+00:00
-	Date string `json:"date"`
+	Date Date `json:"date"`
 
 	// EndDate The date after which this bill is no longer valid or applicable
 	//
 	// Example: 2026-11-30T23:59:59+00:00
-	EndDate *string `json:"end_date,omitempty"`
+	EndDate *Date `json:"end_date,omitempty"`
 
 	// ExtensionDate The date before which the bill must be renewed (or cancelled)
 	//
 	// Example: 2026-11-30T23:59:59+00:00
-	ExtensionDate *string `json:"extension_date,omitempty"`
+	ExtensionDate *Date `json:"extension_date,omitempty"`
 
 	// Name Example: Rent
 	Name string `json:"name"`
@@ -2902,17 +2902,17 @@ type BillUpdate struct {
 	CurrencyId *string `json:"currency_id,omitempty"`
 
 	// Date Example: 2026-11-01T00:00:00+00:00
-	Date *string `json:"date,omitempty"`
+	Date *Date `json:"date,omitempty"`
 
 	// EndDate The date after which this bill is no longer valid or applicable
 	//
 	// Example: 2026-11-30T23:59:59+00:00
-	EndDate *string `json:"end_date,omitempty"`
+	EndDate *Date `json:"end_date,omitempty"`
 
 	// ExtensionDate The date before which the bill must be renewed (or cancelled)
 	//
 	// Example: 2026-11-30T23:59:59+00:00
-	ExtensionDate *string `json:"extension_date,omitempty"`
+	ExtensionDate *Date `json:"extension_date,omitempty"`
 
 	// Name Example: Rent
 	Name string `json:"name"`
@@ -2964,7 +2964,7 @@ type BudgetLimitProperties struct {
 	BudgetId *string `json:"budget_id,omitempty"`
 
 	// CreatedAt Example: 2026-11-01T00:00:00+00:00
-	CreatedAt *string `json:"created_at,omitempty"`
+	CreatedAt *Date `json:"created_at,omitempty"`
 
 	// CurrencyCode The currency code of the currency associated with this object.
 	//
@@ -2990,7 +2990,7 @@ type BudgetLimitProperties struct {
 	// End End date of the budget limit.
 	//
 	// Example: 2026-11-30T23:59:59+00:00
-	End *string `json:"end,omitempty"`
+	End *Date `json:"end,omitempty"`
 
 	// Notes Some notes for this specific budget limit.
 	//
@@ -3046,10 +3046,10 @@ type BudgetLimitProperties struct {
 	// Start Start date of the budget limit.
 	//
 	// Example: 2026-11-01T00:00:00+00:00
-	Start *string `json:"start,omitempty"`
+	Start *Date `json:"start,omitempty"`
 
 	// UpdatedAt Example: 2026-11-01T00:00:00+00:00
-	UpdatedAt *string `json:"updated_at,omitempty"`
+	UpdatedAt *Date `json:"updated_at,omitempty"`
 }
 
 // BudgetLimitRead defines model for BudgetLimitRead.
@@ -3093,7 +3093,7 @@ type BudgetLimitStore struct {
 	// End End date of the budget limit.
 	//
 	// Example: 2026-11-30
-	End string `json:"end"`
+	End Date `json:"end"`
 
 	// FireWebhooks Whether or not to fire the webhooks that are related to this event.
 	//
@@ -3113,7 +3113,7 @@ type BudgetLimitStore struct {
 	// Start Start date of the budget limit.
 	//
 	// Example: 2026-11-01
-	Start string `json:"start"`
+	Start Date `json:"start"`
 }
 
 // BudgetLimitUpdate defines model for BudgetLimitUpdate.
@@ -3127,7 +3127,7 @@ type BudgetLimitUpdate struct {
 	BudgetId *string `json:"budget_id,omitempty"`
 
 	// CreatedAt Example: 2026-11-01T00:00:00+00:00
-	CreatedAt *string `json:"created_at,omitempty"`
+	CreatedAt *Date `json:"created_at,omitempty"`
 
 	// CurrencyCode The currency code of the currency associated with this object.
 	//
@@ -3153,7 +3153,7 @@ type BudgetLimitUpdate struct {
 	// End End date of the budget limit.
 	//
 	// Example: 2026-11-30T23:59:59+00:00
-	End *string `json:"end,omitempty"`
+	End *Date `json:"end,omitempty"`
 
 	// FireWebhooks Whether or not to fire the webhooks that are related to this event.
 	//
@@ -3213,10 +3213,10 @@ type BudgetLimitUpdate struct {
 	// Start Start date of the budget limit.
 	//
 	// Example: 2026-11-01T00:00:00+00:00
-	Start *string `json:"start,omitempty"`
+	Start *Date `json:"start,omitempty"`
 
 	// UpdatedAt Example: 2026-11-01T00:00:00+00:00
-	UpdatedAt *string `json:"updated_at,omitempty"`
+	UpdatedAt *Date `json:"updated_at,omitempty"`
 }
 
 // BudgetProperties defines model for BudgetProperties.
@@ -3240,7 +3240,7 @@ type BudgetProperties struct {
 	AutoBudgetType *AutoBudgetType `json:"auto_budget_type"`
 
 	// CreatedAt Example: 2026-11-01T00:00:00+00:00
-	CreatedAt *string `json:"created_at,omitempty"`
+	CreatedAt *Date `json:"created_at,omitempty"`
 
 	// CurrencyCode The currency code of the currency associated with this object.
 	//
@@ -3329,7 +3329,7 @@ type BudgetProperties struct {
 	Spent *[]ArrayEntryWithCurrencyAndSum `json:"spent,omitempty"`
 
 	// UpdatedAt Example: 2026-11-01T00:00:00+00:00
-	UpdatedAt *string `json:"updated_at,omitempty"`
+	UpdatedAt *Date `json:"updated_at,omitempty"`
 }
 
 // BudgetRead defines model for BudgetRead.
@@ -3450,7 +3450,7 @@ type CategoryProperties struct {
 	Color *string `json:"color,omitempty"`
 
 	// CreatedAt Example: 2026-11-01T00:00:00+00:00
-	CreatedAt *string `json:"created_at,omitempty"`
+	CreatedAt *Date `json:"created_at,omitempty"`
 
 	// Earned Amount(s) earned in the currencies in the database for this category. ONLY present when start and date are set.
 	Earned *[]ArrayEntryWithCurrencyAndSum `json:"earned,omitempty"`
@@ -3458,7 +3458,7 @@ type CategoryProperties struct {
 	// LastActivity Last activity of the category.
 	//
 	// Example: 2026-11-01T00:00:00+00:00
-	LastActivity *string `json:"last_activity"`
+	LastActivity *Date `json:"last_activity"`
 
 	// Name Example: Lunch
 	Name string `json:"name"`
@@ -3512,7 +3512,7 @@ type CategoryProperties struct {
 	Transferred *[]ArrayEntryWithCurrencyAndSum `json:"transferred,omitempty"`
 
 	// UpdatedAt Example: 2026-11-01T00:00:00+00:00
-	UpdatedAt *string `json:"updated_at,omitempty"`
+	UpdatedAt *Date `json:"updated_at,omitempty"`
 }
 
 // CategoryRead defines model for CategoryRead.
@@ -3593,10 +3593,10 @@ type ChartDataSet struct {
 	CurrencySymbol *string `json:"currency_symbol,omitempty"`
 
 	// Date Example: 2026-11-01T00:00:00+00:00
-	Date *string `json:"date,omitempty"`
+	Date *Date `json:"date,omitempty"`
 
 	// EndDate Example: 2026-11-30T23:59:59+00:00
-	EndDate *string `json:"end_date,omitempty"`
+	EndDate *Date `json:"end_date,omitempty"`
 
 	// Entries The actual entries for this data set. They 'key' value is the label for the data point. The value is the actual (numerical) value.
 	Entries *map[string]any `json:"entries,omitempty"`
@@ -3640,7 +3640,7 @@ type ChartDataSet struct {
 	PrimaryCurrencySymbol *string `json:"primary_currency_symbol,omitempty"`
 
 	// StartDate Example: 2026-11-01T00:00:00+00:00
-	StartDate *string `json:"start_date,omitempty"`
+	StartDate *Date `json:"start_date,omitempty"`
 
 	// Type Indicated the type of chart that is expected to be rendered. You can safely ignore this if you want.
 	//
@@ -3755,12 +3755,12 @@ type CurrencyArray struct {
 // CurrencyExchangeProperties defines model for CurrencyExchangeProperties.
 type CurrencyExchangeProperties struct {
 	// CreatedAt Example: 2026-11-01T00:00:00+00:00
-	CreatedAt *string `json:"created_at,omitempty"`
+	CreatedAt *Date `json:"created_at,omitempty"`
 
 	// Date Date and time of the exchange rate.
 	//
 	// Example: 2026-11-01T00:00:00+00:00
-	Date *string `json:"date,omitempty"`
+	Date *Date `json:"date,omitempty"`
 
 	// FromCurrencyCode Base currency code for this exchange rate entry.
 	//
@@ -3818,7 +3818,7 @@ type CurrencyExchangeProperties struct {
 	ToCurrencySymbol *string `json:"to_currency_symbol,omitempty"`
 
 	// UpdatedAt Example: 2026-11-01T00:00:00+00:00
-	UpdatedAt *string `json:"updated_at,omitempty"`
+	UpdatedAt *Date `json:"updated_at,omitempty"`
 }
 
 // CurrencyExchangeRateArray defines model for CurrencyExchangeRateArray.
@@ -3852,7 +3852,7 @@ type CurrencyExchangeRateStore struct {
 	// Date The date to which the exchange rate is applicable.
 	//
 	// Example: 2026-11-01
-	Date string `json:"date"`
+	Date Date `json:"date"`
 
 	// From The base currency code.
 	//
@@ -3893,7 +3893,7 @@ type CurrencyExchangeRateUpdate struct {
 	// Date The date to which the exchange rate is applicable.
 	//
 	// Example: 2026-11-01
-	Date string `json:"date"`
+	Date Date `json:"date"`
 
 	// From The base currency code.
 	//
@@ -3925,7 +3925,7 @@ type CurrencyProperties struct {
 	Code string `json:"code"`
 
 	// CreatedAt Example: 2026-11-01T00:00:00+00:00
-	CreatedAt *string `json:"created_at,omitempty"`
+	CreatedAt *Date `json:"created_at,omitempty"`
 
 	// DecimalPlaces Supports 0-16 decimals.
 	//
@@ -3949,7 +3949,7 @@ type CurrencyProperties struct {
 	Symbol string `json:"symbol"`
 
 	// UpdatedAt Example: 2026-11-01T00:00:00+00:00
-	UpdatedAt *string `json:"updated_at,omitempty"`
+	UpdatedAt *Date `json:"updated_at,omitempty"`
 }
 
 // CurrencyRead defines model for CurrencyRead.
@@ -4268,7 +4268,7 @@ type NotFoundResponse struct {
 // ObjectGroup defines model for ObjectGroup.
 type ObjectGroup struct {
 	// CreatedAt Example: 2026-11-01T00:00:00+00:00
-	CreatedAt *string `json:"created_at,omitempty"`
+	CreatedAt *Date `json:"created_at,omitempty"`
 
 	// Order Order of the object group
 	//
@@ -4279,7 +4279,7 @@ type ObjectGroup struct {
 	Title string `json:"title"`
 
 	// UpdatedAt Example: 2026-11-01T00:00:00+00:00
-	UpdatedAt *string `json:"updated_at,omitempty"`
+	UpdatedAt *Date `json:"updated_at,omitempty"`
 }
 
 // ObjectGroupArray defines model for ObjectGroupArray.
@@ -4429,7 +4429,7 @@ type PiggyBankEventProperties struct {
 	Amount *string `json:"amount,omitempty"`
 
 	// CreatedAt Example: 2026-11-01T00:00:00+00:00
-	CreatedAt *string `json:"created_at,omitempty"`
+	CreatedAt *Date `json:"created_at,omitempty"`
 
 	// CurrencyCode The currency code of the currency associated with this object.
 	//
@@ -4496,7 +4496,7 @@ type PiggyBankEventProperties struct {
 	TransactionJournalId *string `json:"transaction_journal_id"`
 
 	// UpdatedAt Example: 2026-11-01T00:00:00+00:00
-	UpdatedAt *string `json:"updated_at,omitempty"`
+	UpdatedAt *Date `json:"updated_at,omitempty"`
 }
 
 // PiggyBankEventRead defines model for PiggyBankEventRead.
@@ -4521,7 +4521,7 @@ type PiggyBankProperties struct {
 	Active *bool `json:"active,omitempty"`
 
 	// CreatedAt Example: 2026-11-01T00:00:00+00:00
-	CreatedAt *string `json:"created_at,omitempty"`
+	CreatedAt *Date `json:"created_at,omitempty"`
 
 	// CurrencyCode The currency code of the currency associated with this object.
 	//
@@ -4631,7 +4631,7 @@ type PiggyBankProperties struct {
 	// StartDate The date you started with this piggy bank.
 	//
 	// Example: 2026-11-01T00:00:00+00:00
-	StartDate *string `json:"start_date,omitempty"`
+	StartDate *Date `json:"start_date,omitempty"`
 
 	// TargetAmount Example: 123.45
 	TargetAmount *string `json:"target_amount"`
@@ -4639,10 +4639,10 @@ type PiggyBankProperties struct {
 	// TargetDate The date you intend to finish saving money.
 	//
 	// Example: 2026-11-01T00:00:00+00:00
-	TargetDate *string `json:"target_date"`
+	TargetDate *Date `json:"target_date"`
 
 	// UpdatedAt Example: 2026-11-01T00:00:00+00:00
-	UpdatedAt *string `json:"updated_at,omitempty"`
+	UpdatedAt *Date `json:"updated_at,omitempty"`
 }
 
 // PiggyBankRead defines model for PiggyBankRead.
@@ -4696,7 +4696,7 @@ type PiggyBankStore struct {
 	// StartDate The date you started with this piggy bank.
 	//
 	// Example: 2026-11-01
-	StartDate string `json:"start_date"`
+	StartDate Date `json:"start_date"`
 
 	// TargetAmount Example: 123.45
 	TargetAmount *string `json:"target_amount"`
@@ -4704,7 +4704,7 @@ type PiggyBankStore struct {
 	// TargetDate The date you intend to finish saving money.
 	//
 	// Example: 2026-11-30
-	TargetDate *string `json:"target_date"`
+	TargetDate *Date `json:"target_date"`
 
 	// TransactionCurrencyCode Use either this or the id.
 	//
@@ -4752,7 +4752,7 @@ type PiggyBankUpdate struct {
 	// StartDate The date you started with this piggy bank.
 	//
 	// Example: 2026-11-01
-	StartDate *string `json:"start_date,omitempty"`
+	StartDate *Date `json:"start_date,omitempty"`
 
 	// TargetAmount Example: 123.45
 	TargetAmount *string `json:"target_amount"`
@@ -4760,7 +4760,7 @@ type PiggyBankUpdate struct {
 	// TargetDate The date you intend to finish saving money.
 	//
 	// Example: 2026-11-30
-	TargetDate *string `json:"target_date"`
+	TargetDate *Date `json:"target_date"`
 }
 
 // PolymorphicProperty defines model for PolymorphicProperty.
@@ -4783,14 +4783,14 @@ type PolymorphicProperty3 = []StringArrayItem
 // Preference defines model for Preference.
 type Preference struct {
 	// CreatedAt Example: 2026-11-01T00:00:00+00:00
-	CreatedAt *string             `json:"created_at,omitempty"`
+	CreatedAt *Date               `json:"created_at,omitempty"`
 	Data      PolymorphicProperty `json:"data"`
 
 	// Name Example: currencyPreference
 	Name string `json:"name"`
 
 	// UpdatedAt Example: 2026-11-01T00:00:00+00:00
-	UpdatedAt *string `json:"updated_at,omitempty"`
+	UpdatedAt *Date `json:"updated_at,omitempty"`
 }
 
 // PreferenceArray defines model for PreferenceArray.
@@ -4843,7 +4843,7 @@ type RecurrenceProperties struct {
 	ApplyRules *bool `json:"apply_rules,omitempty"`
 
 	// CreatedAt Example: 2026-11-01T00:00:00+00:00
-	CreatedAt *string `json:"created_at,omitempty"`
+	CreatedAt *Date `json:"created_at,omitempty"`
 
 	// Description Not to be confused with the description of the actual transaction(s) being created.
 	//
@@ -4853,12 +4853,12 @@ type RecurrenceProperties struct {
 	// FirstDate First time the recurring transaction will fire. Must be after today.
 	//
 	// Example: 2026-11-30
-	FirstDate *string `json:"first_date,omitempty"`
+	FirstDate *Date `json:"first_date,omitempty"`
 
 	// LatestDate Last time the recurring transaction has fired.
 	//
 	// Example: 2026-11-01
-	LatestDate *string `json:"latest_date"`
+	LatestDate *Date `json:"latest_date"`
 
 	// Notes Example: Some notes
 	Notes *string `json:"notes"`
@@ -4871,7 +4871,7 @@ type RecurrenceProperties struct {
 	// RepeatUntil Date until the recurring transaction can fire. Use either this field or repetitions.
 	//
 	// Example: 2026-11-30
-	RepeatUntil *string                 `json:"repeat_until"`
+	RepeatUntil *Date                   `json:"repeat_until"`
 	Repetitions *[]RecurrenceRepetition `json:"repetitions,omitempty"`
 
 	// Title Example: Rent
@@ -4882,7 +4882,7 @@ type RecurrenceProperties struct {
 	Type *RecurrenceTransactionType `json:"type,omitempty"`
 
 	// UpdatedAt Example: 2026-11-01T00:00:00+00:00
-	UpdatedAt *string `json:"updated_at,omitempty"`
+	UpdatedAt *Date `json:"updated_at,omitempty"`
 }
 
 // RecurrenceRead defines model for RecurrenceRead.
@@ -4902,7 +4902,7 @@ type RecurrenceRead struct {
 // RecurrenceRepetition defines model for RecurrenceRepetition.
 type RecurrenceRepetition struct {
 	// CreatedAt Example: 2026-11-01T00:00:00+00:00
-	CreatedAt *string `json:"created_at,omitempty"`
+	CreatedAt *Date `json:"created_at,omitempty"`
 
 	// Description Auto-generated repetition description.
 	//
@@ -4924,7 +4924,7 @@ type RecurrenceRepetition struct {
 	Moment string `json:"moment"`
 
 	// Occurrences Array of future dates when the repetition will apply to. Auto generated.
-	Occurrences *[]string `json:"occurrences,omitempty"`
+	Occurrences *[]Date `json:"occurrences,omitempty"`
 
 	// Skip How many occurrences to skip. 0 means skip nothing. 1 means every other.
 	//
@@ -4937,7 +4937,7 @@ type RecurrenceRepetition struct {
 	Type RecurrenceRepetitionType `json:"type"`
 
 	// UpdatedAt Example: 2026-11-01T00:00:00+00:00
-	UpdatedAt *string `json:"updated_at,omitempty"`
+	UpdatedAt *Date `json:"updated_at,omitempty"`
 
 	// Weekend How to respond when the recurring transaction falls in the weekend. Possible values:
 	// 1. Do nothing, just create it
@@ -5048,7 +5048,7 @@ type RecurrenceStore struct {
 	// FirstDate First time the recurring transaction will fire. Must be after today.
 	//
 	// Example: 2026-11-30
-	FirstDate string `json:"first_date"`
+	FirstDate Date `json:"first_date"`
 
 	// Notes Example: Some notes
 	Notes *string `json:"notes"`
@@ -5061,7 +5061,7 @@ type RecurrenceStore struct {
 	// RepeatUntil Date until the recurring transaction can fire. Use either this field or repetitions.
 	//
 	// Example: 2026-11-30
-	RepeatUntil *string                     `json:"repeat_until"`
+	RepeatUntil *Date                       `json:"repeat_until"`
 	Repetitions []RecurrenceRepetitionStore `json:"repetitions"`
 
 	// Title Example: Rent
@@ -5389,7 +5389,7 @@ type RecurrenceUpdate struct {
 	// FirstDate First time the recurring transaction will fire.
 	//
 	// Example: 2026-11-30
-	FirstDate *string `json:"first_date,omitempty"`
+	FirstDate *Date `json:"first_date,omitempty"`
 
 	// Notes Example: Some notes
 	Notes *string `json:"notes"`
@@ -5402,7 +5402,7 @@ type RecurrenceUpdate struct {
 	// RepeatUntil Date until when the recurring transaction can fire. After that date, it's basically inactive. Use either this field or repetitions.
 	//
 	// Example: 2026-11-30
-	RepeatUntil *string                       `json:"repeat_until"`
+	RepeatUntil *Date                         `json:"repeat_until"`
 	Repetitions *[]RecurrenceRepetitionUpdate `json:"repetitions,omitempty"`
 
 	// Title Example: Rent
@@ -5432,7 +5432,7 @@ type Rule struct {
 	Active *bool `json:"active,omitempty"`
 
 	// CreatedAt Example: 2026-11-01T00:00:00+00:00
-	CreatedAt *string `json:"created_at,omitempty"`
+	CreatedAt *Date `json:"created_at,omitempty"`
 
 	// Description Example: First rule description
 	Description *string `json:"description,omitempty"`
@@ -5470,7 +5470,7 @@ type Rule struct {
 	Triggers []RuleTrigger   `json:"triggers"`
 
 	// UpdatedAt Example: 2026-11-01T00:00:00+00:00
-	UpdatedAt *string `json:"updated_at,omitempty"`
+	UpdatedAt *Date `json:"updated_at,omitempty"`
 }
 
 // RuleAction defines model for RuleAction.
@@ -5481,7 +5481,7 @@ type RuleAction struct {
 	Active *bool `json:"active,omitempty"`
 
 	// CreatedAt Example: 2026-11-01T00:00:00+00:00
-	CreatedAt *string `json:"created_at,omitempty"`
+	CreatedAt *Date `json:"created_at,omitempty"`
 
 	// Id Example: 2
 	Id *string `json:"id,omitempty"`
@@ -5502,7 +5502,7 @@ type RuleAction struct {
 	Type RuleActionKeyword `json:"type"`
 
 	// UpdatedAt Example: 2026-11-01T00:00:00+00:00
-	UpdatedAt *string `json:"updated_at,omitempty"`
+	UpdatedAt *Date `json:"updated_at,omitempty"`
 
 	// Value The accompanying value the action will set, change or update. Can be empty, but for some types this value is mandatory.
 	//
@@ -5584,7 +5584,7 @@ type RuleGroup struct {
 	Active *bool `json:"active,omitempty"`
 
 	// CreatedAt Example: 2026-11-01T00:00:00+00:00
-	CreatedAt *string `json:"created_at,omitempty"`
+	CreatedAt *Date `json:"created_at,omitempty"`
 
 	// Description Example: Description of this rule group
 	Description *string `json:"description"`
@@ -5596,7 +5596,7 @@ type RuleGroup struct {
 	Title string `json:"title"`
 
 	// UpdatedAt Example: 2026-11-01T00:00:00+00:00
-	UpdatedAt *string `json:"updated_at,omitempty"`
+	UpdatedAt *Date `json:"updated_at,omitempty"`
 }
 
 // RuleGroupArray defines model for RuleGroupArray.
@@ -5727,7 +5727,7 @@ type RuleTrigger struct {
 	Active *bool `json:"active,omitempty"`
 
 	// CreatedAt Example: 2026-11-01T00:00:00+00:00
-	CreatedAt *string `json:"created_at,omitempty"`
+	CreatedAt *Date `json:"created_at,omitempty"`
 
 	// Id Example: 2
 	Id *string `json:"id,omitempty"`
@@ -5753,7 +5753,7 @@ type RuleTrigger struct {
 	Type RuleTriggerKeyword `json:"type"`
 
 	// UpdatedAt Example: 2026-11-01T00:00:00+00:00
-	UpdatedAt *string `json:"updated_at,omitempty"`
+	UpdatedAt *Date `json:"updated_at,omitempty"`
 
 	// Value The accompanying value the trigger responds to. This value is often mandatory, but this depends on the trigger.
 	//
@@ -5919,12 +5919,12 @@ type TagArray struct {
 // TagModel defines model for TagModel.
 type TagModel struct {
 	// CreatedAt Example: 2026-11-01T00:00:00+00:00
-	CreatedAt *string `json:"created_at,omitempty"`
+	CreatedAt *Date `json:"created_at,omitempty"`
 
 	// Date The date to which the tag is applicable.
 	//
 	// Example: 2026-11-01
-	Date *string `json:"date"`
+	Date *Date `json:"date"`
 
 	// Description Example: Tag for expensive stuff
 	Description *string `json:"description"`
@@ -5945,7 +5945,7 @@ type TagModel struct {
 	Tag string `json:"tag"`
 
 	// UpdatedAt Example: 2026-11-01T00:00:00+00:00
-	UpdatedAt *string `json:"updated_at,omitempty"`
+	UpdatedAt *Date `json:"updated_at,omitempty"`
 
 	// ZoomLevel Zoom level for the map, if drawn. This to set the box right. Unfortunately this is a proprietary value because each map provider has different zoom levels.
 	//
@@ -5958,7 +5958,7 @@ type TagModelStore struct {
 	// Date The date to which the tag is applicable.
 	//
 	// Example: 2026-11-01
-	Date *string `json:"date"`
+	Date *Date `json:"date"`
 
 	// Description Example: Tag for expensive stuff
 	Description *string `json:"description"`
@@ -5989,7 +5989,7 @@ type TagModelUpdate struct {
 	// Date The date to which the tag is applicable.
 	//
 	// Example: 2026-11-01
-	Date *string `json:"date"`
+	Date *Date `json:"date"`
 
 	// Description Example: Tag for expensive stuff
 	Description *string `json:"description"`
@@ -6037,7 +6037,7 @@ type TagSingle struct {
 // Transaction defines model for Transaction.
 type Transaction struct {
 	// CreatedAt Example: 2026-11-01T00:00:00+00:00
-	CreatedAt *string `json:"created_at,omitempty"`
+	CreatedAt *Date `json:"created_at,omitempty"`
 
 	// GroupTitle Title of the transaction if it has been split in more than one piece. Empty otherwise.
 	//
@@ -6046,7 +6046,7 @@ type Transaction struct {
 	Transactions []TransactionSplit `json:"transactions"`
 
 	// UpdatedAt Example: 2026-11-01T00:00:00+00:00
-	UpdatedAt *string `json:"updated_at,omitempty"`
+	UpdatedAt *Date `json:"updated_at,omitempty"`
 
 	// User User ID
 	//
@@ -6064,7 +6064,7 @@ type TransactionArray struct {
 // TransactionLink defines model for TransactionLink.
 type TransactionLink struct {
 	// CreatedAt Example: 2026-11-01T00:00:00+00:00
-	CreatedAt *string `json:"created_at,omitempty"`
+	CreatedAt *Date `json:"created_at,omitempty"`
 
 	// InwardId The inward transaction transaction_journal_id for the link. This becomes the 'is paid by' transaction of the set.
 	//
@@ -6092,7 +6092,7 @@ type TransactionLink struct {
 	OutwardId string `json:"outward_id"`
 
 	// UpdatedAt Example: 2026-11-01T00:00:00+00:00
-	UpdatedAt *string `json:"updated_at,omitempty"`
+	UpdatedAt *Date `json:"updated_at,omitempty"`
 }
 
 // TransactionLinkArray defines model for TransactionLinkArray.
@@ -6212,7 +6212,7 @@ type TransactionSplit struct {
 	//
 	// Example: Monthly rent
 	BillName *string `json:"bill_name"`
-	BookDate *string `json:"book_date"`
+	BookDate *Date   `json:"book_date"`
 
 	// BudgetId The budget ID for this transaction.
 	//
@@ -6262,7 +6262,7 @@ type TransactionSplit struct {
 	// Date Date of the transaction
 	//
 	// Example: 2026-11-01T00:00:00+00:00
-	Date string `json:"date"`
+	Date Date `json:"date"`
 
 	// Description Description of the transaction.
 	//
@@ -6289,7 +6289,7 @@ type TransactionSplit struct {
 
 	// DestinationType Example: Asset account
 	DestinationType *AccountTypeProperty `json:"destination_type,omitempty"`
-	DueDate         *string              `json:"due_date"`
+	DueDate         *Date                `json:"due_date"`
 
 	// ExternalId Reference to external ID in other systems.
 	ExternalId *string `json:"external_id"`
@@ -6327,11 +6327,11 @@ type TransactionSplit struct {
 
 	// ImportHashV2 Hash value of original import transaction (for duplicate detection).
 	ImportHashV2 *string `json:"import_hash_v2"`
-	InterestDate *string `json:"interest_date"`
+	InterestDate *Date   `json:"interest_date"`
 
 	// InternalReference Reference to internal reference of other systems.
 	InternalReference *string `json:"internal_reference"`
-	InvoiceDate       *string `json:"invoice_date"`
+	InvoiceDate       *Date   `json:"invoice_date"`
 
 	// Latitude Latitude of the transaction's location, if applicable. Can be used to draw a map.
 	//
@@ -6358,7 +6358,7 @@ type TransactionSplit struct {
 
 	// OriginalSource System generated identifier for original creator of transaction.
 	OriginalSource *string `json:"original_source"`
-	PaymentDate    *string `json:"payment_date"`
+	PaymentDate    *Date   `json:"payment_date"`
 
 	// PcAmount Amount of the transaction in the primary currency of this administration. The `primary_currency_*` fields reflect the currency used. This field is NULL if the user does have 'convert to primary' set to true in their settings.
 	//
@@ -6399,7 +6399,7 @@ type TransactionSplit struct {
 	//
 	// Example: $
 	PrimaryCurrencySymbol *string `json:"primary_currency_symbol"`
-	ProcessDate           *string `json:"process_date"`
+	ProcessDate           *Date   `json:"process_date"`
 
 	// Reconciled If the transaction has been reconciled already. When you set this, the amount can no longer be edited by the user.
 	//
@@ -6514,7 +6514,7 @@ type TransactionSplitStore struct {
 	//
 	// Example: Monthly rent
 	BillName *string `json:"bill_name"`
-	BookDate *string `json:"book_date"`
+	BookDate *Date   `json:"book_date"`
 
 	// BudgetId The budget ID for this transaction.
 	//
@@ -6549,7 +6549,7 @@ type TransactionSplitStore struct {
 	// Date Date of the transaction
 	//
 	// Example: 2026-11-01T00:00:00+00:00
-	Date string `json:"date"`
+	Date Date `json:"date"`
 
 	// Description Description of the transaction.
 	//
@@ -6565,7 +6565,7 @@ type TransactionSplitStore struct {
 	//
 	// Example: Buy and Large
 	DestinationName *string `json:"destination_name"`
-	DueDate         *string `json:"due_date"`
+	DueDate         *Date   `json:"due_date"`
 
 	// ExternalId Reference to external ID in other systems.
 	ExternalId *string `json:"external_id"`
@@ -6587,11 +6587,11 @@ type TransactionSplitStore struct {
 	//
 	// Example: 17
 	ForeignCurrencyId *string `json:"foreign_currency_id"`
-	InterestDate      *string `json:"interest_date"`
+	InterestDate      *Date   `json:"interest_date"`
 
 	// InternalReference Reference to internal reference of other systems.
 	InternalReference *string `json:"internal_reference"`
-	InvoiceDate       *string `json:"invoice_date"`
+	InvoiceDate       *Date   `json:"invoice_date"`
 
 	// Notes Example: Some example notes
 	Notes *string `json:"notes"`
@@ -6599,15 +6599,15 @@ type TransactionSplitStore struct {
 	// Order Order of this entry in the list of transactions.
 	//
 	// Example: 0
-	Order       *int32  `json:"order"`
-	PaymentDate *string `json:"payment_date"`
+	Order       *int32 `json:"order"`
+	PaymentDate *Date  `json:"payment_date"`
 
 	// PiggyBankId Optional. Use either this or the piggy_bank_name
 	PiggyBankId *int32 `json:"piggy_bank_id"`
 
 	// PiggyBankName Optional. Use either this or the piggy_bank_id
 	PiggyBankName *string `json:"piggy_bank_name"`
-	ProcessDate   *string `json:"process_date"`
+	ProcessDate   *Date   `json:"process_date"`
 
 	// Reconciled If the transaction has been reconciled already. When you set this, the amount can no longer be edited by the user.
 	//
@@ -6671,7 +6671,7 @@ type TransactionSplitUpdate struct {
 	//
 	// Example: Monthly rent
 	BillName *string `json:"bill_name"`
-	BookDate *string `json:"book_date"`
+	BookDate *Date   `json:"book_date"`
 
 	// BudgetId The budget ID for this transaction.
 	//
@@ -6717,7 +6717,7 @@ type TransactionSplitUpdate struct {
 	// Date Date of the transaction
 	//
 	// Example: 2026-11-01T00:00:00+00:00
-	Date *string `json:"date,omitempty"`
+	Date *Date `json:"date,omitempty"`
 
 	// Description Description of the transaction.
 	//
@@ -6736,7 +6736,7 @@ type TransactionSplitUpdate struct {
 	//
 	// Example: Buy and Large
 	DestinationName *string `json:"destination_name"`
-	DueDate         *string `json:"due_date"`
+	DueDate         *Date   `json:"due_date"`
 
 	// ExternalId Reference to external ID in other systems.
 	ExternalId *string `json:"external_id"`
@@ -6766,11 +6766,11 @@ type TransactionSplitUpdate struct {
 
 	// ForeignCurrencySymbol Example: $
 	ForeignCurrencySymbol *string `json:"foreign_currency_symbol"`
-	InterestDate          *string `json:"interest_date"`
+	InterestDate          *Date   `json:"interest_date"`
 
 	// InternalReference Reference to internal reference of other systems.
 	InternalReference *string `json:"internal_reference"`
-	InvoiceDate       *string `json:"invoice_date"`
+	InvoiceDate       *Date   `json:"invoice_date"`
 
 	// Notes Example: Some example notes
 	Notes *string `json:"notes"`
@@ -6778,9 +6778,9 @@ type TransactionSplitUpdate struct {
 	// Order Order of this entry in the list of transactions.
 	//
 	// Example: 0
-	Order       *int32  `json:"order"`
-	PaymentDate *string `json:"payment_date"`
-	ProcessDate *string `json:"process_date"`
+	Order       *int32 `json:"order"`
+	PaymentDate *Date  `json:"payment_date"`
+	ProcessDate *Date  `json:"process_date"`
 
 	// Reconciled If the transaction has been reconciled already. When you set this, the amount can no longer be edited by the user.
 	//
@@ -6913,7 +6913,7 @@ type User struct {
 	BlockedCode *UserBlockedCodeProperty `json:"blocked_code"`
 
 	// CreatedAt Example: 2026-11-01T00:00:00+00:00
-	CreatedAt *string `json:"created_at,omitempty"`
+	CreatedAt *Date `json:"created_at,omitempty"`
 
 	// Email The new users email address.
 	//
@@ -6926,7 +6926,7 @@ type User struct {
 	Role *UserRoleProperty `json:"role"`
 
 	// UpdatedAt Example: 2026-11-01T00:00:00+00:00
-	UpdatedAt *string `json:"updated_at,omitempty"`
+	UpdatedAt *Date `json:"updated_at,omitempty"`
 }
 
 // UserArray defines model for UserArray.
@@ -6970,7 +6970,7 @@ type UserGroupReadAttributes struct {
 	CanSeeMembers *bool `json:"can_see_members,omitempty"`
 
 	// CreatedAt Example: 2026-11-01T00:00:00+00:00
-	CreatedAt *string `json:"created_at,omitempty"`
+	CreatedAt *Date `json:"created_at,omitempty"`
 
 	// InUse Is this user group ('financial administration') currently the active administration?
 	//
@@ -7004,7 +7004,7 @@ type UserGroupReadAttributes struct {
 	Title *string `json:"title,omitempty"`
 
 	// UpdatedAt Example: 2026-11-01T00:00:00+00:00
-	UpdatedAt *string `json:"updated_at,omitempty"`
+	UpdatedAt *Date `json:"updated_at,omitempty"`
 }
 
 // UserGroupReadMembers defines model for UserGroupReadMembers.
@@ -7108,7 +7108,7 @@ type WebhookArray struct {
 // WebhookAttempt defines model for WebhookAttempt.
 type WebhookAttempt struct {
 	// CreatedAt Example: 2026-11-01T00:00:00+00:00
-	CreatedAt *string `json:"created_at,omitempty"`
+	CreatedAt *Date `json:"created_at,omitempty"`
 
 	// Logs Internal log for this attempt. May contain sensitive user data.
 	//
@@ -7126,7 +7126,7 @@ type WebhookAttempt struct {
 	StatusCode *int32 `json:"status_code"`
 
 	// UpdatedAt Example: 2026-11-01T00:00:00+00:00
-	UpdatedAt *string `json:"updated_at,omitempty"`
+	UpdatedAt *Date `json:"updated_at,omitempty"`
 
 	// WebhookMessageId The ID of the webhook message this attempt belongs to.
 	//
@@ -7169,7 +7169,7 @@ type WebhookDeliveryArray = []WebhookDelivery
 // WebhookMessage defines model for WebhookMessage.
 type WebhookMessage struct {
 	// CreatedAt Example: 2026-11-01T00:00:00+00:00
-	CreatedAt *string `json:"created_at,omitempty"`
+	CreatedAt *Date `json:"created_at,omitempty"`
 
 	// Errored If this message has errored out.
 	//
@@ -7187,7 +7187,7 @@ type WebhookMessage struct {
 	Sent *bool `json:"sent,omitempty"`
 
 	// UpdatedAt Example: 2026-11-01T00:00:00+00:00
-	UpdatedAt *string `json:"updated_at,omitempty"`
+	UpdatedAt *Date `json:"updated_at,omitempty"`
 
 	// Uuid Long UUID string for identification of this webhook message.
 	//
@@ -7232,7 +7232,7 @@ type WebhookProperties struct {
 	Active *bool `json:"active,omitempty"`
 
 	// CreatedAt Example: 2026-11-01T00:00:00+00:00
-	CreatedAt *string `json:"created_at,omitempty"`
+	CreatedAt *Date `json:"created_at,omitempty"`
 
 	// Deliveries Example: ["JSON"]
 	Deliveries *WebhookDeliveryArray `json:"deliveries,omitempty"`
@@ -7254,7 +7254,7 @@ type WebhookProperties struct {
 	Triggers *WebhookTriggerArray `json:"triggers,omitempty"`
 
 	// UpdatedAt Example: 2026-11-01T00:00:00+00:00
-	UpdatedAt *string `json:"updated_at,omitempty"`
+	UpdatedAt *Date `json:"updated_at,omitempty"`
 
 	// Url The URL of the webhook. Has to start with `https`.
 	//
@@ -7380,13 +7380,13 @@ type ListAccountParams struct {
 	Active *bool `form:"active,omitempty" json:"active,omitempty"`
 
 	// Start A date formatted YYYY-MM-DD. May be omitted.
-	Start *string `form:"start,omitempty" json:"start,omitempty"`
+	Start *Date `form:"start,omitempty" json:"start,omitempty"`
 
 	// End A date formatted YYYY-MM-DD. Must be after "start". Can not be the same as "start". May be omitted.
-	End *string `form:"end,omitempty" json:"end,omitempty"`
+	End *Date `form:"end,omitempty" json:"end,omitempty"`
 
 	// Date A date formatted YYYY-MM-DD. When added to the request, Firefly III will show the account's balance on that day.
-	Date *string `form:"date,omitempty" json:"date,omitempty"`
+	Date *Date `form:"date,omitempty" json:"date,omitempty"`
 
 	// Type Optional filter on the account type(s) returned
 	Type *AccountTypeFilter `form:"type,omitempty" json:"type,omitempty"`
@@ -7410,13 +7410,13 @@ type DeleteAccountParams struct {
 // GetAccountParams defines parameters for GetAccount.
 type GetAccountParams struct {
 	// Start A date formatted YYYY-MM-DD. May be omitted.
-	Start *string `form:"start,omitempty" json:"start,omitempty"`
+	Start *Date `form:"start,omitempty" json:"start,omitempty"`
 
 	// End A date formatted YYYY-MM-DD. Must be after "start". Can not be the same as "start". May be omitted.
-	End *string `form:"end,omitempty" json:"end,omitempty"`
+	End *Date `form:"end,omitempty" json:"end,omitempty"`
 
 	// Date A date formatted YYYY-MM-DD. When added to the request, Firefly III will show the account's balance on that day.
-	Date *string `form:"date,omitempty" json:"date,omitempty"`
+	Date *Date `form:"date,omitempty" json:"date,omitempty"`
 
 	// XTraceId Unique identifier associated with this request.
 	XTraceId *string `json:"X-Trace-Id,omitempty"`
@@ -7461,10 +7461,10 @@ type ListTransactionByAccountParams struct {
 	Page *int32 `form:"page,omitempty" json:"page,omitempty"`
 
 	// Start A date formatted YYYY-MM-DD.
-	Start *string `form:"start,omitempty" json:"start,omitempty"`
+	Start *Date `form:"start,omitempty" json:"start,omitempty"`
 
 	// End A date formatted YYYY-MM-DD.
-	End *string `form:"end,omitempty" json:"end,omitempty"`
+	End *Date `form:"end,omitempty" json:"end,omitempty"`
 
 	// Types Optional filter on the transaction type(s) returned.
 	Types *TransactionTypeFilter `form:"types,omitempty" json:"types,omitempty"`
@@ -7530,7 +7530,7 @@ type GetAccountsACParams struct {
 	Limit *int32 `form:"limit,omitempty" json:"limit,omitempty"`
 
 	// Date If the account is an asset account or a liability, the autocomplete will also return the balance of the account on this date in the AC title.
-	Date *string `form:"date,omitempty" json:"date,omitempty"`
+	Date *Date `form:"date,omitempty" json:"date,omitempty"`
 
 	// Types Optional filter on the account type(s) used in the autocomplete.
 	Types *[]AccountTypeFilter `form:"types,omitempty" json:"types,omitempty"`
@@ -7716,10 +7716,10 @@ type ListAvailableBudgetsParams struct {
 	Page *int32 `form:"page,omitempty" json:"page,omitempty"`
 
 	// Start A date formatted YYYY-MM-DD.
-	Start *string `form:"start,omitempty" json:"start,omitempty"`
+	Start *Date `form:"start,omitempty" json:"start,omitempty"`
 
 	// End A date formatted YYYY-MM-DD.
-	End *string `form:"end,omitempty" json:"end,omitempty"`
+	End *Date `form:"end,omitempty" json:"end,omitempty"`
 
 	// XTraceId Unique identifier associated with this request.
 	XTraceId *string `json:"X-Trace-Id,omitempty"`
@@ -7749,10 +7749,10 @@ type ListBillParams struct {
 	Page *int32 `form:"page,omitempty" json:"page,omitempty"`
 
 	// Start A date formatted YYYY-MM-DD. If it is are added to the request, Firefly III will calculate the appropriate payment and paid dates.
-	Start *string `form:"start,omitempty" json:"start,omitempty"`
+	Start *Date `form:"start,omitempty" json:"start,omitempty"`
 
 	// End A date formatted YYYY-MM-DD. If it is added to the request, Firefly III will calculate the appropriate payment and paid dates.
-	End *string `form:"end,omitempty" json:"end,omitempty"`
+	End *Date `form:"end,omitempty" json:"end,omitempty"`
 
 	// XTraceId Unique identifier associated with this request.
 	XTraceId *string `json:"X-Trace-Id,omitempty"`
@@ -7773,10 +7773,10 @@ type DeleteBillParams struct {
 // GetBillParams defines parameters for GetBill.
 type GetBillParams struct {
 	// Start A date formatted YYYY-MM-DD. If it is are added to the request, Firefly III will calculate the appropriate payment and paid dates.
-	Start *string `form:"start,omitempty" json:"start,omitempty"`
+	Start *Date `form:"start,omitempty" json:"start,omitempty"`
 
 	// End A date formatted YYYY-MM-DD. If it is added to the request, Firefly III will calculate the appropriate payment and paid dates.
-	End *string `form:"end,omitempty" json:"end,omitempty"`
+	End *Date `form:"end,omitempty" json:"end,omitempty"`
 
 	// XTraceId Unique identifier associated with this request.
 	XTraceId *string `json:"X-Trace-Id,omitempty"`
@@ -7821,10 +7821,10 @@ type ListTransactionByBillParams struct {
 	Page *int32 `form:"page,omitempty" json:"page,omitempty"`
 
 	// Start A date formatted YYYY-MM-DD.
-	Start *string `form:"start,omitempty" json:"start,omitempty"`
+	Start *Date `form:"start,omitempty" json:"start,omitempty"`
 
 	// End A date formatted YYYY-MM-DD.
-	End *string `form:"end,omitempty" json:"end,omitempty"`
+	End *Date `form:"end,omitempty" json:"end,omitempty"`
 
 	// Types Optional filter on the transaction type(s) returned
 	Types *TransactionTypeFilter `form:"types,omitempty" json:"types,omitempty"`
@@ -7836,10 +7836,10 @@ type ListTransactionByBillParams struct {
 // ListBudgetLimitParams defines parameters for ListBudgetLimit.
 type ListBudgetLimitParams struct {
 	// Start A date formatted YYYY-MM-DD.
-	Start string `form:"start" json:"start"`
+	Start Date `form:"start" json:"start"`
 
 	// End A date formatted YYYY-MM-DD.
-	End string `form:"end" json:"end"`
+	End Date `form:"end" json:"end"`
 
 	// Limit Number of items per page. The default pagination is per 50 items.
 	Limit *int32 `form:"limit,omitempty" json:"limit,omitempty"`
@@ -7860,10 +7860,10 @@ type ListBudgetParams struct {
 	Page *int32 `form:"page,omitempty" json:"page,omitempty"`
 
 	// Start A date formatted YYYY-MM-DD, to get info on how much the user has spent. You must submit both start and end.
-	Start *string `form:"start,omitempty" json:"start,omitempty"`
+	Start *Date `form:"start,omitempty" json:"start,omitempty"`
 
 	// End A date formatted YYYY-MM-DD, to get info on how much the user has spent. You must submit both start and end.
-	End *string `form:"end,omitempty" json:"end,omitempty"`
+	End *Date `form:"end,omitempty" json:"end,omitempty"`
 
 	// XTraceId Unique identifier associated with this request.
 	XTraceId *string `json:"X-Trace-Id,omitempty"`
@@ -7884,10 +7884,10 @@ type ListTransactionWithoutBudgetParams struct {
 	Page *int32 `form:"page,omitempty" json:"page,omitempty"`
 
 	// Start A date formatted YYYY-MM-DD.
-	Start *string `form:"start,omitempty" json:"start,omitempty"`
+	Start *Date `form:"start,omitempty" json:"start,omitempty"`
 
 	// End A date formatted YYYY-MM-DD.
-	End *string `form:"end,omitempty" json:"end,omitempty"`
+	End *Date `form:"end,omitempty" json:"end,omitempty"`
 
 	// XTraceId Unique identifier associated with this request.
 	XTraceId *string `json:"X-Trace-Id,omitempty"`
@@ -7902,10 +7902,10 @@ type DeleteBudgetParams struct {
 // GetBudgetParams defines parameters for GetBudget.
 type GetBudgetParams struct {
 	// Start A date formatted YYYY-MM-DD, to get info on how much the user has spent.
-	Start *string `form:"start,omitempty" json:"start,omitempty"`
+	Start *Date `form:"start,omitempty" json:"start,omitempty"`
 
 	// End A date formatted YYYY-MM-DD, to get info on how much the user has spent.
-	End *string `form:"end,omitempty" json:"end,omitempty"`
+	End *Date `form:"end,omitempty" json:"end,omitempty"`
 
 	// XTraceId Unique identifier associated with this request.
 	XTraceId *string `json:"X-Trace-Id,omitempty"`
@@ -7932,10 +7932,10 @@ type ListAttachmentByBudgetParams struct {
 // ListBudgetLimitByBudgetParams defines parameters for ListBudgetLimitByBudget.
 type ListBudgetLimitByBudgetParams struct {
 	// Start A date formatted YYYY-MM-DD.
-	Start *string `form:"start,omitempty" json:"start,omitempty"`
+	Start *Date `form:"start,omitempty" json:"start,omitempty"`
 
 	// End A date formatted YYYY-MM-DD.
-	End *string `form:"end,omitempty" json:"end,omitempty"`
+	End *Date `form:"end,omitempty" json:"end,omitempty"`
 
 	// Limit Number of items per page. The default pagination is per 50 items.
 	Limit *int32 `form:"limit,omitempty" json:"limit,omitempty"`
@@ -7995,10 +7995,10 @@ type ListTransactionByBudgetParams struct {
 	Page *int32 `form:"page,omitempty" json:"page,omitempty"`
 
 	// Start A date formatted YYYY-MM-DD.
-	Start *string `form:"start,omitempty" json:"start,omitempty"`
+	Start *Date `form:"start,omitempty" json:"start,omitempty"`
 
 	// End A date formatted YYYY-MM-DD.
-	End *string `form:"end,omitempty" json:"end,omitempty"`
+	End *Date `form:"end,omitempty" json:"end,omitempty"`
 
 	// Type Optional filter on the transaction type(s) returned
 	Type *TransactionTypeFilter `form:"type,omitempty" json:"type,omitempty"`
@@ -8034,10 +8034,10 @@ type DeleteCategoryParams struct {
 // GetCategoryParams defines parameters for GetCategory.
 type GetCategoryParams struct {
 	// Start A date formatted YYYY-MM-DD, to show spent and earned info.
-	Start *string `form:"start,omitempty" json:"start,omitempty"`
+	Start *Date `form:"start,omitempty" json:"start,omitempty"`
 
 	// End A date formatted YYYY-MM-DD, to show spent and earned info.
-	End *string `form:"end,omitempty" json:"end,omitempty"`
+	End *Date `form:"end,omitempty" json:"end,omitempty"`
 
 	// XTraceId Unique identifier associated with this request.
 	XTraceId *string `json:"X-Trace-Id,omitempty"`
@@ -8070,10 +8070,10 @@ type ListTransactionByCategoryParams struct {
 	Page *int32 `form:"page,omitempty" json:"page,omitempty"`
 
 	// Start A date formatted YYYY-MM-DD, to limit the result list.
-	Start *string `form:"start,omitempty" json:"start,omitempty"`
+	Start *Date `form:"start,omitempty" json:"start,omitempty"`
 
 	// End A date formatted YYYY-MM-DD, to limit the result list.
-	End *string `form:"end,omitempty" json:"end,omitempty"`
+	End *Date `form:"end,omitempty" json:"end,omitempty"`
 
 	// Type Optional filter on the transaction type(s) returned
 	Type *TransactionTypeFilter `form:"type,omitempty" json:"type,omitempty"`
@@ -8085,10 +8085,10 @@ type ListTransactionByCategoryParams struct {
 // GetChartAccountOverviewParams defines parameters for GetChartAccountOverview.
 type GetChartAccountOverviewParams struct {
 	// Start A date formatted YYYY-MM-DD.
-	Start string `form:"start" json:"start"`
+	Start Date `form:"start" json:"start"`
 
 	// End A date formatted YYYY-MM-DD.
-	End string `form:"end" json:"end"`
+	End Date `form:"end" json:"end"`
 
 	// Period Optional period to group the data by. If not provided, it will default to '1M' or whatever is deemed relevant for the range provided.
 	//
@@ -8124,10 +8124,10 @@ type GetChartAccountOverviewParamsPreselected string
 // GetChartBalanceParams defines parameters for GetChartBalance.
 type GetChartBalanceParams struct {
 	// Start A date formatted YYYY-MM-DD.
-	Start string `form:"start" json:"start"`
+	Start Date `form:"start" json:"start"`
 
 	// End A date formatted YYYY-MM-DD.
-	End string `form:"end" json:"end"`
+	End Date `form:"end" json:"end"`
 
 	// Period Optional period to group the data by. If not provided, it will default to '1M' or whatever is deemed relevant for the range provided.
 	//
@@ -8163,10 +8163,10 @@ type GetChartBalanceParamsPreselected string
 // GetChartBudgetOverviewParams defines parameters for GetChartBudgetOverview.
 type GetChartBudgetOverviewParams struct {
 	// Start A date formatted YYYY-MM-DD.
-	Start string `form:"start" json:"start"`
+	Start Date `form:"start" json:"start"`
 
 	// End A date formatted YYYY-MM-DD.
-	End string `form:"end" json:"end"`
+	End Date `form:"end" json:"end"`
 
 	// XTraceId Unique identifier associated with this request.
 	XTraceId *string `json:"X-Trace-Id,omitempty"`
@@ -8175,10 +8175,10 @@ type GetChartBudgetOverviewParams struct {
 // GetChartBudgetOverviewWithLimitsParams defines parameters for GetChartBudgetOverviewWithLimits.
 type GetChartBudgetOverviewWithLimitsParams struct {
 	// Start A date formatted YYYY-MM-DD.
-	Start string `form:"start" json:"start"`
+	Start Date `form:"start" json:"start"`
 
 	// End A date formatted YYYY-MM-DD.
-	End string `form:"end" json:"end"`
+	End Date `form:"end" json:"end"`
 
 	// XTraceId Unique identifier associated with this request.
 	XTraceId *string `json:"X-Trace-Id,omitempty"`
@@ -8187,10 +8187,10 @@ type GetChartBudgetOverviewWithLimitsParams struct {
 // GetChartCategoryOverviewParams defines parameters for GetChartCategoryOverview.
 type GetChartCategoryOverviewParams struct {
 	// Start A date formatted YYYY-MM-DD.
-	Start string `form:"start" json:"start"`
+	Start Date `form:"start" json:"start"`
 
 	// End A date formatted YYYY-MM-DD.
-	End string `form:"end" json:"end"`
+	End Date `form:"end" json:"end"`
 
 	// XTraceId Unique identifier associated with this request.
 	XTraceId *string `json:"X-Trace-Id,omitempty"`
@@ -8218,7 +8218,7 @@ type SetConfigurationParams struct {
 type GetCronParams struct {
 	// Date A date formatted YYYY-MM-DD. This can be used to make the cron job pretend it's running
 	// on another day.
-	Date *string `form:"date,omitempty" json:"date,omitempty"`
+	Date *Date `form:"date,omitempty" json:"date,omitempty"`
 
 	// Force Forces the cron job to fire, regardless of whether it has fired before. This may result
 	// in double transactions or weird budgets, so be careful. Only system owners can do this.
@@ -8285,7 +8285,7 @@ type ListAccountByCurrencyParams struct {
 	Page *int32 `form:"page,omitempty" json:"page,omitempty"`
 
 	// Date A date formatted YYYY-MM-DD. When added to the request, Firefly III will show the account's balance on that day.
-	Date *string `form:"date,omitempty" json:"date,omitempty"`
+	Date *Date `form:"date,omitempty" json:"date,omitempty"`
 
 	// Type Optional filter on the account type(s) returned
 	Type *AccountTypeFilter `form:"type,omitempty" json:"type,omitempty"`
@@ -8327,10 +8327,10 @@ type ListBudgetLimitByCurrencyParams struct {
 	Page *int32 `form:"page,omitempty" json:"page,omitempty"`
 
 	// Start Start date for the budget limit list.
-	Start *string `form:"start,omitempty" json:"start,omitempty"`
+	Start *Date `form:"start,omitempty" json:"start,omitempty"`
 
 	// End End date for the budget limit list.
-	End *string `form:"end,omitempty" json:"end,omitempty"`
+	End *Date `form:"end,omitempty" json:"end,omitempty"`
 
 	// XTraceId Unique identifier associated with this request.
 	XTraceId *string `json:"X-Trace-Id,omitempty"`
@@ -8399,10 +8399,10 @@ type ListTransactionByCurrencyParams struct {
 	Page *int32 `form:"page,omitempty" json:"page,omitempty"`
 
 	// Start A date formatted YYYY-MM-DD, to limit the list of transactions.
-	Start *string `form:"start,omitempty" json:"start,omitempty"`
+	Start *Date `form:"start,omitempty" json:"start,omitempty"`
 
 	// End A date formatted YYYY-MM-DD, to limit the list of transactions.
-	End *string `form:"end,omitempty" json:"end,omitempty"`
+	End *Date `form:"end,omitempty" json:"end,omitempty"`
 
 	// Type Optional filter on the transaction type(s) returned
 	Type *TransactionTypeFilter `form:"type,omitempty" json:"type,omitempty"`
@@ -8518,10 +8518,10 @@ type ExportTagsParams struct {
 // ExportTransactionsParams defines parameters for ExportTransactions.
 type ExportTransactionsParams struct {
 	// Start A date formatted YYYY-MM-DD.
-	Start string `form:"start" json:"start"`
+	Start Date `form:"start" json:"start"`
 
 	// End A date formatted YYYY-MM-DD.
-	End string `form:"end" json:"end"`
+	End Date `form:"end" json:"end"`
 
 	// Accounts Limit the export of transactions to these accounts only. Only asset accounts will be accepted. Other types will be silently dropped.
 	Accounts *string `form:"accounts,omitempty" json:"accounts,omitempty"`
@@ -8638,10 +8638,10 @@ type UpdateCurrencyExchangeRateParams struct {
 // InsightExpenseAssetParams defines parameters for InsightExpenseAsset.
 type InsightExpenseAssetParams struct {
 	// Start A date formatted YYYY-MM-DD.
-	Start string `form:"start" json:"start"`
+	Start Date `form:"start" json:"start"`
 
 	// End A date formatted YYYY-MM-DD.
-	End string `form:"end" json:"end"`
+	End Date `form:"end" json:"end"`
 
 	// Accounts The accounts to be included in the results. If you include ID's of asset accounts or liabilities, only withdrawals from those
 	// asset accounts / liabilities will be included. Other account ID's will be ignored.
@@ -8654,10 +8654,10 @@ type InsightExpenseAssetParams struct {
 // InsightExpenseBillParams defines parameters for InsightExpenseBill.
 type InsightExpenseBillParams struct {
 	// Start A date formatted YYYY-MM-DD.
-	Start string `form:"start" json:"start"`
+	Start Date `form:"start" json:"start"`
 
 	// End A date formatted YYYY-MM-DD.
-	End string `form:"end" json:"end"`
+	End Date `form:"end" json:"end"`
 
 	// Bills The bills to be included in the results.
 	Bills *[]int64 `form:"bills[],omitempty" json:"bills[],omitempty"`
@@ -8673,10 +8673,10 @@ type InsightExpenseBillParams struct {
 // InsightExpenseBudgetParams defines parameters for InsightExpenseBudget.
 type InsightExpenseBudgetParams struct {
 	// Start A date formatted YYYY-MM-DD.
-	Start string `form:"start" json:"start"`
+	Start Date `form:"start" json:"start"`
 
 	// End A date formatted YYYY-MM-DD.
-	End string `form:"end" json:"end"`
+	End Date `form:"end" json:"end"`
 
 	// Budgets The budgets to be included in the results.
 	Budgets *[]int64 `form:"budgets[],omitempty" json:"budgets[],omitempty"`
@@ -8692,10 +8692,10 @@ type InsightExpenseBudgetParams struct {
 // InsightExpenseCategoryParams defines parameters for InsightExpenseCategory.
 type InsightExpenseCategoryParams struct {
 	// Start A date formatted YYYY-MM-DD.
-	Start string `form:"start" json:"start"`
+	Start Date `form:"start" json:"start"`
 
 	// End A date formatted YYYY-MM-DD.
-	End string `form:"end" json:"end"`
+	End Date `form:"end" json:"end"`
 
 	// Categories The categories to be included in the results.
 	Categories *[]int64 `form:"categories[],omitempty" json:"categories[],omitempty"`
@@ -8711,10 +8711,10 @@ type InsightExpenseCategoryParams struct {
 // InsightExpenseExpenseParams defines parameters for InsightExpenseExpense.
 type InsightExpenseExpenseParams struct {
 	// Start A date formatted YYYY-MM-DD.
-	Start string `form:"start" json:"start"`
+	Start Date `form:"start" json:"start"`
 
 	// End A date formatted YYYY-MM-DD.
-	End string `form:"end" json:"end"`
+	End Date `form:"end" json:"end"`
 
 	// Accounts The accounts to be included in the results. If you add the accounts ID's of expense accounts, only those accounts
 	// are included in the results. If you include ID's of asset accounts or liabilities, only withdrawals from those
@@ -8729,10 +8729,10 @@ type InsightExpenseExpenseParams struct {
 // InsightExpenseNoBillParams defines parameters for InsightExpenseNoBill.
 type InsightExpenseNoBillParams struct {
 	// Start A date formatted YYYY-MM-DD.
-	Start string `form:"start" json:"start"`
+	Start Date `form:"start" json:"start"`
 
 	// End A date formatted YYYY-MM-DD.
-	End string `form:"end" json:"end"`
+	End Date `form:"end" json:"end"`
 
 	// Accounts The accounts to be included in the results. If you include ID's of asset accounts or liabilities, only withdrawals from those
 	// asset accounts / liabilities will be included. Other account ID's will be ignored.
@@ -8745,10 +8745,10 @@ type InsightExpenseNoBillParams struct {
 // InsightExpenseNoBudgetParams defines parameters for InsightExpenseNoBudget.
 type InsightExpenseNoBudgetParams struct {
 	// Start A date formatted YYYY-MM-DD.
-	Start string `form:"start" json:"start"`
+	Start Date `form:"start" json:"start"`
 
 	// End A date formatted YYYY-MM-DD.
-	End string `form:"end" json:"end"`
+	End Date `form:"end" json:"end"`
 
 	// Accounts The accounts to be included in the results. If you include ID's of asset accounts or liabilities, only withdrawals from those
 	// asset accounts / liabilities will be included. Other account ID's will be ignored.
@@ -8761,10 +8761,10 @@ type InsightExpenseNoBudgetParams struct {
 // InsightExpenseNoCategoryParams defines parameters for InsightExpenseNoCategory.
 type InsightExpenseNoCategoryParams struct {
 	// Start A date formatted YYYY-MM-DD.
-	Start string `form:"start" json:"start"`
+	Start Date `form:"start" json:"start"`
 
 	// End A date formatted YYYY-MM-DD.
-	End string `form:"end" json:"end"`
+	End Date `form:"end" json:"end"`
 
 	// Accounts The accounts to be included in the results. If you include ID's of asset accounts or liabilities, only withdrawals from those
 	// asset accounts / liabilities will be included. Other account ID's will be ignored.
@@ -8777,10 +8777,10 @@ type InsightExpenseNoCategoryParams struct {
 // InsightExpenseNoSubscriptionParams defines parameters for InsightExpenseNoSubscription.
 type InsightExpenseNoSubscriptionParams struct {
 	// Start A date formatted YYYY-MM-DD.
-	Start string `form:"start" json:"start"`
+	Start Date `form:"start" json:"start"`
 
 	// End A date formatted YYYY-MM-DD.
-	End string `form:"end" json:"end"`
+	End Date `form:"end" json:"end"`
 
 	// Accounts The accounts to be included in the results. If you include ID's of asset accounts or liabilities, only withdrawals from those
 	// asset accounts / liabilities will be included. Other account ID's will be ignored.
@@ -8793,10 +8793,10 @@ type InsightExpenseNoSubscriptionParams struct {
 // InsightExpenseNoTagParams defines parameters for InsightExpenseNoTag.
 type InsightExpenseNoTagParams struct {
 	// Start A date formatted YYYY-MM-DD.
-	Start string `form:"start" json:"start"`
+	Start Date `form:"start" json:"start"`
 
 	// End A date formatted YYYY-MM-DD.
-	End string `form:"end" json:"end"`
+	End Date `form:"end" json:"end"`
 
 	// Accounts The accounts to be included in the results. If you include ID's of asset accounts or liabilities, only withdrawals from those
 	// asset accounts / liabilities will be included. Other account ID's will be ignored.
@@ -8809,10 +8809,10 @@ type InsightExpenseNoTagParams struct {
 // InsightExpenseSubscriptionParams defines parameters for InsightExpenseSubscription.
 type InsightExpenseSubscriptionParams struct {
 	// Start A date formatted YYYY-MM-DD.
-	Start string `form:"start" json:"start"`
+	Start Date `form:"start" json:"start"`
 
 	// End A date formatted YYYY-MM-DD.
-	End string `form:"end" json:"end"`
+	End Date `form:"end" json:"end"`
 
 	// Bills The bills to be included in the results.
 	Bills *[]int64 `form:"bills[],omitempty" json:"bills[],omitempty"`
@@ -8828,10 +8828,10 @@ type InsightExpenseSubscriptionParams struct {
 // InsightExpenseTagParams defines parameters for InsightExpenseTag.
 type InsightExpenseTagParams struct {
 	// Start A date formatted YYYY-MM-DD.
-	Start string `form:"start" json:"start"`
+	Start Date `form:"start" json:"start"`
 
 	// End A date formatted YYYY-MM-DD.
-	End string `form:"end" json:"end"`
+	End Date `form:"end" json:"end"`
 
 	// Tags The tags to be included in the results.
 	Tags *[]int64 `form:"tags[],omitempty" json:"tags[],omitempty"`
@@ -8847,10 +8847,10 @@ type InsightExpenseTagParams struct {
 // InsightExpenseTotalParams defines parameters for InsightExpenseTotal.
 type InsightExpenseTotalParams struct {
 	// Start A date formatted YYYY-MM-DD.
-	Start string `form:"start" json:"start"`
+	Start Date `form:"start" json:"start"`
 
 	// End A date formatted YYYY-MM-DD.
-	End string `form:"end" json:"end"`
+	End Date `form:"end" json:"end"`
 
 	// Accounts The accounts to be included in the results. If you include ID's of asset accounts or liabilities, only withdrawals from those
 	// asset accounts / liabilities will be included. Other account ID's will be ignored.
@@ -8863,10 +8863,10 @@ type InsightExpenseTotalParams struct {
 // InsightIncomeAssetParams defines parameters for InsightIncomeAsset.
 type InsightIncomeAssetParams struct {
 	// Start A date formatted YYYY-MM-DD.
-	Start string `form:"start" json:"start"`
+	Start Date `form:"start" json:"start"`
 
 	// End A date formatted YYYY-MM-DD.
-	End string `form:"end" json:"end"`
+	End Date `form:"end" json:"end"`
 
 	// Accounts The accounts to be included in the results. If you include ID's of asset accounts or liabilities, only deposits to those
 	// asset accounts / liabilities will be included. Other account ID's will be ignored.
@@ -8879,10 +8879,10 @@ type InsightIncomeAssetParams struct {
 // InsightIncomeCategoryParams defines parameters for InsightIncomeCategory.
 type InsightIncomeCategoryParams struct {
 	// Start A date formatted YYYY-MM-DD.
-	Start string `form:"start" json:"start"`
+	Start Date `form:"start" json:"start"`
 
 	// End A date formatted YYYY-MM-DD.
-	End string `form:"end" json:"end"`
+	End Date `form:"end" json:"end"`
 
 	// Categories The categories to be included in the results.
 	Categories *[]int64 `form:"categories[],omitempty" json:"categories[],omitempty"`
@@ -8898,10 +8898,10 @@ type InsightIncomeCategoryParams struct {
 // InsightIncomeNoCategoryParams defines parameters for InsightIncomeNoCategory.
 type InsightIncomeNoCategoryParams struct {
 	// Start A date formatted YYYY-MM-DD.
-	Start string `form:"start" json:"start"`
+	Start Date `form:"start" json:"start"`
 
 	// End A date formatted YYYY-MM-DD.
-	End string `form:"end" json:"end"`
+	End Date `form:"end" json:"end"`
 
 	// Accounts The accounts to be included in the results. If you include ID's of asset accounts or liabilities, only deposits to those
 	// asset accounts / liabilities will be included. Other account ID's will be ignored.
@@ -8914,10 +8914,10 @@ type InsightIncomeNoCategoryParams struct {
 // InsightIncomeNoTagParams defines parameters for InsightIncomeNoTag.
 type InsightIncomeNoTagParams struct {
 	// Start A date formatted YYYY-MM-DD.
-	Start string `form:"start" json:"start"`
+	Start Date `form:"start" json:"start"`
 
 	// End A date formatted YYYY-MM-DD.
-	End string `form:"end" json:"end"`
+	End Date `form:"end" json:"end"`
 
 	// Accounts The accounts to be included in the results. If you include ID's of asset accounts or liabilities, only deposits to those
 	// asset accounts / liabilities will be included. Other account ID's will be ignored.
@@ -8930,10 +8930,10 @@ type InsightIncomeNoTagParams struct {
 // InsightIncomeRevenueParams defines parameters for InsightIncomeRevenue.
 type InsightIncomeRevenueParams struct {
 	// Start A date formatted YYYY-MM-DD.
-	Start string `form:"start" json:"start"`
+	Start Date `form:"start" json:"start"`
 
 	// End A date formatted YYYY-MM-DD.
-	End string `form:"end" json:"end"`
+	End Date `form:"end" json:"end"`
 
 	// Accounts The accounts to be included in the results. If you add the accounts ID's of revenue accounts, only those accounts
 	// are included in the results. If you include ID's of asset accounts or liabilities, only deposits to those
@@ -8948,10 +8948,10 @@ type InsightIncomeRevenueParams struct {
 // InsightIncomeTagParams defines parameters for InsightIncomeTag.
 type InsightIncomeTagParams struct {
 	// Start A date formatted YYYY-MM-DD.
-	Start string `form:"start" json:"start"`
+	Start Date `form:"start" json:"start"`
 
 	// End A date formatted YYYY-MM-DD.
-	End string `form:"end" json:"end"`
+	End Date `form:"end" json:"end"`
 
 	// Tags The tags to be included in the results.
 	Tags *[]int64 `form:"tags[],omitempty" json:"tags[],omitempty"`
@@ -8967,10 +8967,10 @@ type InsightIncomeTagParams struct {
 // InsightIncomeTotalParams defines parameters for InsightIncomeTotal.
 type InsightIncomeTotalParams struct {
 	// Start A date formatted YYYY-MM-DD.
-	Start string `form:"start" json:"start"`
+	Start Date `form:"start" json:"start"`
 
 	// End A date formatted YYYY-MM-DD.
-	End string `form:"end" json:"end"`
+	End Date `form:"end" json:"end"`
 
 	// Accounts The accounts to be included in the results. If you include ID's of asset accounts or liabilities, only deposits to those
 	// asset accounts / liabilities will be included. Other account ID's will be ignored.
@@ -8983,10 +8983,10 @@ type InsightIncomeTotalParams struct {
 // InsightTransfersParams defines parameters for InsightTransfers.
 type InsightTransfersParams struct {
 	// Start A date formatted YYYY-MM-DD.
-	Start string `form:"start" json:"start"`
+	Start Date `form:"start" json:"start"`
 
 	// End A date formatted YYYY-MM-DD.
-	End string `form:"end" json:"end"`
+	End Date `form:"end" json:"end"`
 
 	// Accounts The accounts to be included in the results. If you include ID's of asset accounts or liabilities, only transfers between those
 	// asset accounts / liabilities will be included. Other account ID's will be ignored.
@@ -8999,10 +8999,10 @@ type InsightTransfersParams struct {
 // InsightTransferCategoryParams defines parameters for InsightTransferCategory.
 type InsightTransferCategoryParams struct {
 	// Start A date formatted YYYY-MM-DD.
-	Start string `form:"start" json:"start"`
+	Start Date `form:"start" json:"start"`
 
 	// End A date formatted YYYY-MM-DD.
-	End string `form:"end" json:"end"`
+	End Date `form:"end" json:"end"`
 
 	// Categories The categories to be included in the results.
 	Categories *[]int64 `form:"categories[],omitempty" json:"categories[],omitempty"`
@@ -9018,10 +9018,10 @@ type InsightTransferCategoryParams struct {
 // InsightTransferNoCategoryParams defines parameters for InsightTransferNoCategory.
 type InsightTransferNoCategoryParams struct {
 	// Start A date formatted YYYY-MM-DD.
-	Start string `form:"start" json:"start"`
+	Start Date `form:"start" json:"start"`
 
 	// End A date formatted YYYY-MM-DD.
-	End string `form:"end" json:"end"`
+	End Date `form:"end" json:"end"`
 
 	// Accounts The accounts to be included in the results. If you include ID's of asset accounts or liabilities, only transfers between those
 	// asset accounts / liabilities will be included. Other account ID's will be ignored.
@@ -9034,10 +9034,10 @@ type InsightTransferNoCategoryParams struct {
 // InsightTransferNoTagParams defines parameters for InsightTransferNoTag.
 type InsightTransferNoTagParams struct {
 	// Start A date formatted YYYY-MM-DD.
-	Start string `form:"start" json:"start"`
+	Start Date `form:"start" json:"start"`
 
 	// End A date formatted YYYY-MM-DD.
-	End string `form:"end" json:"end"`
+	End Date `form:"end" json:"end"`
 
 	// Accounts The accounts to be included in the results. If you include ID's of asset accounts or liabilities, only transfers from those
 	// asset accounts / liabilities will be included. Other account ID's will be ignored.
@@ -9050,10 +9050,10 @@ type InsightTransferNoTagParams struct {
 // InsightTransferTagParams defines parameters for InsightTransferTag.
 type InsightTransferTagParams struct {
 	// Start A date formatted YYYY-MM-DD.
-	Start string `form:"start" json:"start"`
+	Start Date `form:"start" json:"start"`
 
 	// End A date formatted YYYY-MM-DD.
-	End string `form:"end" json:"end"`
+	End Date `form:"end" json:"end"`
 
 	// Tags The tags to be included in the results.
 	Tags *[]int64 `form:"tags[],omitempty" json:"tags[],omitempty"`
@@ -9069,10 +9069,10 @@ type InsightTransferTagParams struct {
 // InsightTransferTotalParams defines parameters for InsightTransferTotal.
 type InsightTransferTotalParams struct {
 	// Start A date formatted YYYY-MM-DD.
-	Start string `form:"start" json:"start"`
+	Start Date `form:"start" json:"start"`
 
 	// End A date formatted YYYY-MM-DD.
-	End string `form:"end" json:"end"`
+	End Date `form:"end" json:"end"`
 
 	// Accounts The accounts to be included in the results. If you include ID's of asset accounts or liabilities, only transfers between those
 	// asset accounts / liabilities will be included. Other account ID's will be ignored.
@@ -9127,10 +9127,10 @@ type ListTransactionByLinkTypeParams struct {
 	Page *int32 `form:"page,omitempty" json:"page,omitempty"`
 
 	// Start A date formatted YYYY-MM-DD, to limit the results.
-	Start *string `form:"start,omitempty" json:"start,omitempty"`
+	Start *Date `form:"start,omitempty" json:"start,omitempty"`
 
 	// End A date formatted YYYY-MM-DD, to limit the results.
-	End *string `form:"end,omitempty" json:"end,omitempty"`
+	End *Date `form:"end,omitempty" json:"end,omitempty"`
 
 	// Type Optional filter on the transaction type(s) returned.
 	Type *TransactionTypeFilter `form:"type,omitempty" json:"type,omitempty"`
@@ -9352,10 +9352,10 @@ type ListTransactionByRecurrenceParams struct {
 	Page *int32 `form:"page,omitempty" json:"page,omitempty"`
 
 	// Start A date formatted YYYY-MM-DD. Both the start and end date must be present.
-	Start *string `form:"start,omitempty" json:"start,omitempty"`
+	Start *Date `form:"start,omitempty" json:"start,omitempty"`
 
 	// End A date formatted YYYY-MM-DD. Both the start and end date must be present.
-	End *string `form:"end,omitempty" json:"end,omitempty"`
+	End *Date `form:"end,omitempty" json:"end,omitempty"`
 
 	// Type Optional filter on the transaction type(s) returned
 	Type *TransactionTypeFilter `form:"type,omitempty" json:"type,omitempty"`
@@ -9367,7 +9367,7 @@ type ListTransactionByRecurrenceParams struct {
 // TriggerRecurrenceRecurrenceParams defines parameters for TriggerRecurrenceRecurrence.
 type TriggerRecurrenceRecurrenceParams struct {
 	// Date A date formatted YYYY-MM-DD. This is the date for which you want the recurrence to fire. You can take the date from the list of occurrences in the recurring transaction.
-	Date string `form:"date" json:"date"`
+	Date Date `form:"date" json:"date"`
 
 	// XTraceId Unique identifier associated with this request.
 	XTraceId *string `json:"X-Trace-Id,omitempty"`
@@ -9436,10 +9436,10 @@ type TestRuleGroupParams struct {
 	Page *int32 `form:"page,omitempty" json:"page,omitempty"`
 
 	// Start A date formatted YYYY-MM-DD, to limit the transactions the test will be applied to. Both the start date and the end date must be present.
-	Start *string `form:"start,omitempty" json:"start,omitempty"`
+	Start *Date `form:"start,omitempty" json:"start,omitempty"`
 
 	// End A date formatted YYYY-MM-DD, to limit the transactions the test will be applied to. Both the start date and the end date must be present.
-	End *string `form:"end,omitempty" json:"end,omitempty"`
+	End *Date `form:"end,omitempty" json:"end,omitempty"`
 
 	// SearchLimit Maximum number of transactions Firefly III will try. Don't set this too high, or it will take Firefly III very long to run the test. I suggest a max of 200.
 	SearchLimit *int `form:"search_limit,omitempty" json:"search_limit,omitempty"`
@@ -9457,10 +9457,10 @@ type TestRuleGroupParams struct {
 // FireRuleGroupParams defines parameters for FireRuleGroup.
 type FireRuleGroupParams struct {
 	// Start A date formatted YYYY-MM-DD, to limit the transactions the actions will be applied to. Both the start date and the end date must be present.
-	Start *string `form:"start,omitempty" json:"start,omitempty"`
+	Start *Date `form:"start,omitempty" json:"start,omitempty"`
 
 	// End A date formatted YYYY-MM-DD, to limit the transactions the actions will be applied to. Both the start date and the end date must be present.
-	End *string `form:"end,omitempty" json:"end,omitempty"`
+	End *Date `form:"end,omitempty" json:"end,omitempty"`
 
 	// Accounts Limit the triggering of the rule group to these asset accounts or liabilities. Only asset accounts and liabilities will be accepted. Other types will be silently dropped.
 	Accounts *[]int64 `form:"accounts[],omitempty" json:"accounts[],omitempty"`
@@ -9517,10 +9517,10 @@ type UpdateRuleParams struct {
 // TestRuleParams defines parameters for TestRule.
 type TestRuleParams struct {
 	// Start A date formatted YYYY-MM-DD, to limit the transactions the test will be applied to. Both the start date and the end date must be present.
-	Start *string `form:"start,omitempty" json:"start,omitempty"`
+	Start *Date `form:"start,omitempty" json:"start,omitempty"`
 
 	// End A date formatted YYYY-MM-DD, to limit the transactions the test will be applied to. Both the start date and the end date must be present.
-	End *string `form:"end,omitempty" json:"end,omitempty"`
+	End *Date `form:"end,omitempty" json:"end,omitempty"`
 
 	// Accounts Limit the testing of the rule to these asset accounts or liabilities. Only asset accounts and liabilities will be accepted. Other types will be silently dropped.
 	Accounts *[]int64 `form:"accounts[],omitempty" json:"accounts[],omitempty"`
@@ -9532,10 +9532,10 @@ type TestRuleParams struct {
 // FireRuleParams defines parameters for FireRule.
 type FireRuleParams struct {
 	// Start A date formatted YYYY-MM-DD, to limit the transactions the actions will be applied to. If the start date is not present, it will be set to one year ago. If you use this field, both the start date and the end date must be present.
-	Start *string `form:"start,omitempty" json:"start,omitempty"`
+	Start *Date `form:"start,omitempty" json:"start,omitempty"`
 
 	// End A date formatted YYYY-MM-DD, to limit the transactions the actions will be applied to. If the end date is not present, it will be set to today. If you use this field, both the start date and the end date must be present.
-	End *string `form:"end,omitempty" json:"end,omitempty"`
+	End *Date `form:"end,omitempty" json:"end,omitempty"`
 
 	// Accounts Limit the triggering of the rule to these asset accounts or liabilities. Only asset accounts and liabilities will be accepted. Other types will be silently dropped.
 	Accounts *[]int64 `form:"accounts[],omitempty" json:"accounts[],omitempty"`
@@ -9610,10 +9610,10 @@ type ListSubscriptionParams struct {
 	Page *int32 `form:"page,omitempty" json:"page,omitempty"`
 
 	// Start A date formatted YYYY-MM-DD. If it is are added to the request, Firefly III will calculate the appropriate payment and paid dates.
-	Start *string `form:"start,omitempty" json:"start,omitempty"`
+	Start *Date `form:"start,omitempty" json:"start,omitempty"`
 
 	// End A date formatted YYYY-MM-DD. If it is added to the request, Firefly III will calculate the appropriate payment and paid dates.
-	End *string `form:"end,omitempty" json:"end,omitempty"`
+	End *Date `form:"end,omitempty" json:"end,omitempty"`
 
 	// XTraceId Unique identifier associated with this request.
 	XTraceId *string `json:"X-Trace-Id,omitempty"`
@@ -9634,10 +9634,10 @@ type DeleteSubscriptionParams struct {
 // GetSubscriptionParams defines parameters for GetSubscription.
 type GetSubscriptionParams struct {
 	// Start A date formatted YYYY-MM-DD. If it is are added to the request, Firefly III will calculate the appropriate payment and paid dates.
-	Start *string `form:"start,omitempty" json:"start,omitempty"`
+	Start *Date `form:"start,omitempty" json:"start,omitempty"`
 
 	// End A date formatted YYYY-MM-DD. If it is added to the request, Firefly III will calculate the appropriate payment and paid dates.
-	End *string `form:"end,omitempty" json:"end,omitempty"`
+	End *Date `form:"end,omitempty" json:"end,omitempty"`
 
 	// XTraceId Unique identifier associated with this request.
 	XTraceId *string `json:"X-Trace-Id,omitempty"`
@@ -9682,10 +9682,10 @@ type ListTransactionBySubscriptionParams struct {
 	Page *int32 `form:"page,omitempty" json:"page,omitempty"`
 
 	// Start A date formatted YYYY-MM-DD.
-	Start *string `form:"start,omitempty" json:"start,omitempty"`
+	Start *Date `form:"start,omitempty" json:"start,omitempty"`
 
 	// End A date formatted YYYY-MM-DD.
-	End *string `form:"end,omitempty" json:"end,omitempty"`
+	End *Date `form:"end,omitempty" json:"end,omitempty"`
 
 	// Types Optional filter on the transaction type(s) returned
 	Types *TransactionTypeFilter `form:"types,omitempty" json:"types,omitempty"`
@@ -9697,10 +9697,10 @@ type ListTransactionBySubscriptionParams struct {
 // GetBasicSummaryParams defines parameters for GetBasicSummary.
 type GetBasicSummaryParams struct {
 	// Start A date formatted YYYY-MM-DD.
-	Start string `form:"start" json:"start"`
+	Start Date `form:"start" json:"start"`
 
 	// End A date formatted YYYY-MM-DD.
-	End string `form:"end" json:"end"`
+	End Date `form:"end" json:"end"`
 
 	// Code A currency code like EUR or USD, to filter the result.
 	Code *string `form:"code,omitempty" json:"code,omitempty"`
@@ -9772,10 +9772,10 @@ type ListTransactionByTagParams struct {
 	Page *int32 `form:"page,omitempty" json:"page,omitempty"`
 
 	// Start A date formatted YYYY-MM-DD. This is the start date of the selected range (inclusive).
-	Start *string `form:"start,omitempty" json:"start,omitempty"`
+	Start *Date `form:"start,omitempty" json:"start,omitempty"`
 
 	// End A date formatted YYYY-MM-DD. This is the end date of the selected range (inclusive).
-	End *string `form:"end,omitempty" json:"end,omitempty"`
+	End *Date `form:"end,omitempty" json:"end,omitempty"`
 
 	// Type Optional filter on the transaction type(s) returned.
 	Type *TransactionTypeFilter `form:"type,omitempty" json:"type,omitempty"`
@@ -9853,10 +9853,10 @@ type ListTransactionParams struct {
 	Page *int32 `form:"page,omitempty" json:"page,omitempty"`
 
 	// Start A date formatted YYYY-MM-DD. This is the start date of the selected range (inclusive).
-	Start *string `form:"start,omitempty" json:"start,omitempty"`
+	Start *Date `form:"start,omitempty" json:"start,omitempty"`
 
 	// End A date formatted YYYY-MM-DD. This is the end date of the selected range (inclusive).
-	End *string `form:"end,omitempty" json:"end,omitempty"`
+	End *Date `form:"end,omitempty" json:"end,omitempty"`
 
 	// Type Optional filter on the transaction type(s) returned.
 	Type *TransactionTypeFilter `form:"type,omitempty" json:"type,omitempty"`
@@ -11535,7 +11535,7 @@ type ClientInterface interface {
 	// Takes any type of body and a specified content type.
 	//
 	// Corresponds with POST /v1/exchange-rates/by-date/{date} (the `StoreCurrencyExchangeRatesByDate` operationId).
-	StoreCurrencyExchangeRatesByDateWithBody(ctx context.Context, date string, params *StoreCurrencyExchangeRatesByDateParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+	StoreCurrencyExchangeRatesByDateWithBody(ctx context.Context, date Date, params *StoreCurrencyExchangeRatesByDateParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// StoreCurrencyExchangeRatesByDate Store new currency exchange rates under this date
 	//
@@ -11544,7 +11544,7 @@ type ClientInterface interface {
 	// Takes a body of the `application/json` content type.
 	//
 	// Corresponds with POST /v1/exchange-rates/by-date/{date} (the `StoreCurrencyExchangeRatesByDate` operationId).
-	StoreCurrencyExchangeRatesByDate(ctx context.Context, date string, params *StoreCurrencyExchangeRatesByDateParams, body StoreCurrencyExchangeRatesByDateJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+	StoreCurrencyExchangeRatesByDate(ctx context.Context, date Date, params *StoreCurrencyExchangeRatesByDateParams, body StoreCurrencyExchangeRatesByDateJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// DeleteSpecificCurrencyExchangeRates Deletes ALL currency exchange rates from 'from' to 'to'.
 	//
@@ -11563,12 +11563,12 @@ type ClientInterface interface {
 	// Delete the currency exchange rate from 'from' to 'to' on the specified date.  It's important to know that the reverse exchange rate (from 'to' to 'from') will not be deleted and Firefly III will still be able to infer the correct exchange rate from the reverse one.
 	//
 	// Corresponds with DELETE /v1/exchange-rates/{from}/{to}/{date} (the `DeleteSpecificCurrencyExchangeRateOnDate` operationId).
-	DeleteSpecificCurrencyExchangeRateOnDate(ctx context.Context, from string, to string, date string, params *DeleteSpecificCurrencyExchangeRateOnDateParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+	DeleteSpecificCurrencyExchangeRateOnDate(ctx context.Context, from string, to string, date Date, params *DeleteSpecificCurrencyExchangeRateOnDateParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListSpecificCurrencyExchangeRateOnDate List the exchange rate for the from and to-currency on the requested date.
 	//
 	// Corresponds with GET /v1/exchange-rates/{from}/{to}/{date} (the `ListSpecificCurrencyExchangeRateOnDate` operationId).
-	ListSpecificCurrencyExchangeRateOnDate(ctx context.Context, from string, to string, date string, params *ListSpecificCurrencyExchangeRateOnDateParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+	ListSpecificCurrencyExchangeRateOnDate(ctx context.Context, from string, to string, date Date, params *ListSpecificCurrencyExchangeRateOnDateParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// UpdateCurrencyExchangeRateByDateWithBody Update existing currency exchange rate.
 	//
@@ -11577,7 +11577,7 @@ type ClientInterface interface {
 	// Takes any type of body and a specified content type.
 	//
 	// Corresponds with PUT /v1/exchange-rates/{from}/{to}/{date} (the `UpdateCurrencyExchangeRateByDate` operationId).
-	UpdateCurrencyExchangeRateByDateWithBody(ctx context.Context, from string, to string, date string, params *UpdateCurrencyExchangeRateByDateParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+	UpdateCurrencyExchangeRateByDateWithBody(ctx context.Context, from string, to string, date Date, params *UpdateCurrencyExchangeRateByDateParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// UpdateCurrencyExchangeRateByDate Update existing currency exchange rate.
 	//
@@ -11586,7 +11586,7 @@ type ClientInterface interface {
 	// Takes a body of the `application/json` content type.
 	//
 	// Corresponds with PUT /v1/exchange-rates/{from}/{to}/{date} (the `UpdateCurrencyExchangeRateByDate` operationId).
-	UpdateCurrencyExchangeRateByDate(ctx context.Context, from string, to string, date string, params *UpdateCurrencyExchangeRateByDateParams, body UpdateCurrencyExchangeRateByDateJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+	UpdateCurrencyExchangeRateByDate(ctx context.Context, from string, to string, date Date, params *UpdateCurrencyExchangeRateByDateParams, body UpdateCurrencyExchangeRateByDateJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// UpdateCurrencyExchangeRateByDateWithFormdataBody Update existing currency exchange rate.
 	//
@@ -11595,7 +11595,7 @@ type ClientInterface interface {
 	// Takes a body of the `application/x-www-form-urlencoded` content type.
 	//
 	// Corresponds with PUT /v1/exchange-rates/{from}/{to}/{date} (the `UpdateCurrencyExchangeRateByDate` operationId).
-	UpdateCurrencyExchangeRateByDateWithFormdataBody(ctx context.Context, from string, to string, date string, params *UpdateCurrencyExchangeRateByDateParams, body UpdateCurrencyExchangeRateByDateFormdataRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+	UpdateCurrencyExchangeRateByDateWithFormdataBody(ctx context.Context, from string, to string, date Date, params *UpdateCurrencyExchangeRateByDateParams, body UpdateCurrencyExchangeRateByDateFormdataRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// DeleteSpecificCurrencyExchangeRate Delete a specific currency exchange rate.
 	//
@@ -15398,7 +15398,7 @@ func (c *Client) StoreCurrencyExchangeRatesByPair(ctx context.Context, from stri
 // Takes any type of body and a specified content type.
 //
 // Corresponds with POST /v1/exchange-rates/by-date/{date} (the `StoreCurrencyExchangeRatesByDate` operationId).
-func (c *Client) StoreCurrencyExchangeRatesByDateWithBody(ctx context.Context, date string, params *StoreCurrencyExchangeRatesByDateParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+func (c *Client) StoreCurrencyExchangeRatesByDateWithBody(ctx context.Context, date Date, params *StoreCurrencyExchangeRatesByDateParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewStoreCurrencyExchangeRatesByDateRequestWithBody(c.Server, date, params, contentType, body)
 	if err != nil {
 		return nil, err
@@ -15417,7 +15417,7 @@ func (c *Client) StoreCurrencyExchangeRatesByDateWithBody(ctx context.Context, d
 // Takes a body of the `application/json` content type.
 //
 // Corresponds with POST /v1/exchange-rates/by-date/{date} (the `StoreCurrencyExchangeRatesByDate` operationId).
-func (c *Client) StoreCurrencyExchangeRatesByDate(ctx context.Context, date string, params *StoreCurrencyExchangeRatesByDateParams, body StoreCurrencyExchangeRatesByDateJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+func (c *Client) StoreCurrencyExchangeRatesByDate(ctx context.Context, date Date, params *StoreCurrencyExchangeRatesByDateParams, body StoreCurrencyExchangeRatesByDateJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewStoreCurrencyExchangeRatesByDateRequest(c.Server, date, params, body)
 	if err != nil {
 		return nil, err
@@ -15466,7 +15466,7 @@ func (c *Client) ListSpecificCurrencyExchangeRates(ctx context.Context, from str
 // Delete the currency exchange rate from 'from' to 'to' on the specified date.  It's important to know that the reverse exchange rate (from 'to' to 'from') will not be deleted and Firefly III will still be able to infer the correct exchange rate from the reverse one.
 //
 // Corresponds with DELETE /v1/exchange-rates/{from}/{to}/{date} (the `DeleteSpecificCurrencyExchangeRateOnDate` operationId).
-func (c *Client) DeleteSpecificCurrencyExchangeRateOnDate(ctx context.Context, from string, to string, date string, params *DeleteSpecificCurrencyExchangeRateOnDateParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+func (c *Client) DeleteSpecificCurrencyExchangeRateOnDate(ctx context.Context, from string, to string, date Date, params *DeleteSpecificCurrencyExchangeRateOnDateParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewDeleteSpecificCurrencyExchangeRateOnDateRequest(c.Server, from, to, date, params)
 	if err != nil {
 		return nil, err
@@ -15481,7 +15481,7 @@ func (c *Client) DeleteSpecificCurrencyExchangeRateOnDate(ctx context.Context, f
 // ListSpecificCurrencyExchangeRateOnDate List the exchange rate for the from and to-currency on the requested date.
 //
 // Corresponds with GET /v1/exchange-rates/{from}/{to}/{date} (the `ListSpecificCurrencyExchangeRateOnDate` operationId).
-func (c *Client) ListSpecificCurrencyExchangeRateOnDate(ctx context.Context, from string, to string, date string, params *ListSpecificCurrencyExchangeRateOnDateParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+func (c *Client) ListSpecificCurrencyExchangeRateOnDate(ctx context.Context, from string, to string, date Date, params *ListSpecificCurrencyExchangeRateOnDateParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewListSpecificCurrencyExchangeRateOnDateRequest(c.Server, from, to, date, params)
 	if err != nil {
 		return nil, err
@@ -15500,7 +15500,7 @@ func (c *Client) ListSpecificCurrencyExchangeRateOnDate(ctx context.Context, fro
 // Takes any type of body and a specified content type.
 //
 // Corresponds with PUT /v1/exchange-rates/{from}/{to}/{date} (the `UpdateCurrencyExchangeRateByDate` operationId).
-func (c *Client) UpdateCurrencyExchangeRateByDateWithBody(ctx context.Context, from string, to string, date string, params *UpdateCurrencyExchangeRateByDateParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+func (c *Client) UpdateCurrencyExchangeRateByDateWithBody(ctx context.Context, from string, to string, date Date, params *UpdateCurrencyExchangeRateByDateParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewUpdateCurrencyExchangeRateByDateRequestWithBody(c.Server, from, to, date, params, contentType, body)
 	if err != nil {
 		return nil, err
@@ -15519,7 +15519,7 @@ func (c *Client) UpdateCurrencyExchangeRateByDateWithBody(ctx context.Context, f
 // Takes a body of the `application/json` content type.
 //
 // Corresponds with PUT /v1/exchange-rates/{from}/{to}/{date} (the `UpdateCurrencyExchangeRateByDate` operationId).
-func (c *Client) UpdateCurrencyExchangeRateByDate(ctx context.Context, from string, to string, date string, params *UpdateCurrencyExchangeRateByDateParams, body UpdateCurrencyExchangeRateByDateJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+func (c *Client) UpdateCurrencyExchangeRateByDate(ctx context.Context, from string, to string, date Date, params *UpdateCurrencyExchangeRateByDateParams, body UpdateCurrencyExchangeRateByDateJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewUpdateCurrencyExchangeRateByDateRequest(c.Server, from, to, date, params, body)
 	if err != nil {
 		return nil, err
@@ -15538,7 +15538,7 @@ func (c *Client) UpdateCurrencyExchangeRateByDate(ctx context.Context, from stri
 // Takes a body of the `application/x-www-form-urlencoded` content type.
 //
 // Corresponds with PUT /v1/exchange-rates/{from}/{to}/{date} (the `UpdateCurrencyExchangeRateByDate` operationId).
-func (c *Client) UpdateCurrencyExchangeRateByDateWithFormdataBody(ctx context.Context, from string, to string, date string, params *UpdateCurrencyExchangeRateByDateParams, body UpdateCurrencyExchangeRateByDateFormdataRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+func (c *Client) UpdateCurrencyExchangeRateByDateWithFormdataBody(ctx context.Context, from string, to string, date Date, params *UpdateCurrencyExchangeRateByDateParams, body UpdateCurrencyExchangeRateByDateFormdataRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewUpdateCurrencyExchangeRateByDateRequestWithFormdataBody(c.Server, from, to, date, params, body)
 	if err != nil {
 		return nil, err
@@ -20097,7 +20097,7 @@ func NewGetAccountsACRequest(server string, params *GetAccountsACParams) (*http.
 
 		if params.Date != nil {
 
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "date", *params.Date, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "string"}); err != nil {
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "date", *params.Date, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "date"}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -27179,7 +27179,7 @@ func NewStoreCurrencyExchangeRatesByPairRequestWithBody(server string, from stri
 }
 
 // NewStoreCurrencyExchangeRatesByDateRequest calls the generic StoreCurrencyExchangeRatesByDate builder with application/json body
-func NewStoreCurrencyExchangeRatesByDateRequest(server string, date string, params *StoreCurrencyExchangeRatesByDateParams, body StoreCurrencyExchangeRatesByDateJSONRequestBody) (*http.Request, error) {
+func NewStoreCurrencyExchangeRatesByDateRequest(server string, date Date, params *StoreCurrencyExchangeRatesByDateParams, body StoreCurrencyExchangeRatesByDateJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
 	buf, err := runtime.JSONMarshal(body)
 	if err != nil {
@@ -27190,12 +27190,12 @@ func NewStoreCurrencyExchangeRatesByDateRequest(server string, date string, para
 }
 
 // NewStoreCurrencyExchangeRatesByDateRequestWithBody constructs an http.Request for the StoreCurrencyExchangeRatesByDate method, with any body, and a specified content type
-func NewStoreCurrencyExchangeRatesByDateRequestWithBody(server string, date string, params *StoreCurrencyExchangeRatesByDateParams, contentType string, body io.Reader) (*http.Request, error) {
+func NewStoreCurrencyExchangeRatesByDateRequestWithBody(server string, date Date, params *StoreCurrencyExchangeRatesByDateParams, contentType string, body io.Reader) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
 
-	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "date", date, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "string"})
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "date", date, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "date"})
 	if err != nil {
 		return nil, err
 	}
@@ -27392,7 +27392,7 @@ func NewListSpecificCurrencyExchangeRatesRequest(server string, from string, to 
 }
 
 // NewDeleteSpecificCurrencyExchangeRateOnDateRequest constructs an http.Request for the DeleteSpecificCurrencyExchangeRateOnDate method
-func NewDeleteSpecificCurrencyExchangeRateOnDateRequest(server string, from string, to string, date string, params *DeleteSpecificCurrencyExchangeRateOnDateParams) (*http.Request, error) {
+func NewDeleteSpecificCurrencyExchangeRateOnDateRequest(server string, from string, to string, date Date, params *DeleteSpecificCurrencyExchangeRateOnDateParams) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
@@ -27411,7 +27411,7 @@ func NewDeleteSpecificCurrencyExchangeRateOnDateRequest(server string, from stri
 
 	var pathParam2 string
 
-	pathParam2, err = runtime.StyleParamWithOptions("simple", false, "date", date, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "string"})
+	pathParam2, err = runtime.StyleParamWithOptions("simple", false, "date", date, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "date"})
 	if err != nil {
 		return nil, err
 	}
@@ -27455,7 +27455,7 @@ func NewDeleteSpecificCurrencyExchangeRateOnDateRequest(server string, from stri
 }
 
 // NewListSpecificCurrencyExchangeRateOnDateRequest constructs an http.Request for the ListSpecificCurrencyExchangeRateOnDate method
-func NewListSpecificCurrencyExchangeRateOnDateRequest(server string, from string, to string, date string, params *ListSpecificCurrencyExchangeRateOnDateParams) (*http.Request, error) {
+func NewListSpecificCurrencyExchangeRateOnDateRequest(server string, from string, to string, date Date, params *ListSpecificCurrencyExchangeRateOnDateParams) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
@@ -27474,7 +27474,7 @@ func NewListSpecificCurrencyExchangeRateOnDateRequest(server string, from string
 
 	var pathParam2 string
 
-	pathParam2, err = runtime.StyleParamWithOptions("simple", false, "date", date, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "string"})
+	pathParam2, err = runtime.StyleParamWithOptions("simple", false, "date", date, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "date"})
 	if err != nil {
 		return nil, err
 	}
@@ -27557,7 +27557,7 @@ func NewListSpecificCurrencyExchangeRateOnDateRequest(server string, from string
 }
 
 // NewUpdateCurrencyExchangeRateByDateRequest calls the generic UpdateCurrencyExchangeRateByDate builder with application/json body
-func NewUpdateCurrencyExchangeRateByDateRequest(server string, from string, to string, date string, params *UpdateCurrencyExchangeRateByDateParams, body UpdateCurrencyExchangeRateByDateJSONRequestBody) (*http.Request, error) {
+func NewUpdateCurrencyExchangeRateByDateRequest(server string, from string, to string, date Date, params *UpdateCurrencyExchangeRateByDateParams, body UpdateCurrencyExchangeRateByDateJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
 	buf, err := runtime.JSONMarshal(body)
 	if err != nil {
@@ -27568,7 +27568,7 @@ func NewUpdateCurrencyExchangeRateByDateRequest(server string, from string, to s
 }
 
 // NewUpdateCurrencyExchangeRateByDateRequestWithFormdataBody calls the generic UpdateCurrencyExchangeRateByDate builder with application/x-www-form-urlencoded body
-func NewUpdateCurrencyExchangeRateByDateRequestWithFormdataBody(server string, from string, to string, date string, params *UpdateCurrencyExchangeRateByDateParams, body UpdateCurrencyExchangeRateByDateFormdataRequestBody) (*http.Request, error) {
+func NewUpdateCurrencyExchangeRateByDateRequestWithFormdataBody(server string, from string, to string, date Date, params *UpdateCurrencyExchangeRateByDateParams, body UpdateCurrencyExchangeRateByDateFormdataRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
 	bodyStr, err := runtime.MarshalForm(body, nil)
 	if err != nil {
@@ -27579,7 +27579,7 @@ func NewUpdateCurrencyExchangeRateByDateRequestWithFormdataBody(server string, f
 }
 
 // NewUpdateCurrencyExchangeRateByDateRequestWithBody constructs an http.Request for the UpdateCurrencyExchangeRateByDate method, with any body, and a specified content type
-func NewUpdateCurrencyExchangeRateByDateRequestWithBody(server string, from string, to string, date string, params *UpdateCurrencyExchangeRateByDateParams, contentType string, body io.Reader) (*http.Request, error) {
+func NewUpdateCurrencyExchangeRateByDateRequestWithBody(server string, from string, to string, date Date, params *UpdateCurrencyExchangeRateByDateParams, contentType string, body io.Reader) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
@@ -27598,7 +27598,7 @@ func NewUpdateCurrencyExchangeRateByDateRequestWithBody(server string, from stri
 
 	var pathParam2 string
 
-	pathParam2, err = runtime.StyleParamWithOptions("simple", false, "date", date, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "string"})
+	pathParam2, err = runtime.StyleParamWithOptions("simple", false, "date", date, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "date"})
 	if err != nil {
 		return nil, err
 	}

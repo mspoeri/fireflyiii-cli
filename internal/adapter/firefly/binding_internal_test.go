@@ -188,6 +188,48 @@ func (s *BindingSuite) TestQuery() {
 	})
 }
 
+func (s *BindingSuite) TestMissingDay() {
+	const reason = ", this day does not exist"
+	onDate := binding(client.Bindings()["deleteSpecificCurrencyExchangeRateOnDate"]())
+
+	for _, value := range []string{
+		"2026-02-29", "2026-02-30", "2026-04-31", "2026-01-32", "2026-01-00", "2026-13-01", "2026-00-01", "1900-02-29",
+		"0000-00-00", " 2026-02-30", "2026-02-30 ", "2026-02-30T10:00:00+01:00", "2026-02-30 10:00", "2026-02-30Z",
+		"2026-02-30+01:00",
+	} {
+		s.Run(value, func() {
+			err := s.sample("listAccount").bindQuery(map[string][]string{"start": {value}})
+			s.Require().ErrorIs(err, port.ErrInvalidRequest)
+			s.Require().EqualError(err, `invalid request: query start: invalid value "`+value+`"`+reason)
+
+			err = onDate.bindPath([]string{"EUR", "USD", value})
+			s.Require().ErrorIs(err, port.ErrInvalidRequest)
+			s.Require().EqualError(err, `invalid request: path date: invalid value "`+value+`"`+reason)
+		})
+	}
+
+	// Existing days, and forms that only the server can judge.
+	for _, value := range []string{
+		"2026-02-28", "2028-02-29", "2000-02-29", "2026-12-31", "2026-02-28T10:00:00Z", "2026-02-301", "20260230",
+		"2026-2-30", "2026-13", "2026/02/30", "30-02-2026", "2026-01-0x", " 2026-02-28 ", "today", "-1 month", "nonsense",
+	} {
+		s.Run(value+" passes", func() {
+			b := s.sample("listAccount")
+
+			s.Require().NoError(b.bindQuery(map[string][]string{"start": {value}}))
+			params, ok := b.Params.(*client.ListAccountParams)
+			s.Require().True(ok)
+			s.Equal(client.Date(value), *params.Start)
+			s.Require().NoError(onDate.bindPath([]string{"EUR", "USD", value}))
+		})
+	}
+
+	s.Run("a value that is no date passes", func() {
+		s.Require().NoError(s.sample("getAccountsAC").bindQuery(map[string][]string{"query": {"2026-02-30"}}))
+		s.Require().NoError(s.sample("deleteAccount").bindPath([]string{"2026-02-30"}))
+	})
+}
+
 func (s *BindingSuite) TestValueKind() {
 	s.Run("names every kind", func() {
 		for value, want := range map[any]string{"": "string", 1: "integer", 1.5: "number", true: "boolean"} {

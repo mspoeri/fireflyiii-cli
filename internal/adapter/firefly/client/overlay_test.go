@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/url"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -53,7 +54,7 @@ func property(schema reflect.Type, name string) reflect.Type {
 
 func (s *OverlaySuite) TestQueryParameters() {
 	transactions := []string{
-		"limit *int32", "page *int32", "start *string", "end *string", "types *client.TransactionTypeFilter",
+		"limit *int32", "page *int32", "start *client.Date", "end *client.Date", "types *client.TransactionTypeFilter",
 	}
 	tests := map[string]struct {
 		params reflect.Type
@@ -61,7 +62,7 @@ func (s *OverlaySuite) TestQueryParameters() {
 	}{
 		"summary reads code": {
 			reflect.TypeFor[client.GetBasicSummaryParams](),
-			[]string{"start string", "end string", "code *string"},
+			[]string{"start client.Date", "end client.Date", "code *string"},
 		},
 		"account transactions read types": {
 			reflect.TypeFor[client.ListTransactionByAccountParams](), transactions,
@@ -75,7 +76,7 @@ func (s *OverlaySuite) TestQueryParameters() {
 		"account chart filters by accounts": {
 			reflect.TypeFor[client.GetChartAccountOverviewParams](),
 			[]string{
-				"start string", "end string", "period *client.GetChartAccountOverviewParamsPeriod",
+				"start client.Date", "end client.Date", "period *client.GetChartAccountOverviewParamsPeriod",
 				"preselected *client.GetChartAccountOverviewParamsPreselected", "accounts[] *[]int64",
 			},
 		},
@@ -88,11 +89,11 @@ func (s *OverlaySuite) TestQueryParameters() {
 		},
 		"budget limits are paginated": {
 			reflect.TypeFor[client.ListBudgetLimitParams](),
-			[]string{"start string", "end string", "limit *int32", "page *int32"},
+			[]string{"start client.Date", "end client.Date", "limit *int32", "page *int32"},
 		},
 		"limits of a budget are paginated": {
 			reflect.TypeFor[client.ListBudgetLimitByBudgetParams](),
-			[]string{"start *string", "end *string", "limit *int32", "page *int32"},
+			[]string{"start *client.Date", "end *client.Date", "limit *int32", "page *int32"},
 		},
 		"rules of a bill are paginated": {
 			reflect.TypeFor[client.ListRuleByBillParams](), []string{"limit *int32", "page *int32"},
@@ -109,6 +110,34 @@ func (s *OverlaySuite) TestQueryParameters() {
 			s.Equal(tt.want, queryParameters(tt.params))
 		})
 	}
+}
+
+// TestDates checks that every date is a [client.Date], those of the spec and those that the overlay adds: only then is
+// a day that does not exist refused.
+func (s *OverlaySuite) TestDates() {
+	dates := []string{"start", "end", "date"}
+	args, params := 0, 0
+	for id, create := range client.Bindings() {
+		binding := create()
+		for i, arg := range binding.Meta.Args {
+			if slices.Contains(dates, arg.Name) {
+				s.IsType(new(client.Date), binding.Path[i], id)
+				args++
+			}
+		}
+		if binding.Params == nil {
+			continue
+		}
+		for _, parameter := range queryParameters(reflect.TypeOf(binding.Params).Elem()) {
+			if name, kind, _ := strings.Cut(parameter, " "); slices.Contains(dates, name) {
+				s.Equal("client.Date", strings.TrimPrefix(kind, "*"), "%s %s", id, name)
+				params++
+			}
+		}
+	}
+
+	s.Equal(4, args, "path arguments")
+	s.NotZero(params)
 }
 
 func (s *OverlaySuite) TestBodyProperties() {

@@ -478,6 +478,26 @@ actions:
           type: integer
           format: int32
           example: 1
+  - target: $.paths['/v1/autocomplete/accounts'].get.parameters[?@.name=='date'].schema
+    description: The server reads a date, so the CLI can refuse a day that does not exist.
+    update:
+      format: date
+  - target: $.paths['/v1/exchange-rates/{from}/{to}/{date}'].get.parameters[?@.name=='date'].schema
+    description: The server reads a day that does not exist as a later one; with the format, the CLI refuses it.
+    update:
+      format: date
+  - target: $.paths['/v1/exchange-rates/{from}/{to}/{date}'].put.parameters[?@.name=='date'].schema
+    description: The server reads a day that does not exist as a later one; with the format, the CLI refuses it.
+    update:
+      format: date
+  - target: $.paths['/v1/exchange-rates/{from}/{to}/{date}'].delete.parameters[?@.name=='date'].schema
+    description: The server reads a day that does not exist as a later one; with the format, the CLI refuses it.
+    update:
+      format: date
+  - target: $.paths['/v1/exchange-rates/by-date/{date}'].post.parameters[?@.name=='date'].schema
+    description: The server reads a day that does not exist as a later one; with the format, the CLI refuses it.
+    update:
+      format: date
   - target: $.components.schemas.BudgetLimitStore.properties.currency_id.format
     description: The server needs an integer.
     remove: true
