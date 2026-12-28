@@ -316,7 +316,7 @@ func (s *AttachmentsSuite) TestUpload() {
 
 		res := s.runWith(shared, in, "attachments", "upload", id, inputDir)
 
-		s.requireFailure(res, 1, `(?m)^error: read /in: read input: read /in: is a directory$`)
+		s.requireFailure(res, 1, `(?m)^error: read /in: is a directory$`)
 		s.Equal(json.Number("0"), s.size(shared, id), "nothing must be uploaded")
 	})
 

@@ -845,6 +845,51 @@ func (s *AccountsSuite) TestDelete() {
 		s.Nil(s.account(shared, second), "the second account must be deleted")
 	})
 
+	// Firefly III reads only the number at the start of an ID, so these would delete the account.
+	s.Run("delete refuses an ID with more than a number and deletes nothing", func() {
+		id := s.storeAccount(shared)
+
+		s.requireUsage(s.run(shared, "accounts", "delete", id+" "+dryRun),
+			`error: usage error: accounts delete: the flag --dry-run is part of another argument; give it separately, `+
+				`or write "--" before the arguments, see 'ff3 help accounts delete'`)
+		for _, value := range []string{id + dryRun, id + "x", id + " ", "+" + id, "0"} {
+			s.requireUsage(s.run(shared, "accounts", "delete", "--", value),
+				"error: usage error: accounts delete: <id>: "+notAnID)
+		}
+
+		s.NotNil(s.account(shared, id), "the account must still exist")
+	})
+
+	s.Run("delete --batch refuses a line with an ID that has more than a number and deletes nothing for it", func() {
+		kept, deleted := s.storeAccount(shared), s.storeAccount(shared)
+		stdin := `{"path":{"id":"` + kept + ` --dry-run"}}` + "\n" + `{"path":{"id":"` + kept + `--dry-run"}}` + "\n" +
+			`{"path":{"id":` + deleted + `}}` + "\n"
+
+		res := s.runWith(shared, cliInput{stdin: stdin}, "accounts", "delete", "--batch")
+
+		s.Equal(1, res.exitCode, "exit code; stderr:\n%s", res.stderr)
+		lines := s.batch(res)
+		s.Require().Len(lines, 3, res.stdout)
+		for _, line := range lines[:2] {
+			s.Equal("invalid", line.Result)
+			s.Equal("path id: "+notAnID, line.Error)
+		}
+		s.Equal("ok", lines[2].Result, "a JSON number is an ID too")
+		s.NotNil(s.account(shared, kept), "the account must still exist")
+		s.Nil(s.account(shared, deleted), "the account must be deleted")
+	})
+
+	s.Run("delete --batch sends nothing if one of the files does not exist", func() {
+		id := s.storeAccount(shared)
+		in := cliInput{files: map[string]string{"ids.ndjson": `{"path":{"id":"` + id + `"}}` + "\n"}}
+
+		// The second name is a mistyped switch, with a dash that a word processor writes.
+		res := s.runWith(shared, in, "accounts", "delete", "--batch", inputPath("ids.ndjson"), "\u2013dry-run")
+
+		s.requireFailure(res, 1, `(?m)^error: open input: open \x{2013}dry-run: no such file or directory$`)
+		s.NotNil(s.account(shared, id), "the account must still exist")
+	})
+
 	// With the last of two keys winning, these lines would delete an account.
 	s.Run("delete --batch reports duplicate keys as invalid lines, deletes nothing for them and goes on", func() {
 		first, kept, other, last := s.storeAccount(shared), s.storeAccount(shared), s.storeAccount(shared),
