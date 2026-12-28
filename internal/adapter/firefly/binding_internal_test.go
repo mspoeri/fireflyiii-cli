@@ -3,6 +3,7 @@
 package firefly
 
 import (
+	"fmt"
 	"reflect"
 	"slices"
 	"testing"
@@ -208,11 +209,17 @@ func (s *BindingSuite) TestMissingDay() {
 		})
 	}
 
-	// Existing days, and forms that only the server can judge.
-	for _, value := range []string{
-		"2026-02-28", "2028-02-29", "2000-02-29", "2026-12-31", "2026-02-28T10:00:00Z", "2026-02-301", "20260230",
-		"2026-2-30", "2026-13", "2026/02/30", "30-02-2026", "2026-01-0x", " 2026-02-28 ", "today", "-1 month", "nonsense",
-	} {
+	s.Run("a value that is no date passes", func() {
+		s.Require().NoError(s.sample("getAccountsAC").bindQuery(map[string][]string{"query": {"2026-02-30"}}))
+		tag := binding(client.Bindings()["deleteTag"]())
+		s.Require().NoError(tag.bindPath([]string{"2026-02-30"}))
+	})
+}
+
+func (s *BindingSuite) TestDate() {
+	onDate := binding(client.Bindings()["deleteSpecificCurrencyExchangeRateOnDate"]())
+
+	for _, value := range []string{"2026-02-28", "2028-02-29", "2000-02-29", "2026-12-31"} {
 		s.Run(value+" passes", func() {
 			b := s.sample("listAccount")
 
@@ -224,11 +231,23 @@ func (s *BindingSuite) TestMissingDay() {
 		})
 	}
 
-	s.Run("a value that is no date passes", func() {
-		s.Require().NoError(s.sample("getAccountsAC").bindQuery(map[string][]string{"query": {"2026-02-30"}}))
-		tag := binding(client.Bindings()["deleteTag"]())
-		s.Require().NoError(tag.bindPath([]string{"2026-02-30"}))
-	})
+	for _, value := range []string{
+		"2026-02-28T10:00:00Z", "2026-02-28 10:00", "2026-02-301", "20260228", "2026-2-28", "2026-13", "2026", "2026/02/28",
+		"28.02.2026", "2026-01-0x", " 2026-02-28", "2026-02-28 ", "2026-02-28\n", "today", "-1 month", "nonsense",
+		"--dry-run ", "2026-02-28 --dry-run",
+	} {
+		s.Run(value+" is refused", func() {
+			reason := fmt.Sprintf("invalid value %q, expected a date YYYY-MM-DD", value)
+
+			err := s.sample("listAccount").bindQuery(map[string][]string{"start": {value}})
+			s.Require().ErrorIs(err, port.ErrInvalidRequest)
+			s.Require().EqualError(err, "invalid request: query start: "+reason)
+
+			err = onDate.bindPath([]string{"EUR", "USD", value})
+			s.Require().ErrorIs(err, port.ErrInvalidRequest)
+			s.Require().EqualError(err, "invalid request: path date: "+reason)
+		})
+	}
 }
 
 func (s *BindingSuite) TestValueKind() {

@@ -579,12 +579,14 @@ type unsendable struct {
 }
 
 // unsendables returns calls for every check of the input that protects data on the server: the text of the JSON,
-// duplicate fields, the fields that must not be missing, and the days that do not exist.
+// duplicate fields, the fields that must not be missing, and the dates.
 func unsendables() map[string]*unsendable {
 	const (
-		notUTF8 = "invalid JSON: not valid UTF-8; save the input as UTF-8 without a byte order mark"
-		noDay   = `invalid value "2026-02-30", this day does not exist`
-		lost    = "; without them Firefly III loses the current values"
+		notUTF8  = "invalid JSON: not valid UTF-8; save the input as UTF-8 without a byte order mark"
+		noDay    = `invalid value "2026-02-30", this day does not exist`
+		noDate   = "invalid value "
+		wantDate = "expected a date YYYY-MM-DD"
+		lost     = "; without them Firefly III loses the current values"
 	)
 	call := func(group, verb, body, envelope, reason string, args ...string) *unsendable {
 		command := []string{group, verb}
@@ -615,6 +617,11 @@ func unsendables() map[string]*unsendable {
 			`{"path":{"id":7},"query":{"date":"2026-02-30"}}`, noDay, "--date", "2026-02-30", "7"),
 		"a day in an argument": call("exchange-rates", "delete-on-date", "",
 			`{"path":{"from":"EUR","to":"USD","date":"2026-02-30"}}`, noDay, "EUR", "USD", "2026-02-30"),
+		"no date in a flag": call("recurrences", "trigger", "",
+			`{"path":{"id":7},"query":{"date":"tomorrow"}}`, noDate+`"tomorrow", `+wantDate, "--date", "tomorrow", "7"),
+		"no date in an argument": call("exchange-rates", "delete-on-date", "",
+			`{"path":{"from":"EUR","to":"USD","date":"2026-01-0x"}}`, noDate+`"2026-01-0x", `+wantDate,
+			"EUR", "USD", "2026-01-0x"),
 	}
 }
 

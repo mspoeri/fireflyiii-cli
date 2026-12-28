@@ -134,8 +134,8 @@ all operations. The table contains no logic, and `TestNoLogic` of that package f
 The API description is not read at run time, so the types are checked when `ff3` is built.
 
 - UUIDs, e-mail addresses and embedded JSON are plain strings, because `ff3` does
-  [not check formats](#checks-before-sending). Dates are strings of the type `Date`, by which the check for days that do
-  not exist finds them.
+  [not check formats](#checks-before-sending). Dates are strings of the type `Date`, by which the checks of dates
+  find them.
 - The client that parses answers is not generated, because answers are passed on unread. The template that takes its
   place, `no-client-with-responses.tmpl`, must contain text: an empty one does not replace the built-in template.
 - `constants.tmpl` is the template of oapi-codegen for enums with one more method, `Values`, because the generated
@@ -214,9 +214,9 @@ Then the adapter checks what depends on the API (`binding.go`, `body.go`):
 | Query names | Unknown; required and missing | In a batch the names come from the user |
 | Query values | Empty or only spaces; the wrong type; not in the enum | The server drops an empty filter and returns everything |
 | Query values and body fields with [the name of an ID](firefly-iii-api.md#ids) | Anything but digits, and more than 64 bits; in the query also 0 | The server reads `1e1` as 10 and `abc` as no ID: a transaction gets another account or loses its budget, and a filter is dropped |
-| Path and query values with the format `date` | A day `YYYY-MM-DD` that does not exist, with or without a time | The server ignores 2026-13-01 or reads 2026-02-30 as 2026-03-02, and would delete the exchange rate of that day |
+| Path and query values with the format `date` | Anything but an existing day `YYYY-MM-DD` | The server ignores some other values and reads some as another day: `exchange-rates delete-on-date` with `2026-01-0x` would delete the rate of 2025-12-31 |
 | Body fields | Unknown | The server ignores them: with `nmae` for `name`, an update would report success and change nothing |
-| Body fields and keys of a map | The same day as above, in a field with the format `date` or `date-time` | The server would book a transaction of 2026-13-01 on today |
+| Body fields and keys of a map with the format `date` or `date-time` | A day `YYYY-MM-DD` that does not exist, with or without a time | The server would book a transaction of 2026-13-01 on today |
 | Body fields | Missing, if the overlay lists them under `x-ff3-required` | Their values are lost without an error: an update of a user without `role` removes the role |
 
 A body must also have the right types and values from the enums. The error for a value outside an enum lists the
@@ -242,9 +242,8 @@ Not checked:
 - The `required` lists of the API description, because [several are wrong](firefly-iii-api.md#required-fields).
 - Formats. Firefly III accepts more than its description says, for example `2026-07-01` in a field of the format
   `date-time`, and decoding into a Go time would refuse it.
-- Dates, except for a day that does not exist. Some commands of Firefly III also read `tomorrow` or `-1 month`, and even
-  `2026-01-0x` is a date for PHP. Only PHP can tell which text it cannot read.
-  [Known limits](known-limits.md#ignored-filters) lists the commands that ignore such a value.
+- Dates in bodies, except for a day that does not exist. A body can hold a time, and `update` has to take the dates that
+  `get` prints. Some fields also take `tomorrow`, and only PHP can tell which text it cannot read.
 - Dates in the text of a search or of a rule trigger. Only the server knows which part of the text is a date.
 - Operators in the query of `search transactions`. One that the server ignores only gives a warning, because a newer
   server can know more of them. To find them, `search.go` cleans and splits a copy of the query as the server does.
@@ -304,11 +303,12 @@ puts the line together. `TestBatchExamples` runs each line through its command. 
 arguments and the IDs in the body are placeholders that name no object, such as `<tag>` and the ID 999999999, so that a
 copied line does not change a real one.
 
-A line must also do no harm if somebody replaces only its ID. `ff3` therefore refuses some lines until the other
-placeholders are replaced too: a kind of data to delete, and a date or an account in the query of a command that changes
-something, such as `recurrences trigger` and `rules fire`. `refusedExamples` in the test lists these lines. In a command
-with arguments, the values in the body are placeholders too, such as `<rate>`: Firefly III refuses it as a rate, but takes
-`<name>` as a new name. Two values are set by hand: the name in `preferences store`, because the command replaces a
+A line must also do no harm that its command does not announce, if somebody replaces only its ID: a `delete` deletes that
+object, and an update overwrites at most a name, as in `accounts update`, or a preference. `ff3` therefore refuses some
+lines until the other placeholders are replaced too: a kind of data to delete, a date in the path, and a date or an
+account in the query of a command that changes something, such as `recurrences trigger` and `rules fire`.
+`refusedExamples` in the test lists these lines. In a command with arguments, the values in the body are placeholders
+too, such as `<rate>`: Firefly III refuses it as a rate, but takes `<name>` as a new name. Two values are set by hand: the name in `preferences store`, because the command replaces a
 preference that has the name already, and `null` in `configuration set`, because Firefly III reads any text there as
 `false` or 0.
 
@@ -333,7 +333,8 @@ Three cases are not covered:
 
 - A token is printed as it was typed if the argument or the value of a flag around it does not begin with a dash, for
   example that of `accounts "get --token ..."` or `accounts list --limit "5 --token ..."`. The name of a config file that
-  cannot be read is always printed in full.
+  cannot be read is always printed in full, and so is a wrong `<date>` behind `--`, as in
+  `exchange-rates get-on-date EUR USD -- "--token ..."`.
 - A successful answer is printed as received, also if a server puts the token into it.
 - If the connection breaks in the middle of a token that is sent back, the first part of it can appear.
 

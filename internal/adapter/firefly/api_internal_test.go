@@ -157,6 +157,9 @@ func (s *APISuite) fullRequest(b *binding) (port.FireflyRequest, string, url.Val
 		if isPathID(arg.Name) {
 			value = "42"
 		}
+		if _, ok := b.Path[i].(*client.Date); ok {
+			value = "2026-01-31"
+		}
 		if checked, ok := b.Path[i].(enum); ok && !checked.Valid() {
 			value = "asset"
 		}

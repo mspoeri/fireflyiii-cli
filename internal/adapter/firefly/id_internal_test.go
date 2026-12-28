@@ -15,6 +15,7 @@ import (
 
 const (
 	kindID     = "ID"
+	kindDate   = "date"
 	reasonNoID = "an ID is a number from 1 to 2147483646, written in digits only"
 )
 
@@ -60,9 +61,9 @@ func pathArgs() map[string][]string {
 		"/v1/currencies/{code}/rules":                                 {"currency code"},
 		"/v1/currencies/{code}/transactions":                          {"currency code"},
 		"/v1/exchange-rates/by-currencies/{from}/{to}":                {"currency code", "currency code"},
-		"/v1/exchange-rates/by-date/{date}":                           {"date"},
+		"/v1/exchange-rates/by-date/{date}":                           {kindDate},
 		"/v1/exchange-rates/{from}/{to}":                              {"currency code", "currency code"},
-		"/v1/exchange-rates/{from}/{to}/{date}":                       {"currency code", "currency code", "date"},
+		"/v1/exchange-rates/{from}/{to}/{date}":                       {"currency code", "currency code", kindDate},
 		"/v1/exchange-rates/{id}":                                     {"ID"},
 		"/v1/link-types/{id}":                                         {"ID"},
 		"/v1/link-types/{id}/transactions":                            {"ID"},
@@ -204,13 +205,20 @@ func (s *IDSuite) TestPathArgs() {
 			values := make([]string, len(b.Meta.Args))
 			for j := range values {
 				values[j] = "1"
+				if kinds[b.Meta.Path][j] == kindDate {
+					values[j] = "2026-01-31"
+				}
 			}
 			values[i] = "1 x"
 			err := b.bindPath(values)
 
-			if kinds[b.Meta.Path][i] == kindID {
+			switch kinds[b.Meta.Path][i] {
+			case kindID:
 				s.Require().EqualError(err, "invalid request: path "+arg.Name+": "+reasonNoID, id)
-			} else {
+			case kindDate:
+				s.Require().EqualError(err, "invalid request: path "+arg.Name+
+					`: invalid value "1 x", expected a date YYYY-MM-DD`, id)
+			default:
 				s.Require().NoError(err, "%s: %s", id, arg.Name)
 			}
 		}

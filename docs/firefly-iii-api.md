@@ -56,7 +56,9 @@ only the server is new, start at step 3 below.
 5. Read the diff of `commands.golden`, see
    [New, renamed and removed operations](#new-renamed-and-removed-operations).
 6. [Check every overlay action](#checking-the-overlay) by hand. A new field that holds a date but has no format `date`
-   or `date-time` needs an [overlay entry](#evidence-for-the-overlay), or `ff3` does not refuse a day that does not exist.
+   or `date-time` needs an [overlay entry](#evidence-for-the-overlay), or `ff3` does not check it. In the path and the
+   query, `ff3` takes both formats as a day `YYYY-MM-DD`: a new parameter with the format `date-time` would be refused
+   with a time.
 7. If the new spec requires more fields in the body of a `POST`, check that the server needs them, see
    [Required fields](#required-fields).
 8. If `TestPathArgs` fails, the new spec has another path with arguments. Look up in the server what each one is:
@@ -221,7 +223,7 @@ success and returns unfiltered data.
 | `batch finish` | No parameter | `apply_rules` | `apply_rules=true` in the query runs the rules. In the body it does nothing, because the server compares with the text `true` |
 | `budget-limits list`, `budgets list-limit`, `bills list-rule`, `subscriptions list-rule`, `webhooks get-messages` | No parameters for pages | `limit`, `page` | With three objects, `limit=1&page=2` gave `per_page` 1, `current_page` 2 and `total_pages` 3. There were no webhook messages; the answer repeated `limit` and `page` |
 
-Some dates have no format `date` in the spec. `ff3` needs it to refuse a day that does not exist:
+Some dates have no format `date` in the spec. `ff3` needs it to [check them](architecture.md#checks-before-sending):
 
 | Command | Value | Evidence |
 | --- | --- | --- |
