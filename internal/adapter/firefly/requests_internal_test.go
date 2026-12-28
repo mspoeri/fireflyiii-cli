@@ -90,6 +90,42 @@ func portMethods() map[string]portMethod {
 			},
 			answers: []string{`{"data":{"id":"31"}}`}, changes: "storeTransactionLink",
 		},
+		"Names": {
+			call: func(ctx context.Context, a *API) error {
+				_, err := a.Names(ctx, port.TextTag)
+				if err != nil {
+					return err
+				}
+				_, err = a.Names(ctx, port.TextCategory)
+
+				return err
+			},
+			answers: []string{pageOf(1, 1, 0), pageOf(1, 1, 0)}, reads: []string{"listTag", "listCategory"},
+		},
+		"SearchTransactions": {
+			call: func(ctx context.Context, a *API) error {
+				_, err := a.SearchTransactions(ctx, "q")
+
+				return err
+			},
+			answers: []string{pageOf(1, 1, 0)}, reads: []string{"searchTransactions"},
+		},
+		"Transaction": {
+			call: func(ctx context.Context, a *API) error {
+				_, err := a.Transaction(ctx, "2")
+
+				return err
+			},
+			answers: []string{dataOf(group("2", `null`, plain("21")))}, reads: []string{"getTransaction"},
+		},
+		"UpdateTransaction": {
+			call: func(ctx context.Context, a *API) error {
+				_, err := a.UpdateTransaction(ctx, &port.Transaction{ID: "2"}, nil)
+
+				return err
+			},
+			answers: []string{dataOf(group("2", `null`, plain("21")))}, changes: "updateTransaction",
+		},
 		"StoredText": {call: func(_ context.Context, a *API) error {
 			a.StoredText(port.TextTag, "a")
 

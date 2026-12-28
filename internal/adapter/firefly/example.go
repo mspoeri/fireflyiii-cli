@@ -236,7 +236,7 @@ func exampleFields(object client.FieldMeta) []client.FieldMeta {
 // optionalField returns the field that shows best what a change looks like: a text for people. Lists are the last
 // choice, because an update replaces the whole list.
 func optionalField(fields []client.FieldMeta) client.FieldMeta {
-	for _, name := range []string{keyName, "title", "description", "notes"} {
+	for _, name := range []string{keyName, "title", keyDescription, keyNotes} {
 		if i := slices.IndexFunc(fields, func(f client.FieldMeta) bool { return f.Name == name }); i >= 0 {
 			return fields[i]
 		}

@@ -10,6 +10,7 @@ type FireflyAPI interface {
 	OperationAPI
 	ListAPI
 	LinkAPI
+	EditAPI
 	TextRules
 }
 
@@ -51,9 +52,12 @@ type ListExtent struct {
 	Cut bool
 }
 
-// OperationStoreTransactionLink is the operation with which [LinkAPI] changes something. The domain asks for it whether
-// a change is allowed.
-const OperationStoreTransactionLink = "storeTransactionLink"
+// The operations with which [LinkAPI] and [EditAPI] change something. The domain asks for them whether a change is
+// allowed.
+const (
+	OperationStoreTransactionLink = "storeTransactionLink"
+	OperationUpdateTransaction    = "updateTransaction"
+)
 
 // OperationGetTransaction is the operation that reads a transaction. Validate checks the ID of a transaction with it.
 const OperationGetTransaction = "getTransaction"
@@ -61,7 +65,7 @@ const OperationGetTransaction = "getTransaction"
 // LinkAPI reads and creates links between transactions. Besides the errors of Call, and those of CallAll for a list,
 // the methods return [ErrAnswer].
 type LinkAPI interface {
-	// Splits returns all splits of a transaction, at least one.
+	// Splits returns all splits of a transaction, at least one. Their Date and Amount are empty.
 	Splits(ctx context.Context, transactionID string) ([]Split, error)
 	// LinkTypes returns all link types.
 	LinkTypes(ctx context.Context) ([]LinkType, error)
@@ -71,11 +75,6 @@ type LinkAPI interface {
 	// [OperationStoreTransactionLink]. After [ErrTransport], [ErrServer], [ErrUnexpected] or [ErrAnswer], the link may
 	// exist.
 	StoreLink(ctx context.Context, link Link) (string, error)
-}
-
-// Split is a part of a transaction.
-type Split struct {
-	JournalID, Description string
 }
 
 // LinkType is a kind of link. Both texts are the same if its links have no direction.
@@ -91,6 +90,66 @@ type Link struct {
 	ID, TypeID string
 	// From and To are journal IDs.
 	From, To string
+}
+
+// EditAPI finds and changes transactions. Besides the errors of Call, and those of CallAll for a list, the methods
+// return [ErrAnswer], for a transaction also if anything is missing that a change needs.
+type EditAPI interface {
+	// Names returns the names of all tags for [TextTag], and those of all categories for [TextCategory]. Any other field
+	// is an error, and nothing is sent.
+	Names(ctx context.Context, field TextField) ([]string, error)
+	// SearchTransactions returns everything that a query finds, in the order of the server.
+	SearchTransactions(ctx context.Context, query string) ([]FoundTransaction, error)
+	// Transaction returns a transaction with all its splits.
+	Transaction(ctx context.Context, id string) (Transaction, error)
+	// UpdateTransaction changes splits of a transaction as Transaction returned it, and returns the transaction in the
+	// answer. The other splits and fields stay, and the rules of Firefly III do not run. It changes something, with
+	// [OperationUpdateTransaction]. After [ErrTransport], [ErrServer], [ErrUnexpected] or [ErrAnswer], the change may
+	// have been made.
+	UpdateTransaction(ctx context.Context, before *Transaction, changes []SplitChange) (Transaction, error)
+}
+
+// Split is a part of a transaction.
+type Split struct {
+	JournalID, Description string
+	// Date and Amount are as Firefly III writes them.
+	Date, Amount string
+}
+
+// StoredSplit is a split with everything that an edit compares or changes.
+type StoredSplit struct {
+	Split
+
+	Tags []string
+	// Category and Notes are nil if there is none.
+	Category, Notes *string
+	// Source and Destination are the IDs of the accounts, never empty.
+	Source, Destination string
+}
+
+// FoundTransaction is a hit of a search. It has only the splits that match. It is a type of its own, because an update
+// from it would delete the other splits.
+type FoundTransaction struct {
+	ID     string
+	Splits []Split
+}
+
+// Transaction is a transaction with all its splits.
+type Transaction struct {
+	ID string
+	// Title is nil if there is none, as in a transaction of one split.
+	Title  *string
+	Splits []StoredSplit
+	// NotUpdatable is [ErrNoTitle] or [ErrOtherAccounts] if an update would fail or change more than it says, else nil.
+	NotUpdatable error
+}
+
+// SplitChange holds the new values of a split. A field that is nil does not change.
+type SplitChange struct {
+	JournalID string
+	// Tags replaces all tags. If it is empty but not nil, the split loses its tags.
+	Tags            []string
+	Category, Notes *string
 }
 
 // TextRules tells how Firefly III takes a text, before it is sent. The methods send nothing.
