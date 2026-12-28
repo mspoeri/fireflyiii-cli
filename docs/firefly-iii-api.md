@@ -43,8 +43,8 @@ only the server is new, start at step 3 below.
    ```
 
 2. Take over the spec with `curl -fsSL -o api/firefly-iii/v1.yaml "$new"`. Write its file name and commit into the
-   comment of `client.yaml`, and its number of operations (`grep -c operationId: api/firefly-iii/v1.yaml`) into
-   `specOperations` in `test/e2e/firefly_test.go`.
+   comment of `client.yaml` and into `internal/licenses/NOTICE`, and its number of operations
+   (`grep -c operationId: api/firefly-iii/v1.yaml`) into `specOperations` in `test/e2e/firefly_test.go`.
 3. If there is a new server, set `E2E_FIREFLY_IMAGE` in the `Makefile` to it, with its digest.
 4. Generate the code and the list of commands:
 

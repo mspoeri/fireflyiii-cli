@@ -130,6 +130,26 @@ A test of a command checks the exit code and at least one value that it can pred
 `.golangci.yaml` enables all linters, so a linter that a golangci-lint upgrade adds is active at once. Every exception
 has its reason in that file.
 
+## License texts
+
+The package `internal/licenses` embeds its `LICENSE`, its `NOTICE` and the files in its directory `third_party` for the
+program.
+
+`LICENSE` exists twice, because GitHub looks for it in the root, and Go embeds only regular files below the package.
+Change both together; a unit test compares them.
+
+A module that is compiled into `ff3` needs a copy of its license files in `third_party/<module path>`. If one is missing
+or differs, the unit test names the directory to copy it from. Check first that a new license is compatible with the
+AGPL.
+
+No test notices these changes:
+
+- A module is no longer compiled in: delete its directory.
+- A new version of Go changes its license or contains code by others: update `third_party/go`.
+- The API description is replaced: write its file name and commit into `NOTICE`.
+- `third_party/github.com/oapi-codegen/oapi-codegen/v2` belongs to the generator, whose templates are part of the
+  generated client. It is not a linked module.
+
 ## Container images
 
 The `Dockerfile` copies a finished binary from `build/dist` into a distroless image. There is no Go toolchain in the

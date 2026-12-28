@@ -133,4 +133,4 @@ The agent has all rights of your user, because Firefly III has no read-only toke
 - For developers: [development](docs/development.md), [architecture](docs/architecture.md),
   [Firefly III API](docs/firefly-iii-api.md) and [releases](docs/releases.md)
 
-License: [AGPL-3.0-only](LICENSE).
+License: [AGPL-3.0-only](LICENSE), with [notices](internal/licenses/NOTICE) for the parts by others.
