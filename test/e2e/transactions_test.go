@@ -307,6 +307,47 @@ func (s *TransactionsSuite) TestUnreadableDates() {
 	})
 }
 
+// TestMissingDays covers dates that start with YYYY-MM-DD and whose day does not exist. The server would ignore them or
+// read them as another day.
+func (s *TransactionsSuite) TestMissingDays() {
+	shared := s.env.shared
+
+	for _, in := range []struct {
+		command     [2]string
+		flag, value string
+		others      []string
+	}{
+		{[2]string{"transactions", "list"}, "--start", "2026-02-30", nil},
+		{[2]string{"transactions", "list"}, "--end", "2026-13-01", nil},
+		{[2]string{"insight", "expense-total"}, "--start", "2026-04-31", []string{"--end", "2026-12-31"}},
+		{[2]string{"currencies", "list-account"}, "--date", "2025-02-29", []string{"EUR"}},
+		{[2]string{"autocomplete", "get-accounts"}, "--date", "2026-01-00", nil},
+		{[2]string{"transactions", "list"}, "--start", "2026-02-30T10:00:00+01:00", nil},
+		{[2]string{"transactions", "list"}, "--start", "2026-02-30Z", nil},
+	} {
+		command := strings.Join(in.command[:], " ")
+		s.Run(command+" "+in.flag+" "+in.value+" is a usage error", func() {
+			args := append([]string{in.command[0], in.command[1], in.flag, in.value}, in.others...)
+
+			s.requireUsage(s.run(shared, args...), "error: usage error: "+command+": "+in.flag+`: invalid value "`+
+				in.value+`", this day does not exist`)
+		})
+	}
+
+	s.Run("list --batch reports a day that does not exist as invalid and sends the other lines", func() {
+		stdin := `{"query":{"start":"2026-02-30"}}` + "\n" + `{"query":{"start":"2028-02-29"}}` + "\n"
+
+		res := s.runWith(shared, cliInput{stdin: stdin}, "transactions", "list", "--batch")
+
+		s.Require().Equal(1, res.exitCode, res.stderr)
+		lines := s.batch(res)
+		s.Require().Len(lines, 2)
+		s.Equal("invalid", lines[0].Result)
+		s.Equal(`query start: invalid value "2026-02-30", this day does not exist`, lines[0].Error)
+		s.Equal("ok", lines[1].Result)
+	})
+}
+
 func (s *TransactionsSuite) TestListAttachment() {
 	shared := s.env.shared
 
