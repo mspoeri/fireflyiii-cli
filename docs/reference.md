@@ -273,7 +273,7 @@ Only the messages that need an explanation:
 | `unexpected response: the server answered in a format this command does not return` | Something other than Firefly III answered, often with a web page: the wrong address, or a login page in front of Firefly III |
 | `rejected; the server gives no reason` | Only for uploads: the file is empty, or Firefly III does not accept its type |
 | `server error: ...` | A failure in Firefly III. See [What does not work](known-limits.md#what-does-not-work) |
-| `the list changed while its pages were read, repeat the call` | With `--all`: an entry was added, deleted or moved in the meantime. Repeat the command |
+| `the list changed while its pages were read, repeat the call` | With `--all`: an entry was added, deleted or moved in the meantime. Repeat the command. If it comes every time, the number that Firefly III gives does not fit the list: read it with `--page` |
 | `the server answered with another page than the requested one ...` | With `--all`: Firefly III ignores `--page` for this command. Leave out `--all` and use a `--limit` above the number of entries |
 | `the list is larger than 64 MiB, read it page by page` | With `--all`: use `--page` instead, or read a shorter period |
 | `the answer is not a page of a list` | With `--all`: something other than Firefly III answered, or a version that does not divide this list into pages |
