@@ -147,7 +147,8 @@ func (s *GuardSuite) TestEveryMethod() {
 	}
 }
 
-// portNames returns FireflyAPI and the names of the interfaces that it is made of, as the package port declares them.
+// portNames returns FireflyAPI and the names of the interfaces that it is made of and that send requests, as the
+// package port declares them.
 func (s *GuardSuite) portNames() []string {
 	s.T().Helper()
 	file, err := parser.ParseFile(token.NewFileSet(), "../port/firefly.go", nil, 0)
@@ -161,7 +162,8 @@ func (s *GuardSuite) portNames() []string {
 		declared, ok := spec.Type.(*ast.InterfaceType)
 		s.Require().True(ok)
 		for _, member := range declared.Methods.List {
-			if part, ok := member.Type.(*ast.Ident); ok {
+			// The methods of TextRules send nothing, whatever holds them.
+			if part, ok := member.Type.(*ast.Ident); ok && part.Name != "TextRules" {
 				names = append(names, part.Name)
 			}
 		}
@@ -195,7 +197,7 @@ func bypasses(name string, source any, names []string) ([]string, error) {
 
 func (s *GuardSuite) TestNoBypass() {
 	parts := s.portNames()
-	s.Require().Subset(parts, []string{"FireflyAPI", "OperationAPI", "ListAPI"})
+	s.Require().Subset(parts, []string{"FireflyAPI", "OperationAPI", "ListAPI", "LinkAPI", "EditAPI"})
 
 	s.Run("no other file uses the port behind the guard", func() {
 		names, err := filepath.Glob("*.go")

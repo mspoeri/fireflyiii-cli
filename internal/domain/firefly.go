@@ -14,7 +14,7 @@ type FireflyOptions struct {
 
 // Firefly gives access to the operations of a Firefly III instance, which holds the business logic. Its own rules
 // are [FireflyOptions.ReadOnly] and those of the methods that combine several operations, such as
-// [Firefly.LinkTransactions].
+// [Firefly.LinkTransactions] and [Firefly.EditTransactions].
 type Firefly struct {
 	api *guardedAPI
 }
