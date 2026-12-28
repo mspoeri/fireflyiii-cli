@@ -139,6 +139,7 @@ func (a *API) Call(ctx context.Context, req port.FireflyRequest) (port.FireflyRe
 		return port.FireflyResult{}, err
 	}
 
+	a.warnIgnoredOperators(ctx, req.OperationID, req.Query)
 	secrets := newRedactor(a.opts.Token, b.meta(), req.Args)
 	ctx, cancel := context.WithCancelCause(ctx)
 	started := time.Now()

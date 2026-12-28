@@ -103,8 +103,20 @@ ff3 search transactions --limit 10000 --query 'type:withdrawal' \
       | {date, amount, description}'
 ```
 
-Firefly III does not report a misspelled operator. Next to other operators it is ignored, so the search returns more
-transactions than intended. On its own it gives an empty list. Look at the result before you use it for changes.
+Firefly III ignores an operator that it does not know, for example a misspelled one. It also ignores an operator without
+a value if another operator or a bracket follows. The search can then return more transactions than intended: with an
+empty variable, `"tag_is:$TAG type:withdrawal"` finds all withdrawals. `ff3` still sends the search, but writes a
+warning to stderr for each ignored operator, unless `--log-level error` hides it:
+
+```console
+$ ff3 search transactions --query 'has_no_categry:true type:withdrawal' > found.json
+time=2026-07-01T12:00:00.000+02:00 level=WARN msg="search operator ignored by Firefly III" operator=has_no_categry
+```
+
+A query with nothing but ignored operators gives an empty list.
+
+Put a value with a colon in quotes, as in `description_contains:"memo:paid"`. Otherwise Firefly III takes `memo` for the
+operator. `ff3` knows the operators of Firefly III 6.7.23, so it also warns about one that a newer version has added.
 
 ## Create entries
 

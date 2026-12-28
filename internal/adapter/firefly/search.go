@@ -1,9 +1,14 @@
 package firefly
 
 import (
+	"context"
+	"log/slog"
 	"strings"
 	"unicode"
 )
+
+// opSearchTransactions is the ID of the operation whose query has search operators.
+const opSearchTransactions = "searchTransactions"
 
 // searchOperators holds the names of the search operators of Firefly III 6.7.23, aliases included, separated by white
 // space: the keys of operators in config/search.php of firefly-iii/firefly-iii. The API does not list them. The
@@ -88,6 +93,17 @@ func (*API) IgnoredSearchOperators(query string) []string {
 	}
 
 	return ignored
+}
+
+// warnIgnoredOperators logs the ignored operators in the query of a transaction search. Firefly III drops them without
+// an error, so the search finds something else than intended.
+func (a *API) warnIgnoredOperators(ctx context.Context, operationID string, query map[string][]string) {
+	if operationID != opSearchTransactions {
+		return
+	}
+	for _, name := range a.IgnoredSearchOperators(strings.Join(query["query"], " ")) {
+		a.logger.WarnContext(ctx, "search operator ignored by Firefly III", slog.String("operator", name))
+	}
 }
 
 // cleanQuery changes a query as Firefly III 6.7.23 does before the search reads it. TrimStrings of Laravel removes
