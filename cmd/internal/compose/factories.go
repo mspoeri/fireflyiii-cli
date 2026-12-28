@@ -10,6 +10,7 @@ import (
 	"github.com/mspoeri/fireflyiii-cli/internal/cli"
 	"github.com/mspoeri/fireflyiii-cli/internal/domain"
 	"github.com/mspoeri/fireflyiii-cli/internal/handler"
+	"github.com/mspoeri/fireflyiii-cli/internal/licenses"
 	"github.com/mspoeri/fireflyiii-cli/internal/logging"
 	"github.com/mspoeri/fireflyiii-cli/internal/port"
 )
@@ -48,5 +49,8 @@ func FireflyCommands(
 func CLICommands(streams cli.IO, cfg config.CLIConfig, groups []cli.Command) []cli.Command {
 	return append([]cli.Command{
 		cli.NewVersionCommand(streams, cli.VersionOptions{Short: cfg.Version.Short}),
+		cli.NewLicensesCommand(streams, cli.LicensesOptions{
+			Notice: licenses.Notice, License: licenses.License, ThirdParty: licenses.ThirdParty,
+		}),
 	}, groups...)
 }

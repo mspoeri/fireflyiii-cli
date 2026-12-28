@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"io"
 	"log/slog"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/suite"
@@ -14,6 +15,7 @@ import (
 	"github.com/mspoeri/fireflyiii-cli/cmd/internal/compose/config"
 	"github.com/mspoeri/fireflyiii-cli/internal/apperror"
 	"github.com/mspoeri/fireflyiii-cli/internal/cli"
+	"github.com/mspoeri/fireflyiii-cli/internal/licenses"
 	"github.com/mspoeri/fireflyiii-cli/internal/port"
 )
 
@@ -62,14 +64,25 @@ func (s *FactorySuite) TestCLICommands() {
 		s.NotContains(out.String(), "ff3 ")
 	})
 
-	s.Run("contains the version command and the groups", func() {
+	s.Run("the license texts are mapped", func() {
+		var out bytes.Buffer
+		commands := compose.CLICommands(cli.IO{Out: &out}, config.CLIConfig{}, nil)
+
+		s.Require().NoError(commands[1].Run(s.T().Context(), nil))
+
+		s.True(strings.HasPrefix(out.String(), licenses.Notice))
+		s.Contains(out.String(), licenses.License)
+		s.Contains(out.String(), "\nthird_party/go/LICENSE\n")
+	})
+
+	s.Run("contains the commands without a domain service and the groups", func() {
 		commands := compose.CLICommands(cli.IO{Out: io.Discard}, config.CLIConfig{}, []cli.Command{{Name: "about"}})
 		names := make([]string, 0, len(commands))
 		for _, c := range commands {
 			names = append(names, c.Name)
 		}
 
-		s.Equal([]string{"version", "about"}, names)
+		s.Equal([]string{"version", "licenses", "about"}, names)
 	})
 }
 
