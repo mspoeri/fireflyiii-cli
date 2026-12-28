@@ -14,7 +14,7 @@ For example, `ff3 --timeout 1m accounts update 1 changes.json`:
 | group | `accounts` | What you work with |
 | verb | `update` | What you do with it |
 | flags | none | Options of this command |
-| arguments | `1` | Usually an ID |
+| arguments | `1` | Usually an ID, a number in digits only |
 | inputs | `changes.json` | Files with the data to send; `-` or nothing means stdin |
 
 The order is fixed. A flag after an argument is an error. What follows a flag with a value is its value, but not if it is

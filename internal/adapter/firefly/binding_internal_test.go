@@ -29,16 +29,17 @@ func (s *BindingSuite) sample(id string) *binding {
 func (s *BindingSuite) TestPath() {
 	s.Run("rejects values that would address another resource", func() {
 		for _, value := range []string{"", ".", ".."} {
-			err := s.sample("deleteAccount").bindPath([]string{value})
+			b := binding(client.Bindings()["deleteTag"]())
+			err := b.bindPath([]string{value})
 
 			s.Require().ErrorIs(err, port.ErrInvalidRequest)
-			s.Require().EqualError(err, `invalid request: path id: invalid value "`+value+`"`)
+			s.Require().EqualError(err, `invalid request: path tag: invalid value "`+value+`"`)
 		}
 	})
 
 	s.Run("takes any other text literally", func() {
-		for _, value := range []string{"-x", "a%2Fb", "a,b", "50%", "?x=1#y"} {
-			b := s.sample("deleteAccount")
+		for _, value := range []string{"-x", "a%2Fb", "a,b", "50%", "?x=1#y", "2 weeks"} {
+			b := binding(client.Bindings()["deleteTag"]())
 
 			s.Require().NoError(b.bindPath([]string{value}))
 			got, ok := b.Path[0].(*string)
@@ -225,7 +226,8 @@ func (s *BindingSuite) TestMissingDay() {
 
 	s.Run("a value that is no date passes", func() {
 		s.Require().NoError(s.sample("getAccountsAC").bindQuery(map[string][]string{"query": {"2026-02-30"}}))
-		s.Require().NoError(s.sample("deleteAccount").bindPath([]string{"2026-02-30"}))
+		tag := binding(client.Bindings()["deleteTag"]())
+		s.Require().NoError(tag.bindPath([]string{"2026-02-30"}))
 	})
 }
 

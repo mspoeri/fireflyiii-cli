@@ -151,7 +151,7 @@ func (s *APISuite) fullRequest(b *binding) (port.FireflyRequest, string, url.Val
 	path := b.Meta.Path
 	for i, arg := range b.Meta.Args {
 		value := "a b/c"
-		if valueKind(reflect.TypeOf(b.Path[i]).Elem()) == port.ValueInteger {
+		if isID(arg.Name) {
 			value = "42"
 		}
 		if checked, ok := b.Path[i].(enum); ok && !checked.Valid() {
@@ -304,7 +304,7 @@ func (s *APISuite) TestValidate() {
 		}{
 			"path value": {
 				port.FireflyRequest{OperationID: "getBudgetLimit", Args: []string{"1", "x"}},
-				`invalid request: path limitId: invalid value "x", expected integer`,
+				"invalid request: path limitId: " + reasonNoID,
 			},
 			"query value": {
 				port.FireflyRequest{OperationID: "listAccount", Query: map[string][]string{"page": {"abc"}}},

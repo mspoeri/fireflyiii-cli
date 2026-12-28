@@ -59,15 +59,19 @@ only the server is new, start at step 3 below.
    or `date-time` needs an [overlay entry](#evidence-for-the-overlay), or `ff3` does not refuse a day that does not exist.
 7. If the new spec requires more fields in the body of a `POST`, check that the server needs them, see
    [Required fields](#required-fields).
-8. Run the checks for Go changes of [AGENTS.md](../AGENTS.md). [Which check reports what](#which-check-reports-what)
+8. If `TestPathArgs` fails, the new spec has another path with arguments. Look up in the server what each one is:
+   `routes/api.php` has the route, and `config/bindables.php` the class whose `routeBinder` reads the value. Add the
+   path to `pathArgs`, and the name of an ID to `isID` in `internal/adapter/firefly/path.go`. Only a value that the
+   server converts with `(int)` and nothing else is an ID.
+9. Run the checks for Go changes of [AGENTS.md](../AGENTS.md). [Which check reports what](#which-check-reports-what)
    helps with a failure. The end-to-end tests expect most known errors of the server, so a fixed one shows up as a
    failed test. If `search-operators` fails, add or remove the names that it reports in `searchOperators` in
    `internal/adapter/firefly/search.go`, and correct their number in `TestKnownOperators` next to it.
    `operatorsWithoutEffect` in the same file lists the operators that the server knows but never applies. The `search`
    tests fail if it starts to apply one. To find new ones, look in `updateCollector` of `OperatorQuerySearch.php` for a
    branch that does nothing.
-9. Update the versions and the facts in the comments of `overlay.yaml` and `search.go`, in
-   [Known limits](known-limits.md), in [Search transactions](scripting.md#search-transactions) and on this page.
+10. Update the versions and the facts in the comments of `overlay.yaml` and `search.go`, in
+    [Known limits](known-limits.md), in [Search transactions](scripting.md#search-transactions) and on this page.
 
 ### New, renamed and removed operations
 
@@ -115,6 +119,7 @@ An operation that the overlay adds probably gets another ID when upstream adds i
 | `TestGolden` (unit) | Commands, flags or routes that were added, removed or renamed |
 | `TestCompleteness` (unit) | An operation of the spec or the overlay without a command |
 | `TestOverlay` (unit) | An overlay action without its effect in the generated client |
+| `TestPathArgs` (unit) | A path with arguments that is new or gone |
 | `TestTable` (unit) | A required body field of the overlay that did not reach the table of operations |
 | `TestSometimesRequired` (unit) | An entry of `sometimesRequired` without effect, see [Required fields](#required-fields) |
 | `WireSuite` (integration) | A request that does not match the spec with the overlay; an overlay target of a form it does not know |
