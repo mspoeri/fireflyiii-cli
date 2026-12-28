@@ -7,7 +7,9 @@ import (
 	"maps"
 	"net/http"
 	"net/url"
+	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 )
 
@@ -340,6 +342,22 @@ func (s *DataSuite) TestExportTransactions() {
 
 		s.requireFailure(res, 1, `(?m)^error: firefly api: rejected: The start is not a valid date\.\n`+
 			`  start: The start is not a valid date\.$`)
+	})
+
+	// The server drops what is no account ID; without any left it exports the transactions of all accounts.
+	s.Run("--accounts that is no list of IDs exits 2 and prints nothing", func() {
+		for _, value := range []string{
+			"abc", first + "abc", "-" + first, "+" + first, first + ".5", first + " " + second, first + ";" + second,
+			first + ",abc", ",", "9223372036854775808",
+		} {
+			s.requireFailure(export("2041-03-01", "2041-03-31", "--accounts", value), 2,
+				`(?m)^error: usage error: data export-transactions: --accounts: invalid value `+
+					regexp.QuoteMeta(strconv.Quote(value))+`, expected `)
+		}
+	})
+
+	s.Run("--accounts takes IDs with leading zeros", func() {
+		s.Equal([]string{"e2e export, first"}, descriptions(export("2041-03-01", "2041-03-31", "--accounts", "0"+first)))
 	})
 
 	// The flag holds a comma-separated list in one value; with a second one the server would drop the first.

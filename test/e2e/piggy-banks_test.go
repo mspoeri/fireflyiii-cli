@@ -3,6 +3,7 @@
 package e2e_test
 
 import (
+	"maps"
 	"net/http"
 	"slices"
 	"strconv"
@@ -443,6 +444,96 @@ func (s *PiggyBanksSuite) TestUpdate() {
 			unknownID)
 
 		s.requireNotFound(res)
+	})
+}
+
+// storeGrouped creates a piggy bank on the account accountID in a new object group on f through the API, not the CLI,
+// and returns the id of the piggy bank and the id of the object group.
+func (s *PiggyBanksSuite) storeGrouped(f *firefly, accountID string) (string, string) {
+	s.T().Helper()
+
+	body := piggyBank(newPiggyBankName(), accountID)
+	body["object_group_title"] = "e2e object group " + randomSuffix()
+	id := s.str(s.apiStore(f, "/v1/piggy-banks", s.jsonBody(body)), "id")
+
+	return id, s.str(s.piggy(f, id), "object_group_id")
+}
+
+func (s *PiggyBanksSuite) TestIDs() {
+	shared := s.env.shared
+
+	s.Run("store refuses invalid IDs and sends nothing", func() {
+		account := s.storeAccount(shared)
+		_, group := s.storeGrouped(shared, account)
+		for path, fields := range map[string]map[string]any{
+			"accounts[0].account_id": {"accounts": []any{map[string]any{"account_id": "+" + account, "current_amount": "0"}}},
+			"object_group_id":        {"object_group_id": "+" + group},
+		} {
+			name := newPiggyBankName()
+			body := piggyBank(name, account)
+			maps.Copy(body, fields)
+			value := "+" + account
+			if path == "object_group_id" {
+				value = "+" + group
+			}
+
+			res := s.runWith(shared, cliInput{stdin: s.jsonBody(body)}, "piggy-banks", "store")
+
+			s.requireInvalidID(res, path, value)
+			s.NotContains(s.piggyBankNames(shared), name, "the piggy bank must not exist")
+		}
+	})
+
+	for _, value := range []any{"", nil} {
+		test := removal{"object_group_title", value}
+		s.Run("update removes the object group: "+test.name(), func() {
+			id, _ := s.storeGrouped(shared, s.storeAccount(shared))
+
+			s.requireJSON(s.runWith(shared, cliInput{stdin: s.jsonBody(map[string]any{test.field: value})}, "piggy-banks",
+				"update", id))
+
+			s.Nil(s.field(s.piggy(shared, id), "object_group_id"))
+		})
+
+		s.Run("update leaves an empty ID to the server, which refuses it: "+removal{"object_group_id", value}.name(), func() {
+			id, group := s.storeGrouped(shared, s.storeAccount(shared))
+
+			res := s.runWith(shared, cliInput{stdin: s.jsonBody(map[string]any{"object_group_id": value})}, "piggy-banks",
+				"update", id)
+
+			s.requireFailure(res, 1, `(?m)^  object_group_id: The object group id must be a number\.$`)
+			s.Equal(group, s.str(s.piggy(shared, id), "object_group_id"))
+		})
+	}
+
+	// 6.7.23 removes a bill from its object group with 0, but not a piggy bank.
+	s.Run("the object group 0 means none in store and changes nothing in update", func() {
+		body := piggyBank(newPiggyBankName(), s.storeAccount(shared))
+		body["object_group_id"] = "0"
+		stored := s.requireJSON(s.runWith(shared, cliInput{stdin: s.jsonBody(body)}, "piggy-banks", "store"))
+		s.Nil(s.field(s.piggy(shared, s.str(stored, "data", "id")), "object_group_id"))
+		id, group := s.storeGrouped(shared, s.storeAccount(shared))
+
+		s.requireJSON(s.runWith(shared, cliInput{stdin: `{"object_group_id":"0"}`}, "piggy-banks", "update", id))
+
+		s.Equal(group, s.str(s.piggy(shared, id), "object_group_id"))
+	})
+
+	// The flow of docs/scripting.md, get | jq | update.
+	s.Run("update takes the IDs of a get response", func() {
+		id, group := s.storeGrouped(shared, s.fundedAccount(shared))
+		got := s.field(s.requireJSON(s.run(shared, "piggy-banks", "get", id)), "data", "attributes")
+		account := s.items(got, "accounts")[0]
+		body := s.jsonBody(map[string]any{
+			"object_group_id": s.field(got, "object_group_id"),
+			"accounts":        []any{map[string]any{"account_id": s.field(account, "account_id"), "current_amount": "7"}},
+		})
+
+		s.requireJSON(s.runWith(shared, cliInput{stdin: body}, "piggy-banks", "update", id))
+
+		after := s.piggy(shared, id)
+		s.equalDecimal("7", s.str(after, "current_amount"))
+		s.Equal(group, s.str(after, "object_group_id"))
 	})
 }
 

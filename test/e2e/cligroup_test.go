@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"maps"
 	"math/big"
@@ -13,6 +14,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -371,6 +373,53 @@ func (s *groupSuite) requireFailure(res dockerResult, exitCode int, pattern stri
 	s.Require().Equal(exitCode, res.exitCode, "exit code; stderr:\n%s", res.stderr)
 	s.Require().Empty(res.stdout, "stdout of a failed run")
 	s.Require().Regexp(pattern, res.stderr)
+}
+
+// requireInvalidID requires that ff3 refused a body from stdin, because value at path, such as
+// `transactions[0].source_id`, is not an ID: exit code 2 and a line that names both. The end of the line is open.
+func (s *groupSuite) requireInvalidID(res dockerResult, path string, value any) {
+	s.T().Helper()
+
+	s.requireFailure(res, 2, `(?m)^error: usage error: -: invalid request: `+
+		regexp.QuoteMeta(path+": invalid value "+s.jsonBody(value)+", expected "))
+}
+
+// removal is a value of an ID field that removes the link to the object.
+type removal struct {
+	field string
+	value any
+}
+
+// name returns the name of the subtest of the removal.
+func (r removal) name() string {
+	return fmt.Sprintf("%s %#v", r.field, r.value)
+}
+
+// splitRemovals returns the values with which 6.7.23 removes the budget, the category and the bill of a split, of a
+// transaction as of a recurrence. It refuses the category "0", see the tests of both groups.
+func splitRemovals() []removal {
+	return []removal{
+		{"budget_id", ""},
+		{"budget_id", nil},
+		{"budget_id", "0"},
+		{"category_id", ""},
+		{"category_id", nil},
+		{"bill_id", ""},
+		{"bill_id", nil},
+		{"bill_id", "0"},
+	}
+}
+
+// newCategoryName returns a unique category name.
+func newCategoryName() string {
+	return "e2e category " + randomSuffix()
+}
+
+// storeCategory creates a category with a unique name on f through the API, not the CLI, and returns its id.
+func (s *groupSuite) storeCategory(f *firefly) string {
+	s.T().Helper()
+
+	return s.str(s.apiStore(f, "/v1/categories", `{"name":"`+newCategoryName()+`"}`), "id")
 }
 
 // requireUsage requires exit code 2, nothing on stdout and line as one whole line on stderr. line is the exact wording,

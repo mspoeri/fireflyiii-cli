@@ -408,6 +408,89 @@ func (s *billSuite) TestUpdate() {
 	})
 }
 
+// storeGrouped creates a bill in a new object group through the group's API endpoint and returns the id of the bill and
+// the id of the object group.
+func (s *billSuite) storeGrouped(f *firefly) (string, string) {
+	s.T().Helper()
+
+	body := bill(newBillName(), s.date("09-05"))
+	body["object_group_title"] = "e2e object group " + randomSuffix()
+	stored := s.apiStore(f, "/v1/"+s.group, s.jsonBody(body))
+
+	return s.str(stored, "id"), s.str(stored, "attributes", "object_group_id")
+}
+
+// TestObjectGroupIDs covers object_group_id, which Firefly III does not check: it cuts any text to a number, and with
+// 0 it removes the bill from its object group.
+func (s *billSuite) TestObjectGroupIDs() {
+	shared := s.env.shared
+
+	s.Run("store refuses an invalid object group and sends nothing", func() {
+		_, group := s.storeGrouped(shared)
+		for _, value := range []string{group + "abc", "abc"} {
+			name := newBillName()
+			body := s.cliBill(name)
+			body["object_group_id"] = value
+
+			res := s.runWith(shared, cliInput{stdin: s.jsonBody(body)}, s.group, "store")
+
+			s.requireInvalidID(res, "object_group_id", value)
+			s.NotContains(s.billNames(shared), name, "the bill must not exist")
+		}
+	})
+
+	s.Run("update refuses an invalid object group and changes nothing", func() {
+		id, _ := s.storeGrouped(shared)
+		_, other := s.storeGrouped(shared)
+		before := s.bill(shared, id)
+		for _, value := range []string{other + "e0", "abc"} {
+			res := s.runWith(shared, cliInput{stdin: s.jsonBody(map[string]any{"object_group_id": value})}, s.group,
+				"update", id)
+
+			s.requireInvalidID(res, "object_group_id", value)
+			s.Equal(before, s.bill(shared, id), "the bill must be unchanged")
+		}
+	})
+
+	for _, test := range []removal{
+		{"object_group_id", ""},
+		{"object_group_id", nil},
+		{"object_group_id", "0"},
+		{"object_group_title", ""},
+		{"object_group_title", nil},
+	} {
+		s.Run("update removes the object group: "+test.name(), func() {
+			id, group := s.storeGrouped(shared)
+			s.Require().Equal(group, s.str(s.bill(shared, id), "object_group_id"))
+
+			s.requireJSON(s.runWith(shared, cliInput{stdin: s.jsonBody(map[string]any{test.field: test.value})}, s.group,
+				"update", id))
+
+			s.Nil(s.field(s.bill(shared, id), "object_group_id"))
+		})
+
+		s.Run("store without an object group: "+test.name(), func() {
+			body := s.cliBill(newBillName())
+			body[test.field] = test.value
+
+			stored := s.requireJSON(s.runWith(shared, cliInput{stdin: s.jsonBody(body)}, s.group, "store"))
+
+			s.Nil(s.field(s.bill(shared, s.str(stored, "data", "id")), "object_group_id"))
+		})
+	}
+
+	s.Run("update takes the object group ID of a get response", func() {
+		id, _ := s.storeGrouped(shared)
+		target, _ := s.store(shared, "09-05")
+		group := s.field(s.requireJSON(s.run(shared, s.group, "get", id)), "data", "attributes", "object_group_id")
+
+		s.requireJSON(s.runWith(shared, cliInput{stdin: s.jsonBody(map[string]any{"object_group_id": group})}, s.group,
+			"update", target))
+
+		s.Equal(group, s.field(s.bill(shared, target), "object_group_id"))
+	})
+}
+
 func (s *billSuite) TestDelete() {
 	shared := s.env.shared
 
