@@ -87,9 +87,11 @@ type FireflyOperation struct {
 	// Resource is the resource the operation belongs to, for example "accounts".
 	Resource string
 	Summary  string
-	Args     []FireflyArg
-	Params   []FireflyParam
-	Body     BodyKind
+	// Changes tells whether a call changes something in Firefly III or makes it act, for example send a message.
+	Changes bool
+	Args    []FireflyArg
+	Params  []FireflyParam
+	Body    BodyKind
 	// BodyFields are the fields of a JSON body, sorted by name; empty if the body is an object with free keys.
 	BodyFields []FireflyField
 	// BodyRequired are the names of the top-level fields that a body must contain, because their values are lost
@@ -103,6 +105,8 @@ type FireflyOperation struct {
 type FireflyArg struct {
 	Name  string
 	Usage string
+	// Mask is the text to show in place of the value, which is a secret. It is empty for any other argument.
+	Mask string
 }
 
 // FireflyParam is a parameter of an operation.

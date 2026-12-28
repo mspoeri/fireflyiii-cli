@@ -76,7 +76,7 @@ func (r *fireflyRun) batch(ctx context.Context) error {
 	}
 }
 
-// batchCall checks and sends the request of one line.
+// batchCall checks the request of one line and sends it, unless this is a dry run.
 func (r *fireflyRun) batchCall(ctx context.Context, line []byte) batchLine {
 	// The whole line is checked before it is decoded, because that would replace what is not readable.
 	if err := checkJSONText(line); err != nil {
@@ -91,6 +91,9 @@ func (r *fireflyRun) batchCall(ctx context.Context, line []byte) batchLine {
 	}
 	if err = r.svc.Validate(req.build()); err != nil {
 		return batchError(err)
+	}
+	if r.inv.DryRun {
+		return batchLine{Result: resultPlanned, Kind: "dry-run"}
 	}
 	result, err := r.svc.Call(ctx, req.build())
 	if err != nil {

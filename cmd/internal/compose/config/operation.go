@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/mspoeri/fireflyiii-cli/internal/apperror"
@@ -15,12 +16,17 @@ import (
 const (
 	batchFlag       = "batch"
 	printFieldsFlag = "print-fields"
+	dryRunFlag      = "dry-run"
 	stdinArg        = "-"
 	endOfFlags      = "--"
 )
 
-// errNoValue has the text of the flag package for a flag at the end of the arguments.
-var errNoValue = errors.New("flag needs an argument")
+var (
+	// errNotBoolean is the reason to refuse the value of a switch. The value precedes it.
+	errNotBoolean = errors.New("expected true or false")
+	// errNoValue has the text of the flag package for a flag at the end of the arguments.
+	errNoValue = errors.New("flag needs an argument")
+)
 
 // LoadOperation parses the arguments of a command group: the verb, its flags, its positional arguments and its
 // inputs. For a command that is no group of specs it returns the zero value. The flags of an operation have no
@@ -104,7 +110,7 @@ func operationFlags(spec *cli.OperationSpec, inv *cli.Invocation, repeated *[]st
 	}
 	for _, s := range switches(spec, inv) {
 		if s.available {
-			fs.BoolVar(s.dst, s.name, false, "")
+			addSwitch(fs, s.name, s.dst, repeated)
 		}
 	}
 
@@ -123,7 +129,27 @@ func switches(spec *cli.OperationSpec, inv *cli.Invocation) []operationSwitch {
 	return []operationSwitch{
 		{batchFlag, &inv.Batch, true},
 		{printFieldsFlag, &inv.PrintFields, spec.Body == cli.BodyJSON},
+		{dryRunFlag, &inv.DryRun, spec.Changes},
 	}
+}
+
+// addSwitch adds a flag that does not come from the API. Given again, it goes into repeated too: with the last value
+// alone, --dry-run --dry-run=false would send the request.
+func addSwitch(fs *flag.FlagSet, name string, dst *bool, repeated *[]string) {
+	given := false
+	fs.BoolFunc(name, "", func(raw string) error {
+		if given {
+			*repeated = append(*repeated, "--"+name)
+		}
+		given = true
+		value, err := strconv.ParseBool(raw)
+		if err != nil {
+			return errNotBoolean
+		}
+		*dst = value
+
+		return nil
+	})
 }
 
 // loadBatch takes every positional argument as an input: the values of arguments and flags come from the lines.
@@ -225,12 +251,13 @@ func quotedFlag(arg string) string {
 
 // misplacedFlag describes an argument that starts with a dash. It says where a flag belongs only if its place is the
 // mistake. Moving --batch would turn the arguments into inputs, and batch mode takes the query from the lines, not from
-// flags, so these get no such hint.
+// flags, so these get no such hint. --dry-run works before the arguments in both modes.
 func misplacedFlag(spec *cli.OperationSpec, inv *cli.Invocation, arg string) error {
 	name := flagName(arg)
+	isDryRun := spec.Changes && name == dryRunFlag
 	isQuery := slices.ContainsFunc(spec.Params, func(p cli.ParamSpec) bool { return p.Flag == name })
 	switch {
-	case name == "h", name == "help", isQuery && !inv.Batch:
+	case name == "h", name == "help", isDryRun, isQuery && !inv.Batch:
 		return operationError(spec, fmt.Sprintf("unexpected argument %q; flags go before arguments", cli.ShownArg(arg)))
 	case !isQuery && slices.Contains(GlobalFlags(), name):
 		return fmt.Errorf("%w: %s %s: unexpected argument %q; global flags go before the command, see '%s help'",
@@ -251,7 +278,7 @@ func flagName(arg string) string {
 }
 
 // missingValue returns an error if a flag in the parsed arguments took a switch or a global flag for its value, as in
-// --limit --batch, where the value has been forgotten or a variable of the shell is empty. In --limit=--batch it is
+// --date --dry-run, where the value has been forgotten or a variable of the shell is empty. In --date=--dry-run it is
 // meant as the value.
 func missingValue(fs *flag.FlagSet, parsed []string) error {
 	for i := 0; i < len(parsed)-1; i++ {

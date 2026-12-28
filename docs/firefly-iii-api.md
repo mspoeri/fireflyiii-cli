@@ -77,7 +77,7 @@ only the server is new, start at step 3 below.
 
 | Upstream | Effect | What to do |
 | --- | --- | --- |
-| Adds an operation | It becomes a command without any Go code | Check the name in the diff. If it collides or misleads, set the verb in `FireflyVerbOverrides` (`internal/handler/firefly_names.go`) and in its test `TestOverrides`. Add an end-to-end test |
+| Adds an operation | It becomes a command without any Go code | Check the name in the diff. If it collides or misleads, set the verb in `FireflyVerbOverrides` (`internal/handler/firefly_names.go`) and in its test `TestOverrides`. If it is a GET request that makes the server act, mark it as changing, see `Changes` in [Layers](architecture.md#layers). Add an end-to-end test |
 | Adds an operation that the server does not have yet | The command only gives errors, and `spec-routes` and `spec-params` report it | Add the route to `notServed` in `test/e2e/drift_test.go`, with the reason and the server version. Add an end-to-end test that expects the error, and a line in [Known limits](known-limits.md) |
 | Renames an operation ID | The verb changes | To keep the old verb, add the new ID to `FireflyVerbOverrides` |
 | Changes a path or a parameter name | The group or a flag changes | The old name cannot be kept |

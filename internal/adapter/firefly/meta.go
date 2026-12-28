@@ -2,11 +2,18 @@ package firefly
 
 import (
 	"fmt"
+	"net/http"
 	"slices"
 	"strings"
 
 	"github.com/mspoeri/fireflyiii-cli/internal/adapter/firefly/client"
 	"github.com/mspoeri/fireflyiii-cli/internal/port"
+)
+
+// The operations that act although they are GET requests: one runs the jobs of Firefly III, the other sends a message.
+const (
+	cronOperation             = "getCron"
+	testNotificationOperation = "testNotification"
 )
 
 // operationMeta adds what the adapter derives from the generated description of an operation.
@@ -36,6 +43,11 @@ func (m *operationMeta) contentType() string {
 	}
 
 	return typeJSON
+}
+
+// changes tells whether the operation changes something in Firefly III or makes it act.
+func (m *operationMeta) changes() bool {
+	return m.Method != http.MethodGet || m.ID == cronOperation || m.ID == testNotificationOperation
 }
 
 func (m *operationMeta) bodyKind() port.BodyKind {

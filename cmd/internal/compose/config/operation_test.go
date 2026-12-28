@@ -31,7 +31,7 @@ func operationSpecs() []cli.OperationSpec {
 			Group: "accounts", Verb: "update", Summary: "Update existing account.",
 			Args: []cli.ArgSpec{{Name: "id", Usage: "The ID of the account."}},
 			Body: cli.BodyJSON, BodyFields: []string{"active", "name"}, BodyRequired: []string{"name"},
-			Results: []cli.ResultKind{cli.ResultJSON},
+			Results: []cli.ResultKind{cli.ResultJSON}, Changes: true,
 		},
 		{
 			Group: "accounts", Verb: "write", Summary: "No real operation: a JSON body, a flag and bytes as its answer.",
@@ -41,6 +41,7 @@ func operationSpecs() []cli.OperationSpec {
 		{
 			Group: "attachments", Verb: "upload", Summary: "Upload an attachment.",
 			Args: []cli.ArgSpec{{Name: "id"}}, Body: cli.BodyBinary, Results: []cli.ResultKind{cli.ResultEmpty},
+			Changes: true,
 		},
 		{
 			Group: "insight", Verb: "asset", Summary: "Insight.",
@@ -108,6 +109,14 @@ func (s *OperationSuite) TestInvocation() {
 		"the fields are not asked for": {
 			[]string{"accounts", "update", "--print-fields=false", "42"},
 			cli.Invocation{Group: "accounts", Verb: "update", Query: none, Args: []string{"42"}},
+		},
+		"a dry run": {
+			[]string{"accounts", "update", "--dry-run", "42"},
+			cli.Invocation{Group: "accounts", Verb: "update", Query: none, Args: []string{"42"}, DryRun: true},
+		},
+		"a dry run of a batch": {
+			[]string{"accounts", "update", "--dry-run", "--batch"},
+			cli.Invocation{Group: "accounts", Verb: "update", Query: none, Batch: true, DryRun: true},
 		},
 		"batch needs no required flag": {
 			[]string{"insight", "asset", "--batch"},
@@ -187,8 +196,8 @@ func (s *OperationSuite) TestErrors() {
 
 	s.Run("the name of a switch or a global flag behind a flag is no value", func() {
 		for _, value := range []string{
-			"--batch", "--print-fields", "--token", "-url",
-			"--batch=true", "-batch=", "--token=SECRET", "-token=SECRET=a", "--help", "-help", "-h", "--h",
+			"--dry-run", "-dry-run", "--batch", "--print-fields", "--token", "-url",
+			"--dry-run=true", "-dry-run=", "--token=SECRET", "-token=SECRET=a", "--help", "-help", "-h", "--h",
 		} {
 			for _, args := range [][]string{
 				{"accounts", "list", "--limit", value, "SECRET"},
@@ -206,20 +215,21 @@ func (s *OperationSuite) TestErrors() {
 
 	s.Run("any other text behind a flag is its value", func() {
 		for _, value := range []string{
-			"batch", "---batch", "--batch-x", "--batch-x=true", "---token=a", "--type", "-1", "-", "--", "",
+			"dry-run", "---dry-run", "--dry-run-x", "--dry-run-x=true", "---token=a", "--type", "-1", "-", "--", "",
 		} {
 			inv, err := s.load("accounts", "list", "--limit", value)
 
 			s.Require().NoError(err, value)
 			s.Equal([]string{value}, inv.Query["limit"])
 		}
-		inv, err := s.load("accounts", "list", "--limit=--batch")
+		inv, err := s.load("accounts", "list", "--limit=--dry-run")
 		s.Require().NoError(err)
-		s.Equal([]string{"--batch"}, inv.Query["limit"])
+		s.Equal([]string{"--dry-run"}, inv.Query["limit"])
 	})
 
 	s.Run("a switch or a global flag inside an argument is refused", func() {
 		for arg, name := range map[string]string{
+			"42 --dry-run":         "--dry-run",
 			"42 --batch":           "--batch",
 			"42 -batch":            "-batch",
 			"42\t--print-fields":   "--print-fields",
@@ -321,6 +331,7 @@ func (s *OperationSuite) TestErrors() {
 			"an argument after --": {"update", "--print-fields", "--", "-x"},
 			"--batch":              {"update", "--print-fields", "--batch"},
 			"--batch before it":    {"update", "--batch", "--print-fields"},
+			"--dry-run":            {"update", "--print-fields", "--dry-run"},
 			"a query flag":         {"write", "--limit", "1", "--print-fields"},
 			"a repeated flag":      {"write", "--limit", "1", "--limit", "2", "--print-fields"},
 		} {
@@ -348,6 +359,24 @@ func (s *OperationSuite) TestErrors() {
 			s.Require().EqualError(err, `usage error: accounts update: unexpected argument "`+in.arg+`", `+
 				`see 'ff3 help accounts update'`)
 		}
+	})
+
+	s.Run("--dry-run behind an argument gets the hint, also in a batch", func() {
+		for _, before := range [][]string{{"42"}, {"--batch", "in.ndjson"}} {
+			_, err := s.load(slices.Concat([]string{"accounts", "update"}, before, []string{"--dry-run"})...)
+
+			s.Require().EqualError(err, `usage error: accounts update: unexpected argument "--dry-run"; `+
+				`flags go before arguments, see 'ff3 help accounts update'`)
+		}
+	})
+
+	s.Run("--dry-run is unknown if the operation changes nothing", func() {
+		_, err := s.load("accounts", "list", "--dry-run")
+		s.Require().EqualError(err, "invalid flag: flag provided but not defined: -dry-run")
+
+		_, err = s.load("accounts", "list", "x", "--dry-run")
+		s.Require().EqualError(err,
+			`usage error: accounts list: unexpected argument "--dry-run", see 'ff3 help accounts list'`)
 	})
 
 	s.Run("--print-fields is unknown without a JSON body", func() {
@@ -384,6 +413,27 @@ func (s *OperationSuite) TestErrors() {
 			"before the missing flag --end")
 	})
 
+	s.Run("a switch is given once, whatever its values", func() {
+		for _, name := range []string{"--dry-run", "--batch", "--print-fields"} {
+			for _, values := range [][]string{{"", "=false"}, {"=false", "=false"}} {
+				_, err := s.load("accounts", "update", name+values[0], name+values[1], "42")
+
+				s.Require().ErrorIs(err, apperror.ErrUsage)
+				s.Require().EqualError(err, "usage error: accounts update: "+name+
+					" given more than once, see 'ff3 help accounts update'")
+			}
+		}
+		_, err := s.load("accounts", "update", "--dry-run", "--dry-run", "42")
+		s.Require().ErrorContains(err, "--dry-run given more than once")
+	})
+
+	s.Run("a switch takes only true or false", func() {
+		_, err := s.load("accounts", "update", "--dry-run=maybe", "42")
+
+		s.Require().ErrorIs(err, apperror.ErrInvalidFlag)
+		s.Require().EqualError(err, `invalid flag: invalid boolean value "maybe" for -dry-run: expected true or false`)
+	})
+
 	s.Run("an unknown flag is an invalid flag", func() {
 		_, err := s.load("accounts", "list", "--bogus")
 
@@ -414,6 +464,7 @@ func (s *OperationSuite) TestUsage() {
 	const (
 		batch       = "  --batch\n        read NDJSON request envelopes from the inputs, one request per line\n"
 		printFields = "  --print-fields\n        print the fields the body accepts as JSON, send nothing and exit\n"
+		dryRun      = "  --dry-run\n        check the input and print the request as JSON, send nothing and exit\n"
 	)
 
 	s.Run("a group lists its verbs", func() {
@@ -439,7 +490,7 @@ func (s *OperationSuite) TestUsage() {
 
 	s.Run("a verb shows its arguments and body fields, with the reason at a required one", func() {
 		s.Equal("Usage: ff3 [global flags] accounts update [flags] <id> [input...]\n\nUpdate existing account.\n\n"+
-			"Arguments:\n  <id>\n        The ID of the account.\n\nFlags:\n"+batch+printFields+
+			"Arguments:\n  <id>\n        The ID of the account.\n\nFlags:\n"+batch+printFields+dryRun+
 			"\nBody fields (JSON from stdin or files):\n  active\n"+
 			"  name (required: without it Firefly III loses the current value, which 'get' shows)\n",
 			s.usage("accounts", "update"))
@@ -452,9 +503,10 @@ func (s *OperationSuite) TestUsage() {
 		s.NotContains(usage, "--batch")
 	})
 
-	s.Run("an upload has no batch flag", func() {
+	s.Run("an upload shows --dry-run only", func() {
 		s.Equal("Usage: ff3 [global flags] attachments upload [flags] <id> [input]\n\nUpload an attachment.\n\n"+
-			"Arguments:\n  <id>\n        \n\nBody: raw bytes from stdin or one file\n", s.usage("attachments", "upload"))
+			"Arguments:\n  <id>\n        \n\nFlags:\n"+dryRun+"\nBody: raw bytes from stdin or one file\n",
+			s.usage("attachments", "upload"))
 	})
 }
 

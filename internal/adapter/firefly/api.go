@@ -293,11 +293,14 @@ func describe(b *binding) port.FireflyOperation {
 		ID:       b.Meta.ID,
 		Resource: strings.Split(b.Meta.Path, "/")[2], // "/v1/<resource>/..."
 		Summary:  oneLine(b.Meta.Summary),
+		Changes:  b.meta().changes(),
 		Body:     b.meta().bodyKind(),
 		Results:  b.meta().resultKinds(),
 	}
 	for _, arg := range b.Meta.Args {
-		operation.Args = append(operation.Args, port.FireflyArg{Name: arg.Name, Usage: oneLine(arg.Usage)})
+		operation.Args = append(operation.Args, port.FireflyArg{
+			Name: arg.Name, Usage: oneLine(arg.Usage), Mask: argMask(arg.Name),
+		})
 	}
 	for _, param := range b.Meta.Query {
 		elem, list := elemType(b.paramField(param.Name).Type())

@@ -484,6 +484,7 @@ func (s *CLISuite) TestBadFlagSyntax() {
 	s.Run("the name of a flag is no value", func() {
 		for _, args := range [][]string{
 			{"--url", "--token", "SECRET", "version"},
+			{"--url", "-dry-run", "SECRET"},
 			{"--log-level", "info", "--url", "--batch", "---token=SECRET"},
 			{"--url", "--token=SECRET", "version"},
 			{"--url", "--help"},

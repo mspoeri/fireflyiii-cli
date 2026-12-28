@@ -46,7 +46,8 @@ type fireflyRun struct {
 	inv     cli.Invocation
 }
 
-// run checks the settings before it reads any input. Printing the fields of the body needs neither.
+// run checks the settings before it reads any input. Printing the fields of the body needs neither, and a dry run needs
+// no settings.
 func (r *fireflyRun) run(ctx context.Context) error {
 	if r.inv.PrintFields {
 		if _, err := fmt.Fprintln(r.streams.Out, r.spec.BodyShape); err != nil {
@@ -55,11 +56,14 @@ func (r *fireflyRun) run(ctx context.Context) error {
 
 		return nil
 	}
-	if err := r.svc.Check(); err != nil {
-		return settingsError(err)
+	if !r.inv.DryRun {
+		if err := r.svc.Check(); err != nil {
+			return settingsError(err)
+		}
 	}
 	r.logger.DebugContext(ctx, "run operation",
-		slog.String("operation", r.spec.OperationID), slog.Bool("batch", r.inv.Batch))
+		slog.String("operation", r.spec.OperationID), slog.Bool("batch", r.inv.Batch),
+		slog.Bool("dry_run", r.inv.DryRun))
 	if r.inv.Batch {
 		return r.batch(ctx)
 	}
