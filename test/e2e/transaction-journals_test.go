@@ -2,7 +2,10 @@
 
 package e2e_test
 
-import "encoding/json"
+import (
+	"encoding/json"
+	"strconv"
+)
 
 // seededLinkType is a link type that every new instance has. Tests only link with it, they never change it.
 const seededLinkType = "Related"
@@ -102,6 +105,35 @@ func (s *TransactionJournalsSuite) TestListLinks() {
 		s.Empty(s.items(list, "data"), "the journal has no links")
 		s.Equal(json.Number("1"), s.field(list, "meta", "pagination", "per_page"))
 		s.Equal(json.Number("2"), s.field(list, "meta", "pagination", "current_page"))
+	})
+
+	s.Run("list-links divides the links of a journal into pages and lists none twice", func() {
+		account := s.storeAccount(shared)
+		linkType := s.linkTypeID(shared, seededLinkType)
+		journals := make([]string, 3)
+		for i := range journals {
+			_, journals[i] = s.storeTransaction(shared, withdrawal(account, "e2e pages "+randomSuffix(), "2026-05-03", "1"))
+		}
+		// The journal is on both sides, because the server collects the links of the two sides separately.
+		links := make([]string, 0, 2)
+		for _, sides := range [][]string{{journals[0], journals[1]}, {journals[2], journals[0]}} {
+			links = append(links, s.str(s.apiStore(shared, "/v1/transaction-links", s.jsonBody(map[string]string{
+				"link_type_id": linkType, "inward_id": sides[0], "outward_id": sides[1],
+			})), "id"))
+		}
+
+		var listed []string
+		for number := 1; number <= len(links); number++ {
+			page := strconv.Itoa(number)
+			list := s.requireJSON(s.run(shared, "transaction-journals", "list-links", "--page", page, "--limit", "1",
+				journals[0]))
+
+			s.Len(s.items(list, "data"), 1, "links of page %s", page)
+			s.Equal(json.Number(page), s.field(list, "meta", "pagination", "current_page"))
+			s.Equal(json.Number("2"), s.field(list, "meta", "pagination", "total_pages"))
+			listed = append(listed, s.ids(s.items(list, "data"))...)
+		}
+		s.ElementsMatch(links, listed)
 	})
 
 	s.Run("list-links of an unknown journal is not found", func() {
