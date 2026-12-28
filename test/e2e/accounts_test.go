@@ -780,7 +780,8 @@ func (s *AccountsSuite) TestUpdateObjectGroup() {
 	}
 
 	for name, tc := range map[string]struct{ body, message string }{
-		"a null id": {`{"object_group_id":null}`, `The object group id must be a number\.`},
+		"a null id":   {`{"object_group_id":null}`, `The object group id must be a number\.`},
+		"an empty id": {`{"object_group_id":""}`, `The object group id must be a number\.`},
 		"an id that does not exist": {
 			`{"object_group_id":"` + unknownID + `"}`, `The value of object group id is unknown\.`,
 		},

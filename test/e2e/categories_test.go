@@ -13,18 +13,6 @@ type CategoriesSuite struct {
 	groupSuite
 }
 
-// newCategoryName returns a unique category name.
-func newCategoryName() string {
-	return "e2e category " + randomSuffix()
-}
-
-// storeCategory creates a category with a unique name on f through the API, not the CLI, and returns its id.
-func (s *CategoriesSuite) storeCategory(f *firefly) string {
-	s.T().Helper()
-
-	return s.str(s.apiStore(f, "/v1/categories", `{"name":"`+newCategoryName()+`"}`), "id")
-}
-
 // category returns the attributes of the category id on f, read through the API, or nil if it does not exist.
 func (s *CategoriesSuite) category(f *firefly, id string) any {
 	s.T().Helper()

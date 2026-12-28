@@ -692,6 +692,291 @@ func (s *TransactionsSuite) TestUpdateLocation() {
 	})
 }
 
+// linkedSplit stores a withdrawal with a budget, a category and a bill on f through the API, not the CLI, and returns
+// the id of its transaction group.
+func (s *TransactionsSuite) linkedSplit(f *firefly) string {
+	s.T().Helper()
+
+	billID, _ := s.storeBill(f, "bills", "2026-05-01")
+	group, _ := s.storeTransaction(f, s.withSplit(
+		withdrawal(s.storeAccount(f), "e2e linked "+randomSuffix(), "2026-05-03", "1"),
+		map[string]any{"budget_id": s.storeBudget(f), "category_id": s.storeCategory(f), "bill_id": billID}))
+
+	return group
+}
+
+// storeSplits stores a transaction group of two withdrawals on f through the API, not the CLI, and returns its id and
+// the journal ids of its splits.
+func (s *TransactionsSuite) storeSplits(f *firefly) (string, []string) {
+	s.T().Helper()
+
+	body := withdrawal(s.storeAccount(f), "e2e split "+randomSuffix(), "2026-05-03", "1")
+	body["group_title"] = "e2e splits " + randomSuffix()
+	second := maps.Clone(s.bodySplit(body))
+	second["budget_id"], second["category_id"] = s.storeBudget(f), s.storeCategory(f)
+	body["transactions"] = append(s.items(body, "transactions"), second)
+	group, _ := s.storeTransaction(f, body)
+	splits := s.items(s.transaction(f, group), "transactions")
+	s.Require().Len(splits, 2)
+
+	return group, []string{s.str(splits[0], "transaction_journal_id"), s.str(splits[1], "transaction_journal_id")}
+}
+
+// TestStoreInvalidIDs covers IDs that are no whole number. Firefly III cuts them to a number, so it would book most of
+// them on the object with this number.
+func (s *TransactionsSuite) TestStoreInvalidIDs() {
+	shared := s.env.shared
+	account := s.storeAccount(shared)
+	billID, _ := s.storeBill(shared, "bills", "2026-05-01")
+
+	for _, test := range []struct{ name, field, value string }{
+		{"a source account with an exponent", "source_id", account + "e0"},
+		{"a source account with text behind the number", "source_id", account + "abc"},
+		{"a source account beyond 64 bits", "source_id", "9223372036854775808"},
+		{"a destination account with decimals", "destination_id", s.storeExpenseAccount(shared) + ".5"},
+		{"a budget with a sign", "budget_id", "+" + s.storeBudget(shared)},
+		{"a budget that is text", "budget_id", "abc"},
+		{"a category with a space", "category_id", " " + s.storeCategory(shared)},
+		{"a bill below 1", "bill_id", "0.9"},
+		{"a negative bill", "bill_id", "-" + billID},
+	} {
+		s.Run("store refuses "+test.name+" and sends nothing", func() {
+			description := "e2e invalid id " + randomSuffix()
+			body := s.withSplit(withdrawal(account, description, "2026-05-03", "1"), map[string]any{test.field: test.value})
+
+			res := s.runWith(shared, cliInput{stdin: s.jsonBody(body)}, "transactions", "store")
+
+			s.requireInvalidID(res, "transactions[0]."+test.field, test.value)
+			s.NotContains(s.accountDescriptions(shared, account), description, "the transaction must not exist")
+		})
+	}
+
+	s.Run("store --dry-run refuses an invalid ID like store", func() {
+		value := account + "e0"
+		body := withdrawal(value, "e2e invalid id "+randomSuffix(), "2026-05-03", "1")
+
+		res := s.runWith(shared, cliInput{stdin: s.jsonBody(body)}, "transactions", "store", "--dry-run")
+
+		s.requireInvalidID(res, "transactions[0].source_id", value)
+	})
+
+	s.Run("store --batch sends the valid lines and reports the one with an invalid ID", func() {
+		sources := []string{account, account + "e0", "0" + account}
+		descriptions := make([]string, len(sources))
+		var stdin strings.Builder
+		for i, source := range sources {
+			descriptions[i] = "e2e batch id " + randomSuffix()
+			body := withdrawal(source, descriptions[i], "2026-05-03", "1")
+			stdin.WriteString(s.jsonBody(map[string]any{"body": body}) + "\n")
+		}
+
+		res := s.runWith(shared, cliInput{stdin: stdin.String()}, "transactions", "store", "--batch")
+
+		s.Equal(1, res.exitCode, "exit code; stderr:\n%s", res.stderr)
+		lines := s.batch(res)
+		s.Require().Len(lines, 3, res.stdout)
+		s.Equal("ok", lines[0].Result)
+		s.Equal("invalid", lines[1].Result)
+		s.Equal("invalid-request", lines[1].Kind)
+		s.Contains(lines[1].Error, `transactions[0].source_id: invalid value "`+sources[1]+`", expected `)
+		s.Equal("ok", lines[2].Result)
+		booked := s.accountDescriptions(shared, account)
+		s.Contains(booked, descriptions[0])
+		s.NotContains(booked, descriptions[1], "the transaction of the invalid line must not exist")
+		s.Contains(booked, descriptions[2])
+	})
+}
+
+// TestStoreIDs covers what the check of IDs must let through.
+func (s *TransactionsSuite) TestStoreIDs() {
+	shared := s.env.shared
+
+	s.Run("store takes free text in the fields that hold no ID of Firefly III", func() {
+		texts := map[string]any{"external_id": "invoice 12/a", "sepa_ct_id": "SCT-1 b", "sepa_batch_id": "batch +1"}
+		body := s.withSplit(withdrawal(s.storeAccount(shared), "e2e texts "+randomSuffix(), "2026-05-03", "1"), texts)
+
+		stored := s.requireJSON(s.runWith(shared, cliInput{stdin: s.jsonBody(body)}, "transactions", "store"))
+
+		split := s.items(s.transaction(shared, s.str(stored, "data", "id")), "transactions")[0]
+		for field, text := range texts {
+			s.Equal(text, s.field(split, field), field)
+		}
+	})
+
+	s.Run("store takes IDs with leading zeros, and the ID of a piggy bank as a JSON number", func() {
+		source, saving, budget := s.storeAccount(shared), s.storeAccount(shared), s.storeBudget(shared)
+		piggy := s.storePiggyBank(shared, saving)
+		body := s.withSplit(withdrawal("00"+source, "e2e ids "+randomSuffix(), "2026-05-03", "3"), map[string]any{
+			"type": "transfer", "destination_id": "0" + saving, "piggy_bank_id": json.Number(piggy),
+		})
+		budgeted := s.withSplit(withdrawal(source, "e2e ids "+randomSuffix(), "2026-05-03", "3"),
+			map[string]any{"budget_id": "0" + budget})
+		delete(s.bodySplit(body), "destination_name")
+		in := cliInput{files: map[string]string{
+			"transfer.json": s.jsonBody(body), "budgeted.json": s.jsonBody(budgeted),
+		}}
+
+		stored := s.requireJSONStream(s.runWith(shared, in, "transactions", "store", inputPath("transfer.json"),
+			inputPath("budgeted.json")))
+
+		s.Require().Len(stored, 2)
+		s.Equal(source, s.str(s.firstSplit(stored[0]), "source_id"))
+		s.Equal(saving, s.str(s.firstSplit(stored[0]), "destination_id"))
+		s.equalDecimal("3", s.str(s.apiData(shared, "/v1/piggy-banks/"+piggy), "attributes", "current_amount"))
+		s.Equal(budget, s.str(s.firstSplit(stored[1]), "budget_id"))
+	})
+
+	for _, test := range splitRemovals() {
+		s.Run("store without a link: "+test.name(), func() {
+			body := s.withSplit(withdrawal(s.storeAccount(shared), "e2e unlinked "+randomSuffix(), "2026-05-03", "1"),
+				map[string]any{test.field: test.value})
+
+			stored := s.requireJSON(s.runWith(shared, cliInput{stdin: s.jsonBody(body)}, "transactions", "store"))
+
+			s.Nil(s.field(s.firstSplit(stored), test.field))
+		})
+	}
+}
+
+// TestUpdateInvalidIDs covers IDs that are no whole number, with which Firefly III would change another split, set
+// another object or remove the current one.
+func (s *TransactionsSuite) TestUpdateInvalidIDs() {
+	shared := s.env.shared
+
+	s.Run("update refuses an invalid ID of a split and changes no split", func() {
+		group, journals := s.storeSplits(shared)
+		before := s.transaction(shared, group)
+		value := journals[0] + ".9"
+		body := s.jsonBody(map[string]any{
+			"group_title": "e2e changed",
+			"transactions": []any{
+				map[string]any{"transaction_journal_id": journals[1], "description": "e2e changed"},
+				map[string]any{"transaction_journal_id": value, "description": "e2e changed"},
+			},
+		})
+
+		res := s.runWith(shared, cliInput{stdin: body}, "transactions", "update", group)
+
+		s.requireInvalidID(res, "transactions[1].transaction_journal_id", value)
+		s.Equal(before, s.transaction(shared, group), "the transaction must be unchanged")
+	})
+
+	otherBill, _ := s.storeBill(shared, "bills", "2026-05-01")
+	for _, test := range []struct{ name, field, value string }{
+		{"a budget that is text", "budget_id", "abc"},
+		{"a budget with a sign", "budget_id", "+" + s.storeBudget(shared)},
+		{"a category with a space", "category_id", " " + s.storeCategory(shared)},
+		{"a bill below 1", "bill_id", "0.9"},
+		{"a bill with a sign", "bill_id", "+" + otherBill},
+		{"a source account with an exponent", "source_id", s.storeAccount(shared) + "e0"},
+	} {
+		s.Run("update refuses "+test.name+" and changes nothing", func() {
+			group := s.linkedSplit(shared)
+			before := s.transaction(shared, group)
+			body := s.jsonBody(map[string]any{"transactions": []any{map[string]any{test.field: test.value}}})
+
+			res := s.runWith(shared, cliInput{stdin: body}, "transactions", "update", group)
+
+			s.requireInvalidID(res, "transactions[0]."+test.field, test.value)
+			s.Equal(before, s.transaction(shared, group), "the transaction must be unchanged")
+		})
+	}
+}
+
+// TestUpdateIDs covers what the check of IDs must let through.
+func (s *TransactionsSuite) TestUpdateIDs() {
+	shared := s.env.shared
+
+	for _, test := range splitRemovals() {
+		s.Run("update removes a link: "+test.name(), func() {
+			group := s.linkedSplit(shared)
+			before := s.items(s.transaction(shared, group), "transactions")[0]
+			s.Require().NotNil(s.field(before, test.field))
+			body := s.jsonBody(map[string]any{"transactions": []any{map[string]any{test.field: test.value}}})
+
+			s.requireJSON(s.runWith(shared, cliInput{stdin: body}, "transactions", "update", group))
+
+			after := s.items(s.transaction(shared, group), "transactions")[0]
+			for _, field := range []string{"budget_id", "category_id", "bill_id"} {
+				if field == test.field {
+					s.Nil(s.field(after, field), field)
+				} else {
+					s.Equal(s.field(before, field), s.field(after, field), field)
+				}
+			}
+		})
+	}
+
+	s.Run("the category 0 is left to the server, which refuses it", func() {
+		group := s.linkedSplit(shared)
+		before := s.transaction(shared, group)
+
+		res := s.runWith(shared, cliInput{stdin: `{"transactions":[{"category_id":"0"}]}`}, "transactions", "update",
+			group)
+
+		s.requireFailure(res, 1, `(?m)^  transactions\.0\.category_id: This value is linked to an object that does not `+
+			`seem to exist\.$`)
+		s.Equal(before, s.transaction(shared, group), "the transaction must be unchanged")
+	})
+
+	s.Run("update adds a split with the ID 0", func() {
+		group, journals := s.storeSplits(shared)
+		description := "e2e added " + randomSuffix()
+		added := s.bodySplit(withdrawal(s.storeAccount(shared), description, "2026-05-03", "2"))
+		added["transaction_journal_id"] = "0"
+		body := s.jsonBody(map[string]any{
+			"group_title": "e2e splits",
+			"transactions": []any{
+				map[string]any{"transaction_journal_id": journals[0]},
+				map[string]any{"transaction_journal_id": journals[1]},
+				added,
+			},
+		})
+
+		s.requireJSON(s.runWith(shared, cliInput{stdin: body}, "transactions", "update", group))
+
+		splits := s.items(s.transaction(shared, group), "transactions")
+		ids, descriptions := make([]string, 0, len(splits)), make([]string, 0, len(splits))
+		for _, split := range splits {
+			ids = append(ids, s.str(split, "transaction_journal_id"))
+			descriptions = append(descriptions, s.str(split, "description"))
+		}
+		s.Len(ids, 3)
+		s.Subset(ids, journals, "the old splits must still be there")
+		s.Contains(descriptions, description)
+	})
+
+	// The flow of docs/scripting.md, get | jq | update, with every ID as get returns it, also null.
+	s.Run("update takes the IDs of a get response", func() {
+		group, _ := s.storeSplits(shared)
+		before := s.items(s.requireJSON(s.run(shared, "transactions", "get", group)), "data", "attributes", "transactions")
+		fields := []string{
+			"transaction_journal_id", "source_id", "destination_id", "currency_id", "foreign_currency_id", "budget_id",
+			"category_id", "bill_id",
+		}
+		splits := make([]any, 0, len(before))
+		for _, split := range before {
+			ids := map[string]any{"description": "e2e changed"}
+			for _, field := range fields {
+				ids[field] = s.field(split, field)
+			}
+			splits = append(splits, ids)
+		}
+		body := s.jsonBody(map[string]any{"group_title": "e2e changed", "transactions": splits})
+
+		s.requireJSON(s.runWith(shared, cliInput{stdin: body}, "transactions", "update", group))
+
+		after := s.items(s.transaction(shared, group), "transactions")
+		s.Require().Len(after, len(before))
+		for i, split := range after {
+			s.Equal("e2e changed", s.str(split, "description"))
+			for _, field := range fields {
+				s.Equal(s.field(before[i], field), s.field(split, field), field)
+			}
+		}
+	})
+}
+
 func (s *TransactionsSuite) TestDelete() {
 	shared := s.env.shared
 

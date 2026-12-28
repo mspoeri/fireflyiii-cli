@@ -421,6 +421,47 @@ func (s *RulesSuite) TestUpdate() {
 	})
 }
 
+// TestInvalidIDs covers a rule group ID that is no whole number. Firefly III cuts it to a number.
+func (s *RulesSuite) TestInvalidIDs() {
+	shared := s.env.shared
+
+	for _, test := range []struct{ name, prefix, suffix string }{
+		{"with a sign", "+", ""}, {"with a space", " ", ""}, {"with text behind the number", "", "abc"},
+	} {
+		s.Run("store refuses a rule group ID "+test.name+" and sends nothing", func() {
+			title := newRuleTitle()
+			value := test.prefix + s.storeRuleGroup(shared) + test.suffix
+			body := s.jsonBody(rule(title, value, "store-journal", randomSuffix(), "e2e notes"))
+
+			res := s.runWith(shared, cliInput{stdin: body}, "rules", "store")
+
+			s.requireInvalidID(res, "rule_group_id", value)
+			s.NotContains(s.ruleTitles(shared), title, "the rule must not exist")
+		})
+
+		s.Run("update refuses a rule group ID "+test.name+" and changes nothing", func() {
+			id := s.storeRule(shared, s.storeRuleGroup(shared), randomSuffix(), "e2e notes")
+			before := s.ruleAttributes(shared, id)
+			value := test.prefix + s.storeRuleGroup(shared) + test.suffix
+
+			res := s.runWith(shared, cliInput{stdin: s.jsonBody(map[string]any{"rule_group_id": value})}, "rules", "update",
+				id)
+
+			s.requireInvalidID(res, "rule_group_id", value)
+			s.Equal(before, s.ruleAttributes(shared, id), "the rule must be unchanged")
+		})
+	}
+
+	s.Run("update takes a rule group ID with leading zeros", func() {
+		id := s.storeRule(shared, s.storeRuleGroup(shared), randomSuffix(), "e2e notes")
+		group := s.storeRuleGroup(shared)
+
+		s.requireJSON(s.runWith(shared, cliInput{stdin: `{"rule_group_id":"0` + group + `"}`}, "rules", "update", id))
+
+		s.Equal(group, s.str(s.ruleAttributes(shared, id), "rule_group_id"))
+	})
+}
+
 func (s *RulesSuite) TestDelete() {
 	shared := s.env.shared
 

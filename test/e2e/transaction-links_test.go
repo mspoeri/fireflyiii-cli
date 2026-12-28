@@ -276,6 +276,38 @@ func (s *TransactionLinksSuite) TestUpdate() {
 	})
 }
 
+// TestInvalidIDs covers IDs that are no whole number. Firefly III cuts them to a number.
+func (s *TransactionLinksSuite) TestInvalidIDs() {
+	shared := s.env.shared
+
+	for _, field := range []string{"link_type_id", "inward_id", "outward_id"} {
+		s.Run("store refuses an invalid "+field+" and sends nothing", func() {
+			linkType, journals := s.newPair(shared)
+			body := linkBody(linkType, journals[0], journals[1])
+			value := "+" + s.str(body, field)
+			body[field] = value
+
+			res := s.runWith(shared, cliInput{stdin: s.jsonBody(body)}, "transaction-links", "store")
+
+			s.requireInvalidID(res, field, value)
+			s.Empty(s.journalLinks(shared, journals[0]), "the own transaction must have no link")
+			s.Empty(s.journalLinks(shared, journals[1]), "the own transaction must have no link")
+		})
+	}
+
+	s.Run("update refuses an invalid link type and changes nothing", func() {
+		id, _ := s.storeLink(shared)
+		before := s.linkAttributes(shared, id)
+		value := " " + s.storeLinkType(shared)
+
+		res := s.runWith(shared, cliInput{stdin: s.jsonBody(map[string]any{"link_type_id": value})},
+			"transaction-links", "update", id)
+
+		s.requireInvalidID(res, "link_type_id", value)
+		s.Equal(before, s.linkAttributes(shared, id), "the link must be unchanged")
+	})
+}
+
 func (s *TransactionLinksSuite) TestDelete() {
 	shared := s.env.shared
 

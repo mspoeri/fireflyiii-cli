@@ -3,6 +3,7 @@
 package e2e_test
 
 import (
+	"maps"
 	"net/http"
 	"strings"
 )
@@ -524,6 +525,257 @@ func (s *RecurrencesSuite) TestUpdate() {
 			unknownID)
 
 		s.requireNotFound(res)
+	})
+}
+
+// storeLinked stores a recurrence of two transactions, each with a budget, a category, a bill and a piggy bank, on f
+// through the API, not the CLI, and returns its id.
+func (s *RecurrencesSuite) storeLinked(f *firefly) string {
+	s.T().Helper()
+
+	account := s.storeAccount(f)
+	body := recurrence(newRecurrenceTitle(), account, s.storeExpenseAccount(f))
+	first := s.first(body, "transactions")
+	first["budget_id"], first["category_id"] = s.storeBudget(f), s.storeCategory(f)
+	first["bill_id"], _ = s.storeBill(f, "bills", "2026-05-01")
+	first["piggy_bank_id"] = s.storePiggyBank(f, account)
+	second := maps.Clone(first)
+	second["amount"] = "2"
+	body["transactions"] = []any{first, second}
+
+	return s.str(s.apiStore(f, "/v1/recurrences", s.jsonBody(body)), "id")
+}
+
+// linkField returns the field of an answer that holds the ID of the body field.
+func (s *RecurrencesSuite) linkField(field string) string {
+	if field == "bill_id" {
+		return "subscription_id"
+	}
+
+	return field
+}
+
+// recurrenceRemovals returns [splitRemovals] and those of the piggy bank.
+func recurrenceRemovals() []removal {
+	return append(splitRemovals(), removal{"piggy_bank_id", ""}, removal{"piggy_bank_id", nil})
+}
+
+// TestInvalidIDs covers IDs that are no whole number. For an ID that matches no transaction, Firefly III deletes the
+// transactions of the recurrence and creates new ones from the body. The bodies here are complete: with an incomplete
+// one the server deletes too, fails, and after that no command can list recurrences on the shared instance.
+func (s *RecurrencesSuite) TestInvalidIDs() {
+	shared := s.env.shared
+	// update returns a body that replaces the transactions of the recurrence id by its first one with another ID.
+	update := func(id string, value any) string {
+		first := s.items(s.recurrenceAttributes(shared, id), "transactions")[0]
+
+		return s.jsonBody(map[string]any{"transactions": []any{map[string]any{
+			"id": value, "description": "e2e changed", "amount": "3",
+			"source_id": s.str(first, "source_id"), "destination_id": s.str(first, "destination_id"),
+		}}})
+	}
+
+	// A script that reads the ID from the wrong field sends an empty one or null.
+	for _, value := range []any{"abc", "-1", "1 --dry-run", "", nil} {
+		s.Run("update refuses the ID "+s.jsonBody(value)+" of a transaction and keeps all transactions", func() {
+			id := s.storeLinked(shared)
+			before := s.recurrenceAttributes(shared, id)
+
+			res := s.runWith(shared, cliInput{stdin: update(id, value)}, "recurrences", "update", id)
+
+			s.requireInvalidID(res, "transactions[0].id", value)
+			s.Require().Len(s.items(before, "transactions"), 2)
+			s.Equal(before, s.recurrenceAttributes(shared, id), "the recurrence must be unchanged")
+			s.requireJSON(s.run(shared, "recurrences", "get", id))
+		})
+	}
+
+	s.Run("update --dry-run refuses an invalid ID like update", func() {
+		id := s.storeLinked(shared)
+
+		for _, value := range []any{"abc", "", nil} {
+			res := s.runWith(shared, cliInput{stdin: update(id, value)}, "recurrences", "update", "--dry-run", id)
+
+			s.requireInvalidID(res, "transactions[0].id", value)
+		}
+	})
+
+	s.Run("update --batch changes the valid recurrence and reports the one with an invalid ID", func() {
+		valid, invalid := s.storeLinked(shared), s.storeLinked(shared)
+		before := s.recurrenceAttributes(shared, invalid)
+		kept := s.recurrenceTransactionID(shared, valid)
+		stdin := `{"path":{"id":"` + invalid + `"},"body":` + update(invalid, "abc") + "}\n" +
+			`{"path":{"id":"` + invalid + `"},"body":` + update(invalid, "") + "}\n" +
+			`{"path":{"id":"` + invalid + `"},"body":` + update(invalid, nil) + "}\n" +
+			`{"path":{"id":"` + valid + `"},"body":` + update(valid, kept) + "}\n"
+
+		res := s.runWith(shared, cliInput{stdin: stdin}, "recurrences", "update", "--batch")
+
+		s.Equal(1, res.exitCode, "exit code; stderr:\n%s", res.stderr)
+		lines := s.batch(res)
+		s.Require().Len(lines, 4, res.stdout)
+		for i, value := range []string{`"abc"`, `""`, "null"} {
+			s.Equal("invalid", lines[i].Result)
+			s.Equal("invalid-request", lines[i].Kind)
+			s.Contains(lines[i].Error, "transactions[0].id: invalid value "+value+", expected ")
+		}
+		s.Equal("ok", lines[3].Result)
+		s.Equal(before, s.recurrenceAttributes(shared, invalid), "the recurrence of the invalid line must be unchanged")
+		s.Equal(kept, s.recurrenceTransactionID(shared, valid))
+	})
+
+	s.Run("store refuses invalid IDs and sends nothing", func() {
+		billID, _ := s.storeBill(shared, "bills", "2026-05-01")
+		for _, test := range []struct{ field, value string }{
+			{"bill_id", billID + "abc"},
+			{"source_id", s.storeAccount(shared) + "e0"},
+			{"budget_id", "+" + s.storeBudget(shared)},
+			{"budget_id", "abc"},
+		} {
+			title := newRecurrenceTitle()
+			body := s.cliRecurrence(shared, title)
+			s.first(body, "transactions")[test.field] = test.value
+
+			res := s.runWith(shared, cliInput{stdin: s.jsonBody(body)}, "recurrences", "store")
+
+			s.requireInvalidID(res, "transactions[0]."+test.field, test.value)
+			s.NotContains(s.recurrenceTitles(shared), title, "the recurrence must not exist")
+		}
+	})
+}
+
+// TestIDs covers what the check of IDs must let through.
+func (s *RecurrencesSuite) TestIDs() {
+	shared := s.env.shared
+
+	for _, test := range recurrenceRemovals() {
+		s.Run("update removes a link: "+test.name(), func() {
+			id := s.storeLinked(shared)
+			before := s.items(s.recurrenceAttributes(shared, id), "transactions")
+			s.Require().NotNil(s.field(before[0], s.linkField(test.field)))
+			body := s.jsonBody(map[string]any{"transactions": []any{
+				map[string]any{"id": s.str(before[0], "id"), test.field: test.value},
+				map[string]any{"id": s.str(before[1], "id")},
+			}})
+
+			s.requireJSON(s.runWith(shared, cliInput{stdin: body}, "recurrences", "update", id))
+
+			after := s.items(s.recurrenceAttributes(shared, id), "transactions")
+			s.Require().Len(after, 2)
+			for _, field := range []string{"budget_id", "category_id", "subscription_id", "piggy_bank_id"} {
+				if field == s.linkField(test.field) {
+					s.Nil(s.field(after[0], field), field)
+				} else {
+					s.Equal(s.field(before[0], field), s.field(after[0], field), field)
+				}
+				s.Equal(s.field(before[1], field), s.field(after[1], field), "%s of the other transaction", field)
+			}
+		})
+
+		s.Run("store without a link: "+test.name(), func() {
+			body := s.cliRecurrence(shared, newRecurrenceTitle())
+			s.first(body, "transactions")[test.field] = test.value
+
+			stored := s.requireJSON(s.runWith(shared, cliInput{stdin: s.jsonBody(body)}, "recurrences", "store"))
+
+			transactions := s.items(s.recurrenceAttributes(shared, s.str(stored, "data", "id")), "transactions")
+			s.Nil(s.field(transactions[0], s.linkField(test.field)))
+		})
+	}
+
+	s.Run("update adds a transaction with the ID 0", func() {
+		id := s.storeLinked(shared)
+		old := s.items(s.recurrenceAttributes(shared, id), "transactions")
+		body := s.jsonBody(map[string]any{"transactions": []any{
+			map[string]any{"id": s.str(old[0], "id")},
+			map[string]any{"id": s.str(old[1], "id")},
+			map[string]any{
+				"id": "0", "description": "e2e added", "amount": "3",
+				"source_id": s.str(old[0], "source_id"), "destination_id": s.str(old[0], "destination_id"),
+			},
+		}})
+
+		s.requireJSON(s.runWith(shared, cliInput{stdin: body}, "recurrences", "update", id))
+
+		transactions := s.items(s.recurrenceAttributes(shared, id), "transactions")
+		s.Len(transactions, 3)
+		s.Subset(s.ids(transactions), s.ids(old), "the old transactions must still be there")
+	})
+
+	s.Run("update with an entry without ID changes the one transaction that no other entry names", func() {
+		id := s.storeLinked(shared)
+		old := s.items(s.recurrenceAttributes(shared, id), "transactions")
+		body := s.jsonBody(map[string]any{"transactions": []any{
+			map[string]any{"id": s.str(old[0], "id"), "description": "e2e named"},
+			map[string]any{"description": "e2e without ID"},
+		}})
+
+		s.requireJSON(s.runWith(shared, cliInput{stdin: body}, "recurrences", "update", id))
+
+		transactions := s.items(s.recurrenceAttributes(shared, id), "transactions")
+		s.Equal(s.ids(old), s.ids(transactions))
+		s.Equal("e2e named", s.str(transactions[0], "description"))
+		s.Equal("e2e without ID", s.str(transactions[1], "description"))
+	})
+
+	s.Run("update with an entry without ID adds a transaction and ignores the other changes on 6.7.23", func() {
+		id := s.storeLinked(shared)
+		old := s.items(s.recurrenceAttributes(shared, id), "transactions")
+		body := s.jsonBody(map[string]any{"transactions": []any{
+			map[string]any{"id": s.str(old[0], "id"), "description": "e2e ignored"},
+			map[string]any{"id": s.str(old[1], "id")},
+			map[string]any{
+				"description": "e2e added", "amount": "3",
+				"source_id": s.str(old[0], "source_id"), "destination_id": s.str(old[0], "destination_id"),
+			},
+		}})
+
+		s.requireJSON(s.runWith(shared, cliInput{stdin: body}, "recurrences", "update", id))
+
+		transactions := s.items(s.recurrenceAttributes(shared, id), "transactions")
+		s.Require().Len(transactions, 3)
+		s.Equal(old, transactions[:2], "the old transactions must be unchanged")
+		s.Equal("e2e added", s.str(transactions[2], "description"))
+	})
+
+	s.Run("update with only an entry without ID is rejected if there are two transactions", func() {
+		id := s.storeLinked(shared)
+		before := s.recurrenceAttributes(shared, id)
+
+		res := s.runWith(shared, cliInput{stdin: `{"transactions":[{"amount":"3"}]}`}, "recurrences", "update", id)
+
+		s.requireFailure(res, 1, `(?m)^  transactions\.0\.id: You need to submit this entry with an ID `)
+		s.Equal(before, s.recurrenceAttributes(shared, id), "the recurrence must be unchanged")
+	})
+
+	// The flow of docs/scripting.md, get | jq | update, with every ID as get returns it, also null.
+	s.Run("update takes the IDs of a get response", func() {
+		id := s.storeLinked(shared)
+		before := s.items(s.requireJSON(s.run(shared, "recurrences", "get", id)), "data", "attributes", "transactions")
+		fields := []string{
+			"id", "source_id", "destination_id", "currency_id", "foreign_currency_id", "budget_id", "category_id",
+			"piggy_bank_id",
+		}
+		transactions := make([]any, 0, len(before))
+		for _, transaction := range before {
+			ids := map[string]any{"bill_id": s.field(transaction, "subscription_id"), "description": "e2e changed"}
+			for _, field := range fields {
+				ids[field] = s.field(transaction, field)
+			}
+			transactions = append(transactions, ids)
+		}
+
+		s.requireJSON(s.runWith(shared, cliInput{stdin: s.jsonBody(map[string]any{"transactions": transactions})},
+			"recurrences", "update", id))
+
+		after := s.items(s.recurrenceAttributes(shared, id), "transactions")
+		s.Require().Len(after, len(before))
+		for i, transaction := range after {
+			s.Equal("e2e changed", s.str(transaction, "description"))
+			for _, field := range append(fields, "subscription_id") {
+				s.Equal(s.field(before[i], field), s.field(transaction, field), field)
+			}
+		}
 	})
 }
 
