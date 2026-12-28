@@ -66,7 +66,9 @@ jobs:
           images: ${{ steps.image.outputs.name }}
           tags: |
             type=raw,value=tree-${{ steps.tree.outputs.sha }}-${{ inputs.version }},enable=${{ inputs.push }}
+          # Without a value here, the action takes the license that GitHub shows for the default branch.
           labels: |
+            org.opencontainers.image.licenses=AGPL-3.0-only
             org.opencontainers.image.version=${{ inputs.version }}
             org.opencontainers.image.revision=${{ inputs.commit }}
       - name: Build Image
