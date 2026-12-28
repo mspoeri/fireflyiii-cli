@@ -302,6 +302,31 @@ func (s *SearchSuite) TestIgnoredOperators() {
 	}
 }
 
+// TestUnsupportedOperators expects an error of the server: 6.7.23 lists these operators, but has no code for them.
+func (s *SearchSuite) TestUnsupportedOperators() {
+	shared := s.env.shared
+	own := s.storeOperatorTransactions(shared)
+	marked := "description_contains:" + own.marker + " "
+
+	for _, operator := range []string{
+		"created_on:today", "-created_on:today", "updated_on:today", "-updated_on:today", "-sepa_ct_is:x", "-user_action:x",
+	} {
+		s.Run(operator+" reaches the server, which fails with a server error", func() {
+			res := s.run(shared, "search", "transactions", "--query", marked+operator)
+
+			s.requireFailure(res, 1, `(?m)^error: firefly api: server error: .*Unsupported search operator`)
+		})
+	}
+
+	for _, operator := range []string{"created_at_on:today", "updated_at_on:today"} {
+		s.Run(operator+" finds the transactions of today", func() {
+			found := s.ids(s.allPages(shared, "search", "transactions", "--query", marked+operator))
+
+			s.ElementsMatch([]string{own.tagged, own.untagged, own.colon}, found)
+		})
+	}
+}
+
 // TestIgnoredOperatorsLog checks where the warning goes and which commands give it.
 func (s *SearchSuite) TestIgnoredOperatorsLog() {
 	shared := s.env.shared
