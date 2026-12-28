@@ -753,15 +753,26 @@ func (s *PrintFieldsSuite) TestRecipeSplit() {
 	})
 }
 
-// TestRecipeUser follows "Users" with a blocked user, who must stay blocked and keep the role.
+// TestRecipeUser follows "Users" with a blocked user, who must stay blocked and keep the role, and with a user without
+// a role, for whom the recipe sends null.
 func (s *PrintFieldsSuite) TestRecipeUser() {
-	id := s.str(s.apiStore(s.env.shared, "/v1/users",
-		`{"email":"`+newUserEmail()+`","role":"demo","blocked":true,"blocked_code":"email_changed"}`), "id")
-	want, email := s.attributes("users", id), newUserEmail()
-	s.Require().Equal("demo", s.str(want, "role"))
+	for name, tc := range map[string]struct {
+		role   any
+		fields string
+	}{
+		"a blocked user with a role": {"demo", `,"role":"demo","blocked":true,"blocked_code":"email_changed"`},
+		"a user without a role":      {nil, ""},
+	} {
+		s.Run("the email address of "+name+" changes and nothing else", func() {
+			id := s.str(s.apiStore(s.env.shared, "/v1/users", `{"email":"`+newUserEmail()+`"`+tc.fields+`}`), "id")
+			want, email := s.attributes("users", id), newUserEmail()
+			s.Require().Equal(tc.role, s.field(want, "role"))
 
-	s.follow(recipeUser, "users get 2", "users get "+id, "users update 2", "users update "+id, "new@example.com", email)
+			s.follow(recipeUser, "users get 2", "users get "+id, "users update 2", "users update "+id,
+				"new@example.com", email)
 
-	want["email"] = email
-	s.Equal(want, s.attributes("users", id))
+			want["email"] = email
+			s.Equal(want, s.attributes("users", id))
+		})
+	}
 }

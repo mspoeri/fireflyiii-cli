@@ -157,7 +157,15 @@ const (
 	helpOneOf = "one of: "
 	// helpKey starts the line with the batch query key of a flag, after helpDetail.
 	helpKey = "batch query key: "
+	// helpRequired follows the name of a body field that ff3 requires.
+	helpRequired = " (required: without it Firefly III loses the current value, which 'get' shows)"
 )
+
+// missingFields returns the message for a body that lacks the fields names, which ff3 requires for the operation.
+func missingFields(names ...string) string {
+	return "missing fields: " + strings.Join(names, ", ") +
+		"; without them Firefly III loses the current values"
+}
 
 // helpFlag is one entry of the Flags section of an operation help, without its description text, which tests do not
 // assert.
