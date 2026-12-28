@@ -12,8 +12,9 @@ type FireflyOptions struct {
 	ReadOnly bool
 }
 
-// Firefly gives access to the operations of a Firefly III instance. Its only rule is [FireflyOptions.ReadOnly]:
-// Firefly III holds the business logic.
+// Firefly gives access to the operations of a Firefly III instance, which holds the business logic. Its own rules
+// are [FireflyOptions.ReadOnly] and those of the methods that combine several operations, such as
+// [Firefly.LinkTransactions].
 type Firefly struct {
 	api *guardedAPI
 }
