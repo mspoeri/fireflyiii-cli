@@ -138,7 +138,8 @@ ff3 about get
 To keep the setting, put the `export` line into the start-up file of your shell (`~/.zshrc` or `~/.bashrc`). There is no
 default place: without `FIREFLY_CONFIG` or `--config`, no file is read.
 
-A file that cannot be read or that contains an unknown name is an error.
+A file that cannot be read is an error. So is a name that `ff3` does not know, a name without a value, and anything
+after a second `---`.
 
 ## Error messages
 

@@ -219,6 +219,55 @@ func (s *SettingsSuite) TestParseFile() {
 		s.Require().NoError(err)
 	})
 
+	s.Run("a setting without a value is an error that names the key", func() {
+		top, sections := yamlKeys()
+		contents := map[string]string{}
+		for _, key := range top {
+			contents[key] = key + ":"
+		}
+		for section, settings := range sections {
+			for _, key := range settings {
+				contents[section+"."+key] = section + ":\n  " + key + ":"
+			}
+		}
+		for key, content := range contents {
+			for _, value := range []string{"", " ~", " null", " # comment"} {
+				_, err := internal.ParseFile([]byte(content + value + "\n"))
+
+				s.Require().ErrorIs(err, apperror.ErrInvalidValue, content+value)
+				s.Require().EqualError(err, "invalid value: no value for "+key+"; give a value or remove the line")
+			}
+		}
+	})
+
+	s.Run("all settings without a value are reported, also through an alias", func() {
+		_, err := internal.ParseFile([]byte("url: &x\nversion:\n  short:\ntoken: *x\nlog-level: info\n"))
+
+		s.Require().EqualError(err, "invalid value: no value for token, url, version.short; give a value or remove the line")
+	})
+
+	s.Run("a second document is an error, whatever it holds", func() {
+		for _, content := range []string{
+			"url: a\n---\ntoken: b\n", "---\nurl: a\n---\n", "---\n---\nurl: a\n", "url: a\n---\n[unclosed\n",
+		} {
+			_, err := internal.ParseFile([]byte(content))
+
+			s.Require().ErrorIs(err, apperror.ErrConfigFile, content)
+		}
+		_, err := internal.ParseFile([]byte("url: a\n---\ntoken: b\n"))
+		s.Require().EqualError(err,
+			"invalid config file: more than one YAML document; only one --- is allowed, at the top")
+	})
+
+	s.Run("one document may be marked at its start and its end", func() {
+		for _, content := range []string{"---\nurl: a\n", "# comment\n---\nurl: a\n...\n"} {
+			f, err := internal.ParseFile([]byte(content))
+
+			s.Require().NoError(err, content)
+			s.Equal("a", *f.URL)
+		}
+	})
+
 	s.Run("unknown key", func() {
 		_, err := internal.ParseFile([]byte("nope: 1\n"))
 
