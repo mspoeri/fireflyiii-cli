@@ -186,9 +186,9 @@ not supported, arguments, required flags, a missing `--yes`. The flag package st
 `accounts get 1 --token ...` has to fail before the token counts as an argument, which an error message would show. A
 flag does not take the name of a switch or a global flag for its value: `recurrences trigger 1 --date --dry-run`, with a
 forgotten date, would send the request. An argument with such a name behind white space, as in `"1 --dry-run"`, is
-refused for the same reason. So is such a value of a flag, but only if the operation changes something: a search can look
-for any text. A value that begins with such a name and goes on behind white space is not found: `--date "--dry-run "` is
-passed on as the date, and only the type of the flag can refuse it.
+refused for the same reason. So is a value of a flag with such a name anywhere in it, as in `--query "--dry-run {}"`, but
+only if the operation changes something: a search can look for any text, except for one that begins with such a name and
+`=`, as in `search transactions --query "--url=x foo"`. Behind `=`, no value is searched for flags.
 
 The handler goes on with the read-only mode, and after it the address and the token. It reads no input before that. A
 dry run skips these two steps, and `--yes`.

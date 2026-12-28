@@ -271,7 +271,8 @@ func (s *OperationSuite) TestErrors() {
 	s.Run("the name of a switch or a global flag behind a flag is no value", func() {
 		for _, value := range []string{
 			"--dry-run", "-dry-run", "--yes", "--batch", "--print-fields", "--token", "-url", "--read-only",
-			"--dry-run=true", "-yes=", "--token=SECRET", "-token=SECRET=a", "--help", "-help", "-h", "--h",
+			"--dry-run=true", "--dry-run=true x", "-yes=", "--token=SECRET", "-token=SECRET=a", "--token=SECRET a",
+			"--help", "-help", "-h", "--h",
 		} {
 			for _, args := range [][]string{
 				{"accounts", "list", "--limit", value, "SECRET"},
@@ -305,6 +306,11 @@ func (s *OperationSuite) TestErrors() {
 	s.Run("a switch or a global flag inside the value of a changing operation is refused", func() {
 		for value, name := range map[string]string{
 			"tags --dry-run": "--dry-run", "tags\t-yes=true": "-yes", " --help": "--help", "tags --token=SECRET": "--token",
+			"--dry-run tags": "--dry-run", "-dry-run\ttags": "-dry-run", "--dry-run\ntags": "--dry-run",
+			"--dry-run\u00a0tags": "--dry-run", "--dry-run ": "--dry-run", " --dry-run tags": "--dry-run",
+			"\t-dry-run tags": "-dry-run", "\n--yes tags": "--yes", " --dry-run=true tags": "--dry-run",
+			"--yes tags": "--yes", "--read-only tags": "--read-only", "--token SECRET": "--token",
+			" -token=SECRET tags": "-token", "--dry-run --yes": "--dry-run",
 		} {
 			for _, before := range [][]string{nil, {"--yes"}, {"--dry-run"}} {
 				_, err := s.load(slices.Concat([]string{"data", "destroy"}, before, []string{"--objects", value})...)
@@ -315,6 +321,15 @@ func (s *OperationSuite) TestErrors() {
 
 			inv, err := s.load("data", "destroy", "--yes", "--objects="+value)
 			s.Require().NoError(err)
+			s.Equal([]string{value}, inv.Query["objects"])
+		}
+	})
+
+	s.Run("a changing operation takes any other text", func() {
+		for _, value := range []string{"--dry-run-x tags", "---dry-run tags", "--tags --x", "-- tags", "dry-run tags"} {
+			inv, err := s.load("data", "destroy", "--yes", "--objects", value)
+
+			s.Require().NoError(err, value)
 			s.Equal([]string{value}, inv.Query["objects"])
 		}
 	})
