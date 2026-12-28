@@ -235,7 +235,8 @@ list needs the right `explode`:
 | `BudgetLimitStore` | `currency_id` is an integer | `"1"` gives 500, `1` gives 200. All other bodies accept the ID as text |
 | `CurrencyStore`, `CurrencyUpdate` | `default` instead of `primary` | `"primary": true`: 200, no change. `"default": true`: 200, the currency is primary. `"default": false`: 200, no change, so only `true` is allowed |
 | `PiggyBankAccountStore` | `account_id` | The server requires `accounts.0.account_id` |
-| `PiggyBankStore` | `transaction_currency_id`, `transaction_currency_code` | Without one of them 422 |
+| `PiggyBankStore` | `transaction_currency_id` | Without a currency 422. The server also accepts `transaction_currency_code`, but stores the primary currency: with `USD` on an account in USD, the piggy bank was in EUR |
+| `PiggyBankUpdate` | `transaction_currency_id` instead of `currency_id` and `currency_code` | `"transaction_currency_id": "12"`: 200, EUR became USD. `null` gives 500. With the fields of the spec, or with `transaction_currency_code`: 200, no change |
 | `AccountUpdate` | `liability_direction` | `debit` on a loan with `credit`: 200, changed |
 | `AccountStore`, `AccountUpdate` | `object_group_id`, `object_group_title` | 200, the account is in the group. With both, the ID wins, but in an update an empty or null title removes the account from its group, even with an ID. A `null` ID gives 422 |
 | `TransactionSplitStore` | `latitude`, `longitude`, `zoom_level` | 200, stored. With only some of them: 200, no location. A latitude of 91 gives 422 |

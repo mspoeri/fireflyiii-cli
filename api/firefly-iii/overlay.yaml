@@ -543,11 +543,21 @@ actions:
       transaction_currency_id:
         type: string
         example: '1'
-        description: Use either this or the code.
-      transaction_currency_code:
+        description: >-
+          The ID of the currency. The server has a field for the code too, but then stores the primary currency.
+  - target: $.components.schemas.PiggyBankUpdate.properties.currency_id
+    description: The server reads transaction_currency_id, not currency_id.
+    remove: true
+  - target: $.components.schemas.PiggyBankUpdate.properties.currency_code
+    description: The server has no working field for the code of the currency, only transaction_currency_id.
+    remove: true
+  - target: $.components.schemas.PiggyBankUpdate.properties
+    description: The server changes the currency with transaction_currency_id; null gives 500, so it is not nullable.
+    update:
+      transaction_currency_id:
         type: string
-        example: EUR
-        description: Use either this or the id.
+        example: '1'
+        description: The ID of the currency.
   - target: $.components.schemas.AccountUpdate.properties
     description: The server updates liability_direction.
     update:
