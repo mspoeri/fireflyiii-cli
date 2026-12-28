@@ -166,8 +166,12 @@ because the flag package stops at the first argument and would take a later flag
 
 For each input, the handler first checks the text of the JSON (`firefly_json.go`), because this does not depend on the
 API. It refuses bytes that are not UTF-8, a byte order mark at the start, and half of a surrogate pair, such as
-`\ud800`. PHP cannot read such a body: the server takes it as empty and can report success. The text of an upload is
-not checked.
+`\ud800`.
+
+- PHP cannot read such a body: the server takes it as empty and can report success.
+- In a batch, the whole line is checked before it is decoded. Go would put U+FFFD in place of what is not readable in the
+  path and query.
+- The text of an upload is not checked.
 
 Then the adapter checks what depends on the API (`binding.go`, `body.go`, `duplicates.go`):
 

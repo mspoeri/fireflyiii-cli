@@ -78,11 +78,12 @@ func (r *fireflyRun) batch(ctx context.Context) error {
 
 // batchCall checks and sends the request of one line.
 func (r *fireflyRun) batchCall(ctx context.Context, line []byte) batchLine {
-	req, err := parseEnvelope(r.spec, line)
-	if err != nil {
+	// The whole line is checked before it is decoded, because that would replace what is not readable.
+	if err := checkJSONText(line); err != nil {
 		return batchError(err)
 	}
-	if err = checkJSONText(req.body); err != nil {
+	req, err := parseEnvelope(r.spec, line)
+	if err != nil {
 		return batchError(err)
 	}
 	if err = r.svc.Validate(req.build()); err != nil {

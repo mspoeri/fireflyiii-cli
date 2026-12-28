@@ -774,8 +774,10 @@ func (s *FireflySuite) TestBatch() {
 		s.Equal(2, s.api.closed)
 	})
 
-	s.Run("an unreadable body is neither checked nor sent", func() {
-		s.Require().EqualError(s.run(`{"body":{"a":"\ud800"}}`+"\n"+`{"body":{"b":1}}`, batch("store")), errBatch)
+	s.Run("an unreadable line is neither checked nor sent", func() {
+		stdin := `{"body":{"a":"\ud800"}}` + "\n" + `{"query":{"q":"\ud800"},"body":{}}` + "\n" + `{"body":{"b":1}}`
+
+		s.Require().EqualError(s.run(stdin, batch("store")), errBatch)
 
 		s.Equal([]string{`validate {"b":1}`, `call {"b":1}`}, s.api.calls)
 		s.Contains(s.lines()[0], `"result":"invalid","kind":"invalid-request","error":"invalid JSON: unpaired surrogate`)
@@ -815,7 +817,17 @@ func (s *FireflySuite) TestBatchEnvelope() {
 		"path value is a list": {`{"path":{"id":["1"]}}`, "path id: expected string, number or boolean"},
 		"path value is null":   {`{"path":{"id":null}}`, "path id: expected string, number or boolean"},
 		"query item is object": {`{"path":{"id":1},"query":{"q":[{}]}}`, "query q: expected string, number or boolean"},
-		"value fails a check":  {`{"path":{"id":"x"}}`, "path id: no id"},
+		"path is not UTF-8": {
+			"{\"path\":{\"id\":\"\xfc\"}}",
+			"invalid JSON: not valid UTF-8; save the input as UTF-8 without a byte order mark",
+		},
+		"query is not UTF-8": {
+			"{\"path\":{\"id\":1},\"query\":{\"q\":\"\xfc\"}}",
+			"invalid JSON: not valid UTF-8; save the input as UTF-8 without a byte order mark",
+		},
+		"path has half a pair":  {`{"path":{"id":"\ud800"}}`, `invalid JSON: unpaired surrogate \\ud800`},
+		"query has half a pair": {`{"query":{"q":["\udc00"]}}`, `invalid JSON: unpaired surrogate \\udc00`},
+		"value fails a check":   {`{"path":{"id":"x"}}`, "path id: no id"},
 	} {
 		s.Run(name, func() {
 			s.Require().EqualError(s.run(in.line, batch("delete")), errBatch)
