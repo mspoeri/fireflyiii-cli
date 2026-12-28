@@ -596,7 +596,7 @@ func (s *WebhooksSuite) TestGetSingleMessage() {
 
 	s.Run("a message id that is not an integer is a usage error", func() {
 		s.requireUsage(s.run(shared, "webhooks", "get-single-message", id, "x"),
-			`error: usage error: webhooks get-single-message: <messageId>: invalid value "x", expected integer`)
+			`error: usage error: webhooks get-single-message: <messageId>: `+notAnID)
 	})
 
 	s.Run("get-single-message without the message id is a usage error", func() {
@@ -681,8 +681,7 @@ func (s *WebhooksSuite) TestGetSingleMessageAttempt() {
 
 	s.Run("an attempt id that is not an integer is a usage error", func() {
 		s.requireUsage(s.run(shared, "webhooks", "get-single-message-attempt", id, "1", "x"),
-			`error: usage error: webhooks get-single-message-attempt: <attemptId>: invalid value "x", `+
-				`expected integer`)
+			`error: usage error: webhooks get-single-message-attempt: <attemptId>: `+notAnID)
 	})
 
 	s.Run("get-single-message-attempt without the attempt id is a usage error", func() {

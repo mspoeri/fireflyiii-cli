@@ -34,6 +34,8 @@ const (
 	envReadOnly  = "FIREFLY_READ_ONLY"
 	// unknownID is an object id that no instance of a test run reaches.
 	unknownID = "999999999"
+	// notAnID is the reason to refuse an ID.
+	notAnID = "an ID is a number from 1 to 2147483646, written in digits only"
 )
 
 // cliInput is what one CLI run gets besides its arguments.
