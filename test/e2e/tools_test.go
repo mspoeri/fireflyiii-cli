@@ -28,6 +28,8 @@ type ownTransaction struct {
 	// id is the id of the transaction group, which the command takes; journal is the id of its split, which a link has.
 	id, journal string
 	description string
+	// date and amount are as the server writes them. Only the tests of `tools edit-transactions` set them.
+	date, amount string
 }
 
 // newPair books two transactions on f. Their ids differ from their journal ids, so that a mix-up of the two is noticed.
