@@ -14,7 +14,7 @@
   <a href=".golangci.yaml"><img alt="Lint: golangci-lint" src="https://img.shields.io/badge/lint-golangci--lint-brightgreen"></a>
   <a href="https://github.com/mspoeri/fireflyiii-cli/releases/latest"><img alt="Release" src="https://img.shields.io/github/v/release/mspoeri/fireflyiii-cli?label=release"></a>
   <a href="go.mod"><img alt="Go version" src="https://img.shields.io/github/go-mod/go-version/mspoeri/fireflyiii-cli"></a>
-  <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-blue"></a>
+  <a href="LICENSE"><img alt="License: AGPL-3.0-only" src="https://img.shields.io/badge/license-AGPL--3.0--only-blue"></a>
 </p>
 
 `ff3` is a command line tool for [Firefly III](https://www.firefly-iii.org/). Use it in a terminal, in a script or
@@ -133,4 +133,4 @@ The agent has all rights of your user, because Firefly III has no read-only toke
 - For developers: [development](docs/development.md), [architecture](docs/architecture.md),
   [Firefly III API](docs/firefly-iii-api.md) and [releases](docs/releases.md)
 
-[MIT license](LICENSE).
+License: [AGPL-3.0-only](LICENSE).
