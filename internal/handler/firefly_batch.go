@@ -83,6 +83,9 @@ func (r *fireflyRun) batchCall(ctx context.Context, line []byte) batchLine {
 		return batchError(err)
 	}
 	req, err := parseEnvelope(r.spec, line)
+	if err == nil && r.spec.Body == cli.BodyJSON {
+		err = checkJSONValue(req.body)
+	}
 	if err != nil {
 		return batchError(err)
 	}

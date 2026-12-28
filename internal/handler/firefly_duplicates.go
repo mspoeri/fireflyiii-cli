@@ -1,4 +1,4 @@
-package firefly
+package handler
 
 import (
 	"bytes"
@@ -10,8 +10,7 @@ import (
 )
 
 // duplicateFields returns the paths of all keys that an object has more than once, at every level of the valid JSON
-// value raw, sorted and each path once. It looks at the text only, because the walk along the Go type does not enter
-// every value. Keys match exactly, as in that walk.
+// value raw, sorted and each path once. Keys match exactly, as in the check of the field names by the adapter.
 func duplicateFields(raw json.RawMessage) []string {
 	s := duplicateScan{dec: json.NewDecoder(bytes.NewReader(raw)), found: map[string]bool{}}
 	s.dec.UseNumber() // without it, a number too large for a float64 would end the scan
@@ -76,7 +75,7 @@ func (s *duplicateScan) member(step segment) {
 	s.open = s.open[:len(s.open)-1]
 }
 
-// path returns the path of step in the open value, in the form of [fieldPath] and [itemPath].
+// path returns the path of step in the open value, such as transactions[0].amount.
 func (s *duplicateScan) path(step segment) string {
 	var path strings.Builder
 	for _, open := range append(s.open, step) {
