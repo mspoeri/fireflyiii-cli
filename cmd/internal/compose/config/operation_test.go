@@ -218,6 +218,39 @@ func (s *OperationSuite) TestErrors() {
 		s.Equal([]string{"--batch"}, inv.Query["limit"])
 	})
 
+	s.Run("a switch or a global flag inside an argument is refused", func() {
+		for arg, name := range map[string]string{
+			"42 --batch":           "--batch",
+			"42 -batch":            "-batch",
+			"42\t--print-fields":   "--print-fields",
+			"42\u00a0--batch=true": "--batch",
+			" --batch":             "--batch",
+			"42 --token=SECRET":    "--token",
+			"42 --url SECRET":      "--url",
+			"42 x --help --batch":  "--help",
+			"42 -h":                "-h",
+		} {
+			for _, args := range [][]string{{arg}, {"42", arg}, {"--batch", arg}} {
+				_, err := s.load(append([]string{"accounts", "update"}, args...)...)
+
+				s.Require().ErrorIs(err, apperror.ErrUsage, args)
+				s.Require().EqualError(err, "usage error: accounts update: the flag "+name+" is part of another argument; "+
+					`give it separately, or write "--" before the arguments, see 'ff3 help accounts update'`)
+			}
+		}
+	})
+
+	s.Run("any other text in an argument is its value", func() {
+		for _, args := range [][]string{
+			{"42--batch"}, {"a --b"}, {"a - b"}, {"a -- b"}, {"a batch"}, {"a ---batch"}, {"a --batch-x"}, {"--", "42 --batch"},
+		} {
+			inv, err := s.load(append([]string{"accounts", "update"}, args...)...)
+
+			s.Require().NoError(err, args)
+			s.Equal(args[len(args)-1:], inv.Args)
+		}
+	})
+
 	s.Run("a flag with a bad syntax is shown without its value", func() {
 		for _, args := range [][]string{
 			{"accounts", "update", "---token=a", "42"},

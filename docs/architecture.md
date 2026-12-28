@@ -173,6 +173,7 @@ the server.
 flags. This happens before the address and the token are checked. An argument that begins with a dash is refused,
 because the flag package stops at the first argument and would take a later flag for a file name. A flag does not take
 the name of a switch or a global flag for its value: the value has been forgotten, and the switch would have no effect.
+An argument with such a name behind white space, as in `"1 --batch"`, is refused for the same reason.
 
 For each input, the handler first checks the text of the JSON (`firefly_json.go`, `firefly_duplicates.go`):
 
