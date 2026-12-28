@@ -27,7 +27,7 @@ const (
 	inputDir = "/in"
 	// dryRun is the flag of every operation that changes something: it prints the request instead of sending it.
 	dryRun = "--dry-run"
-	// confirmFlag is the flag without which `data destroy` and `data purge` refuse to run.
+	// confirmFlag is the flag without which `data destroy`, `data purge` and `users delete` refuse to run.
 	confirmFlag = "--yes"
 	// readOnlyFlag is the global flag that refuses every operation that changes something; envReadOnly is its variable.
 	readOnlyFlag = "--read-only"

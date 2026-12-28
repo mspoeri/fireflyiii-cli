@@ -57,8 +57,8 @@ ff3 transactions store lunch.json
 The [scripting guide](docs/scripting.md) starts with cases like these and goes on to CSV imports and bulk changes.
 
 > [!WARNING]
-> `ff3` never asks for confirmation. A `delete` is carried out at once. Only `data destroy` and `data purge`, which
-> delete in bulk, need `--yes`. `--dry-run` shows a request without sending it.
+> `ff3` never asks for confirmation. A `delete` is carried out at once. Only `data destroy`, `data purge` and
+> `users delete`, which delete in bulk, need `--yes`. `--dry-run` shows a request without sending it.
 
 ## Install
 

@@ -4,8 +4,8 @@ Checked with Firefly III 6.7.23.
 
 ## Commands that can lose data
 
-`data destroy` and `data purge` run only with `--yes`. Every other command acts at once, without a question.
-[`--dry-run`](reference.md#dry-run) shows a request without sending it, and
+`data destroy`, `data purge` and `users delete` run only with `--yes`. Every other command acts at once, without a
+question. [`--dry-run`](reference.md#dry-run) shows a request without sending it, and
 [`--read-only`](reference.md#read-only-mode) refuses every command that changes something.
 
 - `data destroy` deletes everything of one kind, for example all budgets with `--objects budgets`. `data purge`
