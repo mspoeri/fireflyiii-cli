@@ -9,6 +9,10 @@ import (
 	"net/http"
 )
 
+// Date is a value with the format date or date-time, as text. It is a type of its own only to be found by the check for
+// days that do not exist.
+type Date string
+
 // Binding holds the typed values of one call of an operation and the client method that sends them.
 type Binding struct {
 	Meta OperationMeta
@@ -2534,7 +2538,7 @@ func Bindings() map[string]func() Binding {
 			}
 		},
 		"storeCurrencyExchangeRatesByDate": func() Binding {
-			var date string
+			var date Date
 			var params StoreCurrencyExchangeRatesByDateParams
 
 			return Binding{
@@ -2610,7 +2614,7 @@ func Bindings() map[string]func() Binding {
 		"deleteSpecificCurrencyExchangeRateOnDate": func() Binding {
 			var from string
 			var to string
-			var date string
+			var date Date
 			var params DeleteSpecificCurrencyExchangeRateOnDateParams
 
 			return Binding{
@@ -2636,7 +2640,7 @@ func Bindings() map[string]func() Binding {
 		"listSpecificCurrencyExchangeRateOnDate": func() Binding {
 			var from string
 			var to string
-			var date string
+			var date Date
 			var params ListSpecificCurrencyExchangeRateOnDateParams
 
 			return Binding{
@@ -2665,7 +2669,7 @@ func Bindings() map[string]func() Binding {
 		"updateCurrencyExchangeRateByDate": func() Binding {
 			var from string
 			var to string
-			var date string
+			var date Date
 			var params UpdateCurrencyExchangeRateByDateParams
 
 			return Binding{

@@ -206,6 +206,13 @@ success and returns unfiltered data.
 | `batch finish` | No parameter | `apply_rules` | `apply_rules=true` in the query runs the rules. In the body it does nothing, because the server compares with the text `true` |
 | `budget-limits list`, `budgets list-limit`, `bills list-rule`, `subscriptions list-rule`, `webhooks get-messages` | No parameters for pages | `limit`, `page` | With three objects, `limit=1&page=2` gave `per_page` 1, `current_page` 2 and `total_pages` 3. There were no webhook messages; the answer repeated `limit` and `page` |
 
+Some dates have no format `date` in the spec. `ff3` needs it to refuse a day that does not exist:
+
+| Command | Value | Evidence |
+| --- | --- | --- |
+| `exchange-rates get-on-date`, `delete-on-date`, `update-on-date`, `store-by-date` | `<date>` | `delete-on-date EUR USD 2026-02-30` deleted the rate of 2026-03-02 |
+| `autocomplete get-accounts` | `--date` | 422 for `2026-02-30`; the format is added so that all dates are checked in the same way |
+
 The server reads lists in two forms, and drops values without an error if it gets the other one. An action that adds a
 list needs the right `explode`:
 

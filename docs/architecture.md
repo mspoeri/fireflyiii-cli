@@ -121,8 +121,9 @@ one implementation for all operations. The table contains no logic, and `TestNoL
 
 The API description is not read at run time, so the types are checked when `ff3` is built.
 
-- Dates, UUIDs, e-mail addresses and embedded JSON are plain strings, because `ff3` does
-  [not check formats](#checks-before-sending).
+- UUIDs, e-mail addresses and embedded JSON are plain strings, because `ff3` does
+  [not check formats](#checks-before-sending). Dates are strings of the type `Date`, by which the check for days that do
+  not exist finds them.
 - The client that parses answers is not generated, because answers are passed on unread. The template that takes its
   place, `no-client-with-responses.tmpl`, must contain text: an empty one does not replace the built-in template.
 - The models stay in the adapter. In the port they would tie the domain to the API.
@@ -180,6 +181,7 @@ Then the adapter checks what depends on the API (`binding.go`, `body.go`, `dupli
 | Path | Empty, `.` and `..`; the wrong type | `budgets/3/limits/..` would be the budget itself |
 | Query names | Unknown; required and missing | In a batch the names come from the user |
 | Query values | Empty or only spaces; the wrong type; not in the enum | The server drops an empty filter and returns everything |
+| Path and query values with the format `date` | A day `YYYY-MM-DD` that does not exist, with or without a time | The server ignores 2026-13-01 or reads 2026-02-30 as 2026-03-02, and would delete the exchange rate of that day |
 | Body fields | Duplicate | The server applies only the last one |
 | Body fields | Unknown | The server ignores them: with `nmae` for `name`, an update would report success and change nothing |
 | Body fields | Missing, if the overlay lists them under `x-ff3-required` | Their values are lost without an error: an update of a user without `role` removes the role |

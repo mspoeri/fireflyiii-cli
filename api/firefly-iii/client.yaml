@@ -11,14 +11,15 @@ generate:
   client: true
 output-options:
   # The server validates formats, and it accepts more than the spec says: a plain date in a date-time field, for
-  # example. Typed as strings, the values pass through unchanged.
+  # example. Typed as strings, the values pass through unchanged. Date is a string too, declared in operations.tmpl: the
+  # adapter refuses a day that does not exist in it.
   type-mapping:
     string:
       formats:
         date:
-          type: string
+          type: Date
         date-time:
-          type: string
+          type: Date
         uuid:
           type: string
         email:
