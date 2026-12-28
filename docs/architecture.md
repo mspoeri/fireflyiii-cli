@@ -59,6 +59,8 @@ not import, with the reason. The idea behind them:
 
 - Dependencies point to the port: handler to domain to port, and adapter to port. Handlers and adapters do not know each
   other; only compose sees both.
+- The port holds definitions only: interfaces, types, constants and errors. The only functions are the methods of the
+  error types. The linter checks imports, not this; `TestNoLogic` in `internal/port` does.
 - Validation of the input as such belongs in the handler. What depends on the API belongs in the adapter. No linter
   checks this.
 - The domain has an allow list (`domain-allow`): the standard library and `internal/port`. A library that the domain
@@ -119,7 +121,8 @@ client:
 
 `Bindings()` returns a constructor per operation. It creates typed variables for path arguments, query parameters and
 body, and a function that passes them to the client. `binding.go` in the adapter fills these variables by reflection,
-one implementation for all operations. The table contains no logic, and `TestNoLogic` fails if the template adds some.
+one implementation for all operations. The table contains no logic, and `TestNoLogic` of that
+package fails if the template adds some.
 
 The API description is not read at run time, so the types are checked when `ff3` is built.
 
