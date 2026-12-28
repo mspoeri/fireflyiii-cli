@@ -11,8 +11,14 @@ import (
 
 // duplicateFields returns the paths of all keys that an object has more than once, at every level of the valid JSON
 // value raw, sorted and each path once. Keys match exactly, as in the check of the field names by the adapter.
-func duplicateFields(raw json.RawMessage) []string {
-	s := duplicateScan{dec: json.NewDecoder(bytes.NewReader(raw)), found: map[string]bool{}}
+func duplicateFields(raw json.RawMessage) []string { return scanDuplicates(raw, false) }
+
+// duplicateKeys returns the keys that a valid JSON object has more than once, sorted, without those of the objects in
+// it. A map keeps the last value only, which would silently change the request.
+func duplicateKeys(object json.RawMessage) []string { return scanDuplicates(object, true) }
+
+func scanDuplicates(raw json.RawMessage, topOnly bool) []string {
+	s := duplicateScan{dec: json.NewDecoder(bytes.NewReader(raw)), topOnly: topOnly, found: map[string]bool{}}
 	s.dec.UseNumber() // without it, a number too large for a float64 would end the scan
 	s.value()
 
@@ -21,9 +27,10 @@ func duplicateFields(raw json.RawMessage) []string {
 
 // duplicateScan reads a valid JSON value token by token, so its errors are not reachable; they would end the scan.
 type duplicateScan struct {
-	dec   *json.Decoder
-	open  []segment // the way to the current value; a path is built from it only for a duplicate
-	found map[string]bool
+	dec     *json.Decoder
+	topOnly bool      // skip the values of the outermost object
+	open    []segment // the way to the current value; a path is built from it only for a duplicate
+	found   map[string]bool
 }
 
 // segment is one step of a path: the key of an object or, if isItem is set, the index in an array.
@@ -70,9 +77,21 @@ func (s *duplicateScan) object() {
 
 // member reads the value behind step.
 func (s *duplicateScan) member(step segment) {
+	if s.topOnly {
+		s.skip()
+
+		return
+	}
 	s.open = append(s.open, step)
 	s.value()
 	s.open = s.open[:len(s.open)-1]
+}
+
+// skip passes over a value.
+func (s *duplicateScan) skip() {
+	if err := s.dec.Decode(new(json.RawMessage)); err != nil {
+		return
+	}
 }
 
 // path returns the path of step in the open value, such as transactions[0].amount.

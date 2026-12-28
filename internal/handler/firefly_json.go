@@ -56,24 +56,41 @@ func checkJSONValue(data []byte) error {
 }
 
 func singleValue(data []byte) (json.RawMessage, error) {
+	var raw, next json.RawMessage
+	rest, err := decodeFirst(data, &raw)
+	if err != nil {
+		return nil, err
+	}
+	if len(rest) == 0 {
+		return raw, nil
+	}
+	if _, err := decodeFirst(rest, &next); err != nil {
+		return nil, err
+	}
+
+	return nil, &port.InvalidRequestError{Reason: moreThanOneValue}
+}
+
+const moreThanOneValue = "more than one JSON value"
+
+// decodeFirst decodes the first JSON value of data into target, which points to a [json.RawMessage] or to a map with
+// strings as keys, and keeps the text of numbers. It returns what follows the value, without the space in front. The
+// error is a [*port.InvalidRequestError].
+func decodeFirst(data []byte, target any) ([]byte, error) {
 	dec := json.NewDecoder(bytes.NewReader(data))
-	var raw json.RawMessage
-	if err := dec.Decode(&raw); err != nil {
+	dec.UseNumber()
+	if err := dec.Decode(target); err != nil {
+		reason := "invalid JSON: " + err.Error()
 		if errors.Is(err, io.EOF) {
-			return nil, &port.InvalidRequestError{Reason: "no JSON value"}
+			reason = "no JSON value"
+		} else if typeErr, ok := errors.AsType[*json.UnmarshalTypeError](err); ok {
+			reason = "expected object, got " + typeErr.Value
 		}
 
-		return nil, &port.InvalidRequestError{Reason: "invalid JSON: " + err.Error()}
+		return nil, &port.InvalidRequestError{Reason: reason}
 	}
-	var next json.RawMessage
-	switch err := dec.Decode(&next); {
-	case errors.Is(err, io.EOF):
-		return raw, nil
-	case err != nil:
-		return nil, &port.InvalidRequestError{Reason: "invalid JSON: " + err.Error()}
-	default:
-		return nil, &port.InvalidRequestError{Reason: "more than one JSON value"}
-	}
+
+	return bytes.TrimLeft(data[dec.InputOffset():], " \t\r\n"), nil
 }
 
 // Lengths of the escape sequences in a JSON string.
