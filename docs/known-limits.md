@@ -14,6 +14,10 @@ question. [`--dry-run`](reference.md#dry-run) shows a request without sending it
   the text of notes stay on the server.
 - Deleting a rule group deletes its rules. `data destroy --objects rules` also deletes the rule groups.
 - An update of a transaction can delete [splits](scripting.md#split-transactions).
+- `recurrences update` replaces the list of transactions: it deletes every transaction that is not in your list with its
+  right `id`. An entry with the `id` `"0"`, or with one that does not exist, can count as a new transaction. If it is
+  incomplete, the update fails after the others are deleted. If none is left, `recurrences get` and `recurrences list`
+  fail until you delete the recurrence. An entry [without `id`](scripting.md#change-entries) deletes nothing.
 - `users update` with `"role": null` removes the [role](scripting.md#users), and the API cannot give it back.
 - `preferences store` with `null`, an empty text or only spaces as `data` deletes the preference of that name. Firefly
   III can create it again with its default value. `language` and `locale` are not deleted: the command ends with a server
@@ -31,8 +35,10 @@ question. [`--dry-run`](reference.md#dry-run) shows a request without sending it
 
 ### Ignored filters
 
-- `insight` commands and `data export-transactions` ignore an ID in `--accounts` that does not exist. If none is
-  left, you get the data of all accounts.
+- `insight` commands and `data export-transactions` ignore an ID in `--accounts` that does not exist or belongs to
+  another type of account, for example an expense account. If none is left, you get the data of all accounts.
+- The `insight` commands also ignore an unknown ID in `--budgets`, `--categories`, `--bills` and `--tags`. If none is
+  left, you get all budgets, categories, bills or tags.
 - `insight transfer-total`, `transfer-tag` and `transfer-no-tag` apply `--accounts` only to the account that receives
   the money.
 - `recurrences list-transaction` and `link-types list-transaction` return all transactions if the recurrence or link
@@ -79,7 +85,8 @@ in [this recipe](scripting.md#change-a-list-inside-an-entry); `--print-fields` p
 reports success, but the location stays.
 
 If you send an account with both `object_group_id` and `object_group_title`, the ID wins. To change the group by its
-title, leave out the ID. To take an account out of its group, send only `"object_group_title": ""`.
+title, leave out the ID. To take an account out of its group, send only `"object_group_title": ""`. For a piggy bank,
+this is the only way: `"object_group_id": "0"` in `piggy-banks update` changes nothing.
 
 The location of a split needs `latitude`, `longitude` and `zoom_level`. If one is missing, `transactions store` reports
 success but stores no location, and `transactions update` ends with a server error. To remove the location,

@@ -29,8 +29,8 @@ func (b *binding) bindPath(values []string) error {
 	}
 	for i, value := range values {
 		name := b.Meta.Args[i].Name
-		if isID(name) {
-			if reason := invalidID(value); reason != "" {
+		if isPathID(name) {
+			if reason := invalidPathID(value); reason != "" {
 				return &port.InvalidRequestError{Arg: name, Reason: reason}
 			}
 		}
@@ -160,6 +160,9 @@ func parseValue(value string, t reflect.Type, param client.QueryMeta) (reflect.V
 	target := reflect.New(t)
 	if err := runtime.BindStringToObject(value, target.Interface()); err != nil {
 		return reflect.Value{}, wrongType(value, valueKind(t))
+	}
+	if reason := invalidQueryID(param.Name, value); reason != "" {
+		return reflect.Value{}, reason
 	}
 	if checked, ok := reflect.TypeAssert[enum](target); ok && !checked.Valid() {
 		return reflect.Value{}, notInEnum(value, param.Enum)

@@ -159,6 +159,19 @@ For some commands, the changed value alone is not enough:
 | `recurrences update` | `transactions`, a list with the `id` of each |
 | `webhooks update` | `triggers`, `responses` and `deliveries` |
 
+Take the `id` of each transaction of a recurrence from `recurrences get`. A number that is not the `id` of one of them
+[can destroy the recurrence](known-limits.md#commands-that-can-lose-data).
+
+An entry without `id` deletes nothing. What it does depends on the other entries:
+
+- If they name all transactions of the recurrence, it adds a new one. If it is incomplete, the update fails and changes
+  nothing.
+- If they name all but one, it changes that one, for example the only transaction of a recurrence.
+- In any other case, Firefly III refuses the update.
+
+An update that adds a transaction ignores the changes in the other entries and still reports success. Send these changes
+in an update of their own.
+
 ## Notice errors in a pipe
 
 A pipe returns the exit code of its last command, so `ff3 ... | jq ...` returns 0 even if `ff3` failed. In bash and zsh,

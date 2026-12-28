@@ -15,9 +15,9 @@ import (
 
 // checkBody checks that data is a JSON value of the generated type t. All unknown fields are reported together; without
 // any, all missing fields of required are, then the first value of a wrong JSON type, then the first invalid enum
-// value, and then the first date whose day does not exist. required holds the fields whose values are lost without an
-// error when they are absent. The required lists of the spec are not enforced, because several are wrong; the server
-// enforces its own.
+// value, then the first invalid ID, and then the first date whose day does not exist. required holds the fields whose
+// values are lost without an error when they are absent. The required lists of the spec are not enforced, because
+// several are wrong; the server enforces its own.
 func checkBody(data []byte, t reflect.Type, required []string) error {
 	// The handler has checked the text and says what is wrong with it. The walk would panic on input that nobody checked.
 	if !json.Valid(data) {
@@ -29,10 +29,10 @@ func checkBody(data []byte, t reflect.Type, required []string) error {
 	if isNull(raw) {
 		c.wrongType(rootPath, t, raw)
 	} else {
-		c.value(rootPath, raw, t)
+		c.value(rootPath, noName, raw, t)
 	}
 	missing := missingFields(raw, required)
-	values := slices.Concat(c.types, c.enums, c.days)
+	values := slices.Concat(c.types, c.enums, c.ids, c.days)
 
 	switch {
 	case len(c.unknown) > 0:
@@ -68,6 +68,9 @@ func missingFields(raw json.RawMessage, required []string) []string {
 // rootPath is the path of the body itself.
 const rootPath = ""
 
+// noName is the field name of a value that no field holds: the body itself, and the values of a map with free keys.
+const noName = ""
+
 // JSON type names in error texts, next to those of the parameter values.
 const (
 	wordObject = "object"
@@ -80,15 +83,22 @@ type bodyCheck struct {
 	unknown []string // paths of the fields the type does not have
 	types   []string // values of a wrong JSON type
 	enums   []string // values outside their enum
+	ids     []string // values that are no ID, in a field for one
 	days    []string // dates whose day does not exist
 }
 
-// value checks raw against t. null passes everywhere below the root: it is sent, and the server decides.
-func (c *bodyCheck) value(path string, raw json.RawMessage, t reflect.Type) {
+// value checks raw against t. name is the field that holds raw, directly or in a list. null passes everywhere below the
+// root but for the field id: it is sent, and the server decides.
+func (c *bodyCheck) value(path, name string, raw json.RawMessage, t reflect.Type) {
 	if t.Kind() == reflect.Pointer {
 		t = t.Elem()
 	}
-	if isNull(raw) || isOpaque(t) {
+	if isNull(raw) {
+		c.id(path, invalidBodyNull(name))
+
+		return
+	}
+	if isOpaque(t) {
 		return
 	}
 	if jsonTypeOf(raw) != jsonTypeFor(t) {
@@ -103,12 +113,12 @@ func (c *bodyCheck) value(path string, raw json.RawMessage, t reflect.Type) {
 		// The spec cannot tell which keys are dates. The other keys are currency codes, which never look like one.
 		members(raw, func(key string, value json.RawMessage) {
 			c.day(fieldPath(path, key), key, reflect.TypeFor[client.Date]())
-			c.value(fieldPath(path, key), value, t.Elem())
+			c.value(fieldPath(path, key), noName, value, t.Elem())
 		})
 	case reflect.Slice:
-		c.array(path, raw, t)
+		c.array(path, name, raw, t)
 	default:
-		c.scalar(path, raw, t)
+		c.scalar(path, name, raw, t)
 	}
 }
 
@@ -116,7 +126,7 @@ func (c *bodyCheck) object(path string, raw json.RawMessage, t reflect.Type) {
 	members(raw, func(key string, value json.RawMessage) {
 		for field := range t.Fields() {
 			if jsonName(field) == key {
-				c.value(fieldPath(path, key), value, field.Type)
+				c.value(fieldPath(path, key), key, value, field.Type)
 
 				return
 			}
@@ -125,18 +135,18 @@ func (c *bodyCheck) object(path string, raw json.RawMessage, t reflect.Type) {
 	})
 }
 
-func (c *bodyCheck) array(path string, raw json.RawMessage, t reflect.Type) {
+func (c *bodyCheck) array(path, name string, raw json.RawMessage, t reflect.Type) {
 	var items []json.RawMessage
 	if err := json.Unmarshal(raw, &items); err != nil {
 		return // not reachable: raw is a valid array
 	}
 	for i, item := range items {
-		c.value(itemPath(path, i), item, t.Elem())
+		c.value(itemPath(path, i), name, item, t.Elem())
 	}
 }
 
 // scalar decodes a value of the right JSON type, which fails for numbers only: fractions and overflows of integers.
-func (c *bodyCheck) scalar(path string, raw json.RawMessage, t reflect.Type) {
+func (c *bodyCheck) scalar(path, name string, raw json.RawMessage, t reflect.Type) {
 	target := reflect.New(t)
 	if err := json.Unmarshal(raw, target.Interface()); err != nil {
 		c.types = append(c.types, prefixed(path, fmt.Sprintf("expected %s, got number %s", kindWord(valueKind(t)), raw)))
@@ -148,7 +158,14 @@ func (c *bodyCheck) scalar(path string, raw json.RawMessage, t reflect.Type) {
 	if len(allowed) > 0 && !slices.Contains(allowed, value) {
 		c.enums = append(c.enums, prefixed(path, notInEnum(value, allowed)))
 	}
-	c.day(path, target.Elem().String(), t)
+	c.id(path, invalidBodyID(name, value))
+	c.day(path, value, t)
+}
+
+func (c *bodyCheck) id(path, reason string) {
+	if reason != "" {
+		c.ids = append(c.ids, prefixed(path, reason))
+	}
 }
 
 func (c *bodyCheck) day(path, value string, t reflect.Type) {
