@@ -14,6 +14,9 @@ import (
 // stdinName is the input argument that stands for standard input, as in cat.
 const stdinName = "-"
 
+// errNotOpened stands for an error whose text can show a secret.
+var errNotOpened = errors.New("cannot be opened")
+
 // ErrInputTooLarge is returned when an input exceeds the limit set with WithMaxBytes.
 var ErrInputTooLarge = errors.New("input too large")
 
@@ -95,7 +98,7 @@ func checkInput(streams IO, name string) error {
 	case name == "":
 		return fmt.Errorf("%w: a file name is empty", apperror.ErrUsage)
 	case streams.Open == nil || streams.Stat == nil:
-		return fmt.Errorf("%w: reading files is not available, got %q", apperror.ErrUsage, name)
+		return fmt.Errorf("%w: reading files is not available, got %q", apperror.ErrUsage, ShownArg(name))
 	default:
 		return checkFile(streams, name)
 	}
@@ -106,17 +109,32 @@ func checkInput(streams IO, name string) error {
 func checkFile(streams IO, name string) error {
 	info, err := streams.Stat(name)
 	if err == nil && info.IsDir() {
-		return &fs.PathError{Op: "read", Path: name, Err: syscall.EISDIR}
+		return openError(name, &fs.PathError{Op: "read", Path: name, Err: syscall.EISDIR})
 	}
 	if err == nil && !info.Mode().IsRegular() {
 		return nil
 	}
 	f, err := streams.Open(name)
 	if err != nil {
-		return err
+		return openError(name, err)
 	}
 
 	return closeInput(name, f)
+}
+
+// openError returns the error for an input that cannot be read. If name is a flag, it is one behind "--", and err
+// shows its value, which can be a secret. Then only the reason is kept.
+func openError(name string, err error) error {
+	shown := ShownArg(name)
+	if shown == name {
+		return err
+	}
+	reason := errNotOpened
+	if pathErr, ok := errors.AsType[*fs.PathError](err); ok {
+		reason = pathErr.Err
+	}
+
+	return fmt.Errorf("open input: open %s: %w", shown, reason)
 }
 
 // readInput passes an input that checkInput has accepted to fn.
@@ -126,7 +144,7 @@ func readInput(streams IO, name string, fn func(string, io.Reader) error, option
 	}
 	f, err := streams.Open(name)
 	if err != nil {
-		return err
+		return openError(name, err)
 	}
 	readErr := consume(name, f, fn, options)
 	if closeErr := closeInput(name, f); closeErr != nil {
@@ -138,7 +156,7 @@ func readInput(streams IO, name string, fn func(string, io.Reader) error, option
 
 func closeInput(name string, f io.Closer) error {
 	if err := f.Close(); err != nil {
-		return fmt.Errorf("close %s: %w", name, err)
+		return fmt.Errorf("close %s: %w", ShownArg(name), err)
 	}
 
 	return nil

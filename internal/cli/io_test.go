@@ -178,6 +178,48 @@ func (s *InputSuite) TestErrors() {
 		s.Require().NotErrorIs(err, apperror.ErrUsage)
 	})
 
+	s.Run("a flag is shown without its value", func() {
+		const flag = "--token=SECRET"
+		_, err := collect(streams("", false, nil, nil), []string{flag})
+
+		s.Require().ErrorIs(err, fs.ErrNotExist)
+		s.Require().EqualError(err, "open input: open --token=: file does not exist")
+
+		for want, open := range map[string]func(string) (io.ReadCloser, error){
+			"open input: open --token=: cannot be opened": func(name string) (io.ReadCloser, error) {
+				return nil, errors.New(name)
+			},
+			`usage error: reading files is not available, got "--token="`: nil,
+		} {
+			_, err := collect(cli.IO{Open: open, Stat: stat}, []string{flag})
+
+			s.Require().EqualError(err, want)
+		}
+	})
+
+	s.Run("a flag with its value behind white space is shown without it", func() {
+		_, err := collect(streams("", false, nil, nil), []string{"--token SECRET"})
+
+		s.Require().EqualError(err, "open input: open --token: file does not exist")
+	})
+
+	s.Run("a directory, and a file that fails to close, are shown without the value too", func() {
+		const flag = "--token=SECRET"
+		open := func(name string) (io.ReadCloser, error) {
+			return trackedFile{Reader: strings.NewReader(""), log: &[]string{}, name: name, err: fs.ErrClosed}, nil
+		}
+		for want, mode := range map[string]fs.FileMode{
+			"open input: open --token=: is a directory": fs.ModeDir,
+			"close --token=: file already closed":       0,
+		} {
+			_, err := collect(cli.IO{Open: open, Stat: func(name string) (fs.FileInfo, error) {
+				return fstest.MapFS{name: {Mode: mode}}.Stat(name)
+			}}, []string{flag})
+
+			s.Require().EqualError(err, want)
+		}
+	})
+
 	s.Run("an error of the callback stops the iteration", func() {
 		var log []string
 		calls := 0

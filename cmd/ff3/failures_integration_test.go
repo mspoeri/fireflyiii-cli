@@ -329,15 +329,19 @@ func (s *ProcessSuite) TestInputFiles() {
 		file, want string
 		code       int
 	}{
+		"a flag behind -- is shown without its value": {
+			"--token=SECRET", "error: open input: open --token=: ", 1,
+		},
 		"an invalid one is a usage error": {bad, "error: usage error: " + bad + ": invalid request: unknown fields: ", 2},
 		"a missing one is a failure":      {missing, "error: open input: open " + missing + ": ", 1},
 	} {
 		s.Run(name, func() {
-			p := s.start(settings(server.URL), "categories", "store", good, tc.file)
+			p := s.start(settings(server.URL), "categories", "store", "--", good, tc.file)
 
 			stdout, code := s.finish(p)
 
 			s.Empty(stdout)
+			s.NotContains(p.stderr.String(), "SECRET")
 			s.Contains(p.stderr.String(), tc.want)
 			s.Equal(tc.code, code)
 		})

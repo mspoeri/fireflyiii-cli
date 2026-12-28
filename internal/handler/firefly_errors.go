@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/mspoeri/fireflyiii-cli/internal/apperror"
@@ -71,7 +72,10 @@ func requestError(spec *cli.OperationSpec, input string, err error) error {
 	case invalid.Arg != "":
 		return fmt.Errorf("%w: %s: <%s>: %s", apperror.ErrUsage, command, invalid.Arg, invalid.Reason)
 	case invalid.Param != "":
-		return fmt.Errorf("%w: %s: --%s: %s", apperror.ErrUsage, command, flagName(invalid.Param), invalid.Reason)
+		// The value can be a flag with a token, if its own value has been forgotten.
+		reason := strings.Replace(invalid.Reason, strconv.Quote(invalid.Value), strconv.Quote(cli.ShownArg(invalid.Value)), 1)
+
+		return fmt.Errorf("%w: %s: --%s: %s", apperror.ErrUsage, command, flagName(invalid.Param), reason)
 	case input != "":
 		return fmt.Errorf("%w: %s: %w", apperror.ErrUsage, input, err)
 	default:

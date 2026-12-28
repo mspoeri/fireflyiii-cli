@@ -185,7 +185,9 @@ flags, a missing `--yes`. An argument that begins with a dash is refused, becaus
 argument and would take a later flag for a file name. A flag does not take the name of a switch or a global flag for its
 value: `recurrences trigger --date --dry-run 1`, with a forgotten date, would send the request. An argument with such a
 name behind white space, as in `"1 --dry-run"`, is refused for the same reason. So is such a value of a flag, but only
-if the operation changes something: a search can look for any text.
+if the operation changes something: a search can look for any text. A value that begins with such a name and goes on
+behind white space is not found: `--date "--dry-run "` is passed on as the date, and only the type of the flag can refuse
+it.
 
 The handler goes on with the read-only mode, and after it the address and the token. It reads no input before that. A
 dry run skips these two steps, and `--yes`.
@@ -308,12 +310,15 @@ error or in the output of a dry run.
   works on decoded text, because JSON can write the same token in several ways.
 - `net/http` writes some messages to the standard logger and quotes the server there. `cmd/ff3/main.go` therefore
   silences that logger before anything else. The log of `ff3` uses `slog` and is not affected.
-- Usage errors show an argument that begins with a dash only up to its first `=`, so `--token=...` in the wrong
-  place does not print the token.
+- Usage errors, and the error for a file that cannot be read, show an argument or a value that begins with a dash only up
+  to its first `=` or white space, so neither `--token=...` nor `"--token ..."` in the wrong place prints the token. They
+  do not show the value of a switch such as `--dry-run`, `--read-only` or `--short` either.
 
 Three cases are not covered:
 
-- A token typed as an argument in the wrong place is printed as it was typed.
+- A token is printed as it was typed if the argument or the value of a flag around it does not begin with a dash, for
+  example that of `accounts "get --token ..."` or `accounts list --limit "5 --token ..."`. The name of a config file that
+  cannot be read is always printed in full.
 - A successful answer is printed as received, also if a server puts the token into it.
 - If the connection breaks in the middle of a token that is sent back, the first part of it can appear.
 

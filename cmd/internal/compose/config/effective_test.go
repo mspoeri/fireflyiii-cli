@@ -478,10 +478,29 @@ func (s *CLISuite) TestBadFlagSyntax() {
 		"without a name":           {[]string{"--=a", "version"}, "bad flag syntax: --="},
 		"without a value":          {[]string{"---token", "version"}, "bad flag syntax: ---token"},
 		"behind an undefined flag": {[]string{"--nope", "---token=a"}, "flag provided but not defined: -nope"},
-		"behind an invalid value": {
-			[]string{"version", "--short=x=y", "---token=a"},
-			`invalid boolean value "x=y" for -short: parse error`,
+		"a value behind a space":   {[]string{"--token SECRET", "version"}, "flag provided but not defined: -token"},
+		"a value behind a tab":     {[]string{"version", "-token\tSECRET"}, "flag provided but not defined: -token"},
+		"a switch in front of it":  {[]string{"--read-only --token=SECRET"}, "flag provided but not defined: -read-only"},
+		"a line break":             {[]string{"---token\nSECRET"}, "bad flag syntax: ---token"},
+		"in the value of a flag": {
+			[]string{"--timeout", "30s --token SECRET"}, "--timeout: the flag --token is part of the value; give it separately",
 		},
+		"at the start of the value of a flag": {
+			[]string{"--timeout", "--token SECRET", "accounts"}, `invalid value "--token" for flag -timeout: parse error`,
+		},
+		"at the start of the value behind =": {
+			[]string{"--timeout=--token SECRET"}, `invalid value "--token" for flag -timeout: parse error`,
+		},
+		"a misspelled flag as the value": {
+			[]string{"--timeout", "--tokn=SECRET"}, `invalid value "--tokn=" for flag -timeout: parse error`,
+		},
+		"in the value behind =": {
+			[]string{"--timeout=30s\t-token=SECRET"}, "--timeout: the flag -token is part of the value; give it separately",
+		},
+		"a value with a dash": {
+			[]string{"--timeout", "-x"}, `invalid value "-x" for flag -timeout: parse error`,
+		},
+		"behind an invalid value": {[]string{"version", "--short=x=y", "---token=a"}, "--short: expected true or false"},
 	} {
 		s.Run(name, func() {
 			_, err := s.load(inputs{args: in.args})
@@ -504,6 +523,24 @@ func (s *CLISuite) TestBadFlagSyntax() {
 
 			s.Require().ErrorIs(err, apperror.ErrInvalidFlag)
 			s.Require().EqualError(err, "invalid flag: flag needs an argument: -url, or write --url=<value>")
+		}
+	})
+
+	s.Run("a log level that looks like a flag is kept without its value, because the error shows it", func() {
+		args := []string{"--log-level", "--tokn=SECRET", "--log-format", "--token SECRET", "version"}
+		cfg, err := s.load(inputs{args: args})
+
+		s.Require().NoError(err)
+		s.Equal("--tokn=", cfg.Logging.Level)
+		s.Equal("--token", cfg.Logging.Format)
+	})
+
+	s.Run("the value of a switch is not shown", func() {
+		for _, name := range []string{"--read-only", "-read-only"} {
+			_, err := s.load(inputs{args: []string{"--url", "a", name + "=SECRET", "version"}})
+
+			s.Require().ErrorIs(err, apperror.ErrInvalidFlag)
+			s.Require().EqualError(err, "invalid flag: --read-only: expected true or false")
 		}
 	})
 
