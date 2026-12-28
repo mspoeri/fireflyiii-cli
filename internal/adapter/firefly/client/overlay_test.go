@@ -194,8 +194,8 @@ func (s *OverlaySuite) TestBodyProperties() {
 		"piggy bank currency id": {
 			reflect.TypeFor[client.PiggyBankStore](), "transaction_currency_id", reflect.TypeFor[*string](),
 		},
-		"piggy bank currency code": {
-			reflect.TypeFor[client.PiggyBankStore](), "transaction_currency_code", reflect.TypeFor[*string](),
+		"currency id of a changed piggy bank": {
+			reflect.TypeFor[client.PiggyBankUpdate](), "transaction_currency_id", reflect.TypeFor[*string](),
 		},
 		"account liability direction": {
 			reflect.TypeFor[client.AccountUpdate](), "liability_direction",
@@ -256,6 +256,10 @@ func (s *OverlaySuite) TestRemovedProperties() {
 	}{
 		"new currency":     {reflect.TypeFor[client.CurrencyStore](), []string{"primary"}},
 		"changed currency": {reflect.TypeFor[client.CurrencyUpdate](), []string{"primary"}},
+		"new piggy bank":   {reflect.TypeFor[client.PiggyBankStore](), []string{"transaction_currency_code"}},
+		"changed piggy bank": {
+			reflect.TypeFor[client.PiggyBankUpdate](), []string{"currency_id", "currency_code"},
+		},
 	}
 	for name, tt := range tests {
 		for _, removed := range tt.properties {

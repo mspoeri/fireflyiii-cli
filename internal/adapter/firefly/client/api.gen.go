@@ -5262,12 +5262,7 @@ type PiggyBankStore struct {
 	// Example: 2026-11-30
 	TargetDate *Date `json:"target_date"`
 
-	// TransactionCurrencyCode Use either this or the id.
-	//
-	// Example: EUR
-	TransactionCurrencyCode *string `json:"transaction_currency_code,omitempty"`
-
-	// TransactionCurrencyId Use either this or the code.
+	// TransactionCurrencyId The ID of the currency. The server has a field for the code too, but then stores the primary currency.
 	//
 	// Example: 1
 	TransactionCurrencyId *string `json:"transaction_currency_id,omitempty"`
@@ -5279,12 +5274,6 @@ type PiggyBankUpdate struct {
 
 	// Active Example: true
 	Active *bool `json:"active,omitempty"`
-
-	// CurrencyCode Example: USD
-	CurrencyCode *string `json:"currency_code,omitempty"`
-
-	// CurrencyId Example: 5
-	CurrencyId *string `json:"currency_id,omitempty"`
 
 	// Name Example: New digital camera
 	Name *string `json:"name,omitempty"`
@@ -5317,6 +5306,11 @@ type PiggyBankUpdate struct {
 	//
 	// Example: 2026-11-30
 	TargetDate *Date `json:"target_date"`
+
+	// TransactionCurrencyId The ID of the currency.
+	//
+	// Example: 1
+	TransactionCurrencyId *string `json:"transaction_currency_id,omitempty"`
 }
 
 // PolymorphicProperty defines model for PolymorphicProperty.
