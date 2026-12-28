@@ -154,11 +154,10 @@ func (s *SummarySuite) TestUsage() {
 			`error: usage error: summary get-basic: unexpected argument "EUR", see 'ff3 help summary get-basic'`)
 	})
 
-	// Dates are not checked locally.
-	s.Run("a date the server cannot read is rejected with both messages of the field", func() {
-		s.requireFailure(s.run(shared, "summary", "get-basic", "--start", "bogus", "--end", "2036-03-31"), 1,
-			`(?m)^error: firefly api: rejected: The start is not a valid date\. \(and 1 more error\)\n`+
-				`  start: The start is not a valid date\.\n`+
+	s.Run("dates that are too early are rejected with one line per field, sorted", func() {
+		s.requireFailure(s.run(shared, "summary", "get-basic", "--start", "1970-01-01", "--end", "1970-01-01"), 1,
+			`(?m)^error: firefly api: rejected: The start must be a date after 1970-01-02\. \(and 1 more error\)\n`+
+				`  end: The end must be a date after 1970-01-02\.\n`+
 				`  start: The start must be a date after 1970-01-02\.$`)
 	})
 }

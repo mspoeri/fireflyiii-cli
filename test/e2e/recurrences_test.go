@@ -399,16 +399,12 @@ func (s *RecurrencesSuite) TestTrigger() {
 		s.Empty(s.items(res, "data"))
 	})
 
-	// Dates are not checked locally (docs/architecture.md, "Checks before sending"); the server rejects this one with
-	// two messages on the same field, printed in the server's order.
-	s.Run("a date that is not a date reaches the server, which rejects it", func() {
+	s.Run("a date that is too early is rejected by the server", func() {
 		id, _ := s.storeRecurrence(shared)
 
-		res := s.run(shared, "recurrences", "trigger", "--date", "bogus", id)
+		res := s.run(shared, "recurrences", "trigger", "--date", "1970-01-01", id)
 
-		s.requireFailure(res, 1, `(?m)^error: firefly api: rejected: The date is not a valid date\. `+
-			`\(and 1 more error\)\n`+
-			`  date: The date is not a valid date\.\n`+
+		s.requireFailure(res, 1, `(?m)^error: firefly api: rejected: The date must be a date after 1970-01-02\.\n`+
 			`  date: The date must be a date after 1970-01-02\.$`)
 	})
 

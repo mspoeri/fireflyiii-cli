@@ -99,7 +99,7 @@ func (s *BatchExampleSuite) TestChanges() {
 	for kind, c := range map[string]exampleCase{
 		"only a path": {group: "accounts", verb: "delete", path: []string{"id"}},
 		"a path of several arguments": {
-			group: "exchange-rates", verb: "delete-on-date", path: []string{"date", "from", "to"},
+			group: "exchange-rates", verb: "delete-pair", path: []string{"from", "to"},
 		},
 		"only an optional query": {group: "batch", verb: "finish", query: true},
 		"a required query that is JSON": {
@@ -134,7 +134,8 @@ func (s *BatchExampleSuite) TestChanges() {
 }
 
 // TestPlaceholder covers the commands that would do harm if a user replaces only the ID of the example, or nothing:
-// they delete everything of a kind, book a transaction, run a rule, or make a user an owner. ff3 refuses the example.
+// they delete everything of a kind, book a transaction, run a rule, or make a user an owner. ff3 refuses
+// the example, and one with a date in the path too.
 func (s *BatchExampleSuite) TestPlaceholder() {
 	for reason, c := range map[string]exampleCase{
 		`query objects: invalid value "<objects>", expected one of `: {
@@ -145,6 +146,9 @@ func (s *BatchExampleSuite) TestPlaceholder() {
 		},
 		`query accounts[]: invalid value "<accounts[]>", `: {
 			group: "rules", verb: "fire", path: []string{"id"}, query: true,
+		},
+		`path date: invalid value "<date>", `: {
+			group: "exchange-rates", verb: "delete-on-date", path: []string{"date", "from", "to"},
 		},
 		"blocked: expected boolean, got string": {group: "users", verb: "update", path: []string{"id"}, body: true},
 	} {

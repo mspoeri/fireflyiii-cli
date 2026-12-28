@@ -407,7 +407,8 @@ func (s *TagsSuite) TestUpdate() {
 			`  tag: This name is already in use\.$`)
 	})
 
-	// Dates are not checked locally. The server sends two messages on date; the CLI prints both in its order.
+	// ff3 checks the form of a date only in flags and arguments, not in a body. The server sends two messages on date; the
+	// CLI prints both in its order.
 	s.Run("a date the server cannot read is rejected with both messages of the field", func() {
 		id := s.storeTag(shared, newTagName())
 

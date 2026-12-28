@@ -99,12 +99,19 @@ func (s *CronSuite) TestGet() {
 		s.Equal([]string{"2030-02-01"}, s.recurrenceDates(fresh, id))
 	})
 
-	s.Run("a date that is not a date is rejected with the field messages, and the token is not in the output", func() {
-		res := s.run(fresh, "cron", "get", "--date", "bogus", token)
+	s.Run("a date that is no date is a usage error, and the token is not in the output", func() {
+		for _, date := range []string{"nonsense", "tomorrow", "2026-01-31T00:00:00+01:00", "2026-01-01 " + dryRun} {
+			res := s.run(fresh, "cron", "get", "--date="+date, token)
 
-		s.requireFailure(res, 1, `(?m)^error: firefly api: rejected: The date is not a valid date\. `+
-			`\(and 1 more error\)\n`+
-			`  date: The date is not a valid date\.\n`+
+			s.requireFailure(res, 2, `(?m)^error: usage error: cron get: --date: `)
+			s.NotContains(res.stderr, token)
+		}
+	})
+
+	s.Run("a date that is too early is rejected with the field message, and the token is not in the output", func() {
+		res := s.run(fresh, "cron", "get", "--date", "1970-01-01", token)
+
+		s.requireFailure(res, 1, `(?m)^error: firefly api: rejected: The date must be a date after 1970-01-02\.\n`+
 			`  date: The date must be a date after 1970-01-02\.$`)
 		s.NotContains(res.stderr, token)
 	})
