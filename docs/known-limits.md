@@ -94,6 +94,8 @@ send `null` in all three.
 
 ### Unexpected values
 
+- `transactions store` turns a time with an offset into the time zone of the server, so the day can change:
+  `2026-01-31T23:30:00-05:00` is stored as `2026-02-01T04:30:00+00:00` if the server runs in UTC.
 - A new bill or webhook is inactive unless you send `"active": true`.
 - `budgets store-limit` wants `currency_id` as a number, but `budgets get-limit` returns it as text. Send
   `currency_code` instead.
