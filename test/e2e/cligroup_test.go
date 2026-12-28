@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"html"
 	"io"
 	"maps"
 	"math/big"
@@ -1074,6 +1075,45 @@ func (s *groupSuite) transactionPair(f *firefly, date string) ([]string, []strin
 	}
 
 	return groups, journals
+}
+
+// linkAttributes returns the attributes of the transaction link id on f, read through the API, or nil if it does not
+// exist.
+func (s *groupSuite) linkAttributes(f *firefly, id string) any {
+	s.T().Helper()
+
+	data := s.apiData(f, "/v1/transaction-links/"+id)
+	if data == nil {
+		return nil
+	}
+
+	return s.field(data, "attributes")
+}
+
+// journalLinks returns the ids of the links of the journal id on f, read through the API.
+func (s *groupSuite) journalLinks(f *firefly, id string) []string {
+	s.T().Helper()
+
+	return s.ids(s.apiAll(f, "/v1/transaction-journals/"+id+"/links", nil))
+}
+
+// shownLink matches one link on the page of a transaction: the text of the link type, then the other transaction in
+// quotation marks, whose address ends with the id of its transaction group.
+var shownLink = regexp.MustCompile(`<td>\s*([^<>"]+?)\s*"<a href="[^"]*/transactions/show/(\d+)"`)
+
+// shownLinks returns the links that the web interface of f shows on the page of the transaction group id, each as the
+// text of the link type and the id of the other transaction group, for example `(partially) refunds 7`. The
+// transaction must have one split.
+func (s *groupSuite) shownLinks(f *firefly, id string) []string {
+	s.T().Helper()
+
+	matches := shownLink.FindAllStringSubmatch(f.page(s.T(), "/transactions/show/"+id), -1)
+	links := make([]string, 0, len(matches))
+	for _, match := range matches {
+		links = append(links, html.UnescapeString(match[1])+" "+match[2])
+	}
+
+	return links
 }
 
 // ownCurrency is a currency that one test created. The sums of insight, chart and summary are kept per currency, so

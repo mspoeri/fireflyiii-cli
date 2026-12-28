@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Starts and stops a disposable Firefly III instance and lists its API routes, their parameters and its search
-# operators, for the e2e tests and local use.
+# Starts and stops a disposable Firefly III instance, lists its API routes, their parameters and its search operators,
+# and prints pages of its web interface, for the e2e tests and local use.
 #
 #   firefly.sh up --image <ref> --postgres-image <ref> [--name <name>] [--port <host port>] [--network <network>]
 #                 [--label <k=v>]
@@ -8,6 +8,7 @@
 #   firefly.sh routes [--name <name>]
 #   firefly.sh params [--name <name>]
 #   firefly.sh operators [--name <name>]
+#   firefly.sh page --path <path> [--name <name>]
 #
 # up starts a PostgreSQL container <name>-db, waits until it accepts connections, runs the Firefly III image as
 # <name> against it, waits until Laravel answers /health, creates the owner e2e@example.com and a personal access
@@ -25,6 +26,8 @@
 # params prints one JSON object per route with an existing controller method, in byte order: method, path, action and
 # keys, the query and body keys the action and its request classes read, found in their source (see params.php).
 # operators prints the names of the search operators the instance knows, aliases included, one per line in byte order.
+# page prints the HTML of the page <path> of the web interface, as the owner sees it, for example of
+# /transactions/show/1. Nobody can log in over HTTP, because the testing environment keeps no sessions (see page.php).
 # The e2e tests in test/e2e call this script, so local runs and CI bootstrap the same way.
 # Works with bash 3.2 (macOS).
 set -euo pipefail
@@ -35,6 +38,7 @@ postgres_image=
 port=
 network=
 label=
+path=
 email=e2e@example.com
 # cron_token is the STATIC_CRON_TOKEN of every instance; Firefly III accepts only exactly 32 characters.
 cron_token=FireflyIIIcliE2EcronToken32chars
@@ -67,11 +71,13 @@ container_env=(
 )
 
 # personal-access.php next to this script prints a new personal access token; it is piped into php in the container
-# because the image has no tinker. routes.php, params.php and operators.php print their lists the same way.
+# because the image has no tinker. routes.php, params.php and operators.php print their lists the same way,
+# and page.php prints a page.
 token_php="$(dirname "$0")/personal-access.php"
 routes_php="$(dirname "$0")/routes.php"
 params_php="$(dirname "$0")/params.php"
 operators_php="$(dirname "$0")/operators.php"
+page_php="$(dirname "$0")/page.php"
 
 log() {
 	echo "firefly.sh: $*" >&2
@@ -202,6 +208,14 @@ operators() {
 	LC_ALL=C sort <<<"${listed}"
 }
 
+page() {
+	if [[ -z "${path}" ]]; then
+		log "--path is required"
+		usage
+	fi
+	docker exec -i -e LOG_CHANNEL=errorlog "${name}" php -- "${email}" "${path}" <"${page_php}"
+}
+
 down() {
 	local container
 	for container in "${name}" "${db}"; do
@@ -228,6 +242,7 @@ while [[ $# -gt 0 ]]; do
 	--port) port=$2 ;;
 	--network) network=$2 ;;
 	--label) label=$2 ;;
+	--path) path=$2 ;;
 	*) usage ;;
 	esac
 	shift 2
@@ -243,5 +258,6 @@ down) down ;;
 routes) routes ;;
 params) params ;;
 operators) operators ;;
+page) page ;;
 *) usage ;;
 esac

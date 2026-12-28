@@ -125,6 +125,17 @@ func (f *firefly) operators(t *testing.T) []string {
 	return strings.Fields(res.stdout)
 }
 
+// page returns the HTML of the page path of the web interface as the owner sees it, as printed by `firefly.sh page`.
+func (f *firefly) page(t *testing.T, path string) string {
+	t.Helper()
+
+	res, err := execute(t.Context(), dockerTimeout, "", "bash", fireflyScript, "page", "--name", f.name, "--path", path)
+	require.NoError(t, err)
+	require.Zero(t, res.exitCode, "read the page %s of Firefly III %s:\n%s", path, f.name, res.stderr)
+
+	return res.stdout
+}
+
 // fireflyEnv is the Firefly III setup of one test run: a docker network and the instance that the suites share.
 type fireflyEnv struct {
 	network string

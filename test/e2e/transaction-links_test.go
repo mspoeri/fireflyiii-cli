@@ -45,26 +45,6 @@ func (s *TransactionLinksSuite) storeLink(f *firefly) (string, []string) {
 	return s.str(s.apiStore(f, "/v1/transaction-links", body), "id"), journals
 }
 
-// linkAttributes returns the attributes of the transaction link id on f, read through the API, or nil if it does not
-// exist.
-func (s *TransactionLinksSuite) linkAttributes(f *firefly, id string) any {
-	s.T().Helper()
-
-	data := s.apiData(f, "/v1/transaction-links/"+id)
-	if data == nil {
-		return nil
-	}
-
-	return s.field(data, "attributes")
-}
-
-// journalLinks returns the ids of the links of the journal id on f, read through the API.
-func (s *TransactionLinksSuite) journalLinks(f *firefly, id string) []string {
-	s.T().Helper()
-
-	return s.ids(s.apiAll(f, "/v1/transaction-journals/"+id+"/links", nil))
-}
-
 func (s *TransactionLinksSuite) TestStore() {
 	shared := s.env.shared
 
@@ -170,6 +150,24 @@ func (s *TransactionLinksSuite) TestStore() {
 		s.Equal("invalid-request", lines[1].Kind)
 		s.Equal("unknown fields: bogus", lines[1].Error)
 		s.Empty(s.journalLinks(shared, inwards[1]), "the link of the invalid line must not exist")
+	})
+}
+
+// TestWebInterface fixes what the server makes of the two sides of a link. The API description calls them inward and
+// outward without saying which of the two texts of the link type belongs to which transaction.
+func (s *TransactionLinksSuite) TestWebInterface() {
+	shared := s.env.shared
+
+	s.Run("the page of the inward transaction shows the outward text, and the other page the inward text", func() {
+		groups, journals := s.transactionPair(shared, "2026-11-09")
+		body := s.jsonBody(map[string]string{
+			"link_type_name": "Refund", "inward_id": journals[0], "outward_id": journals[1],
+		})
+
+		s.requireJSON(s.runWith(shared, cliInput{stdin: body}, "transaction-links", "store"))
+
+		s.Equal([]string{"(partially) refunds " + groups[1]}, s.shownLinks(shared, groups[0]))
+		s.Equal([]string{"is (partially) refunded by " + groups[0]}, s.shownLinks(shared, groups[1]))
 	})
 }
 
