@@ -222,6 +222,20 @@ func (s *DryRunSuite) TestForgottenValue() {
 	}
 }
 
+// TestQuotedValue covers `--dry-run` inside the value of another flag. If the value was sent, so would be the request.
+func (s *DryRunSuite) TestQuotedValue() {
+	s.Run("rules fire refuses --dry-run inside the value of --start", func() {
+		res := s.run(s.env.shared, "rules", "fire", "--start", "2026-01-01 "+dryRun, unknownID)
+
+		s.requireUsage(res, "error: usage error: rules fire: the flag --dry-run is part of the value of --start; "+
+			"give it separately, or write --start=<value>, see 'ff3 help rules fire'")
+	})
+
+	s.Run("search transactions takes such a text", func() {
+		s.requireJSON(s.run(s.env.shared, "search", "transactions", "--query", "e2e "+dryRun+" "+randomSuffix()))
+	})
+}
+
 func (s *DryRunSuite) TestWithoutSettings() {
 	ref := image(s.T(), envCLIImage)
 
