@@ -53,6 +53,11 @@ func operationSpecs() []cli.OperationSpec {
 			},
 			Results: []cli.ResultKind{cli.ResultJSON},
 		},
+		{
+			Group: "data", Verb: "destroy", Summary: "Destroy data.",
+			Params:  []cli.ParamSpec{{Flag: "objects", Name: "objects", Type: "string", Required: true, Usage: "What."}},
+			Results: []cli.ResultKind{cli.ResultEmpty}, Changes: true, Confirm: true,
+		},
 	}
 }
 
@@ -117,6 +122,18 @@ func (s *OperationSuite) TestInvocation() {
 		"a dry run of a batch": {
 			[]string{"accounts", "update", "--dry-run", "--batch"},
 			cli.Invocation{Group: "accounts", Verb: "update", Query: none, Batch: true, DryRun: true},
+		},
+		"a confirmed command": {
+			[]string{"data", "destroy", "--yes", "--objects", "tags"},
+			cli.Invocation{Group: "data", Verb: "destroy", Query: map[string][]string{"objects": {"tags"}}, Yes: true},
+		},
+		"a confirmed batch": {
+			[]string{"data", "destroy", "--yes", "--batch"},
+			cli.Invocation{Group: "data", Verb: "destroy", Query: none, Batch: true, Yes: true},
+		},
+		"a dry run needs no confirmation": {
+			[]string{"data", "destroy", "--dry-run", "--batch"},
+			cli.Invocation{Group: "data", Verb: "destroy", Query: none, Batch: true, DryRun: true},
 		},
 		"batch needs no required flag": {
 			[]string{"insight", "asset", "--batch"},
@@ -196,8 +213,8 @@ func (s *OperationSuite) TestErrors() {
 
 	s.Run("the name of a switch or a global flag behind a flag is no value", func() {
 		for _, value := range []string{
-			"--dry-run", "-dry-run", "--batch", "--print-fields", "--token", "-url", "--read-only",
-			"--dry-run=true", "-dry-run=", "--token=SECRET", "-token=SECRET=a", "--help", "-help", "-h", "--h",
+			"--dry-run", "-dry-run", "--yes", "--batch", "--print-fields", "--token", "-url", "--read-only",
+			"--dry-run=true", "-yes=", "--token=SECRET", "-token=SECRET=a", "--help", "-help", "-h", "--h",
 		} {
 			for _, args := range [][]string{
 				{"accounts", "list", "--limit", value, "SECRET"},
@@ -379,6 +396,35 @@ func (s *OperationSuite) TestErrors() {
 			`usage error: accounts list: unexpected argument "--dry-run", see 'ff3 help accounts list'`)
 	})
 
+	s.Run("--yes is missed last, in both modes", func() {
+		for _, args := range [][]string{
+			{"--objects", "tags"}, {"--yes=false", "--objects", "tags"}, {"--batch"}, {"--batch", "in.ndjson"},
+		} {
+			_, err := s.load(slices.Concat([]string{"data", "destroy"}, args)...)
+
+			s.Require().ErrorIs(err, apperror.ErrUsage, args)
+			s.Require().EqualError(err, "usage error: data destroy: needs --yes, because it deletes data in bulk, "+
+				"see 'ff3 help data destroy'", args)
+		}
+		for want, args := range map[string][]string{
+			"missing flag --objects":                                 {},
+			`unexpected argument "x"`:                                {"--objects", "tags", "x"},
+			"--objects given more than once":                         {"--objects", "tags", "--objects", "bills"},
+			"--objects not supported with --ba":                      {"--batch", "--objects", "tags"},
+			`unexpected argument "--yes"; flags go before arguments`: {"--batch", "in.ndjson", "--yes"},
+		} {
+			_, err := s.load(slices.Concat([]string{"data", "destroy"}, args)...)
+
+			s.Require().ErrorContains(err, "data destroy: "+want)
+		}
+	})
+
+	s.Run("--yes is unknown if the operation needs no confirmation", func() {
+		_, err := s.load("accounts", "update", "--yes", "42")
+
+		s.Require().EqualError(err, "invalid flag: flag provided but not defined: -yes")
+	})
+
 	s.Run("--print-fields is unknown without a JSON body", func() {
 		for _, args := range [][]string{{"accounts", "list"}, {"attachments", "upload"}} {
 			_, err := s.load(append(args, "--print-fields")...)
@@ -425,6 +471,10 @@ func (s *OperationSuite) TestErrors() {
 		}
 		_, err := s.load("accounts", "update", "--dry-run", "--dry-run", "42")
 		s.Require().ErrorContains(err, "--dry-run given more than once")
+
+		_, err = s.load("data", "destroy", "--yes=false", "--yes", "--objects", "tags")
+		s.Require().EqualError(err,
+			"usage error: data destroy: --yes given more than once, see 'ff3 help data destroy'")
 	})
 
 	s.Run("a switch takes only true or false", func() {
@@ -501,6 +551,13 @@ func (s *OperationSuite) TestUsage() {
 
 		s.Contains(usage, "\n        (required)\n"+printFields)
 		s.NotContains(usage, "--batch")
+	})
+
+	s.Run("--yes is the last flag", func() {
+		s.Equal("Usage: ff3 [global flags] data destroy [flags]\n\nDestroy data.\n\nFlags:\n"+
+			"  --objects string\n        What. (required)\n"+batch+dryRun+
+			"  --yes\n        confirm that data is deleted in bulk; without it, nothing is sent\n",
+			s.usage("data", "destroy"))
 	})
 
 	s.Run("an upload shows --dry-run only", func() {

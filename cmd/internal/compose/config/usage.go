@@ -113,6 +113,9 @@ func writeOperationFlags(w io.Writer, spec *cli.OperationSpec) {
 		fmt.Fprintf(w, "  --%s\n%scheck the input and print the request as JSON, send nothing and exit\n", dryRunFlag,
 			detailIndent)
 	}
+	if spec.Confirm {
+		fmt.Fprintf(w, "  --%s\n%sconfirm that data is deleted in bulk; without it, nothing is sent\n", yesFlag, detailIndent)
+	}
 }
 
 func writeParam(w io.Writer, param *cli.ParamSpec) {

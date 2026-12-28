@@ -17,6 +17,7 @@ const (
 	batchFlag       = "batch"
 	printFieldsFlag = "print-fields"
 	dryRunFlag      = "dry-run"
+	yesFlag         = "yes"
 	stdinArg        = "-"
 	endOfFlags      = "--"
 )
@@ -76,8 +77,20 @@ func parseOperation(spec *cli.OperationSpec, args []string) (cli.Invocation, err
 		load = loadBatch
 	}
 	err := load(spec, &inv, positional, literal)
+	if err == nil {
+		err = checkConfirmed(spec, &inv)
+	}
 
 	return inv, err
+}
+
+// checkConfirmed reports a missing --yes. It is the last check, so that nobody confirms a command line with a mistake.
+func checkConfirmed(spec *cli.OperationSpec, inv *cli.Invocation) error {
+	if !spec.Confirm || inv.Yes || inv.DryRun {
+		return nil
+	}
+
+	return operationError(spec, "needs --"+yesFlag+", because it deletes data in bulk")
 }
 
 // operationFlags returns the flag set of an operation. Its flags write into inv. A flag of a single value that is given
@@ -130,6 +143,7 @@ func switches(spec *cli.OperationSpec, inv *cli.Invocation) []operationSwitch {
 		{batchFlag, &inv.Batch, true},
 		{printFieldsFlag, &inv.PrintFields, spec.Body == cli.BodyJSON},
 		{dryRunFlag, &inv.DryRun, spec.Changes},
+		{yesFlag, &inv.Yes, spec.Confirm},
 	}
 }
 
@@ -251,13 +265,13 @@ func quotedFlag(arg string) string {
 
 // misplacedFlag describes an argument that starts with a dash. It says where a flag belongs only if its place is the
 // mistake. Moving --batch would turn the arguments into inputs, and batch mode takes the query from the lines, not from
-// flags, so these get no such hint. --dry-run works before the arguments in both modes.
+// flags, so these get no such hint. --dry-run and --yes work before the arguments in both modes.
 func misplacedFlag(spec *cli.OperationSpec, inv *cli.Invocation, arg string) error {
 	name := flagName(arg)
-	isDryRun := spec.Changes && name == dryRunFlag
+	isSwitch := spec.Changes && name == dryRunFlag || spec.Confirm && name == yesFlag
 	isQuery := slices.ContainsFunc(spec.Params, func(p cli.ParamSpec) bool { return p.Flag == name })
 	switch {
-	case name == "h", name == "help", isDryRun, isQuery && !inv.Batch:
+	case name == "h", name == "help", isSwitch, isQuery && !inv.Batch:
 		return operationError(spec, fmt.Sprintf("unexpected argument %q; flags go before arguments", cli.ShownArg(arg)))
 	case !isQuery && slices.Contains(GlobalFlags(), name):
 		return fmt.Errorf("%w: %s %s: unexpected argument %q; global flags go before the command, see '%s help'",

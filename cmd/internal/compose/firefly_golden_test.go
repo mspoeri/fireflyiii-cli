@@ -188,7 +188,9 @@ func (s *FireflyCommandsSuite) TestNames() {
 	s.Run("no operation has two equal flags or one that the CLI uses itself", func() {
 		for i := range s.specs {
 			spec := &s.specs[i]
-			seen := map[string]bool{"batch": true, "print-fields": true, "dry-run": true, "h": true, "help": true}
+			seen := map[string]bool{
+				"batch": true, "print-fields": true, "dry-run": true, "yes": true, "h": true, "help": true,
+			}
 			for _, param := range spec.Params {
 				s.False(seen[param.Flag], "%s %s --%s", spec.Group, spec.Verb, param.Flag)
 				seen[param.Flag] = true
@@ -222,6 +224,18 @@ func (s *FireflyCommandsSuite) TestSafetyFlags() {
 			s.Equal(acts, s.accepts(spec, "--dry-run"), route)
 		}
 	})
+
+	s.Run("only the operations that delete in bulk have --yes", func() {
+		var confirmed []string
+		for i := range s.specs {
+			spec := &s.specs[i]
+			s.Equal(spec.Confirm, s.accepts(spec, "--yes"), spec.OperationID)
+			if spec.Confirm {
+				confirmed = append(confirmed, spec.OperationID)
+			}
+		}
+		s.Equal([]string{"destroyData", "purgeData"}, confirmed)
+	})
 }
 
 // TestSwitchesAreNoValues requires that every flag in the help that does not come from the API is refused in the place
@@ -240,7 +254,7 @@ func (s *FireflyCommandsSuite) TestSwitchesAreNoValues() {
 			}
 		}
 	}
-	s.Subset(slices.Collect(maps.Keys(switches)), []string{"batch", "print-fields", "dry-run"})
+	s.Subset(slices.Collect(maps.Keys(switches)), []string{"batch", "print-fields", "dry-run", "yes"})
 	for name := range switches {
 		_, err := config.LoadOperation("accounts", []string{"list", "--limit", "--" + name}, s.specs)
 		s.Require().ErrorIs(err, apperror.ErrInvalidFlag, name)

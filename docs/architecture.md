@@ -167,6 +167,9 @@ The API description is not read at run time, so the types are checked when `ff3`
 the primary currency, so it is `set-primary`. An override is also the way to keep the name of a command when upstream
 renames its operation. Other irregular names of the API are kept.
 
+`confirmedOperations`, next to it, lists the operations that need `--yes`: `destroyData` and `purgeData`. An operation
+belongs there if one call can delete everything of a kind. Adding one breaks the scripts that use it.
+
 `cmd/internal/compose/testdata/commands.golden` lists every command with its flags and route. `TestGolden` compares it,
 so a new API description cannot rename a command unnoticed.
 
@@ -177,13 +180,13 @@ the server.
 
 `LoadOperation` checks the command line first and reports the first mistake in this order: unknown verb, flag syntax,
 `--print-fields` with other arguments, a flag given twice, `--batch` where it is not supported, arguments, required
-flags. An argument that begins with a dash is refused, because the flag package stops at the first
+flags, a missing `--yes`. An argument that begins with a dash is refused, because the flag package stops at the first
 argument and would take a later flag for a file name. A flag does not take the name of a switch or a global flag for its
 value: `recurrences trigger --date --dry-run 1`, with a forgotten date, would send the request. An argument with such a
 name behind white space, as in `"1 --dry-run"`, is refused for the same reason.
 
 The handler goes on with the read-only mode, and after it the address and the token. It reads no input before that. A
-dry run skips these two steps.
+dry run skips these two steps, and `--yes`.
 
 For each input, the handler first checks the text of the JSON (`firefly_json.go`, `firefly_duplicates.go`):
 
