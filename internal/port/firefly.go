@@ -100,7 +100,24 @@ type TextRules interface {
 	StoredText(field TextField, text string) string
 	// MaxLength returns the number of characters that Firefly III accepts in a field, or 0 if that is left to the server.
 	MaxLength(field TextField) int
+	// CheckQuery returns a [*QueryError] for a query for transactions that Firefly III does not apply as it is written.
+	// Such a query can find more transactions than intended.
+	CheckQuery(query string) error
 }
+
+// QueryReason tells what is wrong with a query for transactions.
+type QueryReason int
+
+// The query reasons.
+const (
+	// QueryOperatorIgnored is an operator that Firefly III does not know or never applies.
+	QueryOperatorIgnored QueryReason = iota
+	// QueryOperatorLost is an operator that Firefly III drops, because another one or a bracket follows before a value.
+	QueryOperatorLost
+	// QueryOperatorEmpty is an operator that is applied with an empty value, or an empty word in quotes. Many of them
+	// match every transaction.
+	QueryOperatorEmpty
+)
 
 // TextField is a field whose text Firefly III cleans in its own way.
 type TextField int

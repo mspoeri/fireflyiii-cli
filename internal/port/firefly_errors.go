@@ -135,3 +135,13 @@ func (e *ResponseError) Error() string {
 
 // Unwrap returns the kind.
 func (e *ResponseError) Unwrap() error { return e.Kind }
+
+// QueryError refuses a query for transactions.
+type QueryError struct {
+	Reason QueryReason
+	// Operator is in lower case, and empty for a word in quotes.
+	Operator string
+}
+
+// Error leaves the reason to the caller, who has the words for it.
+func (*QueryError) Error() string { return "query refused" }

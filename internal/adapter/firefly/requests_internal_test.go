@@ -100,6 +100,7 @@ func portMethods() map[string]portMethod {
 
 			return nil
 		}},
+		"CheckQuery": {call: func(_ context.Context, a *API) error { return a.CheckQuery("type:x") }},
 		"ExtentOf": {call: func(_ context.Context, a *API) error {
 			a.ExtentOf([]byte(pageOf(1, 1, 0)))
 
