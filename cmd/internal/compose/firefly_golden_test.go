@@ -61,7 +61,7 @@ type FireflyCommandsSuite struct {
 
 func (s *FireflyCommandsSuite) SetupSuite() {
 	api := compose.FireflyAdapter(slog.New(slog.DiscardHandler), config.Firefly{})
-	s.specs = handler.FireflySpecs(compose.FireflyDomain(api).Operations())
+	s.specs = handler.FireflySpecs(compose.FireflyDomain(api, config.Firefly{}).Operations())
 
 	var spec struct {
 		Paths pathMap `yaml:"paths"`
@@ -257,7 +257,7 @@ func (s *FireflyCommandsSuite) TestSwitchesAreNoValues() {
 // which a flag of the operation with the same name would hide.
 func (s *FireflyCommandsSuite) TestGlobalFlags() {
 	global := config.GlobalFlags()
-	s.Equal([]string{"config", "log-level", "log-format", "url", "token", "timeout"}, global)
+	s.Equal([]string{"config", "log-level", "log-format", "url", "token", "timeout", "read-only"}, global)
 	for i := range s.specs {
 		spec := &s.specs[i]
 		for _, param := range spec.Params {

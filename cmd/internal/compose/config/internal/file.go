@@ -24,6 +24,7 @@ type File struct {
 	URL       *string        `yaml:"url"`
 	Token     *string        `yaml:"token"`
 	Timeout   *time.Duration `yaml:"timeout"`
+	ReadOnly  *bool          `yaml:"read-only"`
 
 	Version FileVersion `yaml:"version"`
 }

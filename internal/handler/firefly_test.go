@@ -174,13 +174,15 @@ func (zeros) Read(p []byte) (int, error) {
 type FireflySuite struct {
 	suite.Suite
 
-	api   *fakeAPI
-	files map[string]string
-	out   bytes.Buffer
+	api      *fakeAPI
+	readOnly bool
+	files    map[string]string
+	out      bytes.Buffer
 }
 
 func (s *FireflySuite) reset() {
 	s.api = &fakeAPI{}
+	s.readOnly = false
 	s.files = map[string]string{}
 	s.out.Reset()
 }
@@ -214,7 +216,7 @@ func (s *FireflySuite) lines() []string {
 // runIO runs the operation of inv with the given streams.
 func (s *FireflySuite) runIO(ctx context.Context, streams cli.IO, inv cli.Invocation) error {
 	s.T().Helper()
-	svc := domain.NewFirefly(s.api)
+	svc := domain.NewFirefly(s.api, domain.FireflyOptions{ReadOnly: s.readOnly})
 	commands := handler.NewFireflyCommands(
 		streams, slog.New(slog.DiscardHandler), svc, handler.FireflySpecs(svc.Operations()), inv)
 	for _, command := range commands {
@@ -249,7 +251,7 @@ func batch(verb string, inputs ...string) cli.Invocation {
 
 func (s *FireflySuite) TestCommands() {
 	s.Run("one command per group with its verbs", func() {
-		svc := domain.NewFirefly(s.api)
+		svc := domain.NewFirefly(s.api, domain.FireflyOptions{})
 		commands := handler.NewFireflyCommands(
 			cli.IO{}, slog.New(slog.DiscardHandler), svc, handler.FireflySpecs(svc.Operations()), cli.Invocation{})
 
@@ -303,6 +305,44 @@ func (s *FireflySuite) TestSettings() {
 		s.api.checkErr = errBroken
 
 		s.Require().Equal(errBroken, s.run("", list()))
+	})
+}
+
+func (s *FireflySuite) TestReadOnly() {
+	s.Run("refuses a change before missing settings and before any input is read", func() {
+		for _, inv := range []cli.Invocation{store(), store("missing"), batch("store")} {
+			s.readOnly = true
+			s.api.checkErr = port.ErrNotConfigured
+			streams := s.streams("")
+			streams.In = endReader(func() { s.Fail("the input must not be read") })
+
+			err := s.runIO(s.T().Context(), streams, inv)
+
+			s.Require().ErrorIs(err, apperror.ErrUsage)
+			s.Require().EqualError(err,
+				"usage error: accounts store: not allowed with --read-only, because it changes data, see 'ff3 help'")
+			s.Empty(s.api.calls)
+			s.Empty(s.out.String())
+		}
+	})
+
+	s.Run("allows what changes nothing", func() {
+		s.readOnly = true
+
+		s.Require().NoError(s.run("", list()))
+		s.Equal([]string{"validate", "call"}, s.api.calls)
+	})
+
+	s.Run("allows a dry run and the fields of the body", func() {
+		dryRun, fields := store(), store()
+		dryRun.DryRun, fields.PrintFields = true, true
+		for _, inv := range []cli.Invocation{dryRun, fields} {
+			s.readOnly = true
+
+			s.Require().NoError(s.run("{}", inv))
+			s.NotEmpty(s.out.String())
+		}
+		s.Equal([]string{"validate {}"}, s.api.calls)
 	})
 }
 

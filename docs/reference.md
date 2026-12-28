@@ -83,9 +83,10 @@ $ echo '{"name": "Savings"}' | ff3 accounts update --dry-run 1
 Commands without JSON input have no `body`; the file of an upload is not opened. In place of the token of `cron get`,
 `[cron token]` is printed.
 
-A dry run needs no address and no token. It refuses every mistake in arguments, flags and JSON that a real run refuses
-before it sends anything. It does not report missing settings or a missing upload file, and it does not ask Firefly III,
-so it does not notice an ID that does not exist or what else [Firefly III reports](scripting.md#create-entries).
+A dry run needs no address and no token, and [`--read-only`](#read-only-mode) allows it. It refuses every mistake in
+arguments, flags and JSON that a real run refuses before it sends anything. It does not report missing settings or a
+missing upload file, and it does not ask Firefly III, so it does not notice an ID that does not exist or what else
+[Firefly III reports](scripting.md#create-entries).
 
 ## Settings
 
@@ -94,6 +95,7 @@ so it does not notice an ID that does not exist or what else [Firefly III report
 | `--url` | `FIREFLY_URL` | `url` | none | Address of your Firefly III as in the browser, without `/api` |
 | `--token` | `FIREFLY_TOKEN` | `token` | none | Personal access token |
 | `--timeout` | `FIREFLY_TIMEOUT` | `timeout` | `30s` | See [Timeout](#timeout) |
+| `--read-only` | `FIREFLY_READ_ONLY` | `read-only` | `false` | See [Read-only mode](#read-only-mode) |
 | `--config` | `FIREFLY_CONFIG` | | none | Path of the config file |
 | `--log-level` | `FIREFLY_LOG_LEVEL` | `log-level` | `info` | `debug`, `info`, `warn` or `error` |
 | `--log-format` | `FIREFLY_LOG_FORMAT` | `log-format` | `text` | `text` or `json` |
@@ -115,6 +117,27 @@ address in `url`, because it does not follow redirects.
 A duration with a unit, such as `30s` or `1m30s`, or `0` for no limit. It applies separately to connecting, to the TLS
 handshake, to the wait for an answer and to each pause while the answer arrives. The total duration of a download is not
 limited, and neither is sending an upload.
+
+### Read-only mode
+
+With `--read-only`, or `FIREFLY_READ_ONLY=true`, `ff3` refuses every command that changes something, before it reads the
+input. That includes `cron get` and `notifications test`, which make Firefly III act:
+
+```console
+$ ff3 --read-only accounts delete 1
+error: usage error: accounts delete: not allowed with --read-only, because it changes data, see 'ff3 help'
+```
+
+- It prevents mistakes. It is no protection against somebody who has the token: they can leave the setting out, or use
+  the API without `ff3`. `--read-only=false` overrides the environment variable and the config file.
+- A [dry run](#dry-run) and `--print-fields` still work.
+- Some reading commands are allowed although Firefly III writes something when it answers them:
+  - Almost every command stores the default of a setting that is missing, such as the page size.
+    `chart get-account-overview` also stores the accounts of the front page, and `configuration get` settings of the
+    whole instance.
+  - `accounts get`, `bills list`, `subscriptions list`, `object-groups list` and `object-groups get` renumber the order
+    of the entries. An inactive account loses its position.
+  - `summary get-basic` deletes available budgets that are duplicates or whose currency has no budget limit.
 
 ## Config file
 

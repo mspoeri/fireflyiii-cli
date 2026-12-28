@@ -32,6 +32,12 @@ func settingsError(err error) error {
 	return err
 }
 
+// readOnlyError describes a change that [domain.ErrReadOnly] refuses in terms of the command line.
+func readOnlyError(spec *cli.OperationSpec) error {
+	return fmt.Errorf("%w: %s %s: not allowed with --read-only, because it changes data, see 'ff3 help'",
+		apperror.ErrUsage, spec.Group, spec.Verb)
+}
+
 // settingHint returns what follows the message about an unusable setting, or nothing if the message says enough.
 func settingHint(err error) string {
 	hints := []struct {

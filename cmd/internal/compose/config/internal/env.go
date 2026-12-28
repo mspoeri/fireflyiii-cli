@@ -8,6 +8,7 @@ const (
 	EnvURL       = "FIREFLY_URL"
 	EnvToken     = "FIREFLY_TOKEN"
 	EnvTimeout   = "FIREFLY_TIMEOUT"
+	EnvReadOnly  = "FIREFLY_READ_ONLY"
 
 	EnvVersionShort = "FIREFLY_VERSION_SHORT"
 )

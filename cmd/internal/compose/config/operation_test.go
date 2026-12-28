@@ -196,7 +196,7 @@ func (s *OperationSuite) TestErrors() {
 
 	s.Run("the name of a switch or a global flag behind a flag is no value", func() {
 		for _, value := range []string{
-			"--dry-run", "-dry-run", "--batch", "--print-fields", "--token", "-url",
+			"--dry-run", "-dry-run", "--batch", "--print-fields", "--token", "-url", "--read-only",
 			"--dry-run=true", "-dry-run=", "--token=SECRET", "-token=SECRET=a", "--help", "-help", "-h", "--h",
 		} {
 			for _, args := range [][]string{
