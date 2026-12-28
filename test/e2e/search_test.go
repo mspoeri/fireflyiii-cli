@@ -418,14 +418,6 @@ func (s *SearchSuite) TestAccounts() {
 		s.NotContains(byName, unnamed, "the account with the id must not be found by name")
 	})
 
-	// 6.7.23 ignores limit and page here and returns all results on one page, so only the run is asserted.
-	s.Run("search accounts takes the paging flags", func() {
-		list := s.requireJSON(s.run(shared, "search", "accounts", "--limit", "1", "--page", "1", "--query", marker,
-			"--field", "name"))
-
-		s.NotEmpty(s.items(list, "data"))
-	})
-
 	s.Run("search accounts without --query and --field is a usage error that names both in spec order", func() {
 		s.requireUsage(s.run(shared, "search", "accounts"),
 			"error: usage error: search accounts: missing flags --query, --field, "+
@@ -513,8 +505,6 @@ func (s *SearchSuite) TestHelp() {
 		s.requireOperationHelp(s.run(shared, "help", "search", "accounts"), operationHelp{
 			usage: "Usage: ff3 [global flags] search accounts [flags]",
 			flags: []helpFlag{
-				{entry: "--limit integer"},
-				{entry: "--page integer"},
 				{entry: "--query string", required: true},
 				{entry: "--type string", oneOf: accountTypeFilter},
 				{entry: "--field string", oneOf: accountSearchFieldFilter, required: true},

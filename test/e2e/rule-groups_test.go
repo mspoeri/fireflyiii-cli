@@ -3,7 +3,6 @@
 package e2e_test
 
 import (
-	"encoding/json"
 	"strings"
 )
 
@@ -304,8 +303,7 @@ func (s *RuleGroupsSuite) TestDelete() {
 }
 
 // TestTest only reads: `rule-groups test` lists the journals the rules of a group would change, without changing
-// them. 6.7.23 puts all results on one page, whatever --limit says ([knownIgnored]), so the paging flags are only
-// passed. `rules test` answers in the same way.
+// them. 6.7.23 puts all results on one page, so the command has no paging flags.
 func (s *RuleGroupsSuite) TestTest() {
 	shared := s.env.shared
 	match := s.matched(shared, "2026-07-21")
@@ -325,26 +323,11 @@ func (s *RuleGroupsSuite) TestTest() {
 		s.ElementsMatch([]string{match.transaction, match.elsewhere}, s.ids(s.items(list, "data")))
 	})
 
-	// 6.7.23 reads only --page, and only for the page number in the answer: every page has all transactions.
-	s.Run("test takes the paging and search limit flags and passes the page", func() {
-		list := s.requireJSON(s.run(shared, "rule-groups", "test", "--page", "2", "--limit", "5", "--start",
-			"2026-07-01", "--end", "2026-07-31", "--search-limit", "100", "--triggered-limit", "10", "--accounts",
-			match.account, match.group))
-
-		s.Contains(s.ids(s.items(list, "data")), match.transaction)
-		s.Equal(json.Number("2"), s.field(list, "meta", "pagination", "current_page"))
-	})
-
 	s.Run("test of another range does not list the own transaction", func() {
 		list := s.requireJSON(s.run(shared, "rule-groups", "test", "--start", "2026-08-01", "--end", "2026-08-31",
 			"--accounts", match.account, match.group))
 
 		s.NotContains(s.ids(s.items(list, "data")), match.transaction)
-	})
-
-	s.Run("a search limit that is not a number is a usage error", func() {
-		s.requireUsage(s.run(shared, "rule-groups", "test", "--search-limit", "all", match.group),
-			`error: usage error: rule-groups test: --search-limit: invalid value "all", expected integer`)
 	})
 
 	s.Run("test of an unknown id is not found", func() {
@@ -399,12 +382,8 @@ func (s *RuleGroupsSuite) TestHelp() {
 			usage: "Usage: ff3 [global flags] rule-groups test [flags] <id>",
 			args:  []string{"<id>"},
 			flags: []helpFlag{
-				{entry: "--limit integer"},
-				{entry: "--page integer"},
 				{entry: "--start string"},
 				{entry: "--end string"},
-				{entry: "--search-limit integer", key: "search_limit"},
-				{entry: "--triggered-limit integer", key: "triggered_limit"},
 				accountsFlag(),
 				batchFlag(),
 			},

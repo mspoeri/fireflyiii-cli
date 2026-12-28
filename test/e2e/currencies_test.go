@@ -8,12 +8,16 @@ import (
 	"strings"
 )
 
-// seededPrimaryCurrency is the primary currency of a new instance. No test changes it on the shared instance.
-const seededPrimaryCurrency = "EUR"
+const (
+	// seededPrimaryCurrency is the primary currency of a new instance. No test changes it on the shared instance.
+	seededPrimaryCurrency = "EUR"
+	// seededPrimaryCurrencyID is its id, the first one that the installation of the server creates.
+	seededPrimaryCurrencyID = "1"
+)
 
 // CurrenciesSuite covers the currencies group. Currencies are shared by all users of an instance, so every write
 // on the shared instance (update, enable, disable, delete) works on a currency the test created with a random code;
-// `currencies set-primary` changes the primary currency and runs on a fresh instance.
+// what changes the primary currency, `currencies set-primary` and the field default, runs on a fresh instance.
 type CurrenciesSuite struct {
 	groupSuite
 }
@@ -134,6 +138,16 @@ func (s *CurrenciesSuite) TestStore() {
 		s.Nil(s.currency(shared, code), "the currency must not exist")
 	})
 
+	// The server ignores false, because there is always a primary currency.
+	s.Run("store rejects default false with the allowed value and sends nothing", func() {
+		body, code := newCurrency()
+
+		res := s.runWith(shared, cliInput{stdin: strings.Replace(body, "{", `{"default":false,`, 1)}, "currencies", "store")
+
+		s.requireUsage(res, `error: usage error: -: invalid request: default: invalid value "false", expected one of true`)
+		s.Nil(s.currency(shared, code), "the currency must not exist")
+	})
+
 	s.Run("a taken code is rejected with one line per field, sorted by field", func() {
 		body, code := newCurrency()
 		status, created := s.api(shared, http.MethodPost, "/v1/currencies", body)
@@ -197,7 +211,7 @@ func (s *CurrenciesSuite) TestUpdate() {
 		res := s.runWith(shared, cliInput{stdin: string(full)}, "currencies", "update", code)
 
 		s.requireFailure(res, 2,
-			`(?m)^error: usage error: -: invalid request: unknown fields: created_at, default, native, updated_at$`)
+			`(?m)^error: usage error: -: invalid request: unknown fields: created_at, native, primary, updated_at$`)
 		s.Equal(name, s.str(s.currency(shared, code), "name"), "the currency must be unchanged")
 
 		stripped, err := json.Marshal(map[string]any{
@@ -211,14 +225,14 @@ func (s *CurrenciesSuite) TestUpdate() {
 		s.Equal("renamed "+code, s.str(s.requireJSON(res), "data", "attributes", "name"))
 	})
 
-	// The spec has an enum of the single value true for this boolean.
-	s.Run("update rejects primary false with the allowed value and sends nothing", func() {
+	// The server ignores false, because there is always a primary currency.
+	s.Run("update rejects default false with the allowed value and sends nothing", func() {
 		code := s.storeCurrency(shared)
-		body := `{"primary":false,"name":"renamed ` + code + `"}`
+		body := `{"default":false,"name":"renamed ` + code + `"}`
 
 		res := s.runWith(shared, cliInput{stdin: body}, "currencies", "update", code)
 
-		s.requireUsage(res, `error: usage error: -: invalid request: primary: invalid value "false", expected one of true`)
+		s.requireUsage(res, `error: usage error: -: invalid request: default: invalid value "false", expected one of true`)
 		s.NotEqual("renamed "+code, s.str(s.currency(shared, code), "name"), "the currency must be unchanged")
 	})
 
@@ -227,7 +241,7 @@ func (s *CurrenciesSuite) TestUpdate() {
 			usage: "Usage: ff3 [global flags] currencies update [flags] <code> [input...]",
 			args:  []string{"<code>"},
 			flags: []helpFlag{batchFlag()},
-			body:  []string{"code", "decimal_places", "enabled", "name", "primary", "symbol"},
+			body:  []string{"code", "decimal_places", "default", "enabled", "name", "symbol"},
 		})
 	})
 
@@ -443,6 +457,36 @@ func (s *CurrenciesSuite) TestSetPrimary() {
 		s.Equal(true, s.field(primary, "data", "attributes", "primary"))
 		s.Equal(code, s.str(s.requireJSON(s.run(fresh, "currencies", "get-primary")), "data", "attributes", "code"))
 		s.Equal(code, s.str(s.requireJSON(s.run(fresh, "currencies", "get-default")), "data", "attributes", "code"))
+	})
+
+	// The spec calls the field primary, which the server ignores; it reads default.
+	s.Run("store with default makes the new currency primary", func() {
+		body, code := newCurrency()
+
+		stored := s.requireJSON(s.runWith(fresh, cliInput{stdin: strings.Replace(body, "{", `{"default":true,`, 1)},
+			"currencies", "store"))
+
+		s.Equal(true, s.field(stored, "data", "attributes", "primary"))
+		s.Equal(code, s.str(s.apiData(fresh, "/v1/currencies/primary"), "attributes", "code"))
+	})
+
+	s.Run("update with default makes the own currency primary", func() {
+		code := s.storeCurrency(fresh)
+
+		updated := s.requireJSON(s.runWith(fresh, cliInput{stdin: `{"default":true}`}, "currencies", "update", code))
+
+		s.Equal(true, s.field(updated, "data", "attributes", "primary"))
+		s.Equal(code, s.str(s.apiData(fresh, "/v1/currencies/primary"), "attributes", "code"))
+	})
+
+	// This is why ff3 refuses false.
+	s.Run("the API ignores default false on 6.7.23", func() {
+		primary := s.str(s.apiData(fresh, "/v1/currencies/primary"), "attributes", "code")
+
+		status, updated := s.api(fresh, http.MethodPut, "/v1/currencies/"+primary, `{"default":false}`)
+
+		s.Require().Equal(http.StatusOK, status, "answer: %v", updated)
+		s.Equal(primary, s.str(s.apiData(fresh, "/v1/currencies/primary"), "attributes", "code"))
 	})
 
 	s.Run("set-primary of an unknown code is not found", func() {
