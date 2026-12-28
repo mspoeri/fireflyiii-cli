@@ -184,7 +184,8 @@ the server.
 flags, a missing `--yes`. An argument that begins with a dash is refused, because the flag package stops at the first
 argument and would take a later flag for a file name. A flag does not take the name of a switch or a global flag for its
 value: `recurrences trigger --date --dry-run 1`, with a forgotten date, would send the request. An argument with such a
-name behind white space, as in `"1 --dry-run"`, is refused for the same reason.
+name behind white space, as in `"1 --dry-run"`, is refused for the same reason. So is such a value of a flag, but only
+if the operation changes something: a search can look for any text.
 
 The handler goes on with the read-only mode, and after it the address and the token. It reads no input before that. A
 dry run skips these two steps, and `--yes`.

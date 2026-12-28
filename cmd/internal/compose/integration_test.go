@@ -346,6 +346,27 @@ func (s *WireSuite) quotedSwitch(operation *cli.OperationSpec, c *call) {
 	}
 }
 
+// TestQuotedValue has a switch inside the value of a flag. Only a changing command refuses it.
+func (s *WireSuite) TestQuotedValue() {
+	for _, args := range [][]string{
+		{"rules", "fire", "--start", "2026-01-01 --dry-run", "5"},
+		{"rule-groups", "fire", "--end", "2026-01-01 --dry-run", "5"},
+		{"recurrences", "trigger", "--date", "2026-01-01 --dry-run", "1"},
+		{"cron", "get", "--date", "2026-01-01 --dry-run", "abc"},
+		{"data", "bulk-update-transactions", "--query", "{} --dry-run"},
+	} {
+		s.refused(input{command: args[:2], args: args[2:]}, "the flag --dry-run is part of the value of "+args[2]+"; ")
+	}
+
+	const query = `{"where":{"description":"pay --yes now"}}`
+	_, err := s.run(s.T().Context(), nil, "data", "bulk-update-transactions", "--query="+query)
+	s.Require().NoError(err)
+	s.Equal([]string{query}, s.only("the literal form").query["query"])
+	_, err = s.run(s.T().Context(), nil, "search", "transactions", "--query", "pay --yes now")
+	s.Require().NoError(err)
+	s.Equal([]string{"pay --yes now"}, s.only("a reading command").query["query"])
+}
+
 // TestDryRunAfterValue has a value that is not forgotten.
 func (s *WireSuite) TestDryRunAfterValue() {
 	stdout, err := s.run(s.T().Context(), nil, "rules", "fire", "--start=2026-01-01", "--dry-run", "5")

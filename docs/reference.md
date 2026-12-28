@@ -21,6 +21,8 @@ The order is fixed. A flag after an argument is an error. What follows a flag wi
 a switch such as `--dry-run`, a global flag or `--help`: that is an error, because the value is missing. To search for such
 a text, write `--query=--batch`. An argument such as `"1 --dry-run"` is an error too: the quotes make one argument of the
 ID and the flag, and so does a variable in zsh. If the argument is meant like that, write `--` before the arguments.
+Commands that change something also refuse a flag inside the value of another one, as in `--date "2026-07-01 --dry-run"`.
+If it is meant, write `--date=...`.
 
 `list`, `get`, `store` (create), `update` and `delete` mean the same in every group. `list-<name>` lists what belongs to
 one entry: `accounts list-transaction 1` lists the transactions of account 1.
