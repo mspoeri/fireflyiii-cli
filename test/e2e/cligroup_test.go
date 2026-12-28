@@ -320,8 +320,8 @@ func (s *groupSuite) helpArgs(lines []string) []string {
 }
 
 // helpFlagEntries returns the entries of the Flags section lines: each entry line is followed by its description
-// line, for an enum flag by its `one of:` line, and for a flag whose parameter has another name by the
-// `batch query key:` line.
+// line, for an enum flag by its `one of:` line, for a flag whose parameter has another name by the `batch query key:`
+// line, and for `--batch` by further lines with its example.
 func (s *groupSuite) helpFlagEntries(lines []string) []helpFlag {
 	s.T().Helper()
 
@@ -340,6 +340,10 @@ func (s *groupSuite) helpFlagEntries(lines []string) []helpFlag {
 		if i+1 < len(lines) && strings.HasPrefix(lines[i+1], helpDetail+helpKey) {
 			i++
 			flag.key = strings.TrimPrefix(lines[i], helpDetail+helpKey)
+		}
+		// The example line of --batch and its wording belong to [BatchExampleSuite].
+		for flag == batchFlag() && i+1 < len(lines) && strings.HasPrefix(lines[i+1], helpDetail) {
+			i++
 		}
 		flags = append(flags, flag)
 	}

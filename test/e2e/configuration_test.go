@@ -69,6 +69,19 @@ func (s *ConfigurationSuite) TestGetSingle() {
 func (s *ConfigurationSuite) TestSet() {
 	fresh := s.env.fresh(s.T())
 
+	// ff3 takes any value, because the type depends on the name, so only the server can refuse the one of the example. It
+	// would read a text as false.
+	s.Run("set with the value of the example line for --batch changes nothing", func() {
+		body := `{"value":null}`
+		s.Contains(s.run(fresh, "help", "configuration", "set").stdout, `"body":`+body+"}")
+
+		res := s.runWith(fresh, cliInput{stdin: body}, "configuration", "set", configSingleUser)
+
+		s.requireFailure(res, 1, `(?m)^error: firefly api: rejected: The value field is required`)
+		got := s.requireJSON(s.run(fresh, "configuration", "get-single", configSingleUser))
+		s.Equal(true, s.field(got, "data", "value"))
+	})
+
 	s.Run("set takes the JSON body from stdin and the change is visible in get-single", func() {
 		res := s.runWith(fresh, cliInput{stdin: `{"value":false}`}, "configuration", "set", configSingleUser)
 
