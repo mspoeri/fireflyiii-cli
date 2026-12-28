@@ -44,7 +44,7 @@ make firefly-down                 # removes it with all its data
 Coverage shows which code the unit tests run, not whether they would notice a mistake in it. `make mutation-test` checks
 that with [Gremlins](https://github.com/go-gremlins/gremlins): it changes one operator at a time, for example `<` to
 `<=`, and runs the unit tests that reach it. A change that no test notices has survived. CI lists the survivors in the
-summary of the job.
+summary of "PR Passed".
 
 - Not every survivor is a gap: some changes make no difference that a test could see. Add a test if the change would be
   a bug.
@@ -170,6 +170,33 @@ the files that are [released](releases.md) after the merge.
 Every commit lands on main as it is, and its type decides the [version](releases.md#version). So each commit is a change
 of its own, and corrections belong in the commit that they correct. The title of the pull request does not matter.
 [AGENTS.md](../AGENTS.md#pull-requests-and-ci) has the rules and the commands.
+
+### Test results
+
+"PR Passed" has one summary of the run: the results of all suites, and for each suite its tests, grouped by package and
+test class, with links to the source. The unit tests also have the coverage and the result of the mutation tests. The
+summary does not affect the result of the job.
+
+The lists are collapsed, but the tests of a suite with failures are open. Classes with failed tests come first and show
+the output; they are open too, unless more than ten tests of the suite have failed. The first failures of each suite are
+also annotations of the run.
+
+- A test with subtests is not counted itself, as in the badge of the README.
+- "Did not run" means that the job was skipped, as the end-to-end tests are on a draft. "No report" means that it ended
+  without one. "Report incomplete" means that the report cannot be trusted, so it has no totals.
+- "Job failed, tests passed" for the end-to-end tests means that the job failed outside the tests, or that the report is
+  from an earlier attempt of the run.
+- Subtests have no link. A class or method has none if `.github/scripts/test-summary.sh` does not find it without doubt.
+  It finds suites that `suite.Run(t, …)` starts directly in the test function or in a `t.Run("<group>", …)` of it, and
+  their methods, also those of embedded structs of the same package.
+- Long output is cut. The artifacts `*-test-reports` of the run have all of it, and the coverage of every function in
+  `unit-coverage.txt`. The artifact `mutation-report` has all mutants.
+
+To see the list of a local run:
+
+```sh
+GITHUB_REPOSITORY=mspoeri/fireflyiii-cli .github/scripts/test-summary.sh list unit > build/unit-tests.md
+```
 
 ### Drafts
 
