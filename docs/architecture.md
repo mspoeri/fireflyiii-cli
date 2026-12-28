@@ -28,7 +28,8 @@ sequenceDiagram
 ```
 
 With `--dry-run`, the handler leaves out `Allow`, `Check` and `Call` and prints the request after `Validate`. With
-`--all`, it uses `CallAll` in place of `Call`, see [All pages](#all-pages).
+`--all`, it uses `CallAll` in place of `Call`, see [All pages](#all-pages). A command of the group `tools` takes
+[another way](#adding-a-command-to-the-group-tools).
 
 An error goes back the same way to `cmd/ff3`, which turns it into the exit code.
 
@@ -43,16 +44,16 @@ command line, and adapters connect it to Firefly III.
 | `cmd/internal/compose` | Loads the settings, creates all components and connects them | What an operation does |
 | `internal/cli` | Selects the command, prints the help, opens inputs; holds commands without a domain service, such as `version` | Firefly III |
 | `internal/handler` | Names the commands, runs them, checks the text of JSON input, writes output and error texts | HTTP, the generated types |
-| `internal/domain` | Refuses changes in read-only mode, passes calls to the port | Command line, HTTP |
+| `internal/domain` | Refuses changes in read-only mode, combines calls for the group `tools`, passes calls to the port | Command line, HTTP |
 | `internal/port` | Defines the interface `FireflyAPI`, the kinds of results and of errors | Status codes, content types, headers |
 | `internal/adapter/firefly` | Checks values and bodies against the API, sends requests, joins the pages of a list, turns answers into results or errors | Command names, exit codes, flags, environment variables |
 | `internal/adapter/firefly/client` | Generated code only: client, models and table of operations | |
 
-- `internal/domain` has one rule of its own, the [read-only mode](reference.md#read-only-mode); the business logic is in
-  Firefly III. The service reaches the port only through `guardedAPI` (`firefly_guard.go`), which refuses the change, so
-  that no command can bypass the rule. A method of the port that can change something needs a method of `guardedAPI`; two
-  tests fail without it. `Allow` gives the same answer before a handler reads any input. An operation that the domain
-  does not know as reading is refused.
+- The business logic is in Firefly III. `internal/domain` adds the [read-only mode](reference.md#read-only-mode) and the
+  rules of the commands that combine several operations, such as `LinkTransactions`. The service reaches the port only
+  through `guardedAPI` (`firefly_guard.go`), which refuses the change, so that no command can bypass the rule. A method
+  of the port that can change something needs a method of `guardedAPI`; two tests fail without it. `Allow` gives the
+  same answer before a handler reads any input. An operation that the domain does not know as reading is refused.
 - `Validate` of the port does everything that `Call` does except sending. The handler needs it to check all inputs
   before the first request, and a dry run ends there.
 - The adapter marks every operation that changes something (`Changes`): all but the GET requests, and two GET requests
@@ -144,7 +145,8 @@ The API description is not read at run time, so the types are checked when `ff3`
 - `constants.tmpl` is the template of oapi-codegen for enums with one more method, `Values`, because the generated
   `Valid` cannot name the allowed values. Compare it with upstream when you upgrade oapi-codegen; the command is in
   `client.yaml`.
-- The models stay in the adapter. In the port they would tie the domain to the API.
+- The generated models stay in the adapter. In the port they would tie the domain to the API. Plain types, such as
+  `Link`, may cross the port.
 
 ## Names
 
@@ -174,8 +176,8 @@ renames its operation. Other irregular names of the API are kept.
 An operation belongs there if one call can delete everything of a kind or of a user. Adding one breaks the scripts that
 use it.
 
-`cmd/internal/compose/testdata/commands.golden` lists every command with its flags and route. `TestGolden` compares it,
-so a new API description cannot rename a command unnoticed.
+`cmd/internal/compose/testdata/commands.golden` lists every command of the API with its flags and route. `TestGolden`
+compares it, so a new API description cannot rename a command unnoticed.
 
 ## Checks before sending
 
@@ -194,7 +196,8 @@ would show. A flag does not take the name of a switch or a global flag for its v
 with such a name and `=`, as in `search transactions --query "--url=x foo"`. Behind `=`, no value is searched for flags.
 
 The handler goes on with the read-only mode, and after it the address and the token. It reads no input before that. A
-dry run skips these two steps, and `--yes`.
+dry run skips these two steps, and `--yes`. The dry run of a command of the group `tools` reads from the server, so it
+checks address and token.
 
 For each input, the handler first checks the text of the JSON (`firefly_json.go`, `firefly_duplicates.go`):
 
@@ -527,6 +530,48 @@ An operation of the Firefly III API needs no Go code, see
 
 To check, run `make lint unit-test integration-test` and `make run-ff3 ARGS=help`, which must list the command.
 `TestCLICommands` fails if step 4 is missing.
+
+### Adding a command to the group tools
+
+`tools` holds the commands that need several operations of the API. They are described with the same `cli.OperationSpec`
+as the operations, so parsing and help are the same, but in a list of their own: the golden file covers only the API.
+`link-transactions` is the example.
+
+1. Add what the command reads and changes to the port, as methods with plain types: an interface such as `LinkAPI`,
+   embedded in `FireflyAPI`. The words of the API, such as the names of its fields, stay in the adapter.
+2. Write these methods in the adapter, such as `links.go`: the requests, the bodies and the reading of the answers.
+   - Send every request with `Call`, and read lists with `CallAll`, which finds what is not on the first page.
+   - Return `port.ErrAnswer` for an answer that lacks something, also if an ID in it is not valid. The next request
+     would refuse such an ID, and that looks like a mistake in the command line.
+   - A method that changes something needs a method of `guardedAPI` in the domain. Add every method to the lists in
+     `firefly_guard_internal_test.go` and `requests_internal_test.go`.
+3. Write a method of `domain.Firefly` with the rules of the command in a file of its own, such as `transaction_link.go`,
+   and its errors in another one. It knows no JSON, and no names of arguments or flags: for a value that breaks a rule
+   it returns an error such as `ErrSameTransaction`, and the handler names the argument.
+   - Do all reads and checks before the first change. A dry run is a field of the request and leaves out only the
+     changes.
+   - If the answer to a change is lost, say in the error that the change may have been made. That is so after
+     `ErrTransport`, `ErrServer`, `ErrUnexpected` and `ErrAnswer`.
+4. Write the handler in `internal/handler`, such as `tools_link.go`: a function that returns the `cli.OperationSpec`,
+   and a method of `fireflyRun` that calls the domain and prints the result with `writeLine`.
+   - `OperationID` is the operation that changes something: the read-only mode refuses the command because of it. Set
+     `Changes`, which gives it `--dry-run`.
+   - Check the input as such before the call: IDs with `Validate`, which has the rule for them, and texts for UTF-8.
+     Return a wrong value as a `port.InvalidRequestError`.
+   - Everything in an error that names a command or a flag, or says what to do, is added here.
+   - If the command makes several changes, the domain hands over the result of each one before it sends the next, and
+     the handler prints it at once. Otherwise an interruption hides what was already done.
+5. Add both to `tools()` in `tools.go`. This sets `Group` and `Tool`; `Tool` means no `--batch`, and a dry run that
+   needs address and token.
+6. Test the requests and the unusable answers in the adapter, the rules in the domain, the output and the error texts in
+   the handler, and all of it together in `tools_integration_test.go` of `cmd/internal/compose`: a dry run sends only
+   GET requests, `--read-only` and a usage error send none.
+7. Add a row to the table in the [reference](reference.md#tools).
+
+To check, run `make lint unit-test integration-test` and `make run-ff3 ARGS="help tools"`. `TestTools` in
+`firefly_golden_test.go` checks the flags of every command of the group, and that no group of the API has its name.
+
+### Adding a command with a new external system
 
 A command that needs another external system gets a port, an adapter, a domain service and one factory for each of them.
 The `firefly` files of every layer are the example.

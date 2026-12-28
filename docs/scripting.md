@@ -168,6 +168,34 @@ An entry without `id` deletes nothing. What it does depends on the other entries
 An update that adds a transaction ignores the changes in the other entries and still reports success. Send these changes
 in an update of their own.
 
+## Link a refund with its purchase
+
+Find the IDs of the two transactions:
+
+```sh
+ff3 search transactions --query 'description_contains:"shoes"' \
+  | jq -r '.data[] | "\(.id) \(.attributes.transactions[0] | "\(.date) \(.amount) \(.description)")"'
+```
+
+Look at the link before you create it. The first ID (`<from-id>`) is the refund, the second (`<to-id>`) the purchase:
+
+```console
+$ ff3 tools link-transactions --type Refund --dry-run 12 7 | jq -r '.result, .text, .from.description, .to.description'
+planned
+12 (partially) refunds 7
+Refund shoes
+Shoes
+```
+
+If the sentence is right, run the command without `--dry-run`:
+
+```sh
+ff3 tools link-transactions --type Refund 12 7
+```
+
+It can be repeated: if the link is there already, the `result` is `unchanged`. The [reference](reference.md#tools) has
+the details.
+
 ## Notice errors in a pipe
 
 A pipe returns the exit code of its last command, so `ff3 ... | jq ...` returns 0 even if `ff3` failed. In bash and zsh,

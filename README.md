@@ -58,7 +58,7 @@ The [scripting guide](docs/scripting.md) starts with cases like these and goes o
 
 > [!WARNING]
 > `ff3` never asks for confirmation. A `delete` is carried out at once. Only `data destroy`, `data purge` and
-> `users delete`, which delete in bulk, need `--yes`. `--dry-run` shows a request without sending it.
+> `users delete`, which delete in bulk, need `--yes`. `--dry-run` shows what a command would change, and changes nothing.
 
 ## Install
 
@@ -115,7 +115,7 @@ Use `ff3` for everything in Firefly III. Address and token are set. Never print 
 
 - `ff3 help`, `ff3 help <group>` and `ff3 help <group> <command>` show what exists.
 - JSON goes in on stdin and comes out on stdout. Errors are on stderr.
-- `--dry-run` prints what a changing command would send, and sends nothing.
+- `--dry-run` prints what a changing command would do, and changes nothing.
 - Exit code 0: done. 1: refused or no answer; check before you repeat a change. 2: wrong
   call, nothing sent.
 - Before you update a transaction, read it with `ff3 transactions get`: searches and lists

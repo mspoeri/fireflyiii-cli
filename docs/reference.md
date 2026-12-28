@@ -78,7 +78,7 @@ $ ff3 users store --print-fields
   required, even if the server needs it.
 
 The [list of all commands](../cmd/internal/compose/testdata/commands.golden) has one line per command, with its flags
-and the API route it uses.
+and the API route it uses. Only the group [`tools`](#tools) is not in it.
 
 ### Whole lists
 
@@ -130,6 +130,52 @@ A dry run needs no address and no token, and [`--read-only`](#read-only-mode) al
 arguments, flags and JSON that a real run refuses before it sends anything. It does not report missing settings, a
 missing `--yes` or a missing upload file, and it does not ask Firefly III, so it does not notice an ID that does not
 exist or what else [Firefly III reports](scripting.md#create-entries).
+
+The group [`tools`](#tools) is the exception: its dry run reads from Firefly III, so it needs address and token, and
+its output is different.
+
+### Tools
+
+The commands of the group `tools` combine several requests of the API. They have no `--batch` and no `--print-fields`.
+Their `--dry-run` reads and checks everything that a real run does, and leaves out only the change.
+
+| Command | What it does |
+| --- | --- |
+| `tools link-transactions --type <name> <from-id> <to-id>` | Links two transactions, for example a refund with its purchase |
+
+`tools link-transactions` takes the IDs of the transactions, as in `transactions get`. `<from-id>` is the subject of
+the link: `--type Refund 12 7` means "12 (partially) refunds 7". It prints one line, here in several:
+
+```json
+{
+  "command": "tools link-transactions",
+  "from": {"description": "Refund shoes", "id": "12", "journal_id": "14"},
+  "link_id": "3",
+  "result": "ok",
+  "text": "12 (partially) refunds 7",
+  "to": {"description": "Shoes", "id": "7", "journal_id": "8"},
+  "type": "Refund"
+}
+```
+
+| `result` | Meaning |
+| --- | --- |
+| `ok` | The link was created |
+| `unchanged` | The link was there before, `link_id` is its ID. Nothing was changed |
+| `planned` | A dry run would create the link. There is no `link_id` |
+
+- `ff3 link-types list` shows the types. The name can be in upper or lower case; if several names differ only in that,
+  write it exactly.
+- If a type has the same text for both directions, such as `Related`, the order of the IDs does not matter.
+- Firefly III allows only one link between two transactions. If there is another one, of another type or in the opposite
+  direction, the command fails and shows it. A link stays when its type is deleted, and then only its ID can be shown.
+  Remove such a link with `transaction-links delete`.
+- A transaction with several splits is refused, because a link belongs to one split. Link the split with
+  `transaction-links store`, which takes the `transaction_journal_id` of both sides.
+- The command reads the lists of link types and links as `--all` does, so it can fail with the same
+  [messages](#error-messages).
+- After an error, no link was created, unless the message says `the link may have been created`. In that case, run the
+  command again: it creates the link only if it is missing.
 
 ### Confirmation
 
@@ -247,7 +293,7 @@ To see each request with its route, status and duration, use `ff3 --log-level de
 | Code | Meaning |
 | --- | --- |
 | 0 | Success. With `--batch`: every line is `ok`, or `planned` in a dry run, and has no `error` |
-| 1 | Firefly III refused a request or did not answer, something else answered in its place, an answer cannot be shown, a file cannot be read, a batch line is neither `ok` nor `planned`, or a batch was interrupted |
+| 1 | Firefly III refused a request or did not answer, a command of `tools` found a reason not to make the change, something else answered in its place, an answer cannot be shown, a file cannot be read, a batch line is neither `ok` nor `planned`, or a batch was interrupted |
 | 2 | Wrong command, flag, input or setting. Nothing was sent |
 
 After code 1, earlier requests of the same call may have been carried out, and the failed request too:
@@ -255,6 +301,8 @@ After code 1, earlier requests of the same call may have been carried out, and t
 - If the message contains `(the request was applied)`, it was carried out, but its answer cannot be shown. Do not repeat
   a change.
 - If the message says that the request was refused, such as `rejected` or `not found`, it was not.
+- After an error of a command of [`tools`](#tools), no change was made, unless the message says that it may
+  have been.
 - After any other message, it may have been. Check in Firefly III before you repeat a change.
 
 In a pipe you only see the code of the last command, see
@@ -262,8 +310,8 @@ In a pipe you only see the code of the last command, see
 
 ## Output
 
-Stdout contains only the answer of Firefly III, or the request of a [dry run](#dry-run). Errors and log lines go to
-stderr. Commands without an answer, such as `delete`, print nothing.
+Stdout contains only the answer of Firefly III, the request of a [dry run](#dry-run) or the result of a command of
+[`tools`](#tools). Errors and log lines go to stderr. Commands without an answer, such as `delete`, print nothing.
 
 `attachments download` and the `data export-*` commands write the file to stdout, unchanged. If such a command fails,
 `> july.csv` leaves an empty file behind, because the shell creates it before `ff3` starts.

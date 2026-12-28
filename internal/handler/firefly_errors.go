@@ -92,12 +92,13 @@ func requestError(spec *cli.OperationSpec, input string, err error) error {
 	}
 }
 
-// callError describes a failed call of a single run.
+// callError describes a failed call of a single run. The hints at --all and --limit and at single pages are only for an
+// operation with pages: a tool reads whole lists without these flags.
 func callError(spec *cli.OperationSpec, err error) error {
-	if errors.Is(err, port.ErrPageIgnored) {
+	if spec.Paged && errors.Is(err, port.ErrPageIgnored) {
 		return fmt.Errorf("%w: leave out --all and use a larger --limit", err)
 	}
-	if errors.Is(err, port.ErrListTooLarge) {
+	if spec.Paged && errors.Is(err, port.ErrListTooLarge) {
 		return fmt.Errorf("%w, read it page by page", err)
 	}
 	answer, ok := errors.AsType[*port.ResponseError](err)
@@ -129,10 +130,10 @@ func answerDetails(spec *cli.OperationSpec, answer *port.ResponseError) string {
 
 // tokenHint names the token and, if the command has one, its first argument. Two arguments are known to give the same
 // answer as a wrong token: the ID of a webhook that does not exist, and a wrong cron token. Only the first argument
-// does so; an unknown ID in a later one gives a 404.
+// does so; an unknown ID in a later one gives a 404. A tool sends other requests, for which this is not known.
 func tokenHint(spec *cli.OperationSpec) string {
 	const hint = "; check FIREFLY_TOKEN"
-	if len(spec.Args) == 0 {
+	if len(spec.Args) == 0 || spec.Tool {
 		return hint
 	}
 
