@@ -299,11 +299,11 @@ func quotedArgument(spec *cli.OperationSpec, arg string) error {
 		"or write \""+endOfFlags+"\" before the arguments")
 }
 
-// quotedFlag returns the first switch or global flag behind white space in arg, without its value, or an empty string.
+// quotedFlag returns the first switch or global flag among the words of arg, without its value, or an empty string.
 // Quotes, or a variable in zsh, make one argument of "1 --batch", and the flag would have no effect.
 func quotedFlag(arg string) string {
-	for i, word := range strings.Fields(arg) {
-		if (i > 0 || !strings.HasPrefix(arg, word)) && isReserved(word) {
+	for word := range strings.FieldsSeq(arg) {
+		if isReserved(word) {
 			return strings.TrimSuffix(cli.ShownArg(word), "=")
 		}
 	}
@@ -325,8 +325,8 @@ func missingValue(fs *flag.FlagSet, parsed []string) error {
 }
 
 // quotedValue returns an error if a flag in the parsed arguments of a changing operation has a switch or a global flag
-// inside its value, as in --date "2026-01-01 --dry-run". A reading operation takes any text, such as a search for
-// "pay --yes now". The error does not repeat the value, which can hold a token.
+// inside its value, as in --query "{} --dry-run" or --query "--dry-run {}". A reading operation takes any text, such as
+// a search for "pay --yes now". The error does not repeat the value, which can hold a token.
 func quotedValue(spec *cli.OperationSpec, fs *flag.FlagSet, parsed []string) error {
 	if !spec.Changes {
 		return nil

@@ -373,6 +373,8 @@ func (s *WireSuite) TestQuotedValue() {
 		{"recurrences", "trigger", "--date", "2026-01-01 --dry-run", "1"},
 		{"cron", "get", "--date", "2026-01-01 --dry-run", "abc"},
 		{"data", "bulk-update-transactions", "--query", "{} --dry-run"},
+		{"data", "bulk-update-transactions", "--query", "--dry-run {}"},
+		{"data", "bulk-update-transactions", "--query", "--dry-run\n"},
 	} {
 		for _, in := range (&input{command: args[:2], args: args[4:]}).with(args[2:4]...) {
 			s.refused(in, "the flag --dry-run is part of the value of "+args[2]+"; ")
@@ -382,12 +384,13 @@ func (s *WireSuite) TestQuotedValue() {
 		}
 	}
 
-	const query = `{"where":{"description":"pay --yes now"}}`
-	_, err := s.run(s.T().Context(), nil, "data", "bulk-update-transactions", "--query="+query)
-	s.Require().NoError(err)
-	s.Equal([]string{query}, s.only("the literal form").query["query"])
+	for _, query := range []string{`{"where":{"description":"pay --yes now"}}`, "--dry-run {}"} {
+		_, err := s.run(s.T().Context(), nil, "data", "bulk-update-transactions", "--query="+query)
+		s.Require().NoError(err)
+		s.Equal([]string{query}, s.only("the literal form").query["query"])
+	}
 	for _, text := range []string{"pay --yes now", "--dry-run cost", "-tag:x foo"} {
-		_, err = s.run(s.T().Context(), nil, "search", "transactions", "--query", text)
+		_, err := s.run(s.T().Context(), nil, "search", "transactions", "--query", text)
 		s.Require().NoError(err)
 		s.Equal([]string{text}, s.only("a reading command").query["query"])
 	}
@@ -397,7 +400,7 @@ func (s *WireSuite) TestQuotedValue() {
 		s.refused(input{command: list, args: []string{"--limit", value}}, `--limit: invalid value "--tok`)
 		s.refused(input{command: list, args: []string{"--type", value}}, `--type: invalid value "--tok`)
 	}
-	_, err = s.run(s.T().Context(), nil, "--timeout", "--token SECRET", "accounts", "list")
+	_, err := s.run(s.T().Context(), nil, "--timeout", "--token SECRET", "accounts", "list")
 	s.Require().EqualError(err, `load configuration: invalid flag: invalid value "--token" for flag -timeout: parse error`)
 }
 

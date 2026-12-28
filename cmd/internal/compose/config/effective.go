@@ -209,7 +209,7 @@ func flagError(fs *flag.FlagSet, args []string, err error) error {
 
 // valueError returns the error for a value that the flag of fs called name has refused.
 func valueError(fs *flag.FlagSet, name, value string) error {
-	if inside := quotedFlag(value); inside != "" {
+	if inside := quotedFlag(value); inside != "" && !strings.HasPrefix(value, inside) {
 		return fmt.Errorf("%w: --%s: the flag %s is %w", apperror.ErrInvalidFlag, name, inside, errPartOfValue)
 	}
 
