@@ -57,7 +57,8 @@ ff3 transactions store lunch.json
 The [scripting guide](docs/scripting.md) starts with cases like these and goes on to CSV imports and bulk changes.
 
 > [!WARNING]
-> `ff3` never asks for confirmation. A `delete` is carried out at once.
+> `ff3` never asks for confirmation. A `delete` is carried out at once. Only `data destroy` and `data purge`, which
+> delete in bulk, need `--yes`. `--dry-run` shows a request without sending it.
 
 ## Install
 
@@ -119,8 +120,8 @@ Use `ff3` for everything in Firefly III. Address and token are set. Never print 
   call, nothing sent.
 - Before you update a transaction, read it with `ff3 transactions get`: searches and lists
   can leave out splits, and an update deletes the splits you leave out.
-- Nothing asks for confirmation. Ask me before you delete anything or change more than
-  ten entries.
+- Nothing asks for confirmation. Ask me before you delete anything, change more than ten
+  entries or use `--yes`.
 ```
 
 The agent has all rights of your user, because Firefly III has no read-only tokens. For an agent that should only read,

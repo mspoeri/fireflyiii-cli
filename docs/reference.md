@@ -84,9 +84,15 @@ Commands without JSON input have no `body`; the file of an upload is not opened.
 `[cron token]` is printed.
 
 A dry run needs no address and no token, and [`--read-only`](#read-only-mode) allows it. It refuses every mistake in
-arguments, flags and JSON that a real run refuses before it sends anything. It does not report missing settings or a
-missing upload file, and it does not ask Firefly III, so it does not notice an ID that does not exist or what else
-[Firefly III reports](scripting.md#create-entries).
+arguments, flags and JSON that a real run refuses before it sends anything. It does not report missing settings, a
+missing `--yes` or a missing upload file, and it does not ask Firefly III, so it does not notice an ID that does not
+exist or what else [Firefly III reports](scripting.md#create-entries).
+
+### Confirmation
+
+`data destroy` and `data purge` delete data in bulk and run only with `--yes`, also with `--batch`. Without it, they
+fail with exit code 2 and send nothing. A dry run does not need it. No command asks a question, and no other command has
+this flag.
 
 ## Settings
 
@@ -240,8 +246,8 @@ echo '{"query": {"start": "2026-07-01", "end": "2026-07-31", "accounts[]": [1, 2
 A line is not sent if it contains an unknown name, an empty list, an empty value in `query` (or one of only spaces), or
 a key that appears twice, in `body` too. A line may be up to 10 MiB. The number of lines is not limited.
 
-After `--batch`, `ff3` expects only file names. Flags and arguments go into the lines. Only `--dry-run` stays on the
-command line and applies to all of them.
+After `--batch`, `ff3` expects only file names. Flags and arguments go into the lines. Only `--dry-run`
+and `--yes` stay on the command line and apply to all of them.
 
 Differences from a normal call:
 

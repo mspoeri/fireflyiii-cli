@@ -33,6 +33,7 @@ func fireflySpec(operation *port.FireflyOperation) cli.OperationSpec {
 		Body:         bodyKind(operation.Body),
 		BodyRequired: operation.BodyRequired,
 		Changes:      operation.Changes,
+		Confirm:      slices.Contains(confirmedOperations(), operation.ID),
 	}
 	if operation.Body == port.BodyJSON {
 		spec.BodyFields, spec.BodyShape = fieldNames(operation.BodyFields), bodyShape(operation.BodyFields)
@@ -129,6 +130,10 @@ func FireflyVerbOverrides() map[string]string {
 		"primaryCurrency":                          "set-primary",
 	}
 }
+
+// confirmedOperations returns the IDs of the operations that need --yes, because they delete data in bulk: one call can
+// remove everything of a kind.
+func confirmedOperations() []string { return []string{"destroyData", "purgeData"} }
 
 // groupAliases returns further forms of a group's noun that the operation IDs use.
 func groupAliases(group string) [][]string {

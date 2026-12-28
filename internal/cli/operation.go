@@ -82,6 +82,8 @@ type OperationSpec struct {
 	Results   []ResultKind
 	// Changes tells whether the operation changes something, so that it has a dry run.
 	Changes bool
+	// Confirm tells whether the operation runs only with [Invocation.Yes] or as a dry run.
+	Confirm bool
 }
 
 // Batch reports whether the operation has a batch mode: its body and its results must fit into lines of JSON.
@@ -104,4 +106,6 @@ type Invocation struct {
 	PrintFields bool
 	// DryRun asks for the requests to be checked and printed instead of sent.
 	DryRun bool
+	// Yes confirms an operation with [OperationSpec.Confirm].
+	Yes bool
 }

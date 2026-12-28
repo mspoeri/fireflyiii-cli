@@ -105,7 +105,7 @@ func (s *WireSuite) only(command string) request {
 
 // call is one call of an operation, for the command line and for a batch.
 type call struct {
-	args     []string
+	args     []string // without --yes, see confirmed
 	envelope struct {
 		Path  object          `json:"path,omitempty"`
 		Query object          `json:"query,omitempty"`
@@ -229,7 +229,7 @@ func (s *WireSuite) TestEveryOperation() {
 		c := s.call(d, operation, &r)
 		command := strings.Join(c.args, " ")
 
-		stdout, err := s.run(s.T().Context(), strings.NewReader(c.body), c.args...)
+		stdout, err := s.run(s.T().Context(), strings.NewReader(c.body), confirmed(operation, c.args)...)
 
 		s.Require().NoError(err, command)
 		s.Equal("{}\n", stdout, command)
@@ -247,11 +247,21 @@ func (s *WireSuite) TestEveryOperation() {
 			s.Require().NoError(json.Compact(&compact, []byte(c.body)))
 			line = bytes.Replace(line, []byte(`"body":`+compact.String()), []byte(`"body":`+c.body), 1)
 		}
-		stdout, err = s.run(s.T().Context(), bytes.NewReader(line), operation.Group, operation.Verb, "--batch")
+		stdout, err = s.run(s.T().Context(), bytes.NewReader(line),
+			confirmed(operation, []string{operation.Group, operation.Verb, "--batch"})...)
 		s.Require().NoError(err, "%s", line)
 		s.JSONEq(`{"input":"-","line":1,"result":"ok","kind":"json","body":{}}`, stdout, "%s", line)
 		s.Equal(single, s.only(command), "the batch line %s must give the same request", line)
 	}
+}
+
+// confirmed adds the --yes that some operations need to the arguments, which begin with the group and the verb.
+func confirmed(operation *cli.OperationSpec, args []string) []string {
+	if !operation.Confirm {
+		return args
+	}
+
+	return slices.Insert(slices.Clone(args), 2, "--yes")
 }
 
 // compare compares the request with what the spec says.
@@ -297,6 +307,10 @@ func (s *WireSuite) TestNothingIsSent() {
 		c := s.call(d, operation, &r)
 		for _, in := range c.inputs(s.T(), operation) {
 			s.dryRun(in)
+			if operation.Confirm {
+				s.refused(in, "needs --yes")
+				in.args = append([]string{"--yes"}, in.args...)
+			}
 			s.refused(in, "not allowed with --read-only", "--read-only")
 			in.args = append([]string{"--dry-run", "--dry-run=false"}, in.args...)
 			s.refused(in, "--dry-run given more than once")
@@ -341,7 +355,9 @@ func (s *WireSuite) TestDryRunAfterValue() {
 }
 
 // noValues returns flags that no flag in front of them takes for its value.
-func noValues() []string { return []string{"--dry-run", "--dry-run=true", "--read-only", "--help"} }
+func noValues() []string {
+	return []string{"--dry-run", "--dry-run=true", "--read-only", "--yes", "--help"}
+}
 
 // TestForgottenValue covers calls that are right but for a forgotten value, so nothing else would stop the request.
 func (s *WireSuite) TestForgottenValue() {
