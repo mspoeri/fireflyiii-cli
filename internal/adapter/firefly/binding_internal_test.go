@@ -327,6 +327,13 @@ func (s *BodySuite) TestCheckBody() {
 			account, `{"account_role":"boss"}`, `account_role: invalid value "boss", expected one of ` +
 				"cashWalletAsset, ccAsset, defaultAsset, savingAsset, sharedAsset",
 		},
+		"text that the generator writes for null in an enum": {
+			account, `{"liability_direction":"<nil>"}`,
+			`liability_direction: invalid value "<nil>", expected one of credit, debit`,
+		},
+		"null in an enum":               {account, `{"liability_direction":null}`, ""},
+		"value in an enum":              {account, `{"liability_direction":"debit"}`, ""},
+		"value in an enum of a boolean": {currency, `{"primary":true}`, ""},
 		"enum of a boolean": {
 			currency, `{"primary":false}`, `primary: invalid value "false", expected one of true`,
 		},
