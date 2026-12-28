@@ -168,7 +168,7 @@ func (s *RunCLISuite) TestRunCLI() {
 func (s *RunCLISuite) TestOperations() {
 	operations := compose.FireflyAdapter(slog.New(slog.DiscardHandler), config.Firefly{}).Operations()
 	s.Require().NotEmpty(operations)
-	specs := handler.FireflySpecs(operations)
+	specs := append(handler.FireflySpecs(operations), handler.ToolSpecs()...)
 	for i := range specs {
 		spec := &specs[i]
 		s.Run(spec.Group+" "+spec.Verb, func() {

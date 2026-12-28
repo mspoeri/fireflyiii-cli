@@ -36,8 +36,8 @@ func FireflyDomain(api port.FireflyAPI, cfg config.Firefly) *domain.Firefly {
 	return domain.NewFirefly(api, domain.FireflyOptions{ReadOnly: cfg.ReadOnly})
 }
 
-// FireflyCommands creates the command groups of the Firefly III API. inv is the parsed command line of the group to
-// run, empty if the command is no group.
+// FireflyCommands creates the command groups of the Firefly III API and the group tools. inv is the parsed command line
+// of the group to run, empty if the command is no group.
 func FireflyCommands(
 	streams cli.IO, logger *slog.Logger, svc *domain.Firefly, specs []cli.OperationSpec, inv cli.Invocation,
 ) []cli.Command {

@@ -42,9 +42,15 @@ func (r *fireflyRun) plan(body []byte) error {
 			request.Query[param.Name] = values[0]
 		}
 	}
+
+	return r.writeLine(request)
+}
+
+// writeLine writes value as one line of JSON to standard output.
+func (r *fireflyRun) writeLine(value any) error {
 	out := json.NewEncoder(r.streams.Out)
 	out.SetEscapeHTML(false)
-	if err := out.Encode(request); err != nil {
+	if err := out.Encode(value); err != nil {
 		return outputError(err)
 	}
 

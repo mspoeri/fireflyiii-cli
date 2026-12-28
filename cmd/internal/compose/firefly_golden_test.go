@@ -445,10 +445,11 @@ func (s *FireflyCommandsSuite) requireParts(spec *cli.OperationSpec, line string
 func (s *FireflyCommandsSuite) TestSwitchesAreNoValues() {
 	entry := regexp.MustCompile(`(?m)^ {2}--([a-z-]+)$`)
 	switches := map[string]bool{}
-	for i := range s.specs {
-		spec := &s.specs[i]
+	specs := slices.Concat(s.specs, handler.ToolSpecs())
+	for i := range specs {
+		spec := &specs[i]
 		var help bytes.Buffer
-		config.CLIUsage(s.specs)(&help, spec.Group, spec.Verb)
+		config.CLIUsage(specs)(&help, spec.Group, spec.Verb)
 		_, flags, _ := strings.Cut(help.String(), "\nFlags:\n")
 		for _, match := range entry.FindAllStringSubmatch(flags, -1) {
 			if !slices.ContainsFunc(spec.Params, func(p cli.ParamSpec) bool { return p.Flag == match[1] }) {
@@ -458,8 +459,14 @@ func (s *FireflyCommandsSuite) TestSwitchesAreNoValues() {
 	}
 	s.Subset(slices.Collect(maps.Keys(switches)), []string{"all", "batch", "print-fields", "dry-run", "yes"})
 	for name := range switches {
-		_, err := config.LoadOperation("accounts", []string{"list", "--limit", "--" + name}, s.specs)
-		s.Require().ErrorIs(err, apperror.ErrInvalidFlag, name)
+		for _, args := range [][]string{
+			{"accounts", "list", "--limit", "--" + name},
+			{"tools", "link-transactions", "1", "2", "--type", "--" + name},
+		} {
+			_, err := config.LoadOperation(args[0], args[1:], specs)
+			s.Require().ErrorIs(err, apperror.ErrInvalidFlag, args)
+			s.Require().ErrorContains(err, "flag needs an argument", args)
+		}
 	}
 
 	inv, err := config.LoadOperation("rules", []string{"fire", "--start=2026-01-01", "--dry-run", "5"}, s.specs)
@@ -480,6 +487,41 @@ func (s *FireflyCommandsSuite) TestGlobalFlags() {
 			s.NotContains(global, param.Flag, "%s %s", spec.Group, spec.Verb)
 		}
 	}
+}
+
+// TestTools checks the commands outside the API, which the golden file does not list.
+func (s *FireflyCommandsSuite) TestTools() {
+	api := slices.Clone(s.specs)
+	tools := handler.ToolSpecs()
+	s.Require().NotEmpty(tools)
+
+	s.Run("no group of the API is called tools", func() {
+		for i := range api {
+			s.NotEqual("tools", api[i].Group, api[i].OperationID)
+		}
+	})
+
+	s.Run("every tool has --dry-run if its operation changes something, and no other switch", func() {
+		s.specs = tools
+		defer func() { s.specs = api }()
+		for i := range tools {
+			tool := &tools[i]
+			s.Equal("tools", tool.Group)
+			at := slices.IndexFunc(api, func(o cli.OperationSpec) bool { return o.OperationID == tool.OperationID })
+			s.Require().GreaterOrEqual(at, 0, "%s is no operation", tool.OperationID)
+			s.Equal(api[at].Changes, tool.Changes, tool.Verb)
+			s.Equal(tool.Changes, s.accepts(tool, "--dry-run"), tool.Verb)
+			s.False(tool.Batch(), tool.Verb)
+			s.False(s.accepts(tool, "--print-fields"), tool.Verb)
+			s.False(tool.Paged, tool.Verb)
+			s.False(s.accepts(tool, "--all"), tool.Verb)
+			s.Equal(tool.Confirm, s.accepts(tool, "--yes"), tool.Verb)
+			for _, param := range tool.Params {
+				s.NotContains(config.GlobalFlags(), param.Flag, tool.Verb)
+				s.Equal(param.Flag, param.Name, "a tool has no batch query keys")
+			}
+		}
+	})
 }
 
 func (s *FireflyCommandsSuite) TestCompleteness() {

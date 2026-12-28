@@ -382,6 +382,8 @@ func (s *WireSuite) TestQuotedValue() {
 		{"data", "bulk-update-transactions", "--query", "{} --dry-run"},
 		{"data", "bulk-update-transactions", "--query", "--dry-run {}"},
 		{"data", "bulk-update-transactions", "--query", "--dry-run\n"},
+		{"tools", "link-transactions", "--type", "--dry-run refund", "12", "7"},
+		{"tools", "link-transactions", "--type", "refund --dry-run", "12", "7"},
 	} {
 		for _, in := range (&input{command: args[:2], args: args[4:]}).with(args[2:4]...) {
 			s.refused(in, "the flag --dry-run is part of the value of "+args[2]+"; ")

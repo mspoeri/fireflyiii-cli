@@ -5,7 +5,7 @@ Checked with Firefly III 6.7.23.
 ## Commands that can lose data
 
 `data destroy`, `data purge` and `users delete` run only with `--yes`. Every other command acts at once, without a
-question. [`--dry-run`](reference.md#dry-run) shows a request without sending it, and
+question. [`--dry-run`](reference.md#dry-run) shows what a command would change without changing it, and
 [`--read-only`](reference.md#read-only-mode) refuses every command that changes something.
 
 - `data destroy` deletes everything of one kind, for example all budgets with `--objects budgets`. `data purge`
@@ -30,6 +30,7 @@ question. [`--dry-run`](reference.md#dry-run) shows a request without sending it
 - `preferences get` and `preferences update` do the same: without a preference `2x`, `preferences update 2x` changes the
   preference with the ID 2. `preferences list` shows the names.
 - After a timeout, the change may have been made. If you repeat it, you may get it twice.
+  [`tools link-transactions`](reference.md#tools) can be repeated safely.
 
 ## Answers that mislead
 
