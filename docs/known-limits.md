@@ -11,7 +11,9 @@ No command asks for confirmation.
 - Deleting a rule group deletes its rules. `data destroy --objects rules` also deletes the rule groups.
 - An update of a transaction can delete [splits](scripting.md#split-transactions).
 - `users update` with `"role": null` removes the [role](scripting.md#users), and the API cannot give it back.
-- `preferences store` with `null`, an empty text or only spaces as `data` deletes the preference of that name.
+- `preferences store` with `null`, an empty text or only spaces as `data` deletes the preference of that name. Firefly
+  III can create it again with its default value. `language` and `locale` are not deleted: the command ends with a server
+  error, and they keep their value.
 - `tags get`, `tags update` and `tags delete` look for the name first and then for the ID. If there is a tag *named*
   `1`, `tags delete 1` deletes it and not the tag with the ID 1. A tag with a `/` in its name can only be reached by its
   ID.
