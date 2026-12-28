@@ -118,7 +118,7 @@ func (b *binding) bindParam(param client.QueryMeta, values []string) error {
 	for _, value := range values {
 		v, reason := parseValue(value, elem, param)
 		if reason != "" {
-			return &port.InvalidRequestError{Param: param.Name, Reason: reason}
+			return &port.InvalidRequestError{Param: param.Name, Value: value, Reason: reason}
 		}
 		parsed = reflect.Append(parsed, v)
 	}

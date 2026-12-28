@@ -14,6 +14,7 @@ import (
 	"io"
 	"slices"
 	"strings"
+	"unicode"
 
 	"github.com/mspoeri/fireflyiii-cli/internal/apperror"
 )
@@ -121,14 +122,22 @@ func UnknownVerbError(group, verb string) error {
 }
 
 // ShownArg returns the command-line argument arg as error messages show it: a flag in the wrong place without its
-// value, which can be a secret, as in --token=<token>.
+// value, which can be a secret, as in --token=<token>. Quotes, or a variable in zsh, put white space in place of the
+// "=".
 func ShownArg(arg string) string {
-	name, _, hasValue := strings.Cut(arg, "=")
-	if strings.HasPrefix(arg, "-") && hasValue {
-		return name + "="
+	flag := strings.TrimLeftFunc(arg, unicode.IsSpace)
+	if !strings.HasPrefix(flag, "-") {
+		return arg
 	}
-
-	return arg
+	end := strings.IndexFunc(flag, func(r rune) bool { return r == '=' || unicode.IsSpace(r) })
+	switch {
+	case end < 0:
+		return flag
+	case flag[end] == '=':
+		return flag[:end+1]
+	default:
+		return flag[:end]
+	}
 }
 
 func (d *Dispatcher) printHelp() {

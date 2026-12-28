@@ -232,6 +232,8 @@ func (s *CLISuite) TestOperationSpec() {
 func (s *CLISuite) TestShownArg() {
 	for arg, want := range map[string]string{
 		"--token=a": "--token=", "-token=a": "-token=", "--=x": "--=", "--a=b=c": "--a=",
+		"--token a": "--token", "--token\ta=b": "--token", "--token\na": "--token", "--token\u00a0a": "--token",
+		"--token= a": "--token=", " \n--token a": "--token", " a": " a", "a --b": "a --b", "- a": "-",
 		"--x": "--x", "-5": "-5", "-": "-", "--": "--", "a=b": "a=b", "": "",
 	} {
 		s.Equal(want, cli.ShownArg(arg), arg)

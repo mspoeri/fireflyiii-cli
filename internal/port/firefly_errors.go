@@ -55,6 +55,8 @@ type InvalidRequestError struct {
 	// reason.
 	Arg   string
 	Param string
+	// Value is the invalid value of Param, if Reason quotes it.
+	Value string
 	// Reason is the finding, without the name.
 	Reason string
 }

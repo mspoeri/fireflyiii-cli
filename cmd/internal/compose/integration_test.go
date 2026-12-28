@@ -365,9 +365,19 @@ func (s *WireSuite) TestQuotedValue() {
 	_, err := s.run(s.T().Context(), nil, "data", "bulk-update-transactions", "--query="+query)
 	s.Require().NoError(err)
 	s.Equal([]string{query}, s.only("the literal form").query["query"])
-	_, err = s.run(s.T().Context(), nil, "search", "transactions", "--query", "pay --yes now")
-	s.Require().NoError(err)
-	s.Equal([]string{"pay --yes now"}, s.only("a reading command").query["query"])
+	for _, text := range []string{"pay --yes now", "--dry-run cost", "-tag:x foo"} {
+		_, err = s.run(s.T().Context(), nil, "search", "transactions", "--query", text)
+		s.Require().NoError(err)
+		s.Equal([]string{text}, s.only("a reading command").query["query"])
+	}
+
+	list := []string{"accounts", "list"}
+	for _, value := range []string{"--token SECRET", "--tokn=SECRET"} {
+		s.refused(input{command: list, args: []string{"--limit", value}}, `--limit: invalid value "--tok`)
+		s.refused(input{command: list, args: []string{"--type", value}}, `--type: invalid value "--tok`)
+	}
+	_, err = s.run(s.T().Context(), nil, "--timeout", "--token SECRET", "accounts", "list")
+	s.Require().EqualError(err, `load configuration: invalid flag: invalid value "--token" for flag -timeout: parse error`)
 }
 
 // TestDryRunAfterValue has a value that is not forgotten.
@@ -449,6 +459,7 @@ func (s *WireSuite) refused(in input, text string, globalFlags ...string) {
 
 	s.Require().ErrorIs(err, apperror.ErrUsage, args)
 	s.Require().ErrorContains(err, text, args)
+	s.NotContains(err.Error(), "SECRET", args)
 	s.Empty(stdout, args)
 	s.Require().Empty(s.got, args)
 }

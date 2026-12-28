@@ -262,10 +262,12 @@ func (s *OperationSuite) TestErrors() {
 	})
 
 	s.Run("a reading operation takes such a value", func() {
-		inv, err := s.load("accounts", "list", "--limit", "pay --yes now")
+		for _, value := range []string{"pay --yes now", "--dry-run cost", "-tag:x foo"} {
+			inv, err := s.load("accounts", "list", "--limit", value)
 
-		s.Require().NoError(err)
-		s.Equal([]string{"pay --yes now"}, inv.Query["limit"])
+			s.Require().NoError(err)
+			s.Equal([]string{value}, inv.Query["limit"])
+		}
 	})
 
 	s.Run("a switch or a global flag inside an argument is refused", func() {
@@ -505,7 +507,7 @@ func (s *OperationSuite) TestErrors() {
 		_, err := s.load("accounts", "update", "--dry-run=maybe", "42")
 
 		s.Require().ErrorIs(err, apperror.ErrInvalidFlag)
-		s.Require().EqualError(err, `invalid flag: invalid boolean value "maybe" for -dry-run: expected true or false`)
+		s.Require().EqualError(err, "invalid flag: --dry-run: expected true or false")
 	})
 
 	s.Run("an unknown flag is an invalid flag", func() {
@@ -513,6 +515,16 @@ func (s *OperationSuite) TestErrors() {
 
 		s.Require().ErrorIs(err, apperror.ErrInvalidFlag)
 		s.Require().EqualError(err, "invalid flag: flag provided but not defined: -bogus")
+	})
+
+	s.Run("an unknown flag is shown without what follows it in the same argument", func() {
+		for _, white := range []string{" ", "\t", "\n", "\u00a0"} {
+			_, err := s.load("accounts", "update", "--token"+white+"SECRET", "42")
+			s.Require().EqualError(err, "invalid flag: flag provided but not defined: -token")
+
+			_, err = s.load("accounts", "update", "--dry-run"+white+"--token=SECRET", "42")
+			s.Require().EqualError(err, "invalid flag: flag provided but not defined: -dry-run")
+		}
 	})
 
 	s.Run("asking for help names the verb", func() {

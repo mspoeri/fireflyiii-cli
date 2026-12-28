@@ -5,6 +5,7 @@ import (
 	"flag"
 	"fmt"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/mspoeri/fireflyiii-cli/cmd/internal/compose/config/internal"
@@ -12,7 +13,13 @@ import (
 	"github.com/mspoeri/fireflyiii-cli/internal/cli"
 )
 
-var errUnsupportedType = errors.New("unsupported setting type")
+var (
+	errUnsupportedType = errors.New("unsupported setting type")
+	// errNotDefined has the text of the flag package for an unknown flag.
+	errNotDefined = errors.New("flag provided but not defined")
+	// errPartOfValue is the reason to refuse a value with another flag inside. The names of both flags precede it.
+	errPartOfValue = errors.New("part of the value; give it separately")
+)
 
 // programCLI is the program name, used as the flag set name.
 const programCLI = "ff3"
@@ -67,6 +74,9 @@ func LoadCLI(args []string, src Sources) (CLIConfig, error) {
 	if err := l.err(); err != nil {
 		return CLIConfig{}, err
 	}
+
+	// The error about an invalid one shows it. No valid one begins with a dash.
+	cfg.Logging.Level, cfg.Logging.Format = cli.ShownArg(cfg.Logging.Level), cli.ShownArg(cfg.Logging.Format)
 
 	rest := set.FS.Args()
 	if len(rest) == 0 {
@@ -152,26 +162,59 @@ func versionSet() *internal.Set {
 	return set
 }
 
-// parse parses args with fs. The error for an argument such as ---token=<token> is worded here, because the flag
-// package repeats the whole argument.
+// parse parses args with fs.
 func parse(fs *flag.FlagSet, args []string) error {
 	err := fs.Parse(args)
-	rest := fs.Args()
-	if missing := missingValue(fs, args[:len(args)-len(rest)]); missing != nil {
+	if missing := missingValue(fs, args[:len(args)-len(fs.Args())]); missing != nil {
 		return missing
 	}
+	if err != nil {
+		return flagError(fs, args, err)
+	}
+
+	return nil
+}
+
+// flagError returns the error for err, with which fs has just failed to parse args. The errors that show more than the
+// name of a flag are worded here, because the flag package repeats what was given, and that can be a secret.
+func flagError(fs *flag.FlagSet, args []string, err error) error {
+	rest := fs.Args()
 	switch {
-	case err == nil:
-		return nil
 	case errors.Is(err, flag.ErrHelp):
 		return fmt.Errorf("parse flags: %w", err)
 	case len(rest) > 0 && fs.Parse(args[:len(args)-len(rest)]) == nil:
 		// Everything before rest is valid, so its first argument failed. The flag package takes an argument off before it
 		// reports any problem but a bad syntax.
 		return fmt.Errorf("%w: bad flag syntax: %s", apperror.ErrInvalidFlag, cli.ShownArg(rest[0]))
-	default:
+	}
+	// Any other failure is that of the argument in front of rest: a flag, or the value of the flag in front of it.
+	last := len(args) - len(rest) - 1
+	if fs.Parse(args[:last]) != nil {
+		return valueError(fs, strings.TrimLeft(args[last-1], "-"), args[last])
+	}
+	name, value, hasValue := strings.Cut(strings.TrimLeft(args[last], "-"), "=")
+	switch {
+	case fs.Lookup(name) == nil:
+		shown := strings.TrimSuffix(strings.TrimLeft(cli.ShownArg(args[last]), "-"), "=")
+
+		return fmt.Errorf("%w: %w: -%s", apperror.ErrInvalidFlag, errNotDefined, shown)
+	case hasValue && isSwitch(fs, name):
+		return fmt.Errorf("%w: --%s: %w", apperror.ErrInvalidFlag, name, errNotBoolean)
+	case hasValue:
+		return valueError(fs, name, value)
+	default: // the value is missing
 		return fmt.Errorf("%w: %w", apperror.ErrInvalidFlag, err)
 	}
+}
+
+// valueError returns the error for a value that the flag of fs called name has refused.
+func valueError(fs *flag.FlagSet, name, value string) error {
+	if inside := quotedFlag(value); inside != "" {
+		return fmt.Errorf("%w: --%s: the flag %s is %w", apperror.ErrInvalidFlag, name, inside, errPartOfValue)
+	}
+
+	return fmt.Errorf("%w: invalid value %q for flag -%s: %w", apperror.ErrInvalidFlag, cli.ShownArg(value), name,
+		fs.Lookup(name).Value.Set(value))
 }
 
 // isSwitch tells whether fs has a flag called name that needs no value.
