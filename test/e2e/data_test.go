@@ -777,6 +777,22 @@ func (s *DataSuite) purge(fresh *firefly) {
 		s.Equal("empty", lines[0].Kind)
 		s.Equal("0", s.deletedCount(fresh, deleted), "the deleted transaction must be gone")
 	})
+
+	s.Run("purge takes --batch and --yes after the file", func() {
+		deleted := storeDeleted()
+		in := cliInput{files: map[string]string{"purge.ndjson": "{}\n"}}
+		file := inputPath("purge.ndjson")
+
+		s.requireUsage(s.runWith(fresh, in, "data", "purge", file, "--batch"), unconfirmedLine("data purge"))
+		s.Require().Equal("1", s.deletedCount(fresh, deleted), "without --yes nothing is purged")
+		res := s.runWith(fresh, in, "data", "purge", file, "--batch", confirmFlag)
+
+		s.Require().Zero(res.exitCode, res.stderr)
+		lines := s.batch(res)
+		s.Require().Len(lines, 1, res.stdout)
+		s.Equal("ok", lines[0].Result)
+		s.Equal("0", s.deletedCount(fresh, deleted), "the deleted transaction must be gone")
+	})
 }
 
 func (s *DataSuite) TestHelp() {

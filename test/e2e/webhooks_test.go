@@ -335,11 +335,11 @@ func (s *WebhooksSuite) TestGet() {
 			"error: usage error: webhooks get: missing argument <id>, see 'ff3 help webhooks get'")
 	})
 
-	s.Run("a flag of another operation after the id is an unexpected argument without a hint", func() {
+	s.Run("a flag of another operation after the id is an unknown flag", func() {
 		id, _ := s.storeWebhook(shared)
 
 		s.requireUsage(s.run(shared, "webhooks", "get", id, "--limit", "1"),
-			`error: usage error: webhooks get: unexpected argument "--limit", see 'ff3 help webhooks get'`)
+			"error: invalid flag: flag provided but not defined: -limit")
 	})
 }
 

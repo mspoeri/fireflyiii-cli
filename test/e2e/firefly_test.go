@@ -433,6 +433,10 @@ func TestFirefly(t *testing.T) {
 	t.Run("read-only", func(t *testing.T) {
 		suite.Run(t, &ReadOnlySuite{env: env})
 	})
+	// The command line works alike in every group.
+	t.Run("flag-order", func(t *testing.T) {
+		suite.Run(t, &FlagOrderSuite{env: env})
+	})
 	// One subtest per command group, named exactly like the group (docs/development.md, "Writing end-to-end tests").
 	t.Run("about", func(t *testing.T) {
 		suite.Run(t, &AboutSuite{env: env})
