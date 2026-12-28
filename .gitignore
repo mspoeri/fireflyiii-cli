@@ -19,8 +19,7 @@ go.work.sum
 .DS_Store
 
 # Claude Code local state
-.claude/settings.local.json
-.claude/.cc-writes
+/.claude/
 
 # Node tooling for markdownlint (.github/tools)
 node_modules/
