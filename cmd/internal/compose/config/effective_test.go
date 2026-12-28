@@ -481,6 +481,20 @@ func (s *CLISuite) TestBadFlagSyntax() {
 		})
 	}
 
+	s.Run("the name of a flag is no value", func() {
+		for _, args := range [][]string{
+			{"--url", "--token", "SECRET", "version"},
+			{"--log-level", "info", "--url", "--batch", "---token=SECRET"},
+			{"--url", "--token=SECRET", "version"},
+			{"--url", "--help"},
+		} {
+			_, err := s.load(inputs{args: args})
+
+			s.Require().ErrorIs(err, apperror.ErrInvalidFlag)
+			s.Require().EqualError(err, "invalid flag: flag needs an argument: -url, or write --url=<value>")
+		}
+	})
+
 	s.Run("a value that looks like one", func() {
 		cfg, err := s.load(inputs{
 			args:  []string{flagConfig, "---x", "version"},

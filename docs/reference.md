@@ -17,7 +17,9 @@ For example, `ff3 --timeout 1m accounts update 1 changes.json`:
 | arguments | `1` | Usually an ID |
 | inputs | `changes.json` | Files with the data to send; `-` or nothing means stdin |
 
-The order is fixed. A flag after an argument is an error.
+The order is fixed. A flag after an argument is an error. What follows a flag with a value is its value, but not if it is
+a switch such as `--batch`, a global flag or `--help`: that is an error, because the value is missing. To search for such
+a text, write `--query=--batch`.
 
 `list`, `get`, `store` (create), `update` and `delete` mean the same in every group. `list-<name>` lists what belongs to
 one entry: `accounts list-transaction 1` lists the transactions of account 1.
