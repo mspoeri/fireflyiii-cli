@@ -250,7 +250,7 @@ func (s *BindingSuite) TestEnumValues() {
 	}{
 		"sorted by the text":           {reflect.TypeFor[unsortedEnum](), []string{"B", "a b", "b"}},
 		"without the null of the spec": {reflect.TypeFor[client.LiabilityDirectionProperty](), []string{"credit", "debit"}},
-		"a boolean":                    {reflect.TypeFor[client.CurrencyUpdatePrimary](), []string{"true"}},
+		"a boolean":                    {reflect.TypeFor[client.CurrencyUpdateDefault](), []string{"true"}},
 		"no enum":                      {reflect.TypeFor[string](), nil},
 	} {
 		s.Run(name, func() {
@@ -333,9 +333,9 @@ func (s *BodySuite) TestCheckBody() {
 		},
 		"null in an enum":               {account, `{"liability_direction":null}`, ""},
 		"value in an enum":              {account, `{"liability_direction":"debit"}`, ""},
-		"value in an enum of a boolean": {currency, `{"primary":true}`, ""},
+		"value in an enum of a boolean": {currency, `{"default":true}`, ""},
 		"enum of a boolean": {
-			currency, `{"primary":false}`, `primary: invalid value "false", expected one of true`,
+			currency, `{"default":false}`, `default: invalid value "false", expected one of true`,
 		},
 		"enum in a list": {
 			webhook, `{"deliveries":["JSON","XML"]}`, `deliveries[1]: invalid value "XML", expected one of JSON`,

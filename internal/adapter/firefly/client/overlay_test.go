@@ -182,6 +182,12 @@ func (s *OverlaySuite) TestBodyProperties() {
 		"budget limit currency is an integer": {
 			reflect.TypeFor[client.BudgetLimitStore](), "currency_id", reflect.TypeFor[*int](),
 		},
+		"new currency becomes primary with default": {
+			reflect.TypeFor[client.CurrencyStore](), "default", reflect.TypeFor[*client.CurrencyStoreDefault](),
+		},
+		"changed currency becomes primary with default": {
+			reflect.TypeFor[client.CurrencyUpdate](), "default", reflect.TypeFor[*client.CurrencyUpdateDefault](),
+		},
 		"piggy bank account id": {
 			reflect.TypeFor[client.PiggyBankAccountStore](), "account_id", reflect.TypeFor[*string](),
 		},
@@ -239,6 +245,24 @@ func (s *OverlaySuite) TestBodyProperties() {
 		s.Run(name, func() {
 			s.Equal(tt.want, property(tt.schema, tt.property))
 		})
+	}
+}
+
+// TestRemovedProperties checks that the fields without effect are gone, so that the strict body check refuses them.
+func (s *OverlaySuite) TestRemovedProperties() {
+	tests := map[string]struct {
+		schema     reflect.Type
+		properties []string
+	}{
+		"new currency":     {reflect.TypeFor[client.CurrencyStore](), []string{"primary"}},
+		"changed currency": {reflect.TypeFor[client.CurrencyUpdate](), []string{"primary"}},
+	}
+	for name, tt := range tests {
+		for _, removed := range tt.properties {
+			s.Run(name+" has no "+removed, func() {
+				s.Nil(property(tt.schema, removed))
+			})
+		}
 	}
 }
 

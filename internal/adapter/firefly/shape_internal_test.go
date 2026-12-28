@@ -68,10 +68,10 @@ func (s *ShapeSuite) TestTypes() {
 		"enums, without the null of the spec": {
 			reflect.TypeFor[struct {
 				Direction *client.LiabilityDirectionProperty `json:"direction"`
-				Primary   *client.CurrencyUpdatePrimary      `json:"primary,omitempty"`
+				Default   *client.CurrencyUpdateDefault      `json:"default,omitempty"`
 			}](), object(
+				port.FireflyField{Name: "default", Kind: port.ValueBoolean, Enum: []string{"true"}},
 				port.FireflyField{Name: "direction", Kind: port.ValueString, Enum: directions},
-				port.FireflyField{Name: "primary", Kind: port.ValueBoolean, Enum: []string{"true"}},
 			),
 		},
 		"values that are not looked into": {

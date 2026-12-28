@@ -233,6 +233,7 @@ list needs the right `explode`:
 | Schema | Correction | Evidence |
 | --- | --- | --- |
 | `BudgetLimitStore` | `currency_id` is an integer | `"1"` gives 500, `1` gives 200. All other bodies accept the ID as text |
+| `CurrencyStore`, `CurrencyUpdate` | `default` instead of `primary` | `"primary": true`: 200, no change. `"default": true`: 200, the currency is primary. `"default": false`: 200, no change, so only `true` is allowed |
 | `PiggyBankAccountStore` | `account_id` | The server requires `accounts.0.account_id` |
 | `PiggyBankStore` | `transaction_currency_id`, `transaction_currency_code` | Without one of them 422 |
 | `AccountUpdate` | `liability_direction` | `debit` on a loan with `credit`: 200, changed |
