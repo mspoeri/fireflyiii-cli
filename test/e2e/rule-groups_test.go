@@ -3,6 +3,7 @@
 package e2e_test
 
 import (
+	"encoding/json"
 	"strings"
 )
 
@@ -431,11 +432,11 @@ func (s *RuleGroupsSuite) TestHelp() {
 			"error: usage error: no command given, see 'ff3 help rule-groups'")
 	})
 
-	s.Run("a flag after the id is an unexpected argument with a hint at the order", func() {
+	s.Run("a flag after the id reaches the server", func() {
 		id := s.storeRuleGroup(shared)
 
-		s.requireUsage(s.run(shared, "rule-groups", "list-rule", id, "--limit", "1"),
-			`error: usage error: rule-groups list-rule: unexpected argument "--limit"; flags go before arguments, `+
-				`see 'ff3 help rule-groups list-rule'`)
+		list := s.requireJSON(s.run(shared, "rule-groups", "list-rule", id, "--limit", "1"))
+
+		s.Equal(json.Number("1"), s.field(list, "meta", "pagination", "per_page"))
 	})
 }

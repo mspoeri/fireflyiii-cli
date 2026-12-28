@@ -379,11 +379,11 @@ func (s *ObjectGroupsSuite) TestHelp() {
 			"error: usage error: no command given, see 'ff3 help object-groups'")
 	})
 
-	s.Run("a flag after the id is an unexpected argument with a hint at the order", func() {
+	s.Run("a flag after the id reaches the server", func() {
 		id, _, _ := s.storeBillGroup(shared)
 
-		s.requireUsage(s.run(shared, "object-groups", "list-bill", id, "--limit", "1"),
-			`error: usage error: object-groups list-bill: unexpected argument "--limit"; flags go before arguments, `+
-				`see 'ff3 help object-groups list-bill'`)
+		list := s.requireJSON(s.run(shared, "object-groups", "list-bill", id, "--limit", "1"))
+
+		s.Equal(json.Number("1"), s.field(list, "meta", "pagination", "per_page"))
 	})
 }

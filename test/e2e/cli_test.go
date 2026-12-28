@@ -106,6 +106,12 @@ func (s *CLISuite) TestCommands() {
 		`accounts get: unexpected argument "--url="; global flags go before the command, see 'ff3 help'`: {
 			"accounts", "get", "42", "--url=http://u:PASS@host",
 		},
+		`accounts get: unexpected argument "--token"; global flags go before the command, see 'ff3 help'`: {
+			"accounts", "get", "42", "--token", "SECRET",
+		},
+		`categories store: unexpected argument "--token"; global flags go before the command, see 'ff3 help'`: {
+			"categories", "store", "in.json", "--token", "SECRET",
+		},
 		`unknown command "accounts --token=", see 'ff3 help accounts'`: {"accounts", "--token=SECRET", "get", "42"},
 		`unknown command "--token=", see 'ff3 help'`:                   {"help", "--token=SECRET"},
 	} {

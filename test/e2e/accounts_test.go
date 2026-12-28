@@ -311,12 +311,14 @@ func (s *AccountsSuite) TestGet() {
 			`error: usage error: accounts get: unexpected argument "extra", see 'ff3 help accounts get'`)
 	})
 
-	s.Run("a flag after the id is an unexpected argument with a hint at the order", func() {
+	s.Run("a flag after the id reaches the server", func() {
 		id := s.storeAccount(shared)
+		s.storeTransaction(shared, withdrawal(id, "e2e balance "+randomSuffix(), "2026-01-10", "5"))
+		s.storeTransaction(shared, withdrawal(id, "e2e balance "+randomSuffix(), "2026-02-10", "2"))
 
-		s.requireUsage(s.run(shared, "accounts", "get", id, "--date", "2026-01-31"),
-			`error: usage error: accounts get: unexpected argument "--date"; flags go before arguments, `+
-				`see 'ff3 help accounts get'`)
+		account := s.requireJSON(s.run(shared, "accounts", "get", id, "--date", "2026-01-31"))
+
+		s.equalDecimal("-5", s.str(account, "data", "attributes", "current_balance"))
 	})
 
 	s.Run("a global flag after the id is an unexpected argument with a hint at its place", func() {
@@ -397,11 +399,11 @@ func (s *AccountsSuite) TestList() {
 		s.requireSecondPage(shared, "accounts")
 	})
 
-	// In batch mode the query of each envelope takes the place of the query flags, so no order would help.
-	s.Run("list --batch with a query flag after the file is an unexpected argument without a hint", func() {
+	// In batch mode the query of each envelope takes the place of the query flags.
+	s.Run("list --batch with a query flag after the file is a usage error", func() {
 		s.requireUsage(s.runWith(shared, cliInput{files: map[string]string{"in.ndjson": "{}\n"}},
 			"accounts", "list", "--batch", inputPath("in.ndjson"), "--page", "2"),
-			`error: usage error: accounts list: unexpected argument "--page", see 'ff3 help accounts list'`)
+			"error: usage error: accounts list: --page not supported with --batch, see 'ff3 help accounts list'")
 	})
 
 	s.Run("a page that is not a number is a usage error and nothing is sent", func() {
@@ -520,9 +522,12 @@ func (s *AccountsSuite) TestUpdate() {
 		s.Equal(name, s.str(s.account(shared, id), "name"))
 	})
 
-	s.Run("update with --batch after the id is an unexpected argument", func() {
-		s.requireUsage(s.runWith(shared, cliInput{stdin: `{"name":"e2e"}`}, "accounts", "update", unknownID, "--batch"),
-			`error: usage error: accounts update: unexpected argument "--batch", see 'ff3 help accounts update'`)
+	s.Run("update with --batch after the id takes the id for a file, as with --batch before it", func() {
+		in := cliInput{stdin: `{"name":"e2e"}`}
+		line := `(?m)^error: open input: open ` + unknownID + `: no such file or directory$`
+
+		s.requireFailure(s.runWith(shared, in, "accounts", "update", "--batch", unknownID), 1, line)
+		s.requireFailure(s.runWith(shared, in, "accounts", "update", unknownID, "--batch"), 1, line)
 	})
 
 	// Without the check, the server would apply the last value.

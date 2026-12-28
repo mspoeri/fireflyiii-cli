@@ -474,6 +474,8 @@ func (s *PrintFieldsSuite) TestUsage() {
 		"a path argument": {"accounts", "update", printFields, unknownID},
 		"an input":        {"accounts", "store", printFields, "body.json"},
 		"--batch":         {"accounts", "update", printFields, "--batch"},
+
+		"a path argument in front": {"accounts", "update", unknownID, printFields},
 	} {
 		s.Run(printFields+" with "+name+" is a usage error", func() {
 			command := strings.Join(args[:2], " ")
@@ -482,12 +484,6 @@ func (s *PrintFieldsSuite) TestUsage() {
 				"or arguments, see 'ff3 help "+command+"'")
 		})
 	}
-
-	s.Run(printFields+" after an argument is an unexpected argument without a hint", func() {
-		s.requireUsage(s.run(shared, "accounts", "update", unknownID, printFields),
-			`error: usage error: accounts update: unexpected argument "--print-fields", `+
-				`see 'ff3 help accounts update'`)
-	})
 
 	for name, args := range map[string][]string{
 		"without a body":     {"accounts", "get", printFields},

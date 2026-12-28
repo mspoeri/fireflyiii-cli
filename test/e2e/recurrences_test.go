@@ -423,12 +423,12 @@ func (s *RecurrencesSuite) TestTrigger() {
 		s.requireNotFound(s.run(shared, "recurrences", "trigger", "--date", "2030-02-01", unknownID))
 	})
 
-	s.Run("a flag after the id is an unexpected argument with a hint at the order", func() {
+	s.Run("trigger takes --date after the id", func() {
 		id, _ := s.storeRecurrence(shared)
 
-		s.requireUsage(s.run(shared, "recurrences", "trigger", id, "--date", "2030-02-01"),
-			`error: usage error: recurrences trigger: unexpected argument "--date"; flags go before arguments, `+
-				`see 'ff3 help recurrences trigger'`)
+		res := s.requireJSON(s.run(shared, "recurrences", "trigger", id, "--date", "2030-02-01"))
+
+		s.Len(s.items(res, "data"), 1, "trigger must create the transaction of the occurrence")
 	})
 }
 

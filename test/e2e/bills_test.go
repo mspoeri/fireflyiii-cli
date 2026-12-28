@@ -533,12 +533,15 @@ func (s *billSuite) TestHelp() {
 			"error: usage error: no command given, see 'ff3 help "+s.group+"'")
 	})
 
-	s.Run("a flag after the id is an unexpected argument with a hint at the order", func() {
+	s.Run("flags after the id do the same as before it", func() {
 		id, _ := s.store(shared, "11-05")
+		start, end := s.date("11-01"), s.date("11-30")
 
-		s.requireUsage(s.run(shared, s.group, "get", id, "--start", s.date("11-01")),
-			`error: usage error: `+s.group+` get: unexpected argument "--start"; flags go before arguments, `+
-				`see 'ff3 help `+s.group+` get'`)
+		before := s.requireJSON(s.run(shared, s.group, "get", "--start", start, "--end", end, id))
+		after := s.requireJSON(s.run(shared, s.group, "get", id, "--start", start, "--end", end))
+
+		s.NotEmpty(s.items(after, "data", "attributes", "pay_dates"), "the bill is due in the period")
+		s.Equal(before, after)
 	})
 }
 
