@@ -143,8 +143,10 @@ func (c *bodyCheck) scalar(path string, raw json.RawMessage, t reflect.Type) {
 
 		return
 	}
-	if checked, ok := reflect.TypeAssert[enum](target); ok && !checked.Valid() {
-		c.enums = append(c.enums, prefixed(path, notInEnum(fmt.Sprint(target.Elem()), enumValues(t))))
+	// The generated Valid is not used here: it takes the text "<nil>" for the null of the spec.
+	value, allowed := fmt.Sprint(target.Elem()), enumValues(t)
+	if len(allowed) > 0 && !slices.Contains(allowed, value) {
+		c.enums = append(c.enums, prefixed(path, notInEnum(value, allowed)))
 	}
 	c.day(path, target.Elem().String(), t)
 }
