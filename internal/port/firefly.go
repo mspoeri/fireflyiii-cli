@@ -5,9 +5,14 @@ import (
 	"io"
 )
 
-// FireflyAPI is the Firefly III API as the domain needs it: a catalogue of operations, checks that send nothing, and
-// a call.
+// FireflyAPI is the Firefly III API as the domain needs it.
 type FireflyAPI interface {
+	OperationAPI
+	ListAPI
+}
+
+// OperationAPI is the catalogue of operations, a check that sends nothing, and a call.
+type OperationAPI interface {
 	// Operations returns the available operations, sorted by ID.
 	Operations() []FireflyOperation
 	// Check reports missing or unusable settings as an error that matches [ErrNotConfigured] and the finding, for
@@ -19,6 +24,29 @@ type FireflyAPI interface {
 	// Call checks the request and sends it. The caller closes the body of the result. The error matches
 	// [ErrInvalidRequest], [ErrTransport] or, as a [*ResponseError], the kind of the API's answer.
 	Call(ctx context.Context, req FireflyRequest) (FireflyResult, error)
+}
+
+// ListAPI reads lists that the server divides into pages.
+type ListAPI interface {
+	// CallAll requests the pages of a list operation one after the other and returns one JSON document in the form of a
+	// single answer that holds the entries of all pages. If it notices that the list changed meanwhile, there is no
+	// result but an error; not every change can be noticed. Besides the errors of Call, it returns [ErrListChanged],
+	// [ErrPageIgnored], [ErrListTooLarge] and [ErrNoList].
+	CallAll(ctx context.Context, req FireflyRequest) (FireflyResult, error)
+	// ExtentOf returns the extent of the list in an answer of Call. It is zero for a whole list, and for an
+	// answer that is not a page of a list. The method sends nothing.
+	ExtentOf(answer []byte) ListExtent
+}
+
+// ListExtent tells how much of a list an answer holds. Both numbers are in the unit in which the server counts the
+// list. For transactions that is not always the number of entries in the answer. They are 0 unless Cut is set.
+type ListExtent struct {
+	// Shown is the part of Total that is in the answer.
+	Shown int
+	// Total is the size of the list.
+	Total int
+	// Cut tells whether the list has more pages than the one in the answer.
+	Cut bool
 }
 
 // FireflyRequest is one call of an operation.

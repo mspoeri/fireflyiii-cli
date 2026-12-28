@@ -44,12 +44,14 @@ command line, and adapters connect it to Firefly III.
 | `internal/handler` | Names the commands, runs them, checks the text of JSON input, writes output and error texts | HTTP, the generated types |
 | `internal/domain` | Refuses changes in read-only mode, passes calls to the port | Command line, HTTP |
 | `internal/port` | Defines the interface `FireflyAPI`, the kinds of results and of errors | Status codes, content types, headers |
-| `internal/adapter/firefly` | Checks values and bodies against the API, sends requests, turns answers into results or errors | Command names, exit codes, flags, environment variables |
+| `internal/adapter/firefly` | Checks values and bodies against the API, sends requests, joins the pages of a list, turns answers into results or errors | Command names, exit codes, flags, environment variables |
 | `internal/adapter/firefly/client` | Generated code only: client, models and table of operations | |
 
 - `internal/domain` has one rule of its own, the [read-only mode](reference.md#read-only-mode); the business logic is in
-  Firefly III. `Call` itself refuses the change, so that no command can bypass the rule. `Allow` gives the same answer
-  before a handler reads any input. An operation that the domain does not know as reading is refused.
+  Firefly III. The service reaches the port only through `guardedAPI` (`firefly_guard.go`), which refuses the change, so
+  that no command can bypass the rule. A method of the port that can change something needs a method of `guardedAPI`; two
+  tests fail without it. `Allow` gives the same answer before a handler reads any input. An operation that the domain
+  does not know as reading is refused.
 - `Validate` of the port does everything that `Call` does except sending. The handler needs it to check all inputs
   before the first request, and a dry run ends there.
 - The adapter marks every operation that changes something (`Changes`): all but the GET requests, and two GET requests

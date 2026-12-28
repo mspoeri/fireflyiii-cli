@@ -28,8 +28,11 @@ const mebibyte = 1 << 20
 
 var errBroken = errors.New("broken")
 
-// fakeAPI is a Firefly III that records the order of the calls. A body that contains "bad" fails the check.
+// fakeAPI is a Firefly III that records the order of the calls. A body that contains "bad" fails the check. A method
+// that it lacks panics.
 type fakeAPI struct {
+	port.FireflyAPI
+
 	checkErr error
 	// validateErr is the result of every check, if set.
 	validateErr error

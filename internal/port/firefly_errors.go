@@ -49,6 +49,20 @@ var (
 	ErrUnexpected = errors.New("unexpected response")
 )
 
+// Errors of [ListAPI]. After each of them there is no result.
+var (
+	// ErrListChanged marks a list whose pages do not fit together, because entries were added, removed or moved
+	// meanwhile. Nothing is wrong with the request, so it can be repeated.
+	ErrListChanged = errors.New("the list changed while its pages were read, repeat the call")
+	// ErrPageIgnored marks a list that the server does not divide into pages as requested. Repeating the call does not
+	// help, but one page that is large enough for the list does.
+	ErrPageIgnored = errors.New("the server answered with another page than the requested one")
+	// ErrListTooLarge marks a list that is too large to be held in memory.
+	ErrListTooLarge = errors.New("the list is larger than 64 MiB")
+	// ErrNoList marks an answer that is not valid JSON or not a page of a list.
+	ErrNoList = errors.New("the answer is not a page of a list")
+)
+
 // InvalidRequestError says why a request failed its check. It matches [ErrInvalidRequest].
 type InvalidRequestError struct {
 	// Arg or Param is the name of the argument or parameter with the invalid value; both are empty for any other
