@@ -58,9 +58,13 @@ only the server is new, start at step 3 below.
 6. [Check every overlay action](#checking-the-overlay) by hand.
 7. Run the checks for Go changes of [AGENTS.md](../AGENTS.md). [Which check reports what](#which-check-reports-what)
    helps with a failure. The end-to-end tests expect most known errors of the server, so a fixed one shows up as a
-   failed test.
-8. Update the versions and the facts in the comments of `overlay.yaml`, in [Known limits](known-limits.md) and on this
-   page.
+   failed test. If `search-operators` fails, add or remove the names that it reports in `searchOperators` in
+   `internal/adapter/firefly/search.go`, and correct their number in `TestKnownOperators` next to it.
+   `operatorsWithoutEffect` in the same file lists the operators that the server knows but never applies. The `search`
+   tests fail if it starts to apply one. To find new ones, look in `updateCollector` of `OperatorQuerySearch.php` for a
+   branch that does nothing.
+8. Update the versions and the facts in the comments of `overlay.yaml` and `search.go`, in
+   [Known limits](known-limits.md), in [Search transactions](scripting.md#search-transactions) and on this page.
 
 ### New, renamed and removed operations
 
@@ -111,15 +115,16 @@ An operation that the overlay adds probably gets another ID when upstream adds i
 | `WireSuite` (integration) | A request that does not match the spec with the overlay; an overlay target of a form it does not know |
 | `spec-routes` (e2e) | Routes that the server has and the spec with the overlay lacks, and the reverse |
 | `spec-params` (e2e) | Flags that the server does not read. It does not report parameters that the spec lacks |
+| `search-operators` (e2e) | Search operators that the server has and `ff3` does not know, and the reverse |
 | The test of each group (e2e) | Different behaviour: answers, field names, error messages |
 
-After `make docker`, the two comparisons with the server run on their own. For one group, add its name, for example
+After `make docker`, the three comparisons with the server run on their own. For one group, add its name, for example
 `|accounts`, to the expression:
 
 ```bash
 export E2E_CLI_IMAGE=fireflyiii-cli/ff3:local
 export E2E_FIREFLY_IMAGE=... E2E_POSTGRES_IMAGE=...   # the values in the Makefile
-go test -tags e2e -count=1 -run '^TestFirefly$/^(spec-routes|spec-params)$' ./test/e2e/
+go test -tags e2e -count=1 -run '^TestFirefly$/^(spec-routes|spec-params|search-operators)$' ./test/e2e/
 ```
 
 ## Rules for the overlay
@@ -276,7 +281,9 @@ create a value for these.
 ## How spec and server are compared
 
 `spec-routes` compares the routes of the running server with the spec and the overlay. `spec-params` looks for every
-flag of `commands.golden` in the PHP source of the server. Both are in `test/e2e/drift_test.go`. They do not notice
+flag of `commands.golden` in the PHP source of the server. `search-operators` compares the operators in the configuration
+of the server with `searchOperators` in `internal/adapter/firefly/search.go`; the spec does not list them. All three are
+in `test/e2e/drift_test.go`. They do not notice
 
 - a parameter that the server reads and the spec lacks. The source also contains names of other arrays, which would give
   hundreds of wrong findings;

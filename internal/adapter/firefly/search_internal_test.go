@@ -1,0 +1,233 @@
+//go:build unit
+
+package firefly
+
+import (
+	"log/slog"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/stretchr/testify/suite"
+)
+
+type SearchSuite struct {
+	suite.Suite
+}
+
+func TestSearch(t *testing.T) {
+	suite.Run(t, new(SearchSuite))
+}
+
+func (*SearchSuite) ignored(query string) []string {
+	return New(slog.New(slog.DiscardHandler), Options{}).IgnoredSearchOperators(query)
+}
+
+func (s *SearchSuite) TestKnownOperators() {
+	names := strings.Fields(searchOperators)
+
+	s.Len(names, 235)
+	s.True(slices.IsSorted(names), "sorted, so that a new name has one place")
+	s.Len(slices.Compact(slices.Clone(names)), len(names), "no name twice")
+	for _, name := range names {
+		if slices.Contains(strings.Fields(operatorsWithoutEffect), name) {
+			continue
+		}
+		s.Empty(s.ignored(name+":x"), name)
+		s.Empty(s.ignored("-"+strings.ToUpper(name)+`:"x"`), name)
+	}
+}
+
+// TestOperatorsWithoutEffect has the names that Firefly III knows but never applies, whatever follows.
+func (s *SearchSuite) TestOperatorsWithoutEffect() {
+	s.Equal([]string{"user_action"}, strings.Fields(operatorsWithoutEffect))
+	s.Contains(strings.Fields(searchOperators), "user_action")
+	for name, query := range map[string]string{
+		"with a value":        "user_action:x type:withdrawal",
+		"negated":             "type:withdrawal -user_action:x",
+		"upper case":          "User_Action:x",
+		"quoted value":        `user_action:"x"`,
+		"in brackets":         "(user_action:x) type:withdrawal",
+		"end of the query":    "type:withdrawal user_action:",
+		"before another name": "user_action: type:withdrawal",
+	} {
+		s.Equal([]string{"user_action"}, s.ignored(query), "%s: %q", name, query)
+	}
+}
+
+// TestSplit has the rules of QueryParser.php. Names that are not known show how a query is split.
+func (s *SearchSuite) TestSplit() {
+	for name, in := range map[string]struct {
+		query string
+		want  []string
+	}{
+		"empty query":                      {"", nil},
+		"only spaces":                      {"   ", nil},
+		"words":                            {"foo bar", nil},
+		"unknown next to known":            {"tag_is:x tagg_is:y", []string{"tagg_is"}},
+		"query order, each once":           {"zeta:1 alpha:2 zeta:3", []string{"zeta", "alpha"}},
+		"lower case, each once":            {"Foo:1 FOO:2 foo:3", []string{"foo"}},
+		"only ASCII is lowered":            {"TAG_\u0130S:1 \u00c4B:2", []string{"tag_\u0130s", "\u00c4b"}},
+		"no value":                         {"foo:", []string{"foo"}},
+		"no value before a space":          {"foo: ", []string{"foo"}},
+		"several spaces":                   {"  foo:1   bar:2", []string{"foo", "bar"}},
+		"space after the colon":            {"tag: x foo:1", []string{"foo"}},
+		"space before the colon":           {"foo :1", nil},
+		"minus":                            {"-foo:1 --bar:2 - baz:3", []string{"foo", "bar", "baz"}},
+		"minus inside a token":             {"a-foo:1", []string{"a-foo"}},
+		"minus after the colon":            {`tag:-"foo:1"`, nil},
+		"later colon":                      {"tag:foo:1", []string{"tag", "foo"}},
+		"later colon with a known name":    {"foo:tag:1", []string{"foo"}},
+		"colon at the start":               {":foo", nil},
+		"colon at the start, then a name":  {":foo:1", []string{":foo"}},
+		"two colons":                       {"foo::1", []string{"foo"}},
+		"two colons, then another":         {"tag::foo:1", []string{"tag", ":foo"}},
+		"quoted words":                     {`"foo:1 bar:2"`, nil},
+		"quoted value":                     {`tag:"foo:1 bar:2" baz:3`, []string{"baz"}},
+		"unknown name with a quoted value": {`foo:"bar:1"`, []string{"foo"}},
+		"empty quotes":                     {`foo:"" ""bar:1`, []string{"foo", "bar"}},
+		"no space after a quote":           {`tag:"x"foo:1`, []string{"foo"}},
+		"colon after a quote":              {`"foo":bar`, nil},
+		"quote is not closed":              {`foo:"bar:1 baz:2`, []string{"foo"}},
+		"quote inside a token":             {`a"foo:1 b"bar:2`, []string{`a"foo`, `b"bar`}},
+		"escaped quote":                    {`"a\" foo:1" bar:2`, []string{"bar"}},
+		"escaped quote at the start":       {`"\" foo:1" bar:2`, []string{"bar"}},
+		"escaped quotes in a row":          {`"\"\" foo:1" bar:2`, []string{"bar"}},
+		"escaped backslash":                {`"a\\" foo:1`, []string{"foo"}},
+		"backslash inside quotes":          {`"a\b" foo:1`, []string{"foo"}},
+		"backslash outside quotes":         {`\"foo:1`, []string{`\"foo`}},
+		"brackets":                         {"(foo:1 bar:2) baz:3", []string{"foo", "bar", "baz"}},
+		"bracket ends a term":              {"(tag:1)foo:2", []string{"foo"}},
+		"negated brackets":                 {"-(foo:1)", []string{"foo"}},
+		"empty brackets":                   {"() foo:1", []string{"foo"}},
+		"nested brackets":                  {"((foo:1) bar:2)baz:3)x:4", []string{"foo", "bar", "baz", "3)x"}},
+		"closing bracket outside":          {"a)foo:1 )bar:2", []string{"a)foo", ")bar"}},
+		"opening bracket inside a token":   {"a(foo:1)b:2", []string{"a(foo", "1)b"}},
+		"bracket in quotes":                {`("a)foo:1" b)bar:2`, []string{"bar"}},
+		"brackets are not closed":          {"(foo:1", []string{"foo"}},
+	} {
+		s.Equal(in.want, s.ignored(in.query), "%s: %q", name, in.query)
+	}
+}
+
+// TestLostOperators has names that Firefly III knows but drops, and the ones next to them that it applies.
+func (s *SearchSuite) TestLostOperators() {
+	for name, in := range map[string]struct {
+		query string
+		want  []string
+	}{
+		"another name after a space":      {"tag_is: type:withdrawal", []string{"tag_is"}},
+		"another name directly":           {"tag_is:type:withdrawal", []string{"tag_is"}},
+		"another name after a minus":      {"tag_is: -type:withdrawal", []string{"tag_is"}},
+		"unknown, then a known name":      {"tagg_is:type:withdrawal", []string{"tagg_is"}},
+		"several":                         {"Tag: type: from: x", []string{"tag", "type"}},
+		"applied before it is lost":       {"tag:x tag: type:y", []string{"tag"}},
+		"lost twice":                      {"tag: type: tag: from:x", []string{"tag", "type"}},
+		"opening bracket":                 {"tag:(a b)", []string{"tag"}},
+		"opening bracket after a space":   {"tag: -(a b)", []string{"tag"}},
+		"unknown, with a bracket":         {"foo:(a bar:1)", []string{"foo", "bar"}},
+		"closing bracket":                 {"(tag:)", []string{"tag"}},
+		"closing bracket after a space":   {"(tag: ) type:x", []string{"tag"}},
+		"unknown, with a closing bracket": {"(foo:)bar:1", []string{"foo", "bar"}},
+		"value before a closing bracket":  {"(tag:x)", nil},
+		"closing bracket as the value":    {"tag:)", nil},
+		"colon as the value":              {"tag:: type:x", nil},
+		"empty quotes as the value":       {`tag_is:"" type:x`, nil},
+		"end of the query":                {"type:x tag_is:", nil},
+		"spaces at the end":               {"type:x tag_is:  ", nil},
+		"minus at the end":                {"tag_is:-", nil},
+		"end of the query in brackets":    {"(tag_is:", nil},
+	} {
+		s.Equal(in.want, s.ignored(in.query), "%s: %q", name, in.query)
+	}
+}
+
+// TestCleanedQuery has the rules of clearString in ConvertsDataTypes.php.
+func (s *SearchSuite) TestCleanedQuery() {
+	s.Run("characters that become a space", func() {
+		spaces := []rune{0x7f, 0xa0, 0x1680, 0x180e, 0x202f, 0x3000, 0xfeff}
+		for r := range ' ' {
+			if r != '\t' && r != '\n' {
+				spaces = append(spaces, r)
+			}
+		}
+		for r := rune(0x2000); r <= 0x200b; r++ {
+			spaces = append(spaces, r)
+		}
+		for _, r := range spaces {
+			s.Equal([]string{"foo"}, s.ignored("tag:x"+string(r)+"foo:1"), "%U", r)
+		}
+	})
+
+	s.Run("other characters stay", func() {
+		for _, r := range []rune{'!', '~', 0x80, 0x85, 0x9f, 0xa1, 0x200c, 0x2028, 0x205f, 0x2060} {
+			name := "x" + string(r) + "tag"
+			s.Equal([]string{name}, s.ignored(name+":x"), "%U", r)
+		}
+	})
+
+	s.Run("characters that are trimmed at both ends", func() {
+		trimmed := []rune{
+			0, '\t', '\n', '\v', '\f', '\r', ' ', 0x85, 0xa0, 0xad, 0x34f, 0x61c, 0x115f, 0x1160, 0x1680, 0x17b4, 0x17b5,
+			0x180e, 0x2028, 0x2029, 0x202f, 0x205f, 0x2800, 0x3000, 0x3164, 0xfeff, 0xffa0, 0x1d159, 0xe0020,
+		}
+		for _, span := range [][2]rune{{0x2000, 0x200f}, {0x2060, 0x2065}, {0x206a, 0x206f}, {0x1d173, 0x1d17a}} {
+			for r := span[0]; r <= span[1]; r++ {
+				trimmed = append(trimmed, r)
+			}
+		}
+		for _, r := range trimmed {
+			s.Empty(s.ignored(string(r)+"tag:1"), "%U in front", r)
+			s.Equal([]string{"tag"}, s.ignored(string(r)+"(a tag:)"+string(r)), "%U around", r)
+			s.Empty(s.ignored("type:x (tag:"+string(r)), "%U at the end", r)
+		}
+	})
+
+	for name, in := range map[string]struct {
+		query string
+		want  []string
+	}{
+		"bracket after an invisible one":   {"\u200e(a tag:)", []string{"tag"}},
+		"quote after an invisible one":     {"\u200e\"a \" foo:1\"", []string{"foo"}},
+		"bracket after U+FEFF":             {"\ufeff\u200e(a tag:)", []string{"tag"}},
+		"bracket after NUL":                {"\x00\u200e(a tag:)", []string{"tag"}},
+		"bracket after U+180E":             {"\u180e\u200e(a tag:)", []string{"tag"}},
+		"bracket after a zero-width space": {"\u200b\u200e(a tag:)", []string{"tag"}},
+		"name after an invisible one":      {"\u200etag:1", nil},
+		"several invisible ones":           {"\u200e \u2060\n\u200etag:1", nil},
+		"invisible one inside":             {"a \u200etag:1", []string{"\u200etag"}},
+		"line feed joins words":            {"word\ntag:1", []string{"wordtag"}},
+		"tab joins words":                  {"word\ttag:1", []string{"wordtag"}},
+		"line feed in a name":              {"ta\ng:1", nil},
+		"line break of Windows":            {"tag:1\r\ntype:x", nil},
+		"white space around the query":     {" \t\n tag:1 \n\t ", nil},
+		"only white space":                 {" \t\r\n\u00a0", nil},
+		"only white space before a colon":  {"\t:1", nil},
+		"quote after a line feed":          {"tag:\n\"foo:1\"", nil},
+		"quote after a no-break space":     {"x\u00a0\"foo:1\"", nil},
+		"two combining marks":              {"a\u0301\u0302:1", []string{"a\u0301\u0302"}},
+		"four combining marks":             {"a\u0301\u0302\u0303\u0304:1", []string{"a\u0301\u0302"}},
+		"combining marks on two letters":   {"a\u0301\u0302b\u0301\u0302:1", []string{"a\u0301\u0302b\u0301\u0302"}},
+		"combining marks after a tab":      {"a\u0301\u0302\t\u0303:1", []string{"a\u0301\u0302\u0303"}},
+	} {
+		s.Run(name, func() { s.Equal(in.want, s.ignored(in.query), "%q", in.query) })
+	}
+}
+
+// TestLongQueries has queries that take minutes if the work grows with the square of the length, and that end the
+// process if every bracket needs a stack frame of its own.
+func (s *SearchSuite) TestLongQueries() {
+	const n = 1 << 20
+	for name, query := range map[string]string{
+		"open brackets":   strings.Repeat("(", n) + "foo:1",
+		"nested brackets": strings.Repeat("-(", n) + "foo:1" + strings.Repeat(")", n),
+		"colons":          strings.Repeat("a:", n) + " foo:1",
+		"quotes":          strings.Repeat(`"`, 2*n) + "foo:1",
+		"terms":           strings.Repeat("tag:1 ", n) + "foo:1",
+	} {
+		ignored := s.ignored(query)
+
+		s.Require().NotEmpty(ignored, name)
+		s.Equal("foo", ignored[len(ignored)-1], name)
+	}
+}
