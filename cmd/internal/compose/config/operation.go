@@ -5,6 +5,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"iter"
 	"slices"
 	"strconv"
 	"strings"
@@ -57,6 +58,7 @@ func parseOperation(spec *cli.OperationSpec, args []string) (cli.Invocation, err
 	if err := parse(fs, args); err != nil {
 		return inv, err
 	}
+	parsed := args[:len(args)-fs.NArg()]
 	if inv.PrintFields {
 		if fs.NFlag() > 1 || fs.NArg() > 0 {
 			return inv, operationError(spec, "--"+printFieldsFlag+" takes no other flags or arguments")
@@ -64,14 +66,14 @@ func parseOperation(spec *cli.OperationSpec, args []string) (cli.Invocation, err
 
 		return inv, nil
 	}
-	if len(repeated) > 0 {
-		return inv, operationError(spec, repeated[0]+" given more than once")
+	if err := checkFlags(spec, fs, parsed, repeated); err != nil {
+		return inv, err
 	}
 	if inv.Batch && !spec.Batch() {
 		return inv, operationError(spec, "--batch not supported")
 	}
 	positional := fs.Args()
-	literal := endedExplicitly(fs, args[:len(args)-len(positional)])
+	literal := endedExplicitly(fs, parsed)
 	load := loadSingle
 	if inv.Batch {
 		load = loadBatch
@@ -82,6 +84,15 @@ func parseOperation(spec *cli.OperationSpec, args []string) (cli.Invocation, err
 	}
 
 	return inv, err
+}
+
+// checkFlags reports the first flag given twice, and then a flag inside the value of another one.
+func checkFlags(spec *cli.OperationSpec, fs *flag.FlagSet, parsed, repeated []string) error {
+	if len(repeated) > 0 {
+		return operationError(spec, repeated[0]+" given more than once")
+	}
+
+	return quotedValue(spec, fs, parsed)
 }
 
 // checkConfirmed reports a missing --yes. It is the last check, so that nobody confirms a command line with a mistake.
@@ -295,18 +306,47 @@ func flagName(arg string) string {
 // --date --dry-run, where the value has been forgotten or a variable of the shell is empty. In --date=--dry-run it is
 // meant as the value.
 func missingValue(fs *flag.FlagSet, parsed []string) error {
-	for i := 0; i < len(parsed)-1; i++ {
-		name, _, hasValue := strings.Cut(strings.TrimLeft(parsed[i], "-"), "=")
-		if hasValue || isSwitch(fs, name) {
-			continue
-		}
-		i++
-		if isReserved(parsed[i]) {
+	for name, value := range separateValues(fs, parsed) {
+		if isReserved(value) {
 			return fmt.Errorf("%w: %w: -%s, or write --%s=<value>", apperror.ErrInvalidFlag, errNoValue, name, name)
 		}
 	}
 
 	return nil
+}
+
+// quotedValue returns an error if a flag in the parsed arguments of a changing operation has a switch or a global flag
+// inside its value, as in --date "2026-01-01 --dry-run". A reading operation takes any text, such as a search for
+// "pay --yes now". The error does not repeat the value, which can hold a token.
+func quotedValue(spec *cli.OperationSpec, fs *flag.FlagSet, parsed []string) error {
+	if !spec.Changes {
+		return nil
+	}
+	for name, value := range separateValues(fs, parsed) {
+		if inside := quotedFlag(value); inside != "" {
+			return operationError(spec, fmt.Sprintf(
+				"the flag %s is part of the value of --%s; give it separately, or write --%s=<value>", inside, name, name))
+		}
+	}
+
+	return nil
+}
+
+// separateValues returns the names of the flags in the parsed arguments that have their value in the next argument, and
+// these values.
+func separateValues(fs *flag.FlagSet, parsed []string) iter.Seq2[string, string] {
+	return func(yield func(name, value string) bool) {
+		for i := 0; i < len(parsed)-1; i++ {
+			name, _, hasValue := strings.Cut(strings.TrimLeft(parsed[i], "-"), "=")
+			if hasValue || isSwitch(fs, name) {
+				continue
+			}
+			i++
+			if !yield(name, parsed[i]) {
+				return
+			}
+		}
+	}
 }
 
 // isReserved tells whether arg is a switch of any operation, a global flag or a request for help. It can have one or

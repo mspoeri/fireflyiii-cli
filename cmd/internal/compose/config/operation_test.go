@@ -244,6 +244,30 @@ func (s *OperationSuite) TestErrors() {
 		s.Equal([]string{"--dry-run"}, inv.Query["limit"])
 	})
 
+	s.Run("a switch or a global flag inside the value of a changing operation is refused", func() {
+		for value, name := range map[string]string{
+			"tags --dry-run": "--dry-run", "tags\t-yes=true": "-yes", " --help": "--help", "tags --token=SECRET": "--token",
+		} {
+			for _, before := range [][]string{nil, {"--yes"}, {"--dry-run"}} {
+				_, err := s.load(slices.Concat([]string{"data", "destroy"}, before, []string{"--objects", value})...)
+
+				s.Require().EqualError(err, "usage error: data destroy: the flag "+name+" is part of the value of --objects; "+
+					"give it separately, or write --objects=<value>, see 'ff3 help data destroy'")
+			}
+
+			inv, err := s.load("data", "destroy", "--yes", "--objects="+value)
+			s.Require().NoError(err)
+			s.Equal([]string{value}, inv.Query["objects"])
+		}
+	})
+
+	s.Run("a reading operation takes such a value", func() {
+		inv, err := s.load("accounts", "list", "--limit", "pay --yes now")
+
+		s.Require().NoError(err)
+		s.Equal([]string{"pay --yes now"}, inv.Query["limit"])
+	})
+
 	s.Run("a switch or a global flag inside an argument is refused", func() {
 		for arg, name := range map[string]string{
 			"42 --dry-run":         "--dry-run",
