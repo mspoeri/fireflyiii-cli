@@ -40,6 +40,17 @@ No command asks for confirmation.
   `any_external_url:false` and `-any_external_url:true`. The [scripting guide](scripting.md#search-transactions) shows
   how to find those without one.
 - `search count-transactions --description` only counts descriptions that match exactly.
+- These commands ignore a date that Firefly III cannot read, such as `--start nonsense`, and answer as if you had not
+  given it:
+  - `transactions list`, `currencies list-account`, `currencies list-budget-limit`
+  - `budgets list`, `budgets get`, `budgets list-limit`, `budgets list-transaction-without-budget`, `categories get`
+  - `list-transaction` of `budgets`, `categories`, `currencies`, `link-types`, `recurrences` and `tags`
+
+  They read some typos as another date, for example `2026-01-0x` as 2025-12-31. The other commands report such values.
+  Always write `YYYY-MM-DD`: `ff3` then refuses a day that does not exist.
+- Those with `--start` and `--end` do not report a `--start` later than `--end`. Some return nothing, others swap the
+  two dates.
+- `budgets list`, `budgets get` and `categories get` show what was spent only with both `--start` and `--end`.
 
 ### Missing splits
 
