@@ -191,7 +191,8 @@ Then the adapter checks what depends on the API (`binding.go`, `body.go`):
 
 | Part | Refused | Reason |
 | --- | --- | --- |
-| Path | Empty, `.` and `..`; the wrong type | `budgets/3/limits/..` would be the budget itself |
+| Path, an ID | Anything but a number from 1 to 2147483646 in digits | The server reads only the number at the start, so `accounts delete "1 x"` would delete the account 1, and a larger number as 2147483646 |
+| Path, anything else | Empty, `.` and `..` | `tags/..` would be the list of tags |
 | Query names | Unknown; required and missing | In a batch the names come from the user |
 | Query values | Empty or only spaces; the wrong type; not in the enum | The server drops an empty filter and returns everything |
 | Path and query values with the format `date` | A day `YYYY-MM-DD` that does not exist, with or without a time | The server ignores 2026-13-01 or reads 2026-02-30 as 2026-03-02, and would delete the exchange rate of that day |
@@ -226,6 +227,8 @@ Not checked:
 - Dates in the text of a search or of a rule trigger. Only the server knows which part of the text is a date.
 - Operators in the query of `search transactions`. One that the server ignores only gives a warning, because a newer
   server can know more of them. To find them, `search.go` cleans and splits a copy of the query as the server does.
+- Whether a tag or preference has the name in the path. Without it, the server reads the number at the start as an ID,
+  see [Known limits](known-limits.md#commands-that-can-lose-data).
 - Path values against their enum. The server knows names that the description lacks, for example
   `configuration.enable_exchange_rates` for `configuration get-single`.
 

@@ -29,7 +29,12 @@ func (b *binding) bindPath(values []string) error {
 	}
 	for i, value := range values {
 		name := b.Meta.Args[i].Name
-		// An empty or dot segment would address another resource: "budgets/3/limits/.." is the budget itself.
+		if isID(name) {
+			if reason := invalidID(value); reason != "" {
+				return &port.InvalidRequestError{Arg: name, Reason: reason}
+			}
+		}
+		// An empty or dot segment would address another resource: "tags/.." is the list of tags.
 		if value == "" || value == "." || value == ".." {
 			return &port.InvalidRequestError{Arg: name, Reason: fmt.Sprintf("invalid value %q", value)}
 		}

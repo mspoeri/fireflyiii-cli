@@ -155,6 +155,9 @@ func (s *WireSuite) call(d *spec, operation *cli.OperationSpec, r *route) call {
 			values = values[:1]
 		}
 		if parameter["in"] == "path" {
+			if strings.HasSuffix(strings.ToLower(name), "id") {
+				values = []string{"7"}
+			}
 			path[name], c.envelope.Path[name] = values[0], values[0]
 
 			continue
@@ -294,6 +297,28 @@ func (f *brokenFile) Read(p []byte) (int, error) {
 	}
 
 	return 0, errDisk
+}
+
+// TestInvalidID has IDs of which Firefly III would read only the number at the start.
+func (s *WireSuite) TestInvalidID() {
+	const reason = "an ID is a number from 1 to 2147483646, written in digits only"
+	for _, value := range []string{"1 x", "1x", "+1", "0", "2147483647"} {
+		_, err := s.run(s.T().Context(), nil, "accounts", "delete", value)
+
+		s.Require().EqualError(err, "usage error: accounts delete: <id>: "+reason, value)
+	}
+	line := strings.NewReader(`{"path":{"id":"1 --batch"}}`)
+	stdout, err := s.run(s.T().Context(), line, "accounts", "delete", "--batch")
+	s.Require().Error(err)
+	s.Contains(stdout, `"error":"path id: `+reason+`"`)
+	s.Empty(s.got, "nothing is sent")
+
+	_, err = s.run(s.T().Context(), nil, "accounts", "delete", "007")
+	s.Require().NoError(err)
+	s.Equal("/api/v1/accounts/007", s.only("zeros at the start").path)
+	_, err = s.run(s.T().Context(), strings.NewReader(`{"path":{"id":7}}`), "accounts", "delete", "--batch")
+	s.Require().NoError(err)
+	s.Equal("/api/v1/accounts/7", s.only("a JSON number").path)
 }
 
 // TestMissingBatchFile has a second input that does not exist, such as a mistyped switch.
