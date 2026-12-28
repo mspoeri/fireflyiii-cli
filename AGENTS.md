@@ -5,7 +5,7 @@
 - Go code in `cmd` or `internal`, also a new setting, command or mock: docs/architecture.md.
 - `api/firefly-iii`, generated code, or the Firefly III version: docs/firefly-iii-api.md.
 - Tests, or a pull request: docs/development.md.
-- The release workflows, or `make dist`: docs/releases.md and docs/homebrew.md.
+- The release workflows, or `make dist`: docs/releases.md.
 - Anything that a user sees: docs/reference.md, docs/scripting.md and docs/known-limits.md, which must stay true.
 
 ## Commands
@@ -78,7 +78,7 @@
   `.github/workflows/_container.yaml` and `_release.yaml`, `test/e2e`, and the `forbidigo` exclusion in
   `.golangci.yaml`; a main missing from `APPS` is silently not built or released.
 - The Homebrew tap depends on the release file names `ff3_<os>_<arch>` and repeats `make dist` to compare the bytes: a
-  change of that target, its variables or its output directory can break it (docs/homebrew.md).
+  change of that target, its variables or its output directory can break it (docs/releases.md).
 
 ## Code Rules
 

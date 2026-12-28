@@ -1,7 +1,11 @@
 # Releases
 
-Every merged pull request is released automatically, except those from forks. For the update of the Homebrew formula,
-see [Homebrew tap](homebrew.md).
+Every merged pull request is released automatically, except those from forks.
+
+After a release, the "Homebrew" job in `.github/workflows/push-main.yaml` opens a pull request with the new version in
+[mspoeri/homebrew-tap](https://github.com/mspoeri/homebrew-tap). The job finds the binaries by their names in the
+release, `ff3_<os>_<arch>`. The tap checks that a rebuild with `make dist` gives the same files, and merges the pull
+request by itself. If the update does not arrive, run the job again.
 
 ## Version
 
