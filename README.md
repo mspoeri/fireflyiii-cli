@@ -101,6 +101,9 @@ ff3 help transactions          # commands of a group
 ff3 help transactions store    # flags and JSON fields of a command
 ```
 
+Report bugs as [GitHub issues](https://github.com/mspoeri/fireflyiii-cli/issues). Support is best effort. For a security
+problem, follow the [security policy](SECURITY.md) instead.
+
 ## AI agents
 
 Set `FIREFLY_URL` and `FIREFLY_TOKEN` in the environment of the agent and copy this into its instructions, for example

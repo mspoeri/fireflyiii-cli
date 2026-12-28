@@ -175,6 +175,9 @@ An edit of the description runs all checks again, because the description can se
 
 ### Forks
 
+For now, only collaborators can open pull requests. Everybody else opens an
+[issue](https://github.com/mspoeri/fireflyiii-cli/issues) instead.
+
 GitHub runs the checks for a first-time contributor only after a maintainer has chosen "Approve workflows to run". A
 pull request from a fork is not turned back into a draft, and its merge releases nothing, because its token is
 read-only.
