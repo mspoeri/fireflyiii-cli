@@ -138,6 +138,12 @@ func (a *API) Validate(req port.FireflyRequest) error {
 
 // Call checks the request and sends it. The body of the result keeps the request alive until it is closed.
 func (a *API) Call(ctx context.Context, req port.FireflyRequest) (port.FireflyResult, error) {
+	return a.send(ctx, req, true)
+}
+
+// send does the work of [API.Call]. warn is false for the further requests of a list, because the first
+// one has warned already.
+func (a *API) send(ctx context.Context, req port.FireflyRequest, warn bool) (port.FireflyResult, error) {
 	if err := a.Check(); err != nil {
 		return port.FireflyResult{}, err
 	}
@@ -146,7 +152,9 @@ func (a *API) Call(ctx context.Context, req port.FireflyRequest) (port.FireflyRe
 		return port.FireflyResult{}, err
 	}
 
-	a.warnIgnoredOperators(ctx, req.OperationID, req.Query)
+	if warn {
+		a.warnIgnoredOperators(ctx, req.OperationID, req.Query)
+	}
 	secrets := newRedactor(a.opts.Token, b.meta(), req.Args)
 	ctx, cancel := context.WithCancelCause(ctx)
 	started := time.Now()

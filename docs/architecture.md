@@ -288,7 +288,7 @@ The handler turns that into output, and `cmd/internal/exitcode` into the exit co
 
 ## All pages
 
-`CallAll` in `internal/adapter/firefly/pages.go` requests one page after the other, each with `Call`, and joins them.
+`CallAll` in `internal/adapter/firefly/pages.go` requests one page after the other, each as `Call` does, and joins them.
 The guard of the domain asks for the operation before the first page, so the read-only mode covers it.
 
 - An operation has `--all` if it has the parameter `page` and `data` in its answer is an array (`List` in the generated
