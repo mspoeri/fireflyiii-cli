@@ -83,6 +83,7 @@ only the server is new, start at step 3 below.
 | --- | --- | --- |
 | Adds an operation | It becomes a command without any Go code | Check the name in the diff. If it collides or misleads, set the verb in `FireflyVerbOverrides` (`internal/handler/firefly_names.go`) and in its test `TestOverrides`. If it is a GET request that makes the server act, mark it as changing, see `Changes` in [Layers](architecture.md#layers). Add an end-to-end test |
 | Adds an operation that the server does not have yet | The command only gives errors, and `spec-routes` and `spec-params` report it | Add the route to `notServed` in `test/e2e/drift_test.go`, with the reason and the server version. Add an end-to-end test that expects the error, and a line in [Known limits](known-limits.md) |
+| Adds a parameter `page` | If `data` in the answer is an array, the command gets `--all`. Otherwise `TestAllFlag` fails | Check on a server what the command returns. If it is a single entry, remove `page` and `limit` in `overlay.yaml`, as for `/v1/tags/{tag}`. If it is a list, correct the answer there |
 | Renames an operation ID | The verb changes | To keep the old verb, add the new ID to `FireflyVerbOverrides` |
 | Changes a path or a parameter name | The group or a flag changes | The old name cannot be kept |
 | Removes an operation that the server still has | The command disappears, and `spec-routes` reports the route | Add the operation to `overlay.yaml` |
@@ -122,6 +123,7 @@ An operation that the overlay adds probably gets another ID when upstream adds i
 | `make generate` | An overlay action whose target is gone from the spec; a route that both the spec and the overlay add |
 | `TestGolden` (unit) | Commands, flags or routes that were added, removed or renamed |
 | `TestCompleteness` (unit) | An operation of the spec or the overlay without a command |
+| `TestAllFlag` (unit) | An operation with `page` that answers with a single entry |
 | `TestBatchExamples` (unit) | An example line in the help that its own command refuses, that lacks a part or that is too long |
 | `TestOverlay` (unit) | An overlay action without its effect in the generated client |
 | `TestBodyNames`, `TestQueryNames` (unit) | A body field that looks like an ID, or a query parameter, that is new or gone, see [IDs](#ids) |

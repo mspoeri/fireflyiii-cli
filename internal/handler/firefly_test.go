@@ -54,6 +54,7 @@ func (*fakeAPI) Operations() []port.FireflyOperation {
 		{
 			ID: "listAccount", Resource: "accounts", Results: []port.ResultKind{port.ResultJSON},
 			Params: []port.FireflyParam{{Name: "accounts[]", List: true}, {Name: "page", Kind: port.ValueInteger}},
+			Paged:  true,
 		},
 		{
 			ID: "storeAccount", Resource: "accounts", Body: port.BodyJSON,
@@ -112,8 +113,16 @@ func (f *fakeAPI) Validate(req port.FireflyRequest) error {
 }
 
 func (f *fakeAPI) Call(_ context.Context, req port.FireflyRequest) (port.FireflyResult, error) {
+	return f.answer("call ", req)
+}
+
+func (f *fakeAPI) CallAll(_ context.Context, req port.FireflyRequest) (port.FireflyResult, error) {
+	return f.answer("call all ", req)
+}
+
+func (f *fakeAPI) answer(call string, req port.FireflyRequest) (port.FireflyResult, error) {
 	body := f.read(req)
-	f.calls = append(f.calls, strings.TrimSpace("call "+body))
+	f.calls = append(f.calls, strings.TrimSpace(call+body))
 	n := 0
 	for _, call := range f.calls {
 		if strings.HasPrefix(call, "call") {
@@ -719,6 +728,64 @@ func (s *FireflySuite) TestSingleOutput() {
 
 		s.Require().EqualError(s.run("", list()), "close response: broken")
 	})
+}
+
+func (s *FireflySuite) TestAll() {
+	all := list()
+	all.All = true
+	all.Query = map[string][]string{"accounts[]": {"3"}, "limit": {"1"}}
+
+	s.Run("prints the document with the entries of all pages", func() {
+		document := `{"data":[1, 2]}`
+		s.readOnly = true
+		s.api.respond = func(int, string) (port.FireflyResult, error) {
+			return s.api.result(port.ResultJSON, strings.NewReader(document)), nil
+		}
+
+		s.Require().NoError(s.run("", all))
+
+		s.Equal(document+"\n", s.out.String())
+		s.Equal([]string{"validate", "call all"}, s.api.calls)
+		s.Equal(port.FireflyRequest{OperationID: "listAccount", Args: all.Args, Query: all.Query}, s.api.last)
+		s.Equal(1, s.api.closed)
+	})
+
+	s.Run("a value that fails its check sends nothing", func() {
+		inv := all
+		inv.Query = map[string][]string{"accounts[]": {"x"}}
+
+		s.Require().EqualError(s.run("", inv), "usage error: accounts list: --accounts: no account")
+		s.Equal([]string{"validate"}, s.api.calls)
+	})
+
+	for name, tc := range map[string]struct {
+		err  error
+		want string
+	}{
+		"a list that changed": {port.ErrListChanged, "the list changed while its pages were read, repeat the call"},
+		"a server that ignores the page": {
+			port.ErrPageIgnored,
+			"the server answered with another page than the requested one: leave out --all and use a larger " +
+				"--limit",
+		},
+		"no list":            {port.ErrNoList, "the answer is not a page of a list"},
+		"a list over 64 MiB": {port.ErrListTooLarge, "the list is larger than 64 MiB, read it page by page"},
+		"a refused token": {
+			&port.ResponseError{Kind: port.ErrUnauthorized, Unauthenticated: true},
+			"firefly api: unauthorized; check FIREFLY_TOKEN",
+		},
+	} {
+		s.Run(name+" prints nothing", func() {
+			s.api.respond = func(int, string) (port.FireflyResult, error) { return port.FireflyResult{}, tc.err }
+
+			err := s.run("", all)
+
+			s.Require().EqualError(err, tc.want)
+			s.Require().ErrorIs(err, tc.err)
+			s.Require().NotErrorIs(err, apperror.ErrUsage)
+			s.Empty(s.out.String())
+		})
+	}
 }
 
 // TestSingleBrokenJSON covers answers of a successful request that are not exactly one JSON value. Nothing of them may

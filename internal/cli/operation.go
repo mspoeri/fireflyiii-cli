@@ -84,6 +84,8 @@ type OperationSpec struct {
 	Results      []ResultKind
 	// Changes tells whether the operation changes something, so that it has a dry run.
 	Changes bool
+	// Paged tells whether the operation answers with one page of a list, so that it can read all of them.
+	Paged bool
 	// Confirm tells whether the operation runs only with [Invocation.Yes] or as a dry run.
 	Confirm bool
 }
@@ -108,6 +110,8 @@ type Invocation struct {
 	PrintFields bool
 	// DryRun asks for the requests to be checked and printed instead of sent.
 	DryRun bool
+	// All asks for the entries of all pages of an operation with [OperationSpec.Paged].
+	All bool
 	// Yes confirms an operation with [OperationSpec.Confirm].
 	Yes bool
 }

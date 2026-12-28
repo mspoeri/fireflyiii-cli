@@ -250,6 +250,14 @@ func (s *APISuite) TestOperations() {
 		}
 	})
 
+	s.Run("tells what answers with one page of a list", func() {
+		for id, want := range map[string]bool{
+			"listAccount": true, "insightExpenseAsset": false, "deleteAccount": false, "getCron": false,
+		} {
+			s.Equal(want, operations[id].Paged, id)
+		}
+	})
+
 	s.Run("masks the only argument that is a secret", func() {
 		s.Equal("[cron token]", operations["getCron"].Args[0].Mask)
 		s.Empty(operations["deleteAccount"].Args[0].Mask)

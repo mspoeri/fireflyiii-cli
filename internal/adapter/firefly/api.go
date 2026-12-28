@@ -294,6 +294,7 @@ func describe(b *binding) port.FireflyOperation {
 		Resource: strings.Split(b.Meta.Path, "/")[2], // "/v1/<resource>/..."
 		Summary:  oneLine(b.Meta.Summary),
 		Changes:  b.meta().changes(),
+		Paged:    b.meta().paged(),
 		Body:     b.meta().bodyKind(),
 		Results:  b.meta().resultKinds(),
 	}

@@ -57,6 +57,13 @@ func operationSpecs() []cli.OperationSpec {
 			Results:      []cli.ResultKind{cli.ResultJSON},
 		},
 		{
+			Group: "tags", Verb: "list", Summary: "List all tags.", Args: []cli.ArgSpec{{Name: "id"}},
+			Params: []cli.ParamSpec{
+				{Flag: "limit", Name: "limit", Type: "integer"}, {Flag: "page", Name: "page", Type: "integer"},
+			},
+			Results: []cli.ResultKind{cli.ResultJSON}, Paged: true,
+		},
+		{
 			Group: "data", Verb: "destroy", Summary: "Destroy data.",
 			Params: []cli.ParamSpec{{
 				Flag: "objects", Name: "objects", Type: "string", Required: true, Usage: "What.",
@@ -270,7 +277,8 @@ func (s *OperationSuite) TestErrors() {
 
 	s.Run("the name of a switch or a global flag behind a flag is no value", func() {
 		for _, value := range []string{
-			"--dry-run", "-dry-run", "--yes", "--batch", "--print-fields", "--token", "-url", "--read-only",
+			"--dry-run", "-dry-run", "--yes", "--batch", "--all", "--print-fields", "--token", "-url",
+			"--read-only", "--all=true",
 			"--dry-run=true", "--dry-run=true x", "-yes=", "--token=SECRET", "-token=SECRET=a", "--token=SECRET a",
 			"--help", "-help", "-h", "--h",
 		} {
@@ -452,6 +460,38 @@ func (s *OperationSuite) TestErrors() {
 		s.Require().EqualError(err, "invalid flag: flag provided but not defined: -dry-run")
 	})
 
+	s.Run("--all takes the size of the pages, but no page", func() {
+		for _, args := range [][]string{{"7", "--all", "--limit", "5"}, {"--limit", "5", "--all", "7"}} {
+			inv, err := s.load(append([]string{"tags", "list"}, args...)...)
+
+			s.Require().NoError(err)
+			s.Equal(cli.Invocation{
+				Group: "tags", Verb: "list", Args: []string{"7"}, Inputs: []string{}, All: true,
+				Query: map[string][]string{"limit": {"5"}},
+			}, inv)
+		}
+		for want, args := range map[string][]string{
+			"--page not supported with --all":           {"--all", "--page", "1", "7"},
+			"--all not supported with --batch":          {"--batch", "--all"},
+			"--limit, --all not supported with --batch": {"--all", "--batch", "--limit", "5"},
+			"--all given more than once":                {"--all", "--all", "--page", "1"},
+		} {
+			_, err := s.load(append([]string{"tags", "list"}, args...)...)
+
+			s.Require().ErrorIs(err, apperror.ErrUsage)
+			s.Require().EqualError(err, "usage error: tags list: "+want+", see 'ff3 help tags list'")
+		}
+		inv, err := s.load("tags", "list", "--all=false", "--page", "1", "7")
+		s.Require().NoError(err)
+		s.False(inv.All)
+	})
+
+	s.Run("--all is unknown if the operation has no pages", func() {
+		_, err := s.load("accounts", "list", "--all")
+
+		s.Require().EqualError(err, "invalid flag: flag provided but not defined: -all")
+	})
+
 	s.Run("--yes is missed last, in both modes", func() {
 		for _, args := range [][]string{
 			{"--objects", "tags"}, {"--yes=false", "--objects", "tags"}, {"--batch"}, {"in.ndjson", "--batch"},
@@ -605,6 +645,11 @@ func (s *OperationSuite) TestUsage() {
 			"  --limit integer\n        Items per page.\n  --active\n        \n"+
 			"  --type string\n        \n        one of: all, asset\n"+
 			batch(`{"query":{"limit":10}}`), s.usage("accounts", "list"))
+	})
+
+	s.Run("--all is in front of --batch", func() {
+		s.Contains(s.usage("tags", "list"), "\n  --page integer\n        \n  --all\n"+
+			"        read all pages and print them as one list; --limit is the size of the pages it reads\n  --batch\n")
 	})
 
 	s.Run("a verb shows required and repeatable flags", func() {

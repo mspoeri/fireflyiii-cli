@@ -65,6 +65,22 @@ question. [`--dry-run`](reference.md#dry-run) shows a request without sending it
 Lists and searches can return a split transaction without all of its splits. `transactions get` returns all of them. Use
 it before an [update](scripting.md#split-transactions), which deletes the splits you leave out.
 
+### Lists that change
+
+`--all` reads one page after the other. It fails if the number of entries changes in the meantime, or if entries move
+from one page to another. Any edit can move them: preferences, attachments, transaction links, exchange rates, webhooks,
+rules and some other lists have no fixed order in the database of Firefly III. So `ff3` can report that the list changed
+although nothing was added or deleted.
+
+It cannot notice everything. In these cases an entry can be missing without an error:
+
+- Changes that cancel each other out, for example one entry is deleted and another one is added between two pages.
+- A search that [counts a split several times](reference.md#whole-lists), if an entry moves to another page in the
+  meantime.
+- A change that is undone at once.
+- A page of transactions that is too short, but not empty. Firefly III counts splits, so the number of transactions does
+  not show that some are missing.
+
 ### Fields without effect
 
 `ff3` refuses the fields and flags that Firefly III is known to

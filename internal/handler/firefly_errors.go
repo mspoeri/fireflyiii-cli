@@ -94,6 +94,12 @@ func requestError(spec *cli.OperationSpec, input string, err error) error {
 
 // callError describes a failed call of a single run.
 func callError(spec *cli.OperationSpec, err error) error {
+	if errors.Is(err, port.ErrPageIgnored) {
+		return fmt.Errorf("%w: leave out --all and use a larger --limit", err)
+	}
+	if errors.Is(err, port.ErrListTooLarge) {
+		return fmt.Errorf("%w, read it page by page", err)
+	}
 	answer, ok := errors.AsType[*port.ResponseError](err)
 	if !ok {
 		return err

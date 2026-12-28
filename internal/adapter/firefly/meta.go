@@ -50,6 +50,12 @@ func (m *operationMeta) changes() bool {
 	return m.Method != http.MethodGet || m.ID == cronOperation || m.ID == testNotificationOperation
 }
 
+// paged tells whether the operation answers with one page of a list. Some operations have the parameters of a page but
+// answer with one entry.
+func (m *operationMeta) paged() bool {
+	return m.List && slices.ContainsFunc(m.Query, func(q client.QueryMeta) bool { return q.Name == "page" })
+}
+
 func (m *operationMeta) bodyKind() port.BodyKind {
 	switch {
 	case m.Body == "":

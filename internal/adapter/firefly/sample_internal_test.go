@@ -36,6 +36,7 @@ func sampleBindings() map[string]func() client.Binding {
 					},
 					Body:      "",
 					Responses: []string{"application/vnd.api+json"},
+					List:      true,
 				},
 				Path:   []any{},
 				Params: &params,

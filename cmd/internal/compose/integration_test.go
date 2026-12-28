@@ -17,6 +17,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -47,13 +48,15 @@ type WireSuite struct {
 	server  *httptest.Server
 	started chan struct{} // gets a value when a request has reached the handler, unless one is waiting
 	got     []request     // since the start of the test
+	// answer returns the answer to the request number n since the start of the test, "{}" if it is nil.
+	answer func(n int) string
 }
 
 // SetupTest starts a server of its own for every test, which TearDownTest closes.
 func (s *WireSuite) SetupTest() {
 	// The handler runs beside the test and must not use the suite but for the list.
 	t, started := s.T(), make(chan struct{}, 1)
-	s.got, s.started = nil, started
+	s.got, s.started, s.answer = nil, started, nil
 	s.server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		select {
 		case started <- struct{}{}:
@@ -69,7 +72,11 @@ func (s *WireSuite) SetupTest() {
 			method: r.Method, path: r.URL.EscapedPath(), query: query, header: r.Header, body: string(body), err: err,
 		})
 		w.Header().Set("Content-Type", "application/json")
-		fmt.Fprint(w, "{}")
+		if s.answer == nil {
+			fmt.Fprint(w, "{}")
+		} else {
+			fmt.Fprint(w, s.answer(len(s.got)))
+		}
 	}))
 }
 
@@ -509,6 +516,56 @@ func (s *WireSuite) TestForgottenValue() {
 				"flag needs an argument: -"+name+", or write ", "--"+name, next)
 		}
 	}
+	for _, next := range []string{"--all", "--all=true"} {
+		s.refused(input{command: []string{"accounts", "list"}, args: []string{"--date", next}},
+			"flag needs an argument: -date")
+	}
+}
+
+// TestAllPages calls every operation that answers with a page of a list with --all and counts the requests.
+func (s *WireSuite) TestAllPages() {
+	const pages = 3
+	d := s.readSpec()
+	routes := d.routes()
+	operations := handler.FireflySpecs(
+		compose.FireflyAdapter(slog.New(slog.DiscardHandler), config.Firefly{}).Operations())
+	s.answer = func(n int) string {
+		return fmt.Sprintf(`{"data":[{"type":"x","id":"%d"}],"meta":{"pagination":{"total":%d,"count":1,"per_page":1,`+
+			`"current_page":%d,"total_pages":%d}}}`, n, pages, n, pages)
+	}
+	tested := 0
+	for i := range operations {
+		operation := &operations[i]
+		if !operation.Paged {
+			continue
+		}
+		tested++
+		r := routes[operation.OperationID]
+		c := s.call(d, operation, &r)
+		args := slices.DeleteFunc(slices.Clone(c.args), func(arg string) bool { return strings.HasPrefix(arg, "--page=") })
+
+		stdout, err := s.run(s.T().Context(), strings.NewReader(""), append(args, "--all")...)
+
+		s.Require().NoError(err, args)
+		s.JSONEq(`{"data":[{"type":"x","id":"1"},{"type":"x","id":"2"},{"type":"x","id":"3"}],"meta":{"pagination":`+
+			`{"total":3,"count":3,"per_page":3,"current_page":1,"total_pages":1}}}`, stdout, args)
+		s.Require().Len(s.got, pages, args)
+		for n := range pages {
+			c.query["page"] = []string{strconv.Itoa(n + 1)}
+			s.compare(&c, &r, &s.got[n], fmt.Sprint(args, " page ", n+1))
+		}
+		s.got = nil
+
+		for _, param := range operation.Params {
+			if param.Kind != cli.ParamBool {
+				for _, next := range []string{"--all", "--all=true"} {
+					s.refused(input{command: args[:2], args: append(slices.Clone(args[2:]), "--"+param.Flag, next)},
+						"flag needs an argument: -"+param.Flag)
+				}
+			}
+		}
+	}
+	s.Positive(tested)
 }
 
 // input is one call of an operation, as the arguments behind the verb and the standard input.

@@ -80,6 +80,29 @@ $ ff3 users store --print-fields
 The [list of all commands](../cmd/internal/compose/testdata/commands.golden) has one line per command, with its flags
 and the API route it uses.
 
+### Whole lists
+
+A list command prints one page, by default the first 50 entries. With `--all`, it reads all pages and prints one
+document with all entries:
+
+```console
+$ ff3 categories list --all | jq -c '.meta.pagination'
+{"total":312,"count":312,"per_page":312,"current_page":1,"total_pages":1}
+```
+
+- The document has `data` and `meta`, but no `links` to other pages.
+- `count` is the number of entries in `data`. For transactions, `total` can be higher, because Firefly III usually counts
+  their splits. Some searches count a split several times, for example `has_any_tag:true` once for each tag,
+  `has_attachments:true` once for each attachment, and `no_external_url:true`. A search for a tag, such as
+  `tag_is:food`, counts transactions.
+- `--limit` is the size of the pages that are read. `--all` cannot be combined with `--page` or `--batch`.
+- `ff3` needs several times the size of the list in memory, for example 470 MB for a list of 66 MB.
+- If the list changes while it is read, if an error occurs, or if the pages together are over 64 MiB, the command prints
+  nothing and fails with exit code 1. See [Lists that change](known-limits.md#lists-that-change) for the changes that
+  it cannot notice.
+
+Commands that return a single entry have neither `--page` nor `--all`.
+
 ### Dry run
 
 Every command that changes something accepts `--dry-run`. It checks the input and prints the request instead of sending
@@ -195,6 +218,10 @@ Only the messages that need an explanation:
 | `unexpected response: the server answered in a format this command does not return` | Something other than Firefly III answered, often with a web page: the wrong address, or a login page in front of Firefly III |
 | `rejected; the server gives no reason` | Only for uploads: the file is empty, or Firefly III does not accept its type |
 | `server error: ...` | A failure in Firefly III. See [What does not work](known-limits.md#what-does-not-work) |
+| `the list changed while its pages were read, repeat the call` | With `--all`: an entry was added, deleted or moved in the meantime. Repeat the command |
+| `the server answered with another page than the requested one ...` | With `--all`: Firefly III ignores `--page` for this command. Leave out `--all` and use a `--limit` above the number of entries |
+| `the list is larger than 64 MiB, read it page by page` | With `--all`: use `--page` instead, or read a shorter period |
+| `the answer is not a page of a list` | With `--all`: something other than Firefly III answered, or a version that does not divide this list into pages |
 | `response body is not valid JSON, not shown ...` or `response too large: ...` | See [Exit codes](#exit-codes) |
 
 If Firefly III refuses single fields, each has a line of its own:

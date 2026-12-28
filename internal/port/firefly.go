@@ -111,9 +111,11 @@ type FireflyOperation struct {
 	Summary  string
 	// Changes tells whether a call changes something in Firefly III or makes it act, for example send a message.
 	Changes bool
-	Args    []FireflyArg
-	Params  []FireflyParam
-	Body    BodyKind
+	// Paged tells whether the operation answers with one page of a list. Its parameters are then "page" and "limit".
+	Paged  bool
+	Args   []FireflyArg
+	Params []FireflyParam
+	Body   BodyKind
 	// BodyFields are the fields of a JSON body, sorted by name; empty if the body is an object with free keys.
 	BodyFields []FireflyField
 	// BodyRequired are the names of the top-level fields that a body must contain, because their values are lost

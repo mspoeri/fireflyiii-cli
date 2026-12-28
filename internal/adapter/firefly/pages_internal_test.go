@@ -14,6 +14,7 @@ import (
 
 	"github.com/stretchr/testify/suite"
 
+	"github.com/mspoeri/fireflyiii-cli/internal/adapter/firefly/client"
 	"github.com/mspoeri/fireflyiii-cli/internal/port"
 )
 
@@ -515,6 +516,18 @@ func (s *PagesSuite) TestExtentOf() {
 	} {
 		s.Run(name, func() { s.Equal(tc.want, new(API).ExtentOf([]byte(tc.answer))) })
 	}
+}
+
+func (s *PagesSuite) TestPaged() {
+	page, other := client.QueryMeta{Name: "page"}, client.QueryMeta{Name: "limit"}
+	paged := func(list bool, query ...client.QueryMeta) bool {
+		return (&operationMeta{List: list, Query: query}).paged()
+	}
+
+	s.True(paged(true, other, page))
+	s.False(paged(true, other), "a list without pages")
+	s.False(paged(false, other, page), "one entry, although there is a page")
+	s.False(paged(false))
 }
 
 func TestPages(t *testing.T) {
