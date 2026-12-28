@@ -27,21 +27,20 @@ type RunCLISuite struct {
 
 func (s *RunCLISuite) run(args []string, vars, files map[string]string) (string, error) {
 	s.T().Helper()
-	stdout, _, err := s.runIO(args, vars, files, "", false)
+	stdout, _, err := s.runIO(args, vars, files, "")
 
 	return stdout, err
 }
 
 // runIO runs the CLI with the given standard input and returns stdout and stderr.
 func (s *RunCLISuite) runIO(
-	args []string, vars, files map[string]string, stdin string, stdinIsTerminal bool,
+	args []string, vars, files map[string]string, stdin string,
 ) (string, string, error) {
 	s.T().Helper()
 	var stdout, stderr bytes.Buffer
 	err := compose.RunCLI(s.T().Context(), compose.CLIProcess{
-		Args:            args,
-		Stdin:           strings.NewReader(stdin),
-		StdinIsTerminal: stdinIsTerminal,
+		Args:  args,
+		Stdin: strings.NewReader(stdin),
 		OpenFile: func(name string) (io.ReadCloser, error) {
 			content, ok := files[name]
 			if !ok {
@@ -128,7 +127,7 @@ func (s *RunCLISuite) TestRunCLI() {
 	})
 
 	s.Run("debug logs go to stderr and keep stdout to the command output", func() {
-		stdout, stderr, err := s.runIO([]string{"--log-level", "debug", "version", "--short"}, nil, nil, "", false)
+		stdout, stderr, err := s.runIO([]string{"--log-level", "debug", "version", "--short"}, nil, nil, "")
 
 		s.Require().NoError(err)
 		s.Regexp(`^\S+\n$`, stdout)
@@ -136,7 +135,7 @@ func (s *RunCLISuite) TestRunCLI() {
 	})
 
 	s.Run("the default log level hides debug logs", func() {
-		_, stderr, err := s.runIO([]string{"version"}, nil, nil, "", false)
+		_, stderr, err := s.runIO([]string{"version"}, nil, nil, "")
 
 		s.Require().NoError(err)
 		s.Empty(stderr)
@@ -187,6 +186,79 @@ func (s *RunCLISuite) TestOperations() {
 			s.Require().ErrorIs(err, apperror.ErrInvalidFlag)
 		})
 	}
+}
+
+// TestBadJSON covers JSON that must not be sent, through all layers: the mistakes of the JSON text are reported before
+// those that depend on the type of the body, for a single call and for the body of a batch line alike.
+func (s *RunCLISuite) TestBadJSON() {
+	for name, in := range map[string]struct {
+		args []string
+		path string // the arguments, for the batch line
+		body string
+		want string
+	}{
+		"duplicate before unknown field": {
+			[]string{"accounts", "update", "1"}, `{"id":1}`, `{"foo":1,"foo":2,"bar":1}`, "duplicate fields: foo",
+		},
+		"duplicate before missing field": {
+			[]string{"users", "update", "1"}, `{"id":1}`, `{"email":"a","email":"b"}`, "duplicate fields: email",
+		},
+		"duplicate before wrong type": {
+			[]string{"accounts", "update", "1"}, `{"id":1}`, `{"name":1,"name":"x"}`, "duplicate fields: name",
+		},
+		"duplicate before wrong type of the body": {
+			[]string{"accounts", "update", "1"}, `{"id":1}`, `[{"a":1,"a":2}]`, "duplicate fields: [0].a",
+		},
+		"duplicate before invalid enum value": {
+			[]string{"accounts", "update", "1"},
+			`{"id":1}`, `{"account_role":"x","account_role":"x"}`,
+			"duplicate fields: account_role",
+		},
+		"duplicate in a value of several types": {
+			[]string{"preferences", "store"}, `{}`, `{"name":"x","data":{"a":1,"a":2}}`, "duplicate fields: data.a",
+		},
+		"duplicate key of a map": {
+			[]string{"exchange-rates", "store-by-pair", "EUR", "USD"},
+			`{"from":"EUR","to":"USD"}`,
+			`{"2026-04-01":"1","2026-04-01":"2"}`, "duplicate fields: 2026-04-01",
+		},
+		"unknown field": {[]string{"accounts", "update", "1"}, `{"id":1}`, `{"foo":1}`, "unknown fields: foo"},
+		"wrong type": {
+			[]string{"accounts", "update", "1"}, `{"id":1}`, " {\"name\":1}\t", "name: expected string, got number",
+		},
+		"null": {[]string{"accounts", "update", "1"}, `{"id":1}`, `null`, "expected object, got null"},
+	} {
+		s.Run(name, func() {
+			_, err := s.runBody(in.body, in.args...)
+			s.Require().ErrorIs(err, apperror.ErrUsage)
+			s.Require().EqualError(err, "usage error: -: invalid request: "+in.want)
+
+			out, err := s.runBody(`{"path":`+in.path+`,"body":`+in.body+`}`, in.args[0], in.args[1], "--batch")
+			s.Require().Error(err)
+			s.Equal(`{"input":"-","line":1,"result":"invalid","kind":"invalid-request","error":"`+in.want+"\"}\n", out)
+		})
+	}
+
+	for name, in := range map[string]struct{ verb, line, want string }{
+		"no body for a command that needs one": {"store", `{}`, "no JSON value"},
+		"a body for a command that takes none": {"list", `{"body":{"a":1,"a":2}}`, "the operation takes no body"},
+	} {
+		s.Run("a batch line with "+name, func() {
+			out, err := s.runBody(in.line, "accounts", in.verb, "--batch")
+
+			s.Require().Error(err)
+			s.Equal(`{"input":"-","line":1,"result":"invalid","kind":"invalid-request","error":"`+in.want+"\"}\n", out)
+		})
+	}
+}
+
+// runBody runs a command with the given standard input and returns stdout. Nothing listens at the address.
+func (s *RunCLISuite) runBody(stdin string, args ...string) (string, error) {
+	s.T().Helper()
+	settings := map[string]string{"FIREFLY_URL": "http://127.0.0.1:1", "FIREFLY_TOKEN": "t"}
+	stdout, _, err := s.runIO(args, settings, nil, stdin)
+
+	return stdout, err
 }
 
 func TestRun(t *testing.T) {
