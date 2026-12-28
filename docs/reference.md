@@ -141,7 +141,98 @@ Their `--dry-run` reads and checks everything that a real run does, and leaves o
 
 | Command | What it does |
 | --- | --- |
+| `tools edit-transactions --query <query> <changes>` | Changes the tags, the category or the note of every split that a search finds |
 | `tools link-transactions --type <name> <from-id> <to-id>` | Links two transactions, for example a refund with its purchase |
+
+#### tools edit-transactions
+
+The command changes everything that the search finds, at once. `ff3` cannot undo the changes. The old values are only in
+the output, so save it.
+
+Look at the result of `--dry-run` first: it prints the same changes as the real run. Check that it has only the splits
+you mean, because Firefly III can [read a condition in another way](known-limits.md#ignored-filters), and `ff3` does not
+notice each of these cases. A dry run cannot foresee that Firefly III refuses a change, for example a note that gets
+longer than 32768 characters or more than 255 tags.
+
+| Flag | Change |
+| --- | --- |
+| `--add-tag <name>` | Adds a tag, the other tags stay. Can be repeated |
+| `--remove-tag <name>` | Removes a tag. Can be repeated |
+| `--category <name>` | Sets the category, and creates it if it does not exist |
+| `--append-note <text>` | Adds the text to the note as a new paragraph, unless it is the last one already |
+
+`--query` takes the same text as [`search transactions`](scripting.md#search-transactions). At least one change is
+needed.
+
+A text cannot contain a flag of `ff3`, because it is probably a mistake in the quotes: `--query "pay --yes now"` is
+refused. If the text is meant like that, write `--query="pay --yes now"`. The same goes for `--append-note` and the
+other flags in the table.
+
+The command prints one line for each split that changes, here in several:
+
+```json
+{
+  "amount": "3.80",
+  "changes": {
+    "category": {"new": "Groceries", "old": null},
+    "tags": {"new": ["food", "july"], "old": ["food"]}
+  },
+  "command": "tools edit-transactions",
+  "date": "2026-07-03T00:00:00+02:00",
+  "description": "Bread",
+  "id": "12",
+  "journal_id": "14",
+  "result": "ok"
+}
+```
+
+`date` and `amount` are as Firefly III writes them. `changes` contains only what changes: `tags`, `category` or
+`notes`. Splits that have the wanted values already get no line. If there is nothing to change, the command prints
+nothing and ends with exit code 0, also when it is repeated.
+
+| `result` | Meaning |
+| --- | --- |
+| `ok` | The change was made |
+| `planned` | A dry run would make the change |
+| `failed` | `error` has the reason, and `kind` and `fields` are as in the [batch output](#batch-output), with two more: `not-changed`, and `stored-otherwise` if the change was made, but not as planned. With every other `kind`, no change was made |
+| `unknown` | The answer was lost, or it was a server error or an unexpected one. The change may have been made, so check the transaction |
+
+What it changes:
+
+- Only the splits that the search finds. The other splits of a transaction and all other fields stay as they are.
+- The rules of Firefly III do not run. Webhooks are sent, as for every other update.
+- Values are stored and printed as Firefly III changes them, for example without spaces at both ends.
+
+When it changes nothing:
+
+- Exit code 2: Firefly III would ignore an operator of the query, or `ff3` does not know it, or a value or a quoted word
+  is empty. Such a query can find all transactions.
+- Exit code 1: a tag or a category of the name exists only in another case, such as `Food` for `--category food`. Some
+  databases of Firefly III take both for the same name, others do not. Use the spelling in the message.
+- Exit code 1: the search or the list of names cannot be read completely. Both are read as with [`--all`](#whole-lists).
+
+When it stops:
+
+- If Firefly III refuses the change of a transaction (`kind` is `rejected` or `not-found`), or a split is gone since the
+  search (`not-changed`), the command goes on with the next transaction and ends with exit code 1.
+- It does the same with two kinds of old [split transactions](scripting.md#split-transactions), also with the `kind`
+  `not-changed`, and a dry run shows them too. If the splits have different accounts, Firefly III would give all of them
+  the same one with every update, and so move money: the source account of withdrawals, the destination account of
+  deposits, both of transfers. If there is no group title, Firefly III refuses every update. Correct such a transaction
+  in Firefly III.
+- After every other failure, it changes no further transaction. The message contains `stopped` and the number of
+  transactions that are left.
+- It also stops if `kind` is `stored-otherwise`. The change was made, but `error` shows a value that is not as expected,
+  which a dry run cannot foresee:
+  - Firefly III stored another value than the planned one. It happens with MariaDB and MySQL, see
+    [Known limits](known-limits.md#unexpected-values).
+  - Something else in the transaction is different, such as an account, perhaps because somebody, or a program that gets
+    the webhooks, changed it at the same time.
+
+After a failure, look at the lines, correct the cause and run the command again. It changes only what is still missing.
+If another value was stored, use its spelling, or the command stops at the same place.
+
+#### tools link-transactions
 
 `tools link-transactions` takes the IDs of the transactions, as in `transactions get`. `<from-id>` is the subject of
 the link: `--type Refund 12 7` means "12 (partially) refunds 7". It prints one line, here in several:
@@ -275,7 +366,7 @@ Only the messages that need an explanation:
 | `server error: ...` | A failure in Firefly III. See [What does not work](known-limits.md#what-does-not-work) |
 | `the list changed while its pages were read, repeat the call` | With `--all`: an entry was added, deleted or moved in the meantime. Repeat the command. If it comes every time, the number that Firefly III gives does not fit the list: read it with `--page` |
 | `the server answered with another page than the requested one ...` | With `--all`: Firefly III ignores `--page` for this command. Leave out `--all` and use a `--limit` above the number of entries |
-| `the list is larger than 64 MiB, read it page by page` | With `--all`: use `--page` instead, or read a shorter period |
+| `the list is larger than 64 MiB ...` | With `--all`: use `--page` instead, or read a shorter period. With `tools edit-transactions`: make the query narrower |
 | `the answer is not a page of a list` | With `--all`: something other than Firefly III answered, or a version that does not divide this list into pages |
 | `response body is not valid JSON, not shown ...` or `response too large: ...` | See [Exit codes](#exit-codes) |
 
@@ -301,8 +392,9 @@ After code 1, earlier requests of the same call may have been carried out, and t
 - If the message contains `(the request was applied)`, it was carried out, but its answer cannot be shown. Do not repeat
   a change.
 - If the message says that the request was refused, such as `rejected` or `not found`, it was not.
-- After an error of a command of [`tools`](#tools), no change was made, unless the message says that it may
-  have been.
+- After an error of a command of [`tools`](#tools), no change was made, unless the message says that it may have been.
+  `tools edit-transactions` can fail after some of its changes: its [output](#tools-edit-transactions) shows what
+  became of each split.
 - After any other message, it may have been. Check in Firefly III before you repeat a change.
 
 In a pipe you only see the code of the last command, see
@@ -310,7 +402,7 @@ In a pipe you only see the code of the last command, see
 
 ## Output
 
-Stdout contains only the answer of Firefly III, the request of a [dry run](#dry-run) or the result of a command of
+Stdout contains only the answer of Firefly III, the request of a [dry run](#dry-run) or the results of a command of
 [`tools`](#tools). Errors and log lines go to stderr. Commands without an answer, such as `delete`, print nothing.
 
 `attachments download` and the `data export-*` commands write the file to stdout, unchanged. If such a command fails,

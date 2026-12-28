@@ -382,6 +382,12 @@ func (s *WireSuite) TestQuotedValue() {
 		{"data", "bulk-update-transactions", "--query", "{} --dry-run"},
 		{"data", "bulk-update-transactions", "--query", "--dry-run {}"},
 		{"data", "bulk-update-transactions", "--query", "--dry-run\n"},
+		{"tools", "edit-transactions", "--query", "--dry-run x"},
+		{"tools", "edit-transactions", "--query", "x --dry-run"},
+		{"tools", "edit-transactions", "--add-tag", "--dry-run x"},
+		{"tools", "edit-transactions", "--remove-tag", "x --dry-run"},
+		{"tools", "edit-transactions", "--category", "--dry-run x"},
+		{"tools", "edit-transactions", "--append-note", "x --dry-run"},
 		{"tools", "link-transactions", "--type", "--dry-run refund", "12", "7"},
 		{"tools", "link-transactions", "--type", "refund --dry-run", "12", "7"},
 	} {
