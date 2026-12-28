@@ -4,10 +4,13 @@ package cli_test
 
 import (
 	"errors"
+	"fmt"
 	"io"
 	"io/fs"
 	"strings"
+	"syscall"
 	"testing"
+	"testing/fstest"
 
 	"github.com/stretchr/testify/suite"
 
@@ -19,25 +22,36 @@ type InputSuite struct {
 	suite.Suite
 }
 
-// trackedFile is a fake file that records whether it was closed.
+// trackedFile is a fake file that records when it is closed.
 type trackedFile struct {
 	io.Reader
 
-	closed *[]string
-	name   string
-	err    error
+	log  *[]string
+	name string
+	err  error
 }
 
 func (f trackedFile) Close() error {
-	*f.closed = append(*f.closed, f.name)
+	*f.log = append(*f.log, "close "+f.name)
 
 	return f.err
 }
 
-// streams builds an IO with the given standard input and files. closed collects the names of the files closed.
-func streams(stdin string, terminal bool, files map[string]string, closed *[]string) cli.IO {
-	if closed == nil {
-		closed = &[]string{}
+// stat describes a fake file by its name; one without an entry here is regular.
+func stat(name string) (fs.FileInfo, error) {
+	modes := map[string]fs.FileMode{"pipe": fs.ModeNamedPipe, "pipe2": fs.ModeNamedPipe, "dir": fs.ModeDir}
+	info, err := fstest.MapFS{name: {Mode: modes[name]}}.Stat(name)
+	if err != nil {
+		return nil, fmt.Errorf("fake file: %w", err)
+	}
+
+	return info, nil
+}
+
+// streams builds an IO with the given standard input and files. log collects which files are opened and closed.
+func streams(stdin string, terminal bool, files map[string]string, log *[]string) cli.IO {
+	if log == nil {
+		log = &[]string{}
 	}
 
 	return cli.IO{
@@ -49,8 +63,11 @@ func streams(stdin string, terminal bool, files map[string]string, closed *[]str
 				return nil, &fs.PathError{Op: "open", Path: name, Err: fs.ErrNotExist}
 			}
 
-			return trackedFile{Reader: strings.NewReader(content), closed: closed, name: name}, nil
+			*log = append(*log, "open "+name)
+
+			return trackedFile{Reader: strings.NewReader(content), log: log, name: name}, nil
 		},
+		Stat: stat,
 	}
 }
 
@@ -101,13 +118,27 @@ func (s *InputSuite) TestSources() {
 		s.Equal([]string{"a.txt=A", "-=in", "b.txt=B"}, got)
 	})
 
-	s.Run("files are closed after reading", func() {
-		var closed []string
+	s.Run("all files are checked first, and then no two are open at the same time", func() {
+		var log []string
 
-		_, err := collect(streams("", false, files, &closed), []string{"a.txt", "b.txt"})
+		_, err := collect(streams("", false, files, &log), []string{"a.txt", "b.txt"})
 
 		s.Require().NoError(err)
-		s.Equal([]string{"a.txt", "b.txt"}, closed)
+		s.Equal([]string{
+			"open a.txt", "close a.txt", "open b.txt", "close b.txt",
+			"open a.txt", "close a.txt", "open b.txt", "close b.txt",
+		}, log)
+	})
+
+	s.Run("a pipe is opened only to read it", func() {
+		var log []string
+		pipes := map[string]string{"pipe": "1", "pipe2": "2"}
+
+		got, err := collect(streams("", false, pipes, &log), []string{"pipe", "pipe2"})
+
+		s.Require().NoError(err)
+		s.Equal([]string{"pipe=1", "pipe2=2"}, got)
+		s.Equal([]string{"open pipe", "close pipe", "open pipe2", "close pipe2"}, log)
 	})
 }
 
@@ -148,11 +179,12 @@ func (s *InputSuite) TestErrors() {
 	})
 
 	s.Run("an error of the callback stops the iteration", func() {
-		var closed []string
+		var log []string
 		calls := 0
 		boom := errors.New("boom")
 
-		err := cli.ForEachInput(streams("", false, map[string]string{"a": "", "b": ""}, &closed), []string{"a", "b"},
+		err := cli.ForEachInput(
+			streams("", false, map[string]string{"pipe": "", "pipe2": ""}, &log), []string{"pipe", "pipe2"},
 			func(string, io.Reader) error {
 				calls++
 
@@ -161,19 +193,64 @@ func (s *InputSuite) TestErrors() {
 
 		s.Require().ErrorIs(err, boom)
 		s.Equal(1, calls)
-		s.Equal([]string{"a"}, closed, "the file is closed although the callback failed")
+		s.Equal([]string{"open pipe", "close pipe"}, log, "the file is closed although the callback failed")
 	})
 
-	s.Run("a close error is reported", func() {
-		closeErr := errors.New("close failed")
-		withBadClose := cli.IO{Open: func(string) (io.ReadCloser, error) {
-			return trackedFile{Reader: strings.NewReader(""), closed: &[]string{}, err: closeErr}, nil
-		}}
+	for name, tc := range map[string]struct {
+		file string
+		want error
+		text string
+	}{
+		"does not exist": {"nope", fs.ErrNotExist, "nope"},
+		"is a directory": {"dir", syscall.EISDIR, "read dir: is a directory"},
+		"has no name":    {"", apperror.ErrUsage, "a file name is empty"},
+	} {
+		s.Run("nothing is read if a later file "+name, func() {
+			var log []string
+			files := map[string]string{"a": "A", "b": "B", "dir": "", "": ""}
 
-		_, err := collect(withBadClose, []string{"a"})
+			got, err := collect(streams("in", false, files, &log), []string{"-", "a", tc.file, "b"})
 
-		s.Require().ErrorIs(err, closeErr)
+			s.Require().ErrorIs(err, tc.want)
+			s.Contains(err.Error(), tc.text)
+			s.Empty(got)
+			s.Equal([]string{"open a", "close a"}, log)
+		})
+	}
+
+	s.Run("a file that disappears after the check is an error", func() {
+		in := streams("", false, map[string]string{"a": "A"}, nil)
+		open, calls := in.Open, 0
+		in.Open = func(name string) (io.ReadCloser, error) {
+			calls++
+			if calls > 1 {
+				return nil, fs.ErrNotExist
+			}
+
+			return open(name)
+		}
+
+		got, err := collect(in, []string{"a"})
+
+		s.Require().ErrorIs(err, fs.ErrNotExist)
+		s.Empty(got)
 	})
+
+	// The check closes a regular file before anything is read, and a pipe is closed only after reading.
+	for file, want := range map[string][]string{"a": nil, "pipe": {"pipe="}} {
+		s.Run("a close error is reported for "+file, func() {
+			closeErr := errors.New("close failed")
+			withBadClose := cli.IO{Stat: stat, Open: func(name string) (io.ReadCloser, error) {
+				return trackedFile{Reader: strings.NewReader(""), log: &[]string{}, name: name, err: closeErr}, nil
+			}}
+
+			got, err := collect(withBadClose, []string{file})
+
+			s.Require().ErrorIs(err, closeErr)
+			s.Contains(err.Error(), "close "+file)
+			s.Equal(want, got)
+		})
+	}
 
 	s.Run("files without an opener are a usage error", func() {
 		_, err := collect(cli.IO{In: strings.NewReader("")}, []string{"a.txt"})

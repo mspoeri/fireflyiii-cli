@@ -8,10 +8,12 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"log/slog"
 	"os"
 	"strings"
 	"testing"
+	"testing/fstest"
 
 	"github.com/stretchr/testify/suite"
 
@@ -187,7 +189,9 @@ func (s *FireflySuite) streams(stdin string) cli.IO {
 		return io.NopCloser(strings.NewReader(content)), nil
 	}
 
-	return cli.IO{In: strings.NewReader(stdin), Out: &s.out, Err: io.Discard, Open: open}
+	stat := func(name string) (fs.FileInfo, error) { return fstest.MapFS{name: {}}.Stat(name) }
+
+	return cli.IO{In: strings.NewReader(stdin), Out: &s.out, Err: io.Discard, Open: open, Stat: stat}
 }
 
 // lines returns the output line by line.

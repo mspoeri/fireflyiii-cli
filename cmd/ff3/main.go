@@ -5,6 +5,7 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"io/fs"
 	"log"
 	"os"
 	"os/signal"
@@ -29,6 +30,7 @@ func main() {
 		LookupEnv:       os.LookupEnv,
 		ReadFile:        os.ReadFile,
 		OpenFile:        openFile,
+		StatFile:        statFile,
 		Stdin:           os.Stdin,
 		StdinIsTerminal: stdinIsTerminal(),
 		Stdout:          os.Stdout,
@@ -60,4 +62,13 @@ func openFile(name string) (io.ReadCloser, error) {
 	}
 
 	return f, nil
+}
+
+func statFile(name string) (fs.FileInfo, error) {
+	info, err := os.Stat(filepath.Clean(name))
+	if err != nil {
+		return nil, fmt.Errorf("find input: %w", err)
+	}
+
+	return info, nil
 }

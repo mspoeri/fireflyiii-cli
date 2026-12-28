@@ -9,11 +9,13 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -80,6 +82,8 @@ func (s *WireSuite) run(ctx context.Context, stdin io.Reader, args ...string) (s
 		Args:      append([]string{"--url", s.server.URL, "--token", "t0k3n"}, args...),
 		LookupEnv: func(string) (string, bool) { return "", false },
 		ReadFile:  os.ReadFile,
+		OpenFile:  func(name string) (io.ReadCloser, error) { return os.Open(filepath.Clean(name)) },
+		StatFile:  func(name string) (fs.FileInfo, error) { return os.Stat(filepath.Clean(name)) },
 		Stdin:     stdin,
 		Stdout:    &stdout,
 		Stderr:    &stderr,
@@ -290,6 +294,18 @@ func (f *brokenFile) Read(p []byte) (int, error) {
 	}
 
 	return 0, errDisk
+}
+
+// TestMissingBatchFile has a second input that does not exist, such as a mistyped switch.
+func (s *WireSuite) TestMissingBatchFile() {
+	lines := filepath.Join(s.T().TempDir(), "ids.ndjson")
+	s.Require().NoError(os.WriteFile(lines, []byte(`{"path":{"id":"1"}}`), 0o600))
+
+	stdout, err := s.run(s.T().Context(), nil, "accounts", "delete", "--batch", lines, "\u2013batch")
+
+	s.Require().ErrorIs(err, fs.ErrNotExist)
+	s.Empty(stdout)
+	s.Empty(s.got, "nothing is sent")
 }
 
 // TestBrokenUpload covers a file that cannot be read to its end. The server stores whatever ends properly, so the

@@ -6,6 +6,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"io/fs"
 	"log/slog"
 
 	"github.com/mspoeri/fireflyiii-cli/cmd/internal/compose/config"
@@ -19,9 +20,10 @@ type CLIProcess struct {
 	Args      []string
 	LookupEnv config.LookupEnv
 	ReadFile  config.ReadFile
-	// OpenFile opens the files named as command arguments; Stdin is the standard input of the process and
-	// StdinIsTerminal reports that it is an interactive terminal.
+	// OpenFile opens the files named as command arguments, and StatFile describes them. Stdin is the standard input of
+	// the process and StdinIsTerminal reports that it is an interactive terminal.
 	OpenFile        func(name string) (io.ReadCloser, error)
+	StatFile        func(name string) (fs.FileInfo, error)
 	Stdin           io.Reader
 	StdinIsTerminal bool
 	Stdout          io.Writer
@@ -54,7 +56,9 @@ func RunCLI(ctx context.Context, p CLIProcess) error {
 	default: // run the command
 	}
 
-	streams := cli.IO{In: p.Stdin, Out: p.Stdout, Err: p.Stderr, InIsTerminal: p.StdinIsTerminal, Open: p.OpenFile}
+	streams := cli.IO{
+		In: p.Stdin, Out: p.Stdout, Err: p.Stderr, InIsTerminal: p.StdinIsTerminal, Open: p.OpenFile, Stat: p.StatFile,
+	}
 	commands := CLICommands(streams, cfg, FireflyCommands(streams, logger, svc, specs, inv))
 
 	return cli.New(p.Stdout, config.CLIUsage(specs), commands...).Run(ctx, cfg.Command, cfg.Args)
