@@ -542,6 +542,18 @@ actions:
     update:
       x-ff3-required:
         - data
+  - target: $.components.schemas.RecurrenceRepetitionStore.properties.moment
+    description: >-
+      For yearly, the moment is a date, and the server reads a day that does not exist as a later one. With the format,
+      the CLI refuses it. The moments of the other types are no dates and pass.
+    update:
+      format: date
+  - target: $.components.schemas.RecurrenceRepetitionUpdate.properties.moment
+    description: >-
+      For yearly, the moment is a date, and the server reads a day that does not exist as a later one. With the format,
+      the CLI refuses it. The moments of the other types are no dates and pass.
+    update:
+      format: date
   - target: $.components.schemas.TransactionStore.properties
     description: Creates uncompleted journals for batch finish.
     update:

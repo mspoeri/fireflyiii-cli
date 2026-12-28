@@ -184,6 +184,7 @@ Then the adapter checks what depends on the API (`binding.go`, `body.go`, `dupli
 | Path and query values with the format `date` | A day `YYYY-MM-DD` that does not exist, with or without a time | The server ignores 2026-13-01 or reads 2026-02-30 as 2026-03-02, and would delete the exchange rate of that day |
 | Body fields | Duplicate | The server applies only the last one |
 | Body fields | Unknown | The server ignores them: with `nmae` for `name`, an update would report success and change nothing |
+| Body fields and keys of a map | The same day as above, in a field with the format `date` or `date-time` | The server would book a transaction of 2026-13-01 on today |
 | Body fields | Missing, if the overlay lists them under `x-ff3-required` | Their values are lost without an error: an update of a user without `role` removes the role |
 
 A body must also be exactly one JSON value, with the right types and with values from the enums.

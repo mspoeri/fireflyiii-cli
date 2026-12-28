@@ -11,14 +11,16 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/mspoeri/fireflyiii-cli/internal/adapter/firefly/client"
 	"github.com/mspoeri/fireflyiii-cli/internal/port"
 )
 
 // checkBody checks that data is exactly one JSON value of the generated type t. All duplicate fields are reported
 // together, because the server would silently apply only one of the values; without any, all unknown fields are, then
-// all missing fields of required, then the first value of a wrong JSON type, and then the first invalid enum value.
-// required holds the fields whose values are lost without an error when they are absent. The required lists of the
-// spec are not enforced, because several are wrong; the server enforces its own.
+// all missing fields of required, then the first value of a wrong JSON type, then the first invalid enum value, and
+// then the first date whose day does not exist. required holds the fields whose values are lost without an error when
+// they are absent. The required lists of the spec are not enforced, because several are wrong; the server enforces
+// its own.
 func checkBody(data []byte, t reflect.Type, required []string) error {
 	raw, err := singleValue(data)
 	if err != nil {
@@ -35,6 +37,7 @@ func checkBody(data []byte, t reflect.Type, required []string) error {
 		c.value(rootPath, raw, t)
 	}
 	missing := missingFields(raw, required)
+	values := slices.Concat(c.types, c.enums, c.days)
 
 	switch {
 	case len(c.unknown) > 0:
@@ -46,10 +49,8 @@ func checkBody(data []byte, t reflect.Type, required []string) error {
 			Reason: "missing fields: " + strings.Join(missing, ", ") +
 				"; without them Firefly III loses the current values",
 		}
-	case len(c.types) > 0:
-		return &port.InvalidRequestError{Reason: c.types[0]}
-	case len(c.enums) > 0:
-		return &port.InvalidRequestError{Reason: c.enums[0]}
+	case len(values) > 0:
+		return &port.InvalidRequestError{Reason: values[0]}
 	default:
 		return nil
 	}
@@ -121,6 +122,7 @@ type bodyCheck struct {
 	unknown []string // paths of the fields the type does not have
 	types   []string // values of a wrong JSON type
 	enums   []string // values outside their enum
+	days    []string // dates whose day does not exist
 }
 
 // value checks raw against t. null passes everywhere below the root: it is sent, and the server decides.
@@ -140,7 +142,11 @@ func (c *bodyCheck) value(path string, raw json.RawMessage, t reflect.Type) {
 	case reflect.Struct:
 		c.object(path, raw, t)
 	case reflect.Map:
-		members(raw, func(key string, value json.RawMessage) { c.value(fieldPath(path, key), value, t.Elem()) })
+		// The spec cannot tell which keys are dates. The other keys are currency codes, which never look like one.
+		members(raw, func(key string, value json.RawMessage) {
+			c.day(fieldPath(path, key), key, reflect.TypeFor[client.Date]())
+			c.value(fieldPath(path, key), value, t.Elem())
+		})
 	case reflect.Slice:
 		c.array(path, raw, t)
 	default:
@@ -181,6 +187,13 @@ func (c *bodyCheck) scalar(path string, raw json.RawMessage, t reflect.Type) {
 	}
 	if checked, ok := reflect.TypeAssert[validator](target); ok && !checked.Valid() {
 		c.enums = append(c.enums, prefixed(path, fmt.Sprintf("invalid value %q", target.Elem().String())))
+	}
+	c.day(path, target.Elem().String(), t)
+}
+
+func (c *bodyCheck) day(path, value string, t reflect.Type) {
+	if reason := missingDay(value, t); reason != "" {
+		c.days = append(c.days, prefixed(path, reason))
 	}
 }
 

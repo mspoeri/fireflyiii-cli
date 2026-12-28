@@ -140,6 +140,39 @@ func (s *OverlaySuite) TestDates() {
 	s.NotZero(params)
 }
 
+// TestBodyDates checks the same for the bodies, by the names that dates have in the spec. The moment of a recurrence is
+// one for yearly repetitions.
+func (s *OverlaySuite) TestBodyDates() {
+	found := map[string]bool{}
+	var walk func(id string, t reflect.Type)
+	walk = func(id string, t reflect.Type) {
+		switch t.Kind() {
+		case reflect.Pointer, reflect.Slice:
+			walk(id, t.Elem())
+		case reflect.Struct:
+			for field := range t.Fields() {
+				name, _, _ := strings.Cut(field.Tag.Get("json"), ",")
+				if name == "start" || name == "end" || name == "moment" || strings.HasSuffix(name, "date") {
+					s.Equal("client.Date", strings.TrimPrefix(field.Type.String(), "*"), "%s %s", id, name)
+					found[id] = true
+				}
+				walk(id, field.Type)
+			}
+		default: // no fields
+		}
+	}
+	for id, create := range client.Bindings() {
+		if body := create().Body; body != nil {
+			walk(id, reflect.TypeOf(body))
+		}
+	}
+
+	s.True(found["storeTransaction"])
+	s.True(found["updateTransaction"])
+	s.True(found["storeRecurrence"])
+	s.True(found["updateRecurrence"])
+}
+
 func (s *OverlaySuite) TestBodyProperties() {
 	tests := map[string]struct {
 		schema   reflect.Type
