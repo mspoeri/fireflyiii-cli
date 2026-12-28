@@ -70,9 +70,12 @@ type OperationSpec struct {
 	Verb        string
 	OperationID string
 	Summary     string
-	Args        []ArgSpec
-	Params      []ParamSpec
-	Body        BodyKind
+	// Example is what follows the verb in an example call without --dry-run, empty for no example. The help shows it with
+	// --dry-run first, so only an operation that changes something can have one.
+	Example string
+	Args    []ArgSpec
+	Params  []ParamSpec
+	Body    BodyKind
 	// BodyFields are the top-level fields of a JSON body.
 	BodyFields []string
 	// BodyRequired are the fields of BodyFields that a body must contain, because their values are lost otherwise.

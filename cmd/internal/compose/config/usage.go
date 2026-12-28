@@ -74,6 +74,10 @@ func writeOperation(w io.Writer, spec *cli.OperationSpec) {
 		fmt.Fprint(w, "\nBody: raw bytes from stdin or one file\n")
 	default: // no body
 	}
+	if spec.Example != "" {
+		command := strings.Join([]string{programCLI, spec.Group, spec.Verb}, " ")
+		fmt.Fprintf(w, "\nExamples:\n  %s --%s %s\n  %s %s\n", command, dryRunFlag, spec.Example, command, spec.Example)
+	}
 }
 
 func synopsis(spec *cli.OperationSpec) string {
