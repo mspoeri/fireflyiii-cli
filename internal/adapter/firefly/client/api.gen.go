@@ -13165,7 +13165,7 @@ type ClientInterface interface {
 	// Corresponds with POST /v1/users (the `StoreUser` operationId).
 	StoreUserWithFormdataBody(ctx context.Context, params *StoreUserParams, body StoreUserFormdataRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// DeleteUser Delete a user.
+	// DeleteUser Delete a user and all data of the user, such as accounts and transactions. This cannot be undone.
 	//
 	// Delete a user. You cannot delete the user you're authenticated with. This cannot be undone. Be careful.
 	//
@@ -18778,7 +18778,7 @@ func (c *Client) StoreUserWithFormdataBody(ctx context.Context, params *StoreUse
 	return c.Client.Do(req)
 }
 
-// DeleteUser Delete a user.
+// DeleteUser Delete a user and all data of the user, such as accounts and transactions. This cannot be undone.
 //
 // Delete a user. You cannot delete the user you're authenticated with. This cannot be undone. Be careful.
 //

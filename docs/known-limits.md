@@ -10,6 +10,8 @@ Checked with Firefly III 6.7.23.
 
 - `data destroy` deletes everything of one kind, for example all budgets with `--objects budgets`. `data purge`
   permanently removes what was deleted before. Make a backup of your Firefly III first.
+- `users delete` also deletes all data of the user. Only a backup of the database brings it back. Attachment files and
+  the text of notes stay on the server.
 - Deleting a rule group deletes its rules. `data destroy --objects rules` also deletes the rule groups.
 - An update of a transaction can delete [splits](scripting.md#split-transactions).
 - `users update` with `"role": null` removes the [role](scripting.md#users), and the API cannot give it back.
