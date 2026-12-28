@@ -15,8 +15,12 @@ No command asks for confirmation.
   III can create it again with its default value. `language` and `locale` are not deleted: the command ends with a server
   error, and they keep their value.
 - `tags get`, `tags update` and `tags delete` look for the name first and then for the ID. If there is a tag *named*
-  `1`, `tags delete 1` deletes it and not the tag with the ID 1. A tag with a `/` in its name can only be reached by its
-  ID.
+  `1`, `tags delete 1` deletes it and not the tag with the ID 1. If there is no tag with the name, Firefly III takes the
+  number at its start for the ID: without a tag `2 weeks holiday`, `tags delete "2 weeks holiday"` deletes the tag with
+  the ID 2. Use the ID to change or delete a tag, `tags list` shows it. A tag with a `/` in its name can only be reached
+  by its ID.
+- `preferences get` and `preferences update` do the same: without a preference `2x`, `preferences update 2x` changes the
+  preference with the ID 2. `preferences list` shows the names.
 - After a timeout, the change may have been made. If you repeat it, you may get it twice.
 
 ## Answers that mislead

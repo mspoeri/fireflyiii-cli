@@ -192,8 +192,8 @@ func maxInputs(spec *cli.OperationSpec) int {
 	}
 }
 
-// checkExtra rejects a flag behind the first positional argument, where the flag package no longer reads flags. After
-// "--" every argument is meant literally.
+// checkExtra rejects a flag behind the first positional argument, where the flag package no longer reads flags, and one
+// inside an argument. After "--" every argument is meant literally.
 func checkExtra(spec *cli.OperationSpec, inv *cli.Invocation, positional []string, literal bool) error {
 	if literal {
 		return nil
@@ -202,9 +202,25 @@ func checkExtra(spec *cli.OperationSpec, inv *cli.Invocation, positional []strin
 		if strings.HasPrefix(arg, "-") && arg != stdinArg {
 			return misplacedFlag(spec, inv, arg)
 		}
+		if name := quotedFlag(arg); name != "" {
+			return operationError(spec, "the flag "+name+" is part of another argument; give it separately, "+
+				"or write \""+endOfFlags+"\" before the arguments")
+		}
 	}
 
 	return nil
+}
+
+// quotedFlag returns the first switch or global flag behind white space in arg, without its value, or an empty string.
+// Quotes, or a variable in zsh, make one argument of "1 --batch", and the flag would have no effect.
+func quotedFlag(arg string) string {
+	for i, word := range strings.Fields(arg) {
+		if (i > 0 || !strings.HasPrefix(arg, word)) && isReserved(word) {
+			return strings.TrimSuffix(cli.ShownArg(word), "=")
+		}
+	}
+
+	return ""
 }
 
 // misplacedFlag describes an argument that starts with a dash. It says where a flag belongs only if its place is the
