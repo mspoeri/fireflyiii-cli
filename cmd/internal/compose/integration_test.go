@@ -310,22 +310,34 @@ func (s *WireSuite) TestNothingIsSent() {
 		c := s.call(d, operation, &r)
 		for _, in := range c.inputs(s.T(), operation) {
 			s.dryRun(in)
+			for _, misplaced := range in.with("--read-only") {
+				s.refused(misplaced, "global flags go before the command")
+			}
+			confirmed := []input{in}
 			if operation.Confirm {
 				s.refused(in, "needs --yes")
-				in.args = append([]string{"--yes"}, in.args...)
+				confirmed = in.with("--yes")
 			}
-			s.refused(in, "not allowed with --read-only", "--read-only")
-			in.args = append([]string{"--dry-run", "--dry-run=false"}, in.args...)
-			s.refused(in, "--dry-run given more than once")
+			for _, in := range confirmed {
+				s.refused(in, "not allowed with --read-only", "--read-only")
+			}
+			in.args = append([]string{"--dry-run"}, confirmed[0].args...)
+			for _, repeated := range in.with("--dry-run=false") {
+				s.refused(repeated, "--dry-run given more than once")
+			}
 		}
 		s.quotedSwitch(operation, &c)
+		s.forgottenArguments(&c, operation)
 		for _, param := range operation.Params {
 			if param.Kind == cli.ParamBool {
 				continue
 			}
 			for _, next := range noValues() {
-				args := slices.Concat([]string{"--" + param.Flag, next}, c.args[2:])
-				s.refused(input{command: c.args[:2], args: args, stdin: c.body}, "flag needs an argument: -"+param.Flag)
+				flags := []string{"--" + param.Flag, next}
+				in := input{command: c.args[:2], args: c.args[2:], stdin: c.body}
+				for _, in := range in.with(flags...) {
+					s.refused(in, "flag needs an argument: -"+param.Flag)
+				}
 			}
 		}
 	}
@@ -339,7 +351,11 @@ func (s *WireSuite) quotedSwitch(operation *cli.OperationSpec, c *call) {
 	for i, arg := range operation.Args {
 		quoted := slices.Clone(c.args)
 		quoted[first+i] += " --dry-run"
-		s.refused(input{command: quoted[:2], args: quoted[2:], stdin: c.body}, "the flag --dry-run is part of another")
+		in := input{command: quoted[:2], args: quoted[2:], stdin: c.body}
+		s.refused(in, "the flag --dry-run is part of another argument")
+		for _, in := range in.with("--dry-run") {
+			s.refused(in, "the flag --dry-run is part of another argument")
+		}
 		if !strings.HasSuffix(strings.ToLower(arg.Name), "id") {
 			continue
 		}
@@ -358,7 +374,12 @@ func (s *WireSuite) TestQuotedValue() {
 		{"cron", "get", "--date", "2026-01-01 --dry-run", "abc"},
 		{"data", "bulk-update-transactions", "--query", "{} --dry-run"},
 	} {
-		s.refused(input{command: args[:2], args: args[2:]}, "the flag --dry-run is part of the value of "+args[2]+"; ")
+		for _, in := range (&input{command: args[:2], args: args[4:]}).with(args[2:4]...) {
+			s.refused(in, "the flag --dry-run is part of the value of "+args[2]+"; ")
+			for _, in := range in.with("--dry-run=true") {
+				s.refused(in, "") // between the flag and its value, the value is missing
+			}
+		}
 	}
 
 	const query = `{"where":{"description":"pay --yes now"}}`
@@ -380,6 +401,59 @@ func (s *WireSuite) TestQuotedValue() {
 	s.Require().EqualError(err, `load configuration: invalid flag: invalid value "--token" for flag -timeout: parse error`)
 }
 
+// TestQuotedArgument has a switch inside an argument, next to a flag at every place, for a command that only reads.
+// Behind "--", the text is the argument.
+func (s *WireSuite) TestQuotedArgument() {
+	for _, quoted := range []string{"a --help", "a --batch", "a --token=SECRET"} {
+		in := input{command: []string{"tags", "list-transaction"}, args: []string{quoted}}
+		for _, in := range in.with("--limit", "5") {
+			s.refused(in, " is part of another argument")
+		}
+	}
+	for _, args := range [][]string{
+		{"--limit", "5", "--", "a --batch"},
+		{"--limit=5", "--", "a --batch"},
+	} {
+		_, err := s.run(s.T().Context(), nil, append([]string{"tags", "list-transaction"}, args...)...)
+		s.Require().NoError(err)
+		got := s.only("behind --")
+		s.Equal("/api/v1/tags/a --batch/transactions", s.decodePath(got.path))
+		s.Equal([]string{"5"}, got.query["limit"])
+	}
+	before := input{command: []string{"tags", "delete"}, args: []string{"a --dry-run", "--"}}
+	s.refused(before, " is part of another argument")
+}
+
+// TestBatchFiles has --batch before, between and after two files, for a changing and a reading command.
+func (s *WireSuite) TestBatchFiles() {
+	dir := s.T().TempDir()
+	files := []string{filepath.Join(dir, "a.ndjson"), filepath.Join(dir, "b.ndjson")}
+	for i, name := range files {
+		s.Require().NoError(os.WriteFile(name, fmt.Appendf(nil, `{"path":{"id":"%d"}}`, i+1), 0o600))
+	}
+	for _, verb := range []string{"delete", "get"} {
+		command := []string{"accounts", verb}
+		for _, in := range (&input{command: command, args: files}).with("--batch") {
+			_, err := s.run(s.T().Context(), nil, slices.Concat(in.command, in.args)...)
+			s.Require().NoError(err, in.args)
+			s.Require().Len(s.got, 2, in.args)
+			s.Equal("/api/v1/accounts/1", s.got[0].path)
+			s.Equal("/api/v1/accounts/2", s.got[1].path)
+			s.got = nil
+			if verb == "delete" {
+				s.dryRun(in)
+			}
+		}
+		for i, quoted := range []string{files[0] + " --dry-run", files[1] + " --batch"} {
+			args := slices.Clone(files)
+			args[i] = quoted
+			for _, in := range (&input{command: command, args: args}).with("--batch") {
+				s.refused(in, " is part of another argument")
+			}
+		}
+	}
+}
+
 // TestDryRunAfterValue has a value that is not forgotten.
 func (s *WireSuite) TestDryRunAfterValue() {
 	stdout, err := s.run(s.T().Context(), nil, "rules", "fire", "--start=2026-01-01", "--dry-run", "5")
@@ -387,6 +461,22 @@ func (s *WireSuite) TestDryRunAfterValue() {
 	s.Require().NoError(err)
 	s.Contains(stdout, `"query":{"start":"2026-01-01"}`)
 	s.Empty(s.got)
+}
+
+// forgottenArguments requires that a switch does not count as the argument whose place it takes.
+func (s *WireSuite) forgottenArguments(c *call, operation *cli.OperationSpec) {
+	s.T().Helper()
+	switches := map[string]string{"--dry-run": "missing argument <", "--read-only": "global flags go before the command"}
+	if operation.Confirm {
+		switches["--yes"] = "missing argument <"
+	}
+	for i := range operation.Args {
+		for name, text := range switches {
+			args := slices.Clone(c.args[2:])
+			args[len(args)-1-i] = name // the arguments are the last ones
+			s.refused(input{command: c.args[:2], args: args, stdin: c.body}, text)
+		}
+	}
 }
 
 // noValues returns flags that no flag in front of them takes for its value.
@@ -404,7 +494,9 @@ func (s *WireSuite) TestForgottenValue() {
 			{"cron", "get", "--date", next, "abc"},
 			{"data", "bulk-update-transactions", "--query", next},
 		} {
-			s.refused(input{command: args[:2], args: args[2:]}, "flag needs an argument: -"+args[2][2:]+", or write ")
+			for _, in := range (&input{command: args[:2], args: args[4:]}).with(args[2:4]...) {
+				s.refused(in, "flag needs an argument: -"+args[2][2:]+", or write ")
+			}
 		}
 		for _, name := range config.GlobalFlags() {
 			if name == "read-only" { // needs no value
@@ -423,6 +515,17 @@ type input struct {
 	stdin   string
 }
 
+// with returns the call with the flags at every place behind the verb: before, between and after the arguments.
+func (in *input) with(flags ...string) []input {
+	inputs := make([]input, 0, len(in.args)+1)
+	for i := range len(in.args) + 1 {
+		args := slices.Insert(slices.Clone(in.args), i, flags...)
+		inputs = append(inputs, input{command: in.command, args: args, stdin: in.stdin})
+	}
+
+	return inputs
+}
+
 // inputs returns the call for the command line and, if the operation has a batch mode, as a batch.
 func (c *call) inputs(t *testing.T, operation *cli.OperationSpec) []input {
 	t.Helper()
@@ -438,16 +541,18 @@ func (c *call) inputs(t *testing.T, operation *cli.OperationSpec) []input {
 	return inputs
 }
 
-// dryRun requires that a dry run of the call succeeds without a request.
+// dryRun requires that a dry run of the call succeeds without a request, wherever --dry-run stands.
 func (s *WireSuite) dryRun(in input) {
 	s.T().Helper()
-	args := slices.Concat(in.command, []string{"--dry-run"}, in.args)
+	for _, dry := range in.with("--dry-run") {
+		args := slices.Concat(dry.command, dry.args)
 
-	stdout, err := s.run(s.T().Context(), strings.NewReader(in.stdin), args...)
+		stdout, err := s.run(s.T().Context(), strings.NewReader(in.stdin), args...)
 
-	s.Require().NoError(err, args)
-	s.Contains(stdout, `"result":"planned"`, args)
-	s.Require().Empty(s.got, args)
+		s.Require().NoError(err, args)
+		s.Contains(stdout, `"result":"planned"`, args)
+		s.Require().Empty(s.got, args)
+	}
 }
 
 // refused requires that the call fails as a usage error with the given text, without a request.
