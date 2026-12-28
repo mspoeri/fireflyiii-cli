@@ -3,13 +3,17 @@
 #
 # Usage, from the root of the repository, with the reports of the test jobs in build/reports:
 #   test-summary.sh table           one row per suite: passed, failed, skipped, time
-#   test-summary.sh list <suite>    heading, summary and all tests of the suite, grouped by test class
+#   test-summary.sh list <suite>    heading, summary and all tests of the suite, grouped by test class. The summary of
+#                                   the unit tests includes the coverage and the mutation tests.
+#   test-summary.sh coverage        unit test coverage of the packages, and the functions below 100%
+#   test-summary.sh mutation        the mutants that no unit test noticed
 #   test-summary.sh errors <suite>  one ::error command per failed test, for the log of the step
 # where <suite> is unit, integration or e2e. Everything but the headings and summaries is collapsed.
 #
 # Environment:
 #   GITHUB_REPOSITORY         owner/name for the links (all but table)
 #   CODE_RESULT, E2E_RESULT   results of the jobs that write the reports, optional (table, list)
+#   MUTATION_REPORT           report of the mutation tests, by default build/reports/mutation.json (list, mutation)
 #
 # The tests are counted like in badges.sh: a test with subtests is not counted itself. The exception is a failed test
 # whose subtests have all passed, otherwise nothing would show its failure.
@@ -25,24 +29,27 @@
 # Names and output of the tests are untrusted. They are escaped, and only appear inside <code> and <pre>, where GitHub
 # does not look for mentions and references. Nothing collapsed contains a blank line, because that would end the HTML
 # block and the rest would be read as Markdown.
+#
+# The thresholds come from the Makefile, which also applies them.
 set -euo pipefail
 
 # Bytes instead of characters, because the limit of a summary is in bytes.
 export LC_ALL=C
 
 reports=build/reports
+mutation_report="${MUTATION_REPORT:-${reports}/mutation.json}"
+module=$(sed -n 's/^module //p' go.mod)
 
 fail() {
   echo "Error: $*" >&2
   exit 1
 }
 
-# Sets module, the module path of go.mod; changed, the Go files that differ between the commit of the pull request and
-# HEAD; and link_options, the options of awk for link_functions.
+# Sets changed, the Go files that differ between the commit of the pull request and HEAD, and link_options, the options of
+# awk for link_functions.
 prepare_links() {
   local commit pr_commit
   [[ -n "${GITHUB_REPOSITORY:-}" ]] || fail "GITHUB_REPOSITORY is not set"
-  module=$(sed -n 's/^module //p' go.mod)
   commit=$(git rev-parse HEAD)
   pr_commit=$(git rev-parse --verify --quiet 'HEAD^2' || echo "${commit}")
   changed=$(git diff --name-only "${pr_commit}" HEAD -- '*.go') || pr_commit="${commit}"
@@ -178,6 +185,138 @@ table() {
     END { print "| Total | | " passed + 0 " | " failed + 0 " | " skipped + 0 " | " duration(seconds) " |" }'
 }
 
+threshold() {
+  sed -n "s/^$1 := //p" Makefile
+}
+
+# Prints the coverage per package as "<percent>  <package>  <uncovered>  <statements>", lowest first. The statements are
+# counted and the profile is checked as in badges.sh.
+read_coverage() {
+  awk -v module="${module}" '
+    NR == 1 { if ($1 != "mode:") exit 1; next }
+    NF != 3 || $2 $3 !~ /^[0-9]+$/ { broken = 1 }
+    { statements[$1] = $2; if ($3 > 0) covered[$1] = 1 }
+    END {
+      for (block in statements) {
+        package = block
+        sub(/\/[^\/]*$/, "", package)
+        package = package == module ? "." : substr(package, length(module) + 2)
+        total[package] += statements[block]; all += statements[block]
+        if (!(block in covered)) missed[package] += statements[block]
+      }
+      if (broken || !all) exit 1
+      for (package in total) if (total[package])
+        print 100 * (total[package] - missed[package]) / total[package] "\t" package "\t" missed[package] + 0 "\t" \
+          total[package]
+    }' "${reports}/unit-coverage.out" | sort -t $'\t' -k1,1n -k2,2
+}
+
+# One line about the coverage for the summary of the unit tests.
+coverage_note() {
+  local packages
+  if [[ ! -f "${reports}/unit-coverage.out" ]]; then
+    echo "**Coverage: no report**"
+  elif ! packages=$(read_coverage); then
+    echo "**Coverage: report broken**"
+  else
+    awk -F '\t' -v min="$(threshold COVERAGE_MIN)" '
+      { missed += $3; total += $4 }
+      END {
+        percent = sprintf("%.1f", 100 * (total - missed) / total)
+        print (percent + 0 < min + 0 ? "**Coverage: " percent "%, below the threshold of " min "%**" : \
+          "Coverage: " percent "% (threshold " min "%)") ", " missed " of " total " statements uncovered"
+      }' <<<"${packages}"
+  fi
+}
+
+# One line about the mutation tests for the summary of the unit tests, with the checks of "make mutation-test".
+mutation_note() {
+  if [[ ! -f "${mutation_report}" ]]; then
+    echo "**Mutation tests: no report**"
+    return
+  fi
+  jq -er --argjson min "$(threshold MUTATION_EFFICACY_MIN)" --argjson min_tested "$(threshold MUTATION_TESTED_MIN)" '
+    [.test_efficacy, .verdict.tested, .mutants_killed, .mutants_lived, .mutants_not_covered, .mutants_timed_out,
+      .mutants_run_timed_out, .mutants_errored] as $numbers
+    | if ($numbers | all(type == "number")) and (.files | type) == "array"
+        and all(.files[]; .mutations | type == "array") then . else error("data missing") end
+    # Rounded down below the threshold, so that 89.96 is not shown as 90
+    | "\(.test_efficacy * 10 | (if . < $min * 10 then floor else round end) / 10)%" as $efficacy
+    | (if .test_efficacy < $min then "**Mutation test efficacy: \($efficacy), below the threshold of \($min)%**"
+      elif .verdict.tested < $min_tested then
+        "**Mutation tests: only \(.verdict.tested) mutants tested, the minimum is \($min_tested)**"
+      elif .verdict.pass != true then "**Mutation tests failed: \(.verdict.reasons // [] | join(", "))**"
+      else "Mutation test efficacy: \($efficacy) (threshold \($min)%)" end)
+    + ", \(.mutants_killed) killed, \(.mutants_lived) survived, \(.mutants_not_covered) not covered, "
+    + "\(.mutants_timed_out + .mutants_run_timed_out) timed out, \(.mutants_errored) without a verdict"
+  ' "${mutation_report}" || echo "**Mutation tests: report broken**"
+}
+
+# collapse <title> [<html>]: reads "<path>  <line>  <name>  <remark>", tab-separated, and prints the HTML and then the
+# list, grouped by file in the order of the input, collapsed. Prints nothing if there is neither.
+collapse() {
+  prepare_links
+  html="${2:-}" awk -F '\t' -v title="$1" -v changed="${changed//$'\n'/ }" "${link_options[@]}" "${link_functions}"'
+    BEGIN {
+      max_items = 1000   # About 350 KB; GitHub drops a summary above 1 MiB
+      n = split(changed, names, " ")
+      for (i = 1; i <= n; i++) changed_files[names[i]] = 1
+    }
+    NF < 4 { next }
+    ++total > max_items { next }
+    {
+      if (!($1 in items)) files[++count] = $1
+      items[$1] = items[$1] "<li>" link($3, $1 ":" $2) " " html($4) "</li>\n"
+    }
+    END {
+      if (!total && ENVIRON["html"] == "") exit
+      if (total > max_items) print title ": only the first " max_items " of " total " entries are listed.\n"
+      print "<details><summary>" title "</summary>" ENVIRON["html"]
+      if (total) print "<ul>"
+      for (i = 1; i <= count; i++) print "<li><code>" html(files[i]) "</code><ul>\n" items[files[i]] "</ul></li>"
+      if (total) print "</ul>"
+      print "</details>\n"
+    }'
+}
+
+# Prints nothing without a usable profile, because the summary of the unit tests says so.
+coverage() {
+  local packages functions="" html
+  [[ -f "${reports}/unit-coverage.out" ]] && packages=$(read_coverage) || return 0
+  html=$(awk -F '\t' '
+    BEGIN {
+      print "<table><tr><th>Package</th><th align=\"right\">Coverage</th>" \
+        "<th align=\"right\">Uncovered statements</th></tr>"
+    }
+    {
+      printf "<tr><td><code>%s</code></td><td align=\"right\">%.1f%%</td><td align=\"right\">%d of %d</td></tr>\n",
+        $2, 100 * ($4 - $3) / $4, $3, $4
+    }
+    END { print "</table>" }' <<<"${packages}")
+  # The output of "make coverage": "<module>/<path>:<line>:  <function>  <percent>%"
+  if [[ -s "${reports}/unit-coverage.txt" ]]; then
+    functions=$(awk -F '[:\t]+' -v module="${module}" '
+      $1 != "total" { print $4 + 0 "\t" substr($1, length(module) + 2) "\t" $2 "\t" $3 "\t" $4 }
+      ' "${reports}/unit-coverage.txt" | sort -t $'\t' -k1,1n -k2,2 -k3,3n | cut -f 2-)
+    html+=$(awk -F '\t' '
+      { $4 == "100.0%" ? full++ : below++ }
+      END { print "<p>Functions below 100%: " below + 0 ", fully covered: " full + 0 "</p>" }' <<<"${functions}")
+  else
+    html+="<p>The list of the functions is missing.</p>"
+  fi
+  awk -F '\t' '$4 != "100.0%"' <<<"${functions}" | collapse "Coverage by package" "${html}"
+}
+
+mutation() {
+  local mutants
+  mutants=$(jq -r '
+    [.files[] | .file_name as $file | .mutations[] | select(.status == "LIVED") | . + {file: $file}]
+    | sort_by(.file, .line, .column)[]
+    | [.file, .line, .function, "\(.type), line \(.line), column \(.column)"] | @tsv
+  ' "${mutation_report}" 2>/dev/null) || return 0   # The summary of the unit tests says so
+  collapse "Mutants that no unit test noticed" <<<"${mutants}"
+}
+
 # Prints the files with other lines in the commit of the pull request, and the lines of the test sources that the links
 # are resolved from.
 sources() {
@@ -189,11 +328,15 @@ sources() {
 
 # tests <list|errors> <suite>
 tests() {
+  local notes=""
   prepare_links
+  if [[ "$1 $2" == "list unit" ]]; then
+    notes="$(coverage_note)"$'\n\n'"$(mutation_note)"
+  fi
   {
     sources || echo "Warning: the test sources cannot be read, links are missing" >&2
     read_report "$2"
-  } | awk -F '\t' -v mode="$1" -v kind="$2" -v module="${module}" "${link_options[@]}" \
+  } | notes="${notes}" awk -F '\t' -v mode="$1" -v kind="$2" -v module="${module}" "${link_options[@]}" \
     "${shared_functions}${link_functions}"'
     BEGIN {
       max_summary = 1000000   # GitHub drops a summary above 1 MiB (1048576)
@@ -492,6 +635,7 @@ tests() {
       else if (status == "empty" && !shown_count) summary = meaning(status)
       else if (status != "passed" && status != "failed") summary = meaning(status) ": " summary
       print summary "\n"
+      if (ENVIRON["notes"] != "") print ENVIRON["notes"] "\n"
       if (left_out) print "The output of " left_out " tests is left out, because the summary would be too large.\n"
       if (cut) print cut " test classes are left out, because the summary would be too large.\n"
       if (!package_count) exit
@@ -508,9 +652,9 @@ tests() {
 }
 
 case "${1:-} ${2:-}" in
-  "table ") table ;;
+  "table " | "coverage " | "mutation ") "$1" ;;
   "list unit" | "list integration" | "list e2e" | "errors unit" | "errors integration" | "errors e2e")
     tests "$1" "$2"
     ;;
-  *) fail "usage: test-summary.sh table | list <suite> | errors <suite>" ;;
+  *) fail "usage: test-summary.sh table | list <suite> | coverage | mutation | errors <suite>" ;;
 esac
