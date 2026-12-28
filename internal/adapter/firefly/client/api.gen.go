@@ -8987,12 +8987,6 @@ type DeleteSpecificCurrencyExchangeRateOnDateParams struct {
 
 // ListSpecificCurrencyExchangeRateOnDateParams defines parameters for ListSpecificCurrencyExchangeRateOnDate.
 type ListSpecificCurrencyExchangeRateOnDateParams struct {
-	// Limit Number of items per page. The default pagination is per 50 items.
-	Limit *int32 `form:"limit,omitempty" json:"limit,omitempty"`
-
-	// Page Page number. The default pagination is per 50 items.
-	Page *int32 `form:"page,omitempty" json:"page,omitempty"`
-
 	// XTraceId Unique identifier associated with this request.
 	XTraceId *string `json:"X-Trace-Id,omitempty"`
 }
@@ -9011,12 +9005,6 @@ type DeleteSpecificCurrencyExchangeRateParams struct {
 
 // ListSpecificCurrencyExchangeRateParams defines parameters for ListSpecificCurrencyExchangeRate.
 type ListSpecificCurrencyExchangeRateParams struct {
-	// Limit Number of items per page. The default pagination is per 50 items.
-	Limit *int32 `form:"limit,omitempty" json:"limit,omitempty"`
-
-	// Page Page number. The default pagination is per 50 items.
-	Page *int32 `form:"page,omitempty" json:"page,omitempty"`
-
 	// XTraceId Unique identifier associated with this request.
 	XTraceId *string `json:"X-Trace-Id,omitempty"`
 }
@@ -9821,23 +9809,11 @@ type ListRuleByGroupParams struct {
 
 // TestRuleGroupParams defines parameters for TestRuleGroup.
 type TestRuleGroupParams struct {
-	// Limit Number of items per page. The default pagination is per 50 items.
-	Limit *int32 `form:"limit,omitempty" json:"limit,omitempty"`
-
-	// Page Page number. The default pagination is per 50 items.
-	Page *int32 `form:"page,omitempty" json:"page,omitempty"`
-
 	// Start A date formatted YYYY-MM-DD, to limit the transactions the test will be applied to. Both the start date and the end date must be present.
 	Start *Date `form:"start,omitempty" json:"start,omitempty"`
 
 	// End A date formatted YYYY-MM-DD, to limit the transactions the test will be applied to. Both the start date and the end date must be present.
 	End *Date `form:"end,omitempty" json:"end,omitempty"`
-
-	// SearchLimit Maximum number of transactions Firefly III will try. Don't set this too high, or it will take Firefly III very long to run the test. I suggest a max of 200.
-	SearchLimit *int `form:"search_limit,omitempty" json:"search_limit,omitempty"`
-
-	// TriggeredLimit Maximum number of transactions the rule group can actually trigger on, before Firefly III stops. I would suggest setting this to 10 or 15. Don't go above the user's page size, because browsing to page 2 or 3 of a test result would fire the test again, making any navigation efforts very slow.
-	TriggeredLimit *int `form:"triggered_limit,omitempty" json:"triggered_limit,omitempty"`
 
 	// Accounts Limit the testing of the rule group to these asset accounts or liabilities. Only asset accounts and liabilities will be accepted. Other types will be silently dropped.
 	Accounts *[]int64 `form:"accounts[],omitempty" json:"accounts[],omitempty"`
@@ -9938,12 +9914,6 @@ type FireRuleParams struct {
 
 // SearchAccountsParams defines parameters for SearchAccounts.
 type SearchAccountsParams struct {
-	// Limit Number of items per page. The default pagination is per 50 items.
-	Limit *int32 `form:"limit,omitempty" json:"limit,omitempty"`
-
-	// Page Page number. The default pagination is per 50 items.
-	Page *int32 `form:"page,omitempty" json:"page,omitempty"`
-
 	// Query The query you wish to search for.
 	Query string `form:"query" json:"query"`
 
@@ -10127,12 +10097,6 @@ type DeleteTagParams struct {
 
 // GetTagParams defines parameters for GetTag.
 type GetTagParams struct {
-	// Limit Number of items per page. The default pagination is per 50 items.
-	Limit *int32 `form:"limit,omitempty" json:"limit,omitempty"`
-
-	// Page Page number. The default pagination is per 50 items.
-	Page *int32 `form:"page,omitempty" json:"page,omitempty"`
-
 	// XTraceId Unique identifier associated with this request.
 	XTraceId *string `json:"X-Trace-Id,omitempty"`
 }
@@ -27886,45 +27850,6 @@ func NewListSpecificCurrencyExchangeRateOnDateRequest(server string, from string
 		return nil, err
 	}
 
-	if params != nil {
-		// queryValues collects non-styled parameters (passthrough, JSON)
-		// that are safe to round-trip through url.Values.Encode().
-		queryValues := queryURL.Query()
-		// rawQueryFragments collects pre-encoded query fragments from
-		// styled parameters, preserving literal commas as delimiters
-		// per the OpenAPI spec (e.g. "color=blue,black,brown").
-		var rawQueryFragments []string
-
-		if params.Limit != nil {
-
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: "int32"}); err != nil {
-				return nil, err
-			} else {
-				for _, qp := range strings.Split(queryFrag, "&") {
-					rawQueryFragments = append(rawQueryFragments, qp)
-				}
-			}
-
-		}
-
-		if params.Page != nil {
-
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "page", *params.Page, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: "int32"}); err != nil {
-				return nil, err
-			} else {
-				for _, qp := range strings.Split(queryFrag, "&") {
-					rawQueryFragments = append(rawQueryFragments, qp)
-				}
-			}
-
-		}
-
-		if encoded := queryValues.Encode(); encoded != "" {
-			rawQueryFragments = append(rawQueryFragments, encoded)
-		}
-		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
-	}
-
 	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
 	if err != nil {
 		return nil, err
@@ -28108,45 +28033,6 @@ func NewListSpecificCurrencyExchangeRateRequest(server string, id string, params
 	queryURL, err := serverURL.Parse(operationPath)
 	if err != nil {
 		return nil, err
-	}
-
-	if params != nil {
-		// queryValues collects non-styled parameters (passthrough, JSON)
-		// that are safe to round-trip through url.Values.Encode().
-		queryValues := queryURL.Query()
-		// rawQueryFragments collects pre-encoded query fragments from
-		// styled parameters, preserving literal commas as delimiters
-		// per the OpenAPI spec (e.g. "color=blue,black,brown").
-		var rawQueryFragments []string
-
-		if params.Limit != nil {
-
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: "int32"}); err != nil {
-				return nil, err
-			} else {
-				for _, qp := range strings.Split(queryFrag, "&") {
-					rawQueryFragments = append(rawQueryFragments, qp)
-				}
-			}
-
-		}
-
-		if params.Page != nil {
-
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "page", *params.Page, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: "int32"}); err != nil {
-				return nil, err
-			} else {
-				for _, qp := range strings.Split(queryFrag, "&") {
-					rawQueryFragments = append(rawQueryFragments, qp)
-				}
-			}
-
-		}
-
-		if encoded := queryValues.Encode(); encoded != "" {
-			rawQueryFragments = append(rawQueryFragments, encoded)
-		}
-		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
 	}
 
 	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
@@ -33386,30 +33272,6 @@ func NewTestRuleGroupRequest(server string, id string, params *TestRuleGroupPara
 		// per the OpenAPI spec (e.g. "color=blue,black,brown").
 		var rawQueryFragments []string
 
-		if params.Limit != nil {
-
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: "int32"}); err != nil {
-				return nil, err
-			} else {
-				for _, qp := range strings.Split(queryFrag, "&") {
-					rawQueryFragments = append(rawQueryFragments, qp)
-				}
-			}
-
-		}
-
-		if params.Page != nil {
-
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "page", *params.Page, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: "int32"}); err != nil {
-				return nil, err
-			} else {
-				for _, qp := range strings.Split(queryFrag, "&") {
-					rawQueryFragments = append(rawQueryFragments, qp)
-				}
-			}
-
-		}
-
 		if params.Start != nil {
 
 			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "start", *params.Start, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "date"}); err != nil {
@@ -33425,30 +33287,6 @@ func NewTestRuleGroupRequest(server string, id string, params *TestRuleGroupPara
 		if params.End != nil {
 
 			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "end", *params.End, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "date"}); err != nil {
-				return nil, err
-			} else {
-				for _, qp := range strings.Split(queryFrag, "&") {
-					rawQueryFragments = append(rawQueryFragments, qp)
-				}
-			}
-
-		}
-
-		if params.SearchLimit != nil {
-
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "search_limit", *params.SearchLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
-				return nil, err
-			} else {
-				for _, qp := range strings.Split(queryFrag, "&") {
-					rawQueryFragments = append(rawQueryFragments, qp)
-				}
-			}
-
-		}
-
-		if params.TriggeredLimit != nil {
-
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "triggered_limit", *params.TriggeredLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -34209,30 +34047,6 @@ func NewSearchAccountsRequest(server string, params *SearchAccountsParams) (*htt
 		// styled parameters, preserving literal commas as delimiters
 		// per the OpenAPI spec (e.g. "color=blue,black,brown").
 		var rawQueryFragments []string
-
-		if params.Limit != nil {
-
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: "int32"}); err != nil {
-				return nil, err
-			} else {
-				for _, qp := range strings.Split(queryFrag, "&") {
-					rawQueryFragments = append(rawQueryFragments, qp)
-				}
-			}
-
-		}
-
-		if params.Page != nil {
-
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "page", *params.Page, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: "int32"}); err != nil {
-				return nil, err
-			} else {
-				for _, qp := range strings.Split(queryFrag, "&") {
-					rawQueryFragments = append(rawQueryFragments, qp)
-				}
-			}
-
-		}
 
 		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "query", params.Query, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
 			return nil, err
@@ -35483,45 +35297,6 @@ func NewGetTagRequest(server string, tag string, params *GetTagParams) (*http.Re
 	queryURL, err := serverURL.Parse(operationPath)
 	if err != nil {
 		return nil, err
-	}
-
-	if params != nil {
-		// queryValues collects non-styled parameters (passthrough, JSON)
-		// that are safe to round-trip through url.Values.Encode().
-		queryValues := queryURL.Query()
-		// rawQueryFragments collects pre-encoded query fragments from
-		// styled parameters, preserving literal commas as delimiters
-		// per the OpenAPI spec (e.g. "color=blue,black,brown").
-		var rawQueryFragments []string
-
-		if params.Limit != nil {
-
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: "int32"}); err != nil {
-				return nil, err
-			} else {
-				for _, qp := range strings.Split(queryFrag, "&") {
-					rawQueryFragments = append(rawQueryFragments, qp)
-				}
-			}
-
-		}
-
-		if params.Page != nil {
-
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "page", *params.Page, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: "int32"}); err != nil {
-				return nil, err
-			} else {
-				for _, qp := range strings.Split(queryFrag, "&") {
-					rawQueryFragments = append(rawQueryFragments, qp)
-				}
-			}
-
-		}
-
-		if encoded := queryValues.Encode(); encoded != "" {
-			rawQueryFragments = append(rawQueryFragments, encoded)
-		}
-		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
 	}
 
 	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)

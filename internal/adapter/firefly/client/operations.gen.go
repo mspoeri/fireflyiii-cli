@@ -2652,10 +2652,7 @@ func Bindings() map[string]func() Binding {
 						{Name: "to", Usage: "The currency code of the 'to' currency."},
 						{Name: "date", Usage: ""},
 					},
-					Query: []QueryMeta{
-						{Name: "limit", Explode: true, Required: false, Usage: "Number of items per page. The default pagination is per 50 items.", Enum: []string{}},
-						{Name: "page", Explode: true, Required: false, Usage: "Page number. The default pagination is per 50 items.", Enum: []string{}},
-					},
+					Query:     []QueryMeta{},
 					Body:      "",
 					Responses: []string{"application/vnd.api+json"},
 				},
@@ -2726,10 +2723,7 @@ func Bindings() map[string]func() Binding {
 					Args: []ArgMeta{
 						{Name: "id", Usage: "The ID of the requested currency exchange rate."},
 					},
-					Query: []QueryMeta{
-						{Name: "limit", Explode: true, Required: false, Usage: "Number of items per page. The default pagination is per 50 items.", Enum: []string{}},
-						{Name: "page", Explode: true, Required: false, Usage: "Page number. The default pagination is per 50 items.", Enum: []string{}},
-					},
+					Query:     []QueryMeta{},
 					Body:      "",
 					Responses: []string{"application/vnd.api+json"},
 				},
@@ -4291,12 +4285,8 @@ func Bindings() map[string]func() Binding {
 						{Name: "id", Usage: "The ID of the rule group."},
 					},
 					Query: []QueryMeta{
-						{Name: "limit", Explode: true, Required: false, Usage: "Number of items per page. The default pagination is per 50 items.", Enum: []string{}},
-						{Name: "page", Explode: true, Required: false, Usage: "Page number. The default pagination is per 50 items.", Enum: []string{}},
 						{Name: "start", Explode: true, Required: false, Usage: "A date formatted YYYY-MM-DD, to limit the transactions the test will be applied to. Both the start date and the end date must be present.\n", Enum: []string{}},
 						{Name: "end", Explode: true, Required: false, Usage: "A date formatted YYYY-MM-DD, to limit the transactions the test will be applied to. Both the start date and the end date must be present.\n", Enum: []string{}},
-						{Name: "search_limit", Explode: true, Required: false, Usage: "Maximum number of transactions Firefly III will try. Don't set this too high, or it will take Firefly III very long to run the test. I suggest a max of 200.\n", Enum: []string{}},
-						{Name: "triggered_limit", Explode: true, Required: false, Usage: "Maximum number of transactions the rule group can actually trigger on, before Firefly III stops. I would suggest setting this to 10 or 15. Don't go above the user's page size, because browsing to page 2 or 3 of a test result would fire the test again, making any navigation efforts very slow.\n", Enum: []string{}},
 						{Name: "accounts[]", Explode: true, Required: false, Usage: "Limit the testing of the rule group to these asset accounts or liabilities. Only asset accounts and liabilities will be accepted. Other types will be silently dropped.\n", Enum: []string{}},
 					},
 					Body:      "",
@@ -4526,8 +4516,6 @@ func Bindings() map[string]func() Binding {
 					Summary: "Search for accounts",
 					Args:    []ArgMeta{},
 					Query: []QueryMeta{
-						{Name: "limit", Explode: true, Required: false, Usage: "Number of items per page. The default pagination is per 50 items.", Enum: []string{}},
-						{Name: "page", Explode: true, Required: false, Usage: "Page number. The default pagination is per 50 items.", Enum: []string{}},
 						{Name: "query", Explode: true, Required: true, Usage: "The query you wish to search for.", Enum: []string{}},
 						{Name: "type", Explode: true, Required: false, Usage: "The type of accounts you wish to limit the search to.", Enum: []string{"all", "asset", "cash", "expense", "revenue", "special", "hidden", "liability", "liabilities", "Default account", "Cash account", "Asset account", "Expense account", "Revenue account", "Initial balance account", "Beneficiary account", "Import account", "Reconciliation account", "Loan", "Debt", "Mortgage"}},
 						{Name: "field", Explode: true, Required: true, Usage: "The account field(s) you want to search in.", Enum: []string{"all", "iban", "name", "number", "id"}},
@@ -4880,10 +4868,7 @@ func Bindings() map[string]func() Binding {
 					Args: []ArgMeta{
 						{Name: "tag", Usage: "Either the tag itself or the tag ID. If you use the tag itself, and it contains international (non-ASCII) characters, your mileage may vary."},
 					},
-					Query: []QueryMeta{
-						{Name: "limit", Explode: true, Required: false, Usage: "Number of items per page. The default pagination is per 50 items.", Enum: []string{}},
-						{Name: "page", Explode: true, Required: false, Usage: "Page number. The default pagination is per 50 items.", Enum: []string{}},
-					},
+					Query:     []QueryMeta{},
 					Body:      "",
 					Responses: []string{"application/vnd.api+json"},
 				},

@@ -265,8 +265,8 @@ mark the commit as a breaking change. Also add it to the commands named under
 
 ### Fields without effect
 
-The server accepts these body fields and ignores them. The overlay removes them, so that `ff3` refuses them instead of
-reporting success. Each was sent with a value that differs from the stored one; the answer was 200.
+The server accepts these body fields and flags and ignores them. The overlay removes them, so that `ff3` refuses them
+instead of reporting success. Each field was sent with a value that differs from the stored one; the answer was 200.
 
 | Command | Field | What the server does |
 | --- | --- | --- |
@@ -289,6 +289,15 @@ reporting success. Each was sent with a value that differs from the stored one; 
 The schemas of `link-types store`, `preferences store` and the two `users` commands also describe the answers. The
 fields are missing there too, but `ff3` passes answers on unread, so its output still has them.
 
+With these flags, the answer was the same as without them, apart from the page number in `meta`:
+
+| Command | Flag | What the server does |
+| --- | --- | --- |
+| `exchange-rates get`, `exchange-rates get-on-date`, `tags get` | `--limit`, `--page` | Returns one object |
+| `search accounts` | `--limit`, `--page` | Returns all results on one page |
+| `rule-groups test` | `--limit`, `--search-limit`, `--triggered-limit` | Returns all transactions |
+| `rule-groups test` | `--page` | Returns all transactions for every page |
+
 ### Answers
 
 `currencies set-primary`: the spec says 204, the server answers 200 with the currency. The command would work without
@@ -297,8 +306,11 @@ the correction, but its help would announce no output.
 ## Differences without a correction
 
 The code works around some of them; the reasons are in [Architecture](architecture.md#checks-before-sending). Errors of
-the server are in [Known limits](known-limits.md). Each of them has an end-to-end test that expects it. `knownIgnored`
-in `test/e2e/drift_test.go` lists the flags that the server ignores; the test fails if it starts to read one.
+the server are in [Known limits](known-limits.md). Each of them has an end-to-end test that expects it.
+
+A flag that the server ignores is removed with the overlay and listed in `noEffectQueries` in
+`test/e2e/no-effect_test.go`. `knownIgnored` in `test/e2e/drift_test.go` is for a flag that has to stay although the
+server ignores it, with the reason; at the moment there is none. Both tests fail if the server starts to read a flag.
 
 ### Required fields
 
@@ -362,4 +374,5 @@ in `test/e2e/drift_test.go`. They do not notice
   server against the fields of the body types. Send a request before you act on a difference found this way.
 
 `spec-params` can also fail although the server uses the flag, if it reads the parameter in an unusual way. Correct
-`test/e2e/firefly/params.php`, or add the flag to `knownIgnored` with the reason.
+`test/e2e/firefly/params.php`, or add the flag to `knownIgnored` with the reason. If the server
+really ignores the flag, remove it with the overlay.

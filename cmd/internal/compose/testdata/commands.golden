@@ -107,8 +107,8 @@ data purge		purgeData	DELETE /v1/data/purge
 exchange-rates delete <id>		deleteSpecificCurrencyExchangeRate	DELETE /v1/exchange-rates/{id}	override
 exchange-rates delete-on-date <from> <to> <date>		deleteSpecificCurrencyExchangeRateOnDate	DELETE /v1/exchange-rates/{from}/{to}/{date}	override
 exchange-rates delete-pair <from> <to>		deleteSpecificCurrencyExchangeRates	DELETE /v1/exchange-rates/{from}/{to}	override
-exchange-rates get <id>	--limit --page	listSpecificCurrencyExchangeRate	GET /v1/exchange-rates/{id}	override
-exchange-rates get-on-date <from> <to> <date>	--limit --page	listSpecificCurrencyExchangeRateOnDate	GET /v1/exchange-rates/{from}/{to}/{date}	override
+exchange-rates get <id>		listSpecificCurrencyExchangeRate	GET /v1/exchange-rates/{id}	override
+exchange-rates get-on-date <from> <to> <date>		listSpecificCurrencyExchangeRateOnDate	GET /v1/exchange-rates/{from}/{to}/{date}	override
 exchange-rates list	--limit --page	listCurrencyExchangeRates	GET /v1/exchange-rates	
 exchange-rates list-pair <from> <to>	--limit --page	listSpecificCurrencyExchangeRates	GET /v1/exchange-rates/{from}/{to}	override
 exchange-rates store		storeCurrencyExchangeRate	POST /v1/exchange-rates	
@@ -182,7 +182,7 @@ rule-groups get <id>		getRuleGroup	GET /v1/rule-groups/{id}
 rule-groups list	--limit --page	listRuleGroup	GET /v1/rule-groups	
 rule-groups list-rule <id>	--limit --page	listRuleByGroup	GET /v1/rule-groups/{id}/rules	
 rule-groups store		storeRuleGroup	POST /v1/rule-groups	
-rule-groups test <id>	--limit --page --start --end --search-limit --triggered-limit --accounts	testRuleGroup	GET /v1/rule-groups/{id}/test	
+rule-groups test <id>	--start --end --accounts	testRuleGroup	GET /v1/rule-groups/{id}/test	
 rule-groups update <id>		updateRuleGroup	PUT /v1/rule-groups/{id}	
 rules delete <id>		deleteRule	DELETE /v1/rules/{id}	
 rules fire <id>	--start --end --accounts	fireRule	POST /v1/rules/{id}/trigger	
@@ -192,7 +192,7 @@ rules store		storeRule	POST /v1/rules
 rules test <id>	--start --end --accounts	testRule	GET /v1/rules/{id}/test	
 rules update <id>		updateRule	PUT /v1/rules/{id}	
 rules validate-action-expression	--expression	validateActionExpression	GET /v1/rules/validate-expression	
-search accounts	--limit --page --query --type --field	searchAccounts	GET /v1/search/accounts	
+search accounts	--query --type --field	searchAccounts	GET /v1/search/accounts	
 search count-transactions	--external-identifier --internal-reference --notes --description --include-deleted	countTransactions	GET /v1/search/transactions/count	
 search transactions	--limit --page --query	searchTransactions	GET /v1/search/transactions	
 subscriptions delete <id>		deleteSubscription	DELETE /v1/subscriptions/{id}	
@@ -205,7 +205,7 @@ subscriptions store		storeSubscription	POST /v1/subscriptions
 subscriptions update <id>		updateSubscription	PUT /v1/subscriptions/{id}	
 summary get-basic	--start --end --code	getBasicSummary	GET /v1/summary/basic	
 tags delete <tag>		deleteTag	DELETE /v1/tags/{tag}	
-tags get <tag>	--limit --page	getTag	GET /v1/tags/{tag}	
+tags get <tag>		getTag	GET /v1/tags/{tag}	
 tags list	--limit --page	listTag	GET /v1/tags	
 tags list-attachment <tag>	--limit --page	listAttachmentByTag	GET /v1/tags/{tag}/attachments	
 tags list-transaction <tag>	--limit --page --start --end --type	listTransactionByTag	GET /v1/tags/{tag}/transactions	

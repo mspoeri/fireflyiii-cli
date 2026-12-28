@@ -104,6 +104,26 @@ func (s *OverlaySuite) TestQueryParameters() {
 		"webhook messages are paginated": {
 			reflect.TypeFor[client.GetWebhookMessagesParams](), []string{"limit *int32", "page *int32"},
 		},
+		"an exchange rate is not paginated": {
+			reflect.TypeFor[client.ListSpecificCurrencyExchangeRateParams](), nil,
+		},
+		"an exchange rate on a date is not paginated": {
+			reflect.TypeFor[client.ListSpecificCurrencyExchangeRateOnDateParams](), nil,
+		},
+		"exchange rates of a pair stay paginated": {
+			reflect.TypeFor[client.ListSpecificCurrencyExchangeRatesParams](), []string{"limit *int32", "page *int32"},
+		},
+		"a tag is not paginated": {
+			reflect.TypeFor[client.GetTagParams](), nil,
+		},
+		"account search is not paginated": {
+			reflect.TypeFor[client.SearchAccountsParams](),
+			[]string{"query string", "type *client.AccountTypeFilter", "field client.AccountSearchFieldFilter"},
+		},
+		"rule group test has no limits": {
+			reflect.TypeFor[client.TestRuleGroupParams](),
+			[]string{"start *client.Date", "end *client.Date", "accounts[] *[]int64"},
+		},
 	}
 	for name, tt := range tests {
 		s.Run(name, func() {
