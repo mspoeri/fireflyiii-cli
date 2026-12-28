@@ -27,7 +27,8 @@ sequenceDiagram
     H->>H: JSON to standard output
 ```
 
-With `--dry-run`, the handler leaves out `Allow`, `Check` and `Call` and prints the request after `Validate`.
+With `--dry-run`, the handler leaves out `Allow`, `Check` and `Call` and prints the request after `Validate`. With
+`--all`, it uses `CallAll` in place of `Call`, see [All pages](#all-pages).
 
 An error goes back the same way to `cmd/ff3`, which turns it into the exit code.
 
@@ -183,14 +184,14 @@ the server.
 
 `LoadOperation` checks the command line first and reports the first mistake in this order: unknown verb, flag syntax,
 `--print-fields` with other arguments, a flag given twice, a flag inside an argument or a value, `--batch` where it is
-not supported, arguments, required flags, a missing `--yes`. The flag package stops at the first argument, so
-`LoadOperation` starts it again behind each one. It also knows the global flags there, only to refuse them:
-`accounts get 1 --token ...` has to fail before the token counts as an argument, which an error message would show. A
-flag does not take the name of a switch or a global flag for its value: `recurrences trigger 1 --date --dry-run`, with a
-forgotten date, would send the request. An argument with such a name behind white space, as in `"1 --dry-run"`, is
-refused for the same reason. So is a value of a flag with such a name anywhere in it, as in `--query "--dry-run {}"`, but
-only if the operation changes something: a search can look for any text, except for one that begins with such a name and
-`=`, as in `search transactions --query "--url=x foo"`. Behind `=`, no value is searched for flags.
+not supported, flags that exclude each other, arguments, required flags, a missing `--yes`. The flag package stops at
+the first argument, so `LoadOperation` starts it again behind each one. It also knows the global flags there, only to
+refuse them: `accounts get 1 --token ...` has to fail before the token counts as an argument, which an error message
+would show. A flag does not take the name of a switch or a global flag for its value: `recurrences trigger 1 --date
+--dry-run`, with a forgotten date, would send the request. An argument with such a name behind white space, as in `"1
+--dry-run"`, is refused for the same reason. So is a value of a flag with such a name anywhere in it, as in `--query
+"--dry-run {}"`, but only if the operation changes something: a search can look for any text, except for one that begins
+with such a name and `=`, as in `search transactions --query "--url=x foo"`. Behind `=`, no value is searched for flags.
 
 The handler goes on with the read-only mode, and after it the address and the token. It reads no input before that. A
 dry run skips these two steps, and `--yes`.
@@ -284,6 +285,25 @@ The handler turns that into output, and `cmd/internal/exitcode` into the exit co
   answer to a webhook ID that does not exist and to a wrong cron token.
 - Exit code 2 belongs to `apperror.ErrUsage` and the errors below it. Only the main asks for exit codes.
 - Failed requests are not repeated. After a broken connection nobody knows whether a booking was made.
+
+## All pages
+
+`CallAll` in `internal/adapter/firefly/pages.go` requests one page after the other, each with `Call`, and joins them.
+The guard of the domain asks for the operation before the first page, so the read-only mode covers it.
+
+- An operation has `--all` if it has the parameter `page` and `data` in its answer is an array (`List` in the generated
+  table, `paged` in `meta.go` of the adapter). Nobody maintains a list of them.
+- The entries keep their bytes. Only a transaction whose splits are on several pages is put together, and
+  `meta.pagination` describes the joined list.
+- Firefly III divides transactions into pages by split, by transaction or by row of its database query, depending on the
+  search. In the last case a split with three tags has three rows and can be on several pages, so a repeated split is
+  left out. A changed list can look the same, so `confirm` requests the page before once more and compares the splits.
+  The comment of `CallAll` says which changes stay unnoticed.
+- If the pages do not fit together, there is no result: a list with a gap would look complete. An empty page is such a
+  gap unless the whole list is empty. In every list but transactions, `total` counts the entries, so their number has
+  to fit it too (`miscounted`).
+- All pages together may have 64 MiB, like a single answer. The joined document is built next to the pages, so the
+  program needs up to ten times the size of the list.
 
 ## Batch
 

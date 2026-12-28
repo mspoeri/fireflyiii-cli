@@ -194,7 +194,7 @@ func (s *FireflyCommandsSuite) TestNames() {
 		for i := range s.specs {
 			spec := &s.specs[i]
 			seen := map[string]bool{
-				"batch": true, "print-fields": true, "dry-run": true, "yes": true, "h": true, "help": true,
+				"all": true, "batch": true, "print-fields": true, "dry-run": true, "yes": true, "h": true, "help": true,
 			}
 			for _, param := range spec.Params {
 				s.False(seen[param.Flag], "%s %s --%s", spec.Group, spec.Verb, param.Flag)
@@ -241,6 +241,19 @@ func (s *FireflyCommandsSuite) TestSafetyFlags() {
 		}
 		s.Equal([]string{"destroyData", "purgeData", "deleteUser"}, confirmed)
 	})
+}
+
+// TestAllFlag goes through all operations: --page and --all go together, because the overlay removes --page from the
+// operations that answer with one entry.
+func (s *FireflyCommandsSuite) TestAllFlag() {
+	for i := range s.specs {
+		spec := &s.specs[i]
+		paged := slices.ContainsFunc(spec.Params, func(p cli.ParamSpec) bool { return p.Name == "page" })
+		all := s.accepts(spec, "--all")
+		s.Equal(paged, all, spec.OperationID)
+		s.Equal(all, spec.Paged, spec.OperationID)
+		s.False(all && spec.Changes, spec.OperationID)
+	}
 }
 
 // example returns the example line for --batch in the help of spec, or an empty string without --batch. It requires
@@ -443,7 +456,7 @@ func (s *FireflyCommandsSuite) TestSwitchesAreNoValues() {
 			}
 		}
 	}
-	s.Subset(slices.Collect(maps.Keys(switches)), []string{"batch", "print-fields", "dry-run", "yes"})
+	s.Subset(slices.Collect(maps.Keys(switches)), []string{"all", "batch", "print-fields", "dry-run", "yes"})
 	for name := range switches {
 		_, err := config.LoadOperation("accounts", []string{"list", "--limit", "--" + name}, s.specs)
 		s.Require().ErrorIs(err, apperror.ErrInvalidFlag, name)

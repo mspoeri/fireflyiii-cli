@@ -37,31 +37,18 @@ ff3 transactions list --start "$(date -v-30d +%F)" --end "$(date +%F)"
 
 ## Read all pages of a list
 
-A list command returns 50 entries, for transactions 50 splits. `--limit` raises that, up to 65536:
+A list command returns the first 50 entries. For transactions these are usually 50 splits. `--all` returns the whole
+list:
 
 ```sh
-ff3 transactions list --limit 10000
+ff3 transactions list --all | jq -c '.data[]'
 ```
 
-For more entries, or if one large answer takes too long, read page by page. This script prints one entry per line and
-ends with an error if a page cannot be read:
+If the list changes while it is read, the command prints nothing and fails. Run it again then. A few changes
+[go unnoticed](known-limits.md#lists-that-change). Details are in the [reference](reference.md#whole-lists).
 
-```bash
-#!/usr/bin/env bash
-set -euo pipefail
-
-page=1 pages=1
-while [ "$page" -le "$pages" ]; do
-  answer=$(ff3 transactions list --page "$page")
-  printf '%s' "$answer" | jq -c '.data[]'
-  pages=$(printf '%s' "$answer" | jq '.meta.pagination.total_pages')
-  page=$((page + 1))
-done
-```
-
-A transaction with several splits can be spread over several pages. The script then prints it once per page, each time
-with the same ID and only the splits of that page. Sums over the splits are right, but do not count the lines, and do
-not use a line for an update, see [Split transactions](#split-transactions).
+`--all` stops at 64 MiB. For more, read one period after the other, for example a year at a time with `--start` and
+`--end`.
 
 ## Choose fields, or make a CSV file or a table
 
@@ -208,7 +195,7 @@ Before a script repeats a failed change, it has to know whether the change was m
 #!/usr/bin/env bash
 set -euo pipefail
 
-ff3 accounts list --type asset --limit 1000 \
+ff3 accounts list --type asset --all \
   | jq -r --argjson limit "$1" '.data[].attributes
       | select((.current_balance | tonumber) < $limit) | "\(.name): \(.current_balance)"'
 ```
@@ -316,7 +303,7 @@ line 3: failed: The transaction amount must be a number.
 This finds the withdrawals that begin with "RAILWAY" and have no category, and shows them:
 
 ```sh
-ff3 search transactions --limit 1000 \
+ff3 search transactions --all \
   --query 'has_no_category:true type:withdrawal description_starts:"RAILWAY"' > found.json
 jq -c '.data[].attributes.transactions[] | {date, amount, description}' found.json
 ```
@@ -474,7 +461,8 @@ changes transactions:
 - Global flags such as `--timeout` go before the group, all others anywhere after the
   command: `ff3 accounts list-transaction 1 --limit 5`.
 - `ff3 <group> store --print-fields` prints the accepted fields, also for `update`, without
-  an ID. Lists have 50 entries per page (`--limit`, `--page`).
+  an ID.
+- A list has only its first 50 entries. `--all` returns the whole list.
 - Book: `echo '{"transactions": [{"type": "withdrawal", "date": "2026-07-03",
   "amount": "12.50", "description": "Lunch", "source_name": "Checking",
   "destination_name": "Corner Cafe", "category_name": "Eating out"}]}' |

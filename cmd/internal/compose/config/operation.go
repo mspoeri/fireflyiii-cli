@@ -16,6 +16,7 @@ import (
 )
 
 const (
+	allFlag         = "all"
 	batchFlag       = "batch"
 	printFieldsFlag = "print-fields"
 	dryRunFlag      = "dry-run"
@@ -180,6 +181,7 @@ type operationSwitch struct {
 // switches returns all switches, also those that the operation does not have.
 func switches(spec *cli.OperationSpec, inv *cli.Invocation) []operationSwitch {
 	return []operationSwitch{
+		{allFlag, &inv.All, spec.Paged},
 		{batchFlag, &inv.Batch, true},
 		{printFieldsFlag, &inv.PrintFields, spec.Body == cli.BodyJSON},
 		{dryRunFlag, &inv.DryRun, spec.Changes},
@@ -224,14 +226,16 @@ func (p *operationParser) addSwitch(name string, dst *bool) {
 
 // loadBatch takes every positional argument as an input: the values of arguments and flags come from the lines.
 func loadBatch(spec *cli.OperationSpec, inv *cli.Invocation, positional []string) error {
-	if len(inv.Query) > 0 {
-		var given []string
-		for _, param := range spec.Params {
-			if _, ok := inv.Query[param.Name]; ok {
-				given = append(given, "--"+param.Flag)
-			}
+	var given []string
+	for _, param := range spec.Params {
+		if _, ok := inv.Query[param.Name]; ok {
+			given = append(given, "--"+param.Flag)
 		}
-
+	}
+	if inv.All {
+		given = append(given, "--"+allFlag)
+	}
+	if len(given) > 0 {
 		return operationError(spec, strings.Join(given, ", ")+" not supported with --batch")
 	}
 	inv.Inputs = positional
@@ -240,6 +244,9 @@ func loadBatch(spec *cli.OperationSpec, inv *cli.Invocation, positional []string
 }
 
 func loadSingle(spec *cli.OperationSpec, inv *cli.Invocation, positional []string) error {
+	if _, ok := inv.Query["page"]; ok && inv.All {
+		return operationError(spec, "--page not supported with --"+allFlag)
+	}
 	count := len(spec.Args)
 	if len(positional) < count {
 		return operationError(spec, "missing argument <"+spec.Args[len(positional)].Name+">")

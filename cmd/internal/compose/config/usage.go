@@ -101,20 +101,20 @@ func writeOperationFlags(w io.Writer, spec *cli.OperationSpec) {
 	for i := range spec.Params {
 		writeParam(w, &spec.Params[i])
 	}
-	if spec.Batch() {
-		fmt.Fprintf(w, "  --%s\n%sread NDJSON request envelopes from the inputs, one request per line\n%s%s: %s\n",
-			batchFlag, detailIndent, detailIndent, exampleLabel(spec), spec.BatchExample)
-	}
-	if spec.Body == cli.BodyJSON {
-		fmt.Fprintf(w, "  --%s\n%sprint the fields the body accepts as JSON, send nothing and exit\n", printFieldsFlag,
-			detailIndent)
-	}
-	if spec.Changes {
-		fmt.Fprintf(w, "  --%s\n%scheck the input and print the request as JSON, send nothing and exit\n", dryRunFlag,
-			detailIndent)
-	}
-	if spec.Confirm {
-		fmt.Fprintf(w, "  --%s\n%sconfirm that data is deleted in bulk; without it, nothing is sent\n", yesFlag, detailIndent)
+	for _, s := range []struct {
+		available   bool
+		name, usage string
+	}{
+		{spec.Paged, allFlag, "read all pages and print them as one list; --limit is the size of the pages it reads"},
+		{spec.Batch(), batchFlag, "read NDJSON request envelopes from the inputs, one request per line\n" +
+			detailIndent + exampleLabel(spec) + ": " + spec.BatchExample},
+		{spec.Body == cli.BodyJSON, printFieldsFlag, "print the fields the body accepts as JSON, send nothing and exit"},
+		{spec.Changes, dryRunFlag, "check the input and print the request as JSON, send nothing and exit"},
+		{spec.Confirm, yesFlag, "confirm that data is deleted in bulk; without it, nothing is sent"},
+	} {
+		if s.available {
+			fmt.Fprintf(w, "  --%s\n%s%s\n", s.name, detailIndent, s.usage)
+		}
 	}
 }
 

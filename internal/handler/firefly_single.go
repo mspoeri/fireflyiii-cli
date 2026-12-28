@@ -117,7 +117,11 @@ func (r *fireflyRun) send(ctx context.Context, body []byte) error {
 
 // call sends one request and writes its result to standard output.
 func (r *fireflyRun) call(ctx context.Context, body io.Reader) error {
-	result, err := r.svc.Call(ctx, r.request(body))
+	call := r.svc.Call
+	if r.inv.All {
+		call = r.svc.CallAll
+	}
+	result, err := call(ctx, r.request(body))
 	if err != nil {
 		return callError(r.spec, err)
 	}

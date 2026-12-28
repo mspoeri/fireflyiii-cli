@@ -112,6 +112,17 @@ func (s *OperationsSuite) TestTable() {
 
 		s.Equal([]string{"application/vnd.api+json"}, create().Meta.Responses)
 	})
+
+	s.Run("the answer is a list if data is an array", func() {
+		for id, want := range map[string]bool{
+			"listAccount": true, "triggerRecurrenceRecurrence": true,
+			"getAccount": false, "getTag": false, "getAccountsAC": false, "deleteAccount": false, "downloadAttachment": false,
+		} {
+			create, ok := client.Bindings()[id]
+			s.Require().True(ok, id)
+			s.Equal(want, create().Meta.List, id)
+		}
+	})
 }
 
 func TestOperations(t *testing.T) {

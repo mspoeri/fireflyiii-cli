@@ -33,6 +33,7 @@ func fireflySpec(operation *port.FireflyOperation) cli.OperationSpec {
 		Body:         bodyKind(operation.Body),
 		BodyRequired: operation.BodyRequired,
 		Changes:      operation.Changes,
+		Paged:        operation.Paged,
 		Confirm:      slices.Contains(confirmedOperations(), operation.ID),
 	}
 	if operation.Body == port.BodyJSON {

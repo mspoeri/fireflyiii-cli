@@ -29,6 +29,11 @@ Type: "{{range $type.Slice}}{{.}}{{end}}",
 },
 {{- else}} Sample: {{template "sample" dict "Schema" . "Example" nil}},
 {{- end}}{{end}}}{{end -}}
+{{- /* list tells whether data in a 2xx answer is an array. */ -}}
+{{- define "list"}}{{$list := false}}
+{{- range .Responses}}{{if hasPrefix .StatusCode "2"}}{{range .Contents}}{{with .Schema.OAPISchema}}
+{{- with index .Properties "data"}}{{if .Value.Type.Is "array"}}{{$list = true}}{{end}}{{end}}
+{{- end}}{{end}}{{end}}{{end}}{{$list}}{{end -}}
 // Date is a value with the format date or date-time, as text. It is a type of its own only to be found by the checks of
 // dates.
 type Date string
@@ -62,6 +67,8 @@ type OperationMeta struct {
 	BodyField *FieldMeta
 	// Responses are the content types of the 2xx responses.
 	Responses []string
+	// List tells whether a 2xx response has a list in data, instead of one entry.
+	List bool
 }
 
 // ArgMeta describes a path argument.
@@ -151,6 +158,7 @@ func Bindings() map[string]func() Binding {
 					Responses: []string{
 {{- range .Responses}}{{if hasPrefix .StatusCode "2"}}{{range .Contents}}{{printf "%q" .ContentType}}, {{end}}{{end}}{{end -}}
 					},
+					List: {{template "list" .}},
 				},
 				Path: []any{ {{- range .PathParams}}&{{.GoVariableName}}, {{end -}} },
 {{- if .RequiresParamObject}}
