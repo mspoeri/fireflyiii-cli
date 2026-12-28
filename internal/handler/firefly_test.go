@@ -42,6 +42,9 @@ type fakeAPI struct {
 	closed  int
 	// last is the last request, without its body.
 	last port.FireflyRequest
+	// extent is the extent of every answer, and measured holds the answers for which it was asked.
+	extent   port.ListExtent
+	measured []string
 }
 
 // accountShape is the output of --print-fields for storeAccount.
@@ -120,6 +123,12 @@ func (f *fakeAPI) CallAll(_ context.Context, req port.FireflyRequest) (port.Fire
 	return f.answer("call all ", req)
 }
 
+func (f *fakeAPI) ExtentOf(answer []byte) port.ListExtent {
+	f.measured = append(f.measured, string(answer))
+
+	return f.extent
+}
+
 func (f *fakeAPI) answer(call string, req port.FireflyRequest) (port.FireflyResult, error) {
 	body := f.read(req)
 	f.calls = append(f.calls, strings.TrimSpace(call+body))
@@ -188,6 +197,7 @@ type FireflySuite struct {
 	readOnly bool
 	files    map[string]string
 	out      bytes.Buffer
+	log      bytes.Buffer // from the level warn on
 }
 
 func (s *FireflySuite) reset() {
@@ -195,6 +205,7 @@ func (s *FireflySuite) reset() {
 	s.readOnly = false
 	s.files = map[string]string{}
 	s.out.Reset()
+	s.log.Reset()
 }
 
 func (s *FireflySuite) SetupTest() { s.reset() }
@@ -227,8 +238,8 @@ func (s *FireflySuite) lines() []string {
 func (s *FireflySuite) runIO(ctx context.Context, streams cli.IO, inv cli.Invocation) error {
 	s.T().Helper()
 	svc := domain.NewFirefly(s.api, domain.FireflyOptions{ReadOnly: s.readOnly})
-	commands := handler.NewFireflyCommands(
-		streams, slog.New(slog.DiscardHandler), svc, handler.FireflySpecs(svc.Operations()), inv)
+	logger := slog.New(slog.NewTextHandler(&s.log, &slog.HandlerOptions{Level: slog.LevelWarn}))
+	commands := handler.NewFireflyCommands(streams, logger, svc, handler.FireflySpecs(svc.Operations()), inv)
 	for _, command := range commands {
 		if command.Name == inv.Group {
 			return command.Run(ctx, []string{"ignored"})
@@ -784,6 +795,64 @@ func (s *FireflySuite) TestAll() {
 			s.Require().ErrorIs(err, tc.err)
 			s.Require().NotErrorIs(err, apperror.ErrUsage)
 			s.Empty(s.out.String())
+		})
+	}
+}
+
+func (s *FireflySuite) TestCutOff() {
+	answer := `{"data": [1]}`
+	respond := func(extent port.ListExtent) {
+		s.api.extent = extent
+		s.api.respond = func(int, string) (port.FireflyResult, error) {
+			return s.api.result(port.ResultJSON, strings.NewReader(answer)), nil
+		}
+	}
+	cut, complete := port.ListExtent{Shown: 1, Total: 2, Cut: true}, port.ListExtent{}
+
+	s.Run("a page of a longer list is printed unchanged, with a warning", func() {
+		respond(cut)
+		inv := list()
+		inv.Query = map[string][]string{"accounts[]": {"3"}}
+
+		s.Require().NoError(s.run("", inv))
+
+		s.Equal(answer+"\n", s.out.String())
+		s.Equal([]string{s.out.String()}, s.api.measured, "the printed answer is measured")
+		s.Regexp(`^time=\S+ level=WARN msg="list is cut off" shown=1 total=2 hint="use --all for the whole list"\n$`,
+			s.log.String())
+	})
+
+	s.Run("a list that was not printed has no warning", func() {
+		respond(cut)
+		streams := s.streams("")
+		streams.Out = brokenWriter{}
+
+		s.Require().EqualError(s.runIO(s.T().Context(), streams, list()), "write output: broken")
+		s.Empty(s.log.String())
+	})
+
+	all, limit, number := list(), list(), list()
+	all.All = true
+	limit.Query = map[string][]string{"limit": {"1"}}
+	number.Query = map[string][]string{"page": {"1"}}
+	for name, tc := range map[string]*struct {
+		inv    cli.Invocation
+		stdin  string
+		extent port.ListExtent
+	}{
+		"a complete list":             {inv: list(), extent: complete},
+		"--all":                       {inv: all, extent: cut},
+		"--limit":                     {inv: limit, extent: cut},
+		"--page":                      {inv: number, extent: cut},
+		"--batch":                     {inv: batch("list"), stdin: "{}\n", extent: cut},
+		"an operation without a list": {inv: store(), stdin: "{}", extent: cut},
+	} {
+		s.Run(name+" has no warning", func() {
+			respond(tc.extent)
+
+			s.Require().NoError(s.run(tc.stdin, tc.inv))
+			s.NotEmpty(s.out.String())
+			s.Empty(s.log.String())
 		})
 	}
 }

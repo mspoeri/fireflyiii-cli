@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 
 	"github.com/mspoeri/fireflyiii-cli/internal/cli"
 	"github.com/mspoeri/fireflyiii-cli/internal/port"
@@ -125,7 +126,7 @@ func (r *fireflyRun) call(ctx context.Context, body io.Reader) error {
 	if err != nil {
 		return callError(r.spec, err)
 	}
-	err = r.write(result)
+	err = r.write(ctx, result)
 	if closeErr := result.Body.Close(); closeErr != nil && err == nil {
 		return fmt.Errorf("close response: %w", closeErr)
 	}
@@ -133,10 +134,10 @@ func (r *fireflyRun) call(ctx context.Context, body io.Reader) error {
 	return err
 }
 
-func (r *fireflyRun) write(result port.FireflyResult) error {
+func (r *fireflyRun) write(ctx context.Context, result port.FireflyResult) error {
 	switch result.Kind {
 	case port.ResultJSON:
-		return r.writeJSON(result.Body)
+		return r.writeJSON(ctx, result.Body)
 	case port.ResultBinary:
 		if _, err := io.Copy(r.streams.Out, result.Body); err != nil {
 			return outputError(err)
@@ -149,7 +150,7 @@ func (r *fireflyRun) write(result port.FireflyResult) error {
 }
 
 // writeJSON writes the document as received, but only if it is whole and valid, and with a newline at its end.
-func (r *fireflyRun) writeJSON(body io.Reader) error {
+func (r *fireflyRun) writeJSON(ctx context.Context, body io.Reader) error {
 	data, err := io.ReadAll(io.LimitReader(body, maxJSONResult+1))
 	switch {
 	case err != nil:
@@ -165,8 +166,23 @@ func (r *fireflyRun) writeJSON(body io.Reader) error {
 	if _, err := r.streams.Out.Write(data); err != nil {
 		return outputError(err)
 	}
+	r.warnCutOff(ctx, data)
 
 	return nil
+}
+
+// warnCutOff logs a warning if the printed answer is one page of a longer list and the command line does not show that
+// this is intended.
+func (r *fireflyRun) warnCutOff(ctx context.Context, answer []byte) {
+	_, limited := r.inv.Query["limit"]
+	_, paged := r.inv.Query["page"]
+	if !r.spec.Paged || r.inv.All || limited || paged || !r.logger.Enabled(ctx, slog.LevelWarn) {
+		return
+	}
+	if extent := r.svc.ExtentOf(answer); extent.Cut {
+		r.logger.WarnContext(ctx, "list is cut off", slog.Int("shown", extent.Shown), slog.Int("total", extent.Total),
+			slog.String("hint", "use --all for the whole list"))
+	}
 }
 
 // outputError tells a broken answer, which describes itself, from a failed write.

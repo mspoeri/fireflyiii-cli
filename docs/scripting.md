@@ -37,8 +37,8 @@ ff3 transactions list --start "$(date -v-30d +%F)" --end "$(date +%F)"
 
 ## Read all pages of a list
 
-A list command returns the first 50 entries. For transactions these are usually 50 splits. `--all` returns the whole
-list:
+A list command returns the first 50 entries. For transactions these are usually 50 splits. If there are more, a warning
+on stderr says so. `--all` returns the whole list:
 
 ```sh
 ff3 transactions list --all | jq -c '.data[]'
