@@ -206,10 +206,21 @@ func (e *fireflyEnv) start(t *testing.T) *firefly {
 }
 
 // loginPage starts a web server on the test network that is not Firefly III: like a login page in front of a server, it
-// answers every method and path with 200 and [loginPageHTML]. It is the web server of PHP in the Firefly III image, so
-// the tests need no further image. The function returns its base URL for the CLI under test; the container is removed
-// when t ends.
+// answers every method and path with 200 and [loginPageHTML]. It returns the base URL for the CLI under test.
 func (e *fireflyEnv) loginPage(t *testing.T) string {
+	t.Helper()
+
+	base, answer := e.phpServer(t, loginPageHTML)
+	require.Regexp(t, `^`+loginPageHTML+` text/html\b`, answer, "answer of the web server %s", base)
+
+	return base
+}
+
+// phpServer starts a web server on the test network that runs the PHP page for every method and path. It is the web
+// server of PHP in the Firefly III image, so the tests need no further image. The function returns its base URL for the
+// CLI under test, and the body and the media type of its answer to `GET /api/v1/about`, which must have status 200. The
+// container is removed when t ends.
+func (e *fireflyEnv) phpServer(t *testing.T, page string) (string, string) {
 	t.Helper()
 
 	name := e.network + "-page-" + randomSuffix()
@@ -221,13 +232,12 @@ func (e *fireflyEnv) loginPage(t *testing.T) string {
 	})
 	// For a path that does not exist, the web server of PHP runs the index.php of the directory.
 	mustDocker(t, "run", "--detach", "--name", name, "--network", e.network, "--label", e2eLabel,
-		"--env", "PAGE="+loginPageHTML, "--entrypoint", "sh", image(t, envFireflyImage), "-c",
+		"--env", "PAGE="+page, "--entrypoint", "sh", image(t, envFireflyImage), "-c",
 		`mkdir /tmp/page && printf %s "$PAGE" >/tmp/page/index.php && exec php -S 0.0.0.0:8080 -t /tmp/page`)
-	page := mustDocker(t, "exec", name, "curl", "--silent", "--show-error", "--fail", "--retry", "30",
+	answer := mustDocker(t, "exec", name, "curl", "--silent", "--show-error", "--fail", "--retry", "30",
 		"--retry-connrefused", "--retry-delay", "1", "--write-out", " %{content_type}", "http://localhost:8080/api/v1/about")
-	require.Regexp(t, `^`+loginPageHTML+` text/html\b`, page, "answer of the web server %s", name)
 
-	return "http://" + name + ":8080"
+	return "http://" + name + ":8080", answer
 }
 
 // randomSuffix returns a short random lower-case string for unique container and network names.
@@ -443,6 +453,9 @@ func TestFirefly(t *testing.T) {
 	// The dates in flags and arguments have one rule for all groups.
 	t.Run("dates", func(t *testing.T) {
 		suite.Run(t, &DatesSuite{env: env})
+	})
+	t.Run("all-pages", func(t *testing.T) {
+		suite.Run(t, &AllPagesSuite{env: env})
 	})
 	// One subtest per command group, named exactly like the group (docs/development.md, "Writing end-to-end tests").
 	t.Run("about", func(t *testing.T) {

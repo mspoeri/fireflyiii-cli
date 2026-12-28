@@ -34,7 +34,7 @@ const (
 	// recipeField is from "Change entries".
 	recipeField = `echo '{"notes": "shared with Alex"}' | ff3 accounts update 1`
 	// recipeSearch is from "Set a category on search results".
-	recipeSearch = `ff3 search transactions --limit 1000 \
+	recipeSearch = `ff3 search transactions --all \
   --query 'has_no_category:true type:withdrawal description_starts:"RAILWAY"' > found.json
 jq -c '.data[].attributes.transactions[] | {date, amount, description}' found.json
 `
@@ -768,7 +768,7 @@ func (s *PrintFieldsSuite) TestPartialSplits() {
 
 		s.Equal([]string{"e2e split 3", "e2e split 2"}, page("1"))
 		s.Equal([]string{"e2e split 1"}, page("2"))
-		// The page script of docs/scripting.md stops at this number: if it counted transactions, the script would end early.
+		// --all reads as many pages: if this number counted transactions, it would end early.
 		first := s.requireJSON(s.run(shared, "accounts", "list-transaction", "--limit", "2", account))
 		s.Equal(json.Number("2"), s.field(first, "meta", "pagination", "total_pages"))
 	})

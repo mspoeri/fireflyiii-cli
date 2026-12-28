@@ -31,6 +31,8 @@ const (
 	dryRun = "--dry-run"
 	// confirmFlag is the flag without which `data destroy`, `data purge` and `users delete` refuse to run.
 	confirmFlag = "--yes"
+	// allFlag is the flag of every operation that answers with one page of a list: it prints the entries of all pages.
+	allFlag = "--all"
 	// readOnlyFlag is the global flag that refuses every operation that changes something; envReadOnly is its variable.
 	readOnlyFlag = "--read-only"
 	envReadOnly  = "FIREFLY_READ_ONLY"
@@ -209,9 +211,9 @@ type operationHelp struct {
 	usage string
 	// args are the path arguments as `<name>`, in path order.
 	args []string
-	// flags are the entries of the Flags section in order, without those that the fields below stand for:
+	// flags are the entries of the Flags section in order, without `--all` and those that the fields below stand for:
 	// `--print-fields`, `--dry-run` and `--yes`. These follow in this order, and an operation without them must not list
-	// them.
+	// them. An operation with `--page` must list `--all` in front of `--batch`.
 	flags []helpFlag
 	// body are the top-level body fields of a JSON body in spec order; nil for an operation without a JSON body. An
 	// operation with a JSON body must list `--print-fields` and `--dry-run`.
@@ -224,9 +226,15 @@ type operationHelp struct {
 	confirm bool
 }
 
-// allFlags returns the entries of the whole Flags section: flags, then the ones that the other fields stand for.
+// allFlags returns the entries of the whole Flags section: flags with `--all`, then the ones that the other fields
+// stand for.
 func (h *operationHelp) allFlags() []helpFlag {
 	flags := slices.Clone(h.flags)
+	if slices.Contains(flags, helpFlag{entry: "--page integer"}) {
+		if batch := slices.Index(flags, batchFlag()); batch >= 0 {
+			flags = slices.Insert(flags, batch, helpFlag{entry: allFlag})
+		}
+	}
 	if h.body != nil {
 		flags = append(flags, helpFlag{entry: printFields})
 	}
