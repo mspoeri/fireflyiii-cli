@@ -250,30 +250,28 @@ func (s *APISuite) TestCheck() {
 		s.Require().NoError(check("https://firefly.test/base/", testToken))
 	})
 
-	const notHTTP = "firefly not configured: url is not an http or https URL; set FIREFLY_URL or --url"
-
-	const hasQuery = "firefly not configured: url contains a query or a fragment; set FIREFLY_URL or --url without it"
-
-	s.Run("names the setting to fix and repeats no value", func() {
-		for name, in := range map[string]struct{ address, token, want string }{
-			"no token": {testURL, "", "firefly not configured: token is empty; set FIREFLY_TOKEN or --token"},
-			"no url":   {"", testToken, "firefly not configured: url is empty; set FIREFLY_URL or --url"},
-			"neither":  {"", "", "firefly not configured: token is empty; set FIREFLY_TOKEN or --token"},
-			"line break": {
-				testURL, testToken + "\n", "firefly not configured: token contains a line break or another invalid character",
-			},
-			"no scheme":      {"user:pw@firefly.test", testToken, notHTTP},
-			"other scheme":   {"ftp://u:pw@firefly.test", testToken, notHTTP},
-			"no host":        {"http://", testToken, notHTTP},
-			"query":          {"https://u:pw@firefly.test/base?a=b", testToken, hasQuery},
-			"empty query":    {"https://u:pw@firefly.test/base?", testToken, hasQuery},
-			"fragment":       {"https://u:pw@firefly.test/base#top", testToken, hasQuery},
-			"empty fragment": {"https://u:pw@firefly.test/#", testToken, hasQuery},
+	s.Run("names the unusable setting and repeats no value", func() {
+		for name, in := range map[string]struct {
+			address, token string
+			want           error
+		}{
+			"no token":       {testURL, "", port.ErrTokenEmpty},
+			"no url":         {"", testToken, port.ErrURLEmpty},
+			"neither":        {"", "", port.ErrTokenEmpty},
+			"line break":     {testURL, testToken + "\n", port.ErrTokenInvalid},
+			"no scheme":      {"user:pw@firefly.test", testToken, port.ErrURLInvalid},
+			"other scheme":   {"ftp://u:pw@firefly.test", testToken, port.ErrURLInvalid},
+			"no host":        {"http://", testToken, port.ErrURLInvalid},
+			"query":          {"https://u:pw@firefly.test/base?a=b", testToken, port.ErrURLQuery},
+			"empty query":    {"https://u:pw@firefly.test/base?", testToken, port.ErrURLQuery},
+			"fragment":       {"https://u:pw@firefly.test/base#top", testToken, port.ErrURLQuery},
+			"empty fragment": {"https://u:pw@firefly.test/#", testToken, port.ErrURLQuery},
 		} {
 			err := check(in.address, in.token)
 
 			s.Require().ErrorIs(err, port.ErrNotConfigured, name)
-			s.Require().EqualError(err, in.want, name)
+			s.Require().ErrorIs(err, in.want, name)
+			s.Require().EqualError(err, "firefly not configured: "+in.want.Error(), name)
 		}
 	})
 
@@ -285,8 +283,8 @@ func (s *APISuite) TestCheck() {
 		err := New(slog.New(slog.DiscardHandler), opts).Check()
 
 		s.Require().ErrorIs(err, port.ErrNotConfigured)
-		s.Require().EqualError(err,
-			"firefly not configured: timeout is negative; set FIREFLY_TIMEOUT or --timeout (0 for no limit)")
+		s.Require().ErrorIs(err, port.ErrTimeoutNegative)
+		s.Require().EqualError(err, "firefly not configured: timeout is negative")
 	})
 
 	s.Run("Call checks the settings itself", func() {

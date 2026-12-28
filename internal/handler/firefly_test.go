@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"os"
@@ -257,6 +258,25 @@ func (s *FireflySuite) TestSettings() {
 			s.Require().ErrorIs(err, apperror.ErrConfig)
 			s.Require().EqualError(err, "invalid configuration: firefly not configured")
 			s.Empty(s.api.calls)
+		}
+	})
+
+	s.Run("the message says how to set the setting, if that helps", func() {
+		for want, finding := range map[string]error{
+			"token is empty; set FIREFLY_TOKEN or --token":                            port.ErrTokenEmpty,
+			"token contains a line break or another invalid character":                port.ErrTokenInvalid,
+			"url is empty; set FIREFLY_URL or --url":                                  port.ErrURLEmpty,
+			"url is not an http or https URL; set FIREFLY_URL or --url":               port.ErrURLInvalid,
+			"url contains a query or a fragment; set FIREFLY_URL or --url without it": port.ErrURLQuery,
+			"timeout is negative; set FIREFLY_TIMEOUT or --timeout (0 for no limit)":  port.ErrTimeoutNegative,
+		} {
+			s.api.checkErr = fmt.Errorf("%w: %w", port.ErrNotConfigured, finding)
+
+			err := s.run("", list())
+
+			s.Require().ErrorIs(err, apperror.ErrConfig)
+			s.Require().ErrorIs(err, finding)
+			s.Require().EqualError(err, "invalid configuration: firefly not configured: "+want)
 		}
 	})
 

@@ -91,18 +91,26 @@ func (a *API) Operations() []port.FireflyOperation {
 
 // Check reports missing or unusable settings.
 func (a *API) Check() error {
+	if err := checkSettings(&a.opts); err != nil {
+		return fmt.Errorf("%w: %w", port.ErrNotConfigured, err)
+	}
+
+	return nil
+}
+
+// checkSettings returns the first finding.
+func checkSettings(opts *Options) error {
 	switch {
-	case a.opts.Token == "":
-		return fmt.Errorf("%w: token is empty; set FIREFLY_TOKEN or --token", port.ErrNotConfigured)
-	case a.opts.URL == "":
-		return fmt.Errorf("%w: url is empty; set FIREFLY_URL or --url", port.ErrNotConfigured)
-	case strings.ContainsFunc(a.opts.Token, func(r rune) bool { return r < ' ' || r > '~' }):
-		return fmt.Errorf("%w: token contains a line break or another invalid character", port.ErrNotConfigured)
-	case a.opts.Timeout < 0:
-		return fmt.Errorf("%w: timeout is negative; set FIREFLY_TIMEOUT or --timeout (0 for no limit)",
-			port.ErrNotConfigured)
+	case opts.Token == "":
+		return port.ErrTokenEmpty
+	case opts.URL == "":
+		return port.ErrURLEmpty
+	case strings.ContainsFunc(opts.Token, func(r rune) bool { return r < ' ' || r > '~' }):
+		return port.ErrTokenInvalid
+	case opts.Timeout < 0:
+		return port.ErrTimeoutNegative
 	default:
-		return checkURL(a.opts.URL)
+		return checkURL(opts.URL)
 	}
 }
 
@@ -110,13 +118,12 @@ func (a *API) Check() error {
 func checkURL(raw string) error {
 	address, err := url.Parse(raw)
 	if err != nil || (address.Scheme != "http" && address.Scheme != "https") || address.Host == "" {
-		return fmt.Errorf("%w: url is not an http or https URL; set FIREFLY_URL or --url", port.ErrNotConfigured)
+		return port.ErrURLInvalid
 	}
 
 	// The path of the API is appended to the URL and would become a part of its query or fragment.
 	if strings.ContainsAny(raw, "?#") {
-		return fmt.Errorf("%w: url contains a query or a fragment; set FIREFLY_URL or --url without it",
-			port.ErrNotConfigured)
+		return port.ErrURLQuery
 	}
 
 	return nil

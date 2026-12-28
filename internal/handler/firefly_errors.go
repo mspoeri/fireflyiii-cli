@@ -23,13 +23,34 @@ var (
 const unexpectedFormat = "the server answered in a format this command does not return (for example a web page); " +
 	"check FIREFLY_URL"
 
-// settingsError adds the exit class to an error of the settings check.
+// settingsError adds the exit class to an error of the settings check, and how to set the setting.
 func settingsError(err error) error {
 	if errors.Is(err, port.ErrNotConfigured) {
-		return fmt.Errorf("%w: %w", apperror.ErrConfig, err)
+		return fmt.Errorf("%w: %w%s", apperror.ErrConfig, err, settingHint(err))
 	}
 
 	return err
+}
+
+// settingHint returns what follows the message about an unusable setting, or nothing if the message says enough.
+func settingHint(err error) string {
+	hints := []struct {
+		err  error
+		hint string
+	}{
+		{port.ErrTokenEmpty, "; set FIREFLY_TOKEN or --token"},
+		{port.ErrURLEmpty, "; set FIREFLY_URL or --url"},
+		{port.ErrURLInvalid, "; set FIREFLY_URL or --url"},
+		{port.ErrURLQuery, "; set FIREFLY_URL or --url without it"},
+		{port.ErrTimeoutNegative, "; set FIREFLY_TIMEOUT or --timeout (0 for no limit)"},
+	}
+	for _, h := range hints {
+		if errors.Is(err, h.err) {
+			return h.hint
+		}
+	}
+
+	return ""
 }
 
 // requestError describes a failed check of a single run in terms of the command line: the flag or argument with the

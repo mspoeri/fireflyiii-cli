@@ -14,6 +14,23 @@ var (
 	ErrTransport = errors.New("transport")
 )
 
+// The findings about unusable settings, each reported together with [ErrNotConfigured]. Their texts are part of the
+// output of the CLI. How to set a setting is not said here: that belongs to the command line.
+var (
+	// ErrTokenEmpty marks a missing token.
+	ErrTokenEmpty = errors.New("token is empty")
+	// ErrTokenInvalid marks a token that cannot be sent.
+	ErrTokenInvalid = errors.New("token contains a line break or another invalid character")
+	// ErrURLEmpty marks a missing address.
+	ErrURLEmpty = errors.New("url is empty")
+	// ErrURLInvalid marks an address that is not one of a web server.
+	ErrURLInvalid = errors.New("url is not an http or https URL")
+	// ErrURLQuery marks an address to which no path can be appended.
+	ErrURLQuery = errors.New("url contains a query or a fragment")
+	// ErrTimeoutNegative marks a timeout below zero.
+	ErrTimeoutNegative = errors.New("timeout is negative")
+)
+
 // The kinds of a [ResponseError]. Their texts are part of the output of the CLI.
 var (
 	// ErrUnauthorized marks an answer to a missing or wrong token.

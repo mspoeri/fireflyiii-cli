@@ -41,7 +41,7 @@ command line, and adapters connect it to Firefly III.
 | `internal/handler` | Names the commands, runs them, checks the text of JSON input, writes output and error texts | HTTP, the generated types |
 | `internal/domain` | Passes calls to the port | Command line, HTTP |
 | `internal/port` | Defines the interface `FireflyAPI`, the kinds of results and of errors | Status codes, content types, headers |
-| `internal/adapter/firefly` | Checks values and bodies against the API, sends requests, turns answers into results or errors | Command names, exit codes |
+| `internal/adapter/firefly` | Checks values and bodies against the API, sends requests, turns answers into results or errors | Command names, exit codes, flags, environment variables |
 | `internal/adapter/firefly/client` | Generated code only: client, models and table of operations | |
 
 - `internal/domain` adds nothing to a call, because the business logic is in Firefly III. The layer keeps the direction
@@ -373,7 +373,9 @@ example, `--user-agent`. The paths are relative to `cmd/internal/compose`:
 
 Text that has no valid form, such as a duration without a unit, is refused where it is parsed (`parseEnv`, and
 `config/internal/duration.go`). A value that the component cannot use, such as a negative timeout, is refused by the
-component: `Check` in `internal/adapter/firefly/api.go`. Both give exit code 2.
+component: `Check` in `internal/adapter/firefly/api.go`. The error has a sentinel in `internal/port/firefly_errors.go`,
+and `settingHint` in `internal/handler/firefly_errors.go` adds which variable and flag to set, where that
+helps. Both give exit code 2.
 
 To check, run `make lint unit-test`, and `make run-ff3 ARGS=help`, which must show the flag. These tests find a
 missing step:
