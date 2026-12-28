@@ -544,6 +544,9 @@ func TestFirefly(t *testing.T) {
 	t.Run("transaction-links", func(t *testing.T) {
 		suite.Run(t, &TransactionLinksSuite{env: env})
 	})
+	t.Run("tools", func(t *testing.T) {
+		suite.Run(t, &ToolsSuite{env: env})
+	})
 	t.Run("search", func(t *testing.T) {
 		suite.Run(t, &SearchSuite{env: env})
 	})
