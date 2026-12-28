@@ -46,4 +46,5 @@ Third-party software
 
 The program also contains the Go standard library and runtime, Go modules, and
 code from the templates of oapi-codegen. Their licenses and notices are in the
-directory internal/licenses/third_party of the source code.
+directory internal/licenses/third_party of the source code, and "ff3 licenses"
+prints them.

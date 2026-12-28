@@ -132,8 +132,8 @@ has its reason in that file.
 
 ## License texts
 
-The package `internal/licenses` embeds its `LICENSE`, its `NOTICE` and the files in its directory `third_party` for the
-program.
+The package `internal/licenses` embeds its `LICENSE`, its `NOTICE` and the files in its directory `third_party` in the
+program, and `ff3 licenses` prints them. So every release file, image and Homebrew installation contains them.
 
 `LICENSE` exists twice, because GitHub looks for it in the root, and Go embeds only regular files below the package.
 Change both together; a unit test compares them.

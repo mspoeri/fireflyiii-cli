@@ -273,3 +273,9 @@ cd fireflyiii-cli
 make build
 build/bin/ff3 version
 ```
+
+## License
+
+`ff3` is licensed under the GNU Affero General Public License, version 3 only (`AGPL-3.0-only`). `ff3 licenses` prints
+the text of this license, the notice for the API description of Firefly III, from which `ff3` is generated, and the
+licenses of all other software in the program. It needs no connection.
