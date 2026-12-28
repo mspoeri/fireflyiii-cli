@@ -1,6 +1,6 @@
 ---
 # Overlay on the vendored spec, applied by oapi-codegen (client.yaml): routes and fields that Firefly III 6.7.23 serves
-# or needs and that spec 6.7.8 lacks or gets wrong, and, at the end, the fields that the server ignores.
+# or needs and that spec 6.7.8 lacks or gets wrong, and, at the end, what the server ignores.
 # docs/firefly-iii-api.md has the evidence for every action.
 #
 # Rules ("Rules for the overlay" on the same page):
@@ -685,6 +685,43 @@ actions:
       - Recurrence
   # From here on: what the server accepts and ignores. ff3 refuses what is removed here, instead of reporting success.
   #
+  # Query parameters. The server returns one object or all results, whatever the page is.
+  - target: $.paths['/v1/exchange-rates/{id}'].get.parameters[?@.name=='limit']
+    description: The server returns one exchange rate.
+    remove: true
+  - target: $.paths['/v1/exchange-rates/{id}'].get.parameters[?@.name=='page']
+    description: The server returns one exchange rate.
+    remove: true
+  - target: $.paths['/v1/exchange-rates/{from}/{to}/{date}'].get.parameters[?@.name=='limit']
+    description: The server returns one exchange rate.
+    remove: true
+  - target: $.paths['/v1/exchange-rates/{from}/{to}/{date}'].get.parameters[?@.name=='page']
+    description: The server returns one exchange rate.
+    remove: true
+  - target: $.paths['/v1/tags/{tag}'].get.parameters[?@.name=='limit']
+    description: The server returns one tag.
+    remove: true
+  - target: $.paths['/v1/tags/{tag}'].get.parameters[?@.name=='page']
+    description: The server returns one tag.
+    remove: true
+  - target: $.paths['/v1/search/accounts'].get.parameters[?@.name=='limit']
+    description: The server returns all results on one page.
+    remove: true
+  - target: $.paths['/v1/search/accounts'].get.parameters[?@.name=='page']
+    description: The server returns all results on one page.
+    remove: true
+  - target: $.paths['/v1/rule-groups/{id}/test'].get.parameters[?@.name=='limit']
+    description: The server does not read it and returns all transactions.
+    remove: true
+  - target: $.paths['/v1/rule-groups/{id}/test'].get.parameters[?@.name=='search_limit']
+    description: The server does not read it and returns all transactions.
+    remove: true
+  - target: $.paths['/v1/rule-groups/{id}/test'].get.parameters[?@.name=='triggered_limit']
+    description: The server does not read it and returns all transactions.
+    remove: true
+  - target: $.paths['/v1/rule-groups/{id}/test'].get.parameters[?@.name=='page']
+    description: The server only repeats it in meta; every page has all transactions.
+    remove: true
   # Body fields that the server takes from the path or sets itself.
   - target: $.components.schemas.BudgetStore.properties.order
     description: A new budget always becomes the last one.

@@ -29,8 +29,6 @@ No command asks for confirmation.
   the money.
 - `recurrences list-transaction` and `link-types list-transaction` return all transactions if the recurrence or link
   type has none.
-- `search accounts` ignores `--limit` and `--page`.
-- `rule-groups test` ignores `--limit`, `--search-limit` and `--triggered-limit`.
 - `search transactions` ignores these operators, and `ff3` [warns](scripting.md#search-transactions) about them:
   - a misspelled one
   - one in front of a bracket: `tag:(a b)` searches for the words `a` and `b`
@@ -61,7 +59,8 @@ it before an [update](scripting.md#split-transactions), which deletes the splits
 
 ### Fields without effect
 
-`ff3` refuses the fields that Firefly III is known to [always ignore](firefly-iii-api.md#fields-without-effect).
+`ff3` refuses the fields and flags that Firefly III is known to
+[always ignore](firefly-iii-api.md#fields-without-effect).
 To make a currency primary, use `currencies set-primary` or the field `default`. To change the currency of a piggy bank,
 use `transaction_currency_id`.
 
