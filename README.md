@@ -4,7 +4,7 @@
     <img src="docs/assets/logo-light.svg" alt="ff3" height="180">
   </picture>
   <br>
-  Firefly III cli
+  ff3, a command line tool for Firefly III
 </h1>
 
 <p align="center">
@@ -20,6 +20,10 @@
 `ff3` is a command line tool for [Firefly III](https://www.firefly-iii.org/). Use it in a terminal, in a script or
 through an AI agent to list accounts, book expenses, edit rules and do nearly everything else the Firefly III API
 offers. If a request fails, it prints the reason and returns an exit code that a script can check.
+
+This is not an official Firefly III project. It builds on the work of
+[Firefly III](https://github.com/firefly-iii/firefly-iii) by James Cole and its contributors: the commands are generated
+from the official [API description](https://github.com/firefly-iii/api-docs).
 
 ## Examples
 
@@ -125,4 +129,4 @@ The agent has all rights of your user, because Firefly III has no read-only toke
 - For developers: [development](docs/development.md), [architecture](docs/architecture.md),
   [Firefly III API](docs/firefly-iii-api.md) and [releases](docs/releases.md)
 
-This is not an official Firefly III project. [MIT license](LICENSE).
+[MIT license](LICENSE).
