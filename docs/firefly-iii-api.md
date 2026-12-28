@@ -120,6 +120,7 @@ An operation that the overlay adds probably gets another ID when upstream adds i
 | `make generate` | An overlay action whose target is gone from the spec; a route that both the spec and the overlay add |
 | `TestGolden` (unit) | Commands, flags or routes that were added, removed or renamed |
 | `TestCompleteness` (unit) | An operation of the spec or the overlay without a command |
+| `TestBatchExamples` (unit) | An example line in the help that its own command refuses, that lacks a part or that is too long |
 | `TestOverlay` (unit) | An overlay action without its effect in the generated client |
 | `TestBodyNames`, `TestQueryNames` (unit) | A body field that looks like an ID, or a query parameter, that is new or gone, see [IDs](#ids) |
 | `TestPathArgs` (unit) | A path with arguments that is new or gone |

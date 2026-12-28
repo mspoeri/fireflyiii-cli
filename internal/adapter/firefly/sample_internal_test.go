@@ -56,8 +56,12 @@ func sampleBindings() map[string]func() client.Binding {
 					Summary: "Insight into expenses, grouped by asset account.",
 					Args:    []client.ArgMeta{},
 					Query: []client.QueryMeta{
-						{Name: "start", Explode: true, Required: true, Usage: "A date formatted YYYY-MM-DD.\n"},
-						{Name: "end", Explode: true, Required: true, Usage: "A date formatted YYYY-MM-DD.\n"},
+						{
+							Name: "start", Explode: true, Required: true, Usage: "A date formatted YYYY-MM-DD.\n", Format: "date",
+						},
+						{
+							Name: "end", Explode: true, Required: true, Usage: "A date formatted YYYY-MM-DD.\n", Format: "date",
+						},
 						{Name: "accounts[]", Explode: true, Usage: "The accounts to be included in t"},
 					},
 					Body:      "",

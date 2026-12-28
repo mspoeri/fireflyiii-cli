@@ -1,3 +1,34 @@
+{{- /* sample writes the example of Schema, or else Example. For an enum it is the first value if there is no example or
+if the example is none of the values. An example that is a date is left out, because the format says enough and upstream
+changes the dates of the examples with every version. A shorter one stays: a field with a date can have other values. */ -}}
+{{- define "sample"}}{{$value := .Example}}
+{{- with .Schema}}{{if .Example}}{{$value = .Example}}{{end}}
+{{- if and (hasPrefix .Format "date") (ge (len (printf "%v" $value)) (len "2006-01-02"))}}{{$value = ""}}{{end}}
+{{- if .Enum}}{{$example := printf "%v" $value}}{{$value = index .Enum 0}}
+{{- range .Enum}}{{if eq (printf "%v" .) $example}}{{$value = .}}{{end}}{{end}}{{end}}{{end}}
+{{- if eq $value nil}}""{{else}}{{printf "%q" (printf "%v" $value)}}{{end}}{{end -}}
+
+{{- /* field writes the FieldMeta of Schema without its type name. The field has the name Name. */ -}}
+{{- define "field"}}{{$schema := .Schema}}{{$list := false}}
+{{- if .Schema.Items}}{{$list = true}}{{$schema = .Schema.Items.Value}}{{end -}}
+{Name: {{printf "%q" .Name}}, {{if $list}}List: true, {{end -}}
+{{with $schema}}{{$type := .Type}}{{if .OneOf}}{{$type = (index .OneOf 0).Value.Type}}{{end -}}
+Type: "{{range $type.Slice}}{{.}}{{end}}",
+{{- if .Format}} Format: {{printf "%q" .Format}},{{end}}
+{{- if .AdditionalProperties.Schema}} FreeKeys: true, Fields: []FieldMeta{
+{{- $value := .AdditionalProperties.Schema.Value}}
+{{- range $name, $example := .Example}}
+{Name: {{printf "%q" $name}}, Type: "{{range $value.Type.Slice}}{{.}}{{end}}", Sample: {{printf "%q" (printf "%v" $example)}}},
+{{- end}}
+},
+{{- else if .Properties}}
+{{- if .Required}} Required: []string{ {{- range .Required}}{{printf "%q" .}}, {{end -}} },{{end}} Fields: []FieldMeta{
+{{- range $name, $property := .Properties}}{{if not $property.Value.ReadOnly}}
+{{template "field" dict "Name" $name "Schema" $property.Value}},
+{{- end}}{{end}}
+},
+{{- else}} Sample: {{template "sample" dict "Schema" . "Example" nil}},
+{{- end}}{{end}}}{{end -}}
 // Date is a value with the format date or date-time, as text. It is a type of its own only to be found by the check for
 // days that do not exist.
 type Date string
@@ -27,6 +58,8 @@ type OperationMeta struct {
 	Body string
 	// BodyRequired are the top-level fields that a JSON body must contain, from x-ff3-required in the overlay.
 	BodyRequired []string
+	// BodyField describes the JSON body, without a name; it is nil without a JSON body.
+	BodyField *FieldMeta
 	// Responses are the content types of the 2xx responses.
 	Responses []string
 }
@@ -35,6 +68,10 @@ type OperationMeta struct {
 type ArgMeta struct {
 	Name  string
 	Usage string
+	// Format is the format of the spec, for example "date"; empty without one.
+	Format string
+	// Sample is the example of the spec, or a value of the enum. It is empty for a date.
+	Sample string
 }
 
 // QueryMeta describes a query parameter.
@@ -44,6 +81,27 @@ type QueryMeta struct {
 	Required bool
 	Usage    string
 	Enum     []string
+	Format   string
+	// Sample is the example of the spec, or a value of the enum, for a list that of an item. It is empty for a date.
+	Sample string
+}
+
+// FieldMeta describes a field of a JSON body as far as an example of the body needs it.
+type FieldMeta struct {
+	Name string
+	// List tells whether the field takes a list; the rest then describes an item.
+	List bool
+	// FreeKeys tells whether an object takes any key.
+	FreeKeys bool
+	// Type is the JSON type, of a union that of its first alternative.
+	Type   string
+	Format string
+	// Sample is the example of the spec, or a value of the enum. It is empty for a date.
+	Sample string
+	// Required are the names of the required fields of an object.
+	Required []string
+	// Fields are the fields of an object without the read-only ones. An object of free keys has those of its example.
+	Fields []FieldMeta
 }
 
 // Bindings returns, per operation ID, a constructor of the values of one call. The entries hold no logic; package
@@ -68,22 +126,28 @@ func Bindings() map[string]func() Binding {
 					Summary: {{printf "%q" .Summary}},
 					Args: []ArgMeta{
 {{- range .PathParams}}
-						{Name: {{printf "%q" .ParamName}}, Usage: {{printf "%q" .Spec.Description}}},
+						{Name: {{printf "%q" .ParamName}}, Usage: {{printf "%q" .Spec.Description}},
+{{- with .Spec.Schema.Value.Format}} Format: {{printf "%q" .}},{{end}} Sample: {{template "sample" dict "Schema" .Spec.Schema.Value "Example" .Spec.Example}}},
 {{- end}}
 					},
 					Query: []QueryMeta{
-{{- range .QueryParams}}
+{{- range $param := .QueryParams}}
 						{Name: {{printf "%q" .ParamName}}, Explode: {{.Explode}}, Required: {{.Required}}, Usage: {{printf "%q" .Spec.Description}}, Enum: []string{
 {{- with .Spec.Schema.Value}}
 {{- if .Items}}{{range .Items.Value.Enum}}{{printf "%q" (printf "%v" .)}}, {{end}}{{end}}
 {{- range .Enum}}{{printf "%q" (printf "%v" .)}}, {{end}}
-{{- end}}}},
+{{- end}}}, Format: {{printf "%q" .Spec.Schema.Value.Format}}, Sample: {{with .Spec.Schema.Value -}}
+{{- if .Items}}{{template "sample" dict "Schema" .Items.Value "Example" nil}}
+{{- else}}{{template "sample" dict "Schema" . "Example" $param.Spec.Example}}{{end}}{{end}}},
 {{- end}}
 					},
 					Body: {{printf "%q" $body}},
 {{- if .HasBody}}{{with index .Spec.RequestBody.Value.Extensions "x-ff3-required"}}
 					BodyRequired: []string{ {{- range .}}{{printf "%q" .}}, {{end -}} },
 {{- end}}{{end}}
+{{- if hasSuffix $body "json"}}
+					BodyField: &FieldMeta{{template "field" dict "Name" "" "Schema" (index .Spec.RequestBody.Value.Content $body).Schema.Value}},
+{{- end}}
 					Responses: []string{
 {{- range .Responses}}{{if hasPrefix .StatusCode "2"}}{{range .Contents}}{{printf "%q" .ContentType}}, {{end}}{{end}}{{end -}}
 					},

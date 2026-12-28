@@ -97,6 +97,9 @@ type FireflyOperation struct {
 	// BodyRequired are the names of the top-level fields that a body must contain, because their values are lost
 	// otherwise. They are required in BodyFields too.
 	BodyRequired []string
+	// BodyExample is a small JSON body, with IDs that no object has. It passes the check, unless it has a placeholder for
+	// a value that could do harm. It is empty if the operation takes no JSON.
+	BodyExample string
 	// Results are the kinds a successful call can answer with.
 	Results []ResultKind
 }
@@ -107,6 +110,9 @@ type FireflyArg struct {
 	Usage string
 	// Mask is the text to show in place of the value, which is a secret. It is empty for any other argument.
 	Mask string
+	// Example is a valid value. If the operation changes something, it is a placeholder that names no object, and else it
+	// can name one that exists.
+	Example string
 }
 
 // FireflyParam is a parameter of an operation.
@@ -119,6 +125,9 @@ type FireflyParam struct {
 	Usage    string
 	// Enum holds the values the parameter accepts, in the order of the API description; empty if it is not an enum.
 	Enum []string
+	// Example is a valid value, for a list one of its values. If the operation changes something, it can be a placeholder
+	// that the check refuses. It is empty if an example of a call leaves the parameter out.
+	Example string
 }
 
 // FireflyField describes a field of a JSON body.

@@ -4,11 +4,16 @@ package compose_test
 
 import (
 	"bytes"
+	"encoding/json"
 	"errors"
 	"flag"
+	"fmt"
+	"io"
 	"io/fs"
 	"log/slog"
 	"maps"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -236,6 +241,185 @@ func (s *FireflyCommandsSuite) TestSafetyFlags() {
 		}
 		s.Equal([]string{"destroyData", "purgeData", "deleteUser"}, confirmed)
 	})
+}
+
+// example returns the example line for --batch in the help of spec, or an empty string without --batch. It requires
+// that no other line of the help has a brace.
+func (s *FireflyCommandsSuite) example(spec *cli.OperationSpec) string {
+	s.T().Helper()
+	const entry = "\n  --batch\n        read NDJSON request envelopes from the inputs, one request per line\n" +
+		"        example"
+	var help bytes.Buffer
+	config.CLIUsage(s.specs)(&help, spec.Group, spec.Verb)
+	before, after, found := strings.Cut(help.String(), entry)
+	line, after, _ := strings.Cut(after, "\n")
+	label := ": "
+	if spec.Body == cli.BodyJSON {
+		label = ", Firefly III can require more fields: "
+	}
+	line, labelled := strings.CutPrefix(line, label)
+	s.Equal(found, labelled, spec.OperationID)
+	s.Equal(spec.Batch(), found, spec.OperationID)
+	s.NotContains(before+after, "{", spec.OperationID)
+
+	return line
+}
+
+// batchOutput is the output line of a batch.
+type batchOutput struct {
+	Result string `json:"result"`
+	Error  string `json:"error"`
+}
+
+// runBatch runs the command of spec with --batch and line as its input, as a dry run if there is one, and returns the
+// result of the line. The server answers every request with an empty object of the first type that the command accepts.
+func (s *FireflyCommandsSuite) runBatch(url string, spec *cli.OperationSpec, line string) batchOutput {
+	s.T().Helper()
+	args := []string{"--url", url, "--token", "t", spec.Group, spec.Verb, "--batch"}
+	if spec.Changes {
+		args = append(args, "--dry-run")
+	}
+	var out bytes.Buffer
+	err := compose.RunCLI(s.T().Context(), compose.CLIProcess{
+		Args: args, LookupEnv: func(string) (string, bool) { return "", false },
+		Stdin: strings.NewReader(line), Stdout: &out, Stderr: io.Discard,
+	})
+	var output batchOutput
+	s.Require().NoError(json.Unmarshal(out.Bytes(), &output), "%s: %s", spec.OperationID, line)
+	s.Equal(output.Error != "", err != nil, "%s: %s", spec.OperationID, line)
+
+	return output
+}
+
+// refusedExamples returns the operations whose example is refused, with the error. If somebody replaces only the ID in
+// it, or nothing, it would delete data, grant a right, book a transaction or run rules.
+func refusedExamples() map[string]string {
+	const noDay = `query date: invalid value "0000-00-00", this day does not exist`
+	const noAccount = `query accounts[]: invalid value "<accounts[]>", expected integer`
+
+	return map[string]string{
+		"destroyData":                 `query objects: invalid value "<objects>", expected one of `,
+		"updateUser":                  "blocked: expected boolean, got string",
+		"triggerRecurrenceRecurrence": noDay,
+		"getCron":                     noDay,
+		"fireRule":                    noAccount,
+		"fireRuleGroup":               noAccount,
+	}
+}
+
+// requirePlaceholders requires that the arguments of an example that changes something name no object.
+func (s *FireflyCommandsSuite) requirePlaceholders(spec *cli.OperationSpec, line string) {
+	s.T().Helper()
+	var parts struct {
+		Path map[string]string `json:"path"`
+		Body any               `json:"body"`
+	}
+	s.Require().NoError(json.Unmarshal([]byte(line), &parts))
+	const unknownID = "999999999"
+	for name, value := range parts.Path {
+		s.Contains([]string{"<" + name + ">", unknownID}, value, spec.OperationID)
+	}
+	for _, id := range regexp.MustCompile(`"(?:id|\w+_id)":"?([^",}]*)`).FindAllStringSubmatch(line, -1) {
+		s.Equal(unknownID, id[1], spec.OperationID)
+	}
+	if len(spec.Args) > 0 {
+		s.requireBlank(spec.OperationID, parts.Body)
+	}
+	if spec.OperationID == "storePreference" { // replaces the preference of that name
+		s.Contains(line, `"name":"<name>"`)
+	}
+}
+
+// requireBlank requires that value, or every value in it, is a placeholder, a date or an ID that no object has.
+func (s *FireflyCommandsSuite) requireBlank(operation string, value any) {
+	s.T().Helper()
+	switch v := value.(type) {
+	case nil: // no body
+	case map[string]any:
+		for _, inner := range v {
+			s.requireBlank(operation, inner)
+		}
+	case []any:
+		for _, inner := range v {
+			s.requireBlank(operation, inner)
+		}
+	default:
+		s.Regexp(`^(<\w+>|2026-01-(01|31)|999999999)$`, fmt.Sprintf("%v", v), operation)
+	}
+}
+
+// TestBatchExamples goes through all operations, so that the help of a new one cannot show a line that it refuses.
+func (s *FireflyCommandsSuite) TestBatchExamples() {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		accepted, _, _ := strings.Cut(r.Header.Get("Accept"), ",")
+		w.Header().Set("Content-Type", accepted)
+		fmt.Fprint(w, "{}")
+	}))
+	defer server.Close()
+	count, refused := 0, refusedExamples()
+	for i := range s.specs {
+		spec := &s.specs[i]
+		line := s.example(spec)
+		if line == "" {
+			continue
+		}
+		count++
+		s.LessOrEqual(len(line), 300, spec.OperationID)
+
+		output := s.runBatch(server.URL, spec, line)
+		switch {
+		case refused[spec.OperationID] != "":
+			s.Equal("invalid", output.Result, spec.OperationID)
+			s.Contains(output.Error, refused[spec.OperationID], spec.OperationID)
+			delete(refused, spec.OperationID)
+		case spec.Changes:
+			s.Equal("planned", output.Result, "%s: %s: %s", spec.OperationID, line, output.Error)
+		default:
+			s.Equal("ok", output.Result, "%s: %s: %s", spec.OperationID, line, output.Error)
+		}
+		if spec.Changes {
+			s.requirePlaceholders(spec, line)
+		}
+
+		s.requireParts(spec, line)
+	}
+	s.Positive(count)
+	s.Empty(refused, "every operation of the list has been tested")
+}
+
+// requireParts requires that the example line has the parts that spec uses and no empty one. The check of the operation
+// has already refused unknown and missing names.
+func (s *FireflyCommandsSuite) requireParts(spec *cli.OperationSpec, line string) {
+	s.T().Helper()
+	var parts map[string]map[string]any
+	s.Require().NoError(json.Unmarshal([]byte(line), &parts))
+	for part, used := range map[string]bool{
+		"path": len(spec.Args) > 0, "query": len(spec.Params) > 0, "body": spec.Body == cli.BodyJSON,
+	} {
+		value, given := parts[part]
+		s.Equal(used, given, "%s: %s of %s", spec.OperationID, part, line)
+		if used {
+			s.NotEmpty(value, "%s: %s of %s", spec.OperationID, part, line)
+		}
+	}
+	required, period := 0, 0
+	for _, param := range spec.Params {
+		if param.Required {
+			required++
+			s.Contains(parts["query"], param.Name, spec.OperationID)
+		}
+		if param.Name == "start" || param.Name == "end" {
+			period++
+		}
+	}
+	switch {
+	case required > 0:
+		s.Len(parts["query"], required, "%s: %s", spec.OperationID, line)
+	case period == len(spec.Params):
+		s.Len(parts["query"], period, "%s: %s", spec.OperationID, line)
+	default:
+		s.Len(parts["query"], 1, "%s: %s", spec.OperationID, line)
+	}
 }
 
 // TestSwitchesAreNoValues requires that every flag in the help that does not come from the API is refused in the place

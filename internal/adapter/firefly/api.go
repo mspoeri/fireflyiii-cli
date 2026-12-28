@@ -297,20 +297,23 @@ func describe(b *binding) port.FireflyOperation {
 		Body:     b.meta().bodyKind(),
 		Results:  b.meta().resultKinds(),
 	}
-	for _, arg := range b.Meta.Args {
+	for i, arg := range b.Meta.Args {
 		operation.Args = append(operation.Args, port.FireflyArg{
 			Name: arg.Name, Usage: oneLine(arg.Usage), Mask: argMask(arg.Name),
+			Example: argExample(arg, valueKind(reflect.TypeOf(b.Path[i]).Elem()), operation.Changes),
 		})
 	}
 	for _, param := range b.Meta.Query {
 		elem, list := elemType(b.paramField(param.Name).Type())
 		operation.Params = append(operation.Params, port.FireflyParam{
 			Name: param.Name, Kind: valueKind(elem), List: list, Required: param.Required,
-			Usage: oneLine(param.Usage), Enum: param.Enum,
+			Usage: oneLine(param.Usage), Enum: param.Enum, Example: paramExample(param, valueKind(elem), operation.Changes),
 		})
 	}
+	keepExampleParams(operation.Params)
 	if b.Body != nil {
 		operation.BodyFields, operation.BodyRequired = bodyFields(b), b.Meta.BodyRequired
+		operation.BodyExample = bodyExample(&b.Meta)
 	}
 
 	return operation

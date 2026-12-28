@@ -208,8 +208,14 @@ func (s *APISuite) TestOperations() {
 			ID: "insightExpenseAsset", Resource: "insight",
 			Summary: "Insight into expenses, grouped by asset account.",
 			Params: []port.FireflyParam{
-				{Name: "start", Kind: port.ValueString, Required: true, Usage: "A date formatted YYYY-MM-DD."},
-				{Name: "end", Kind: port.ValueString, Required: true, Usage: "A date formatted YYYY-MM-DD."},
+				{
+					Name: "start", Kind: port.ValueString, Required: true, Usage: "A date formatted YYYY-MM-DD.",
+					Example: "2026-01-01",
+				},
+				{
+					Name: "end", Kind: port.ValueString, Required: true, Usage: "A date formatted YYYY-MM-DD.",
+					Example: "2026-01-31",
+				},
 				{
 					Name: "accounts[]", Kind: port.ValueInteger, List: true,
 					Usage: "The accounts to be included in t",
