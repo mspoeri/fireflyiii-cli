@@ -348,6 +348,87 @@ func (s *TransactionsSuite) TestMissingDays() {
 	})
 }
 
+// TestMissingDaysInBody covers a date whose day does not exist in a body. The server would book the transaction on
+// another day or today, and report success.
+func (s *TransactionsSuite) TestMissingDaysInBody() {
+	shared := s.env.shared
+	account := s.storeAccount(shared)
+	const reason = ", this day does not exist"
+
+	s.Run("store exits 2 and sends nothing", func() {
+		for _, date := range []string{"2026-02-30", "2026-13-01", " 2026-02-30", "2026-02-30T10:00:00+01:00", "2026-02-30Z"} {
+			description := "e2e missing day " + randomSuffix()
+			body := s.jsonBody(withdrawal(account, description, date, "1"))
+
+			res := s.runWith(shared, cliInput{stdin: body}, "transactions", "store")
+
+			s.requireUsage(res, `error: usage error: -: invalid request: transactions[0].date: invalid value "`+date+`"`+reason)
+			s.NotContains(s.accountDescriptions(shared, account), description, "the transaction must not exist")
+		}
+	})
+
+	s.Run("store finds the date in the second split", func() {
+		description := "e2e missing day " + randomSuffix()
+		body := withdrawal(account, description, "2026-05-03", "1")
+		second := s.bodySplit(withdrawal(account, description, "2026-02-30", "2"))
+		body["transactions"] = []any{s.bodySplit(body), second}
+		body["group_title"] = description
+
+		res := s.runWith(shared, cliInput{stdin: s.jsonBody(body)}, "transactions", "store")
+
+		s.requireUsage(res, `error: usage error: -: invalid request: transactions[1].date: invalid value "2026-02-30"`+reason)
+		s.NotContains(s.accountDescriptions(shared, account), description, "no split must exist")
+	})
+
+	s.Run("update exits 2 and leaves the transaction unchanged", func() {
+		group, journal := s.storeTransaction(shared,
+			withdrawal(account, "e2e missing day "+randomSuffix(), "2026-05-03", "1"))
+		before := s.transaction(shared, group)
+		body := s.jsonBody(map[string]any{"transactions": []any{
+			map[string]any{"transaction_journal_id": journal, "description": "e2e changed"},
+			map[string]any{"date": "2026-02-30"},
+		}})
+
+		res := s.runWith(shared, cliInput{stdin: body}, "transactions", "update", group)
+
+		s.requireUsage(res, `error: usage error: -: invalid request: transactions[1].date: invalid value "2026-02-30"`+reason)
+		s.Equal(before, s.transaction(shared, group))
+	})
+
+	s.Run("store --batch reports the line as invalid and sends the other one", func() {
+		wrong, right := "e2e missing day "+randomSuffix(), "e2e right day "+randomSuffix()
+		stdin := s.jsonBody(map[string]any{"body": withdrawal(account, wrong, "2026-02-30", "1")}) + "\n" +
+			s.jsonBody(map[string]any{"body": withdrawal(account, right, "2026-05-03", "1")}) + "\n"
+
+		res := s.runWith(shared, cliInput{stdin: stdin}, "transactions", "store", "--batch")
+
+		s.Require().Equal(1, res.exitCode, res.stderr)
+		lines := s.batch(res)
+		s.Require().Len(lines, 2)
+		s.Equal("invalid", lines[0].Result)
+		s.Equal(`transactions[0].date: invalid value "2026-02-30"`+reason, lines[0].Error)
+		s.Equal("ok", lines[1].Result)
+		descriptions := s.accountDescriptions(shared, account)
+		s.NotContains(descriptions, wrong)
+		s.Contains(descriptions, right)
+	})
+
+	s.Run("store takes existing days, other notations and any text", func() {
+		for date, want := range map[string]string{
+			"2028-02-29": "2028-02-29", "2026-06-01T10:00:00+02:00": "2026-06-01", "1 June 2026": "2026-06-01",
+		} {
+			body := withdrawal(account, "2026-02-30", date, "1")
+			s.bodySplit(body)["notes"] = "2026-02-30"
+
+			split := s.firstSplit(s.requireJSON(s.runWith(shared, cliInput{stdin: s.jsonBody(body)}, "transactions", "store")))
+
+			s.Equal("2026-02-30", s.str(split, "description"))
+			s.Equal("2026-02-30", s.str(split, "notes"))
+			s.Equal(want, s.str(split, "date")[:len(want)])
+		}
+	})
+}
+
 func (s *TransactionsSuite) TestListAttachment() {
 	shared := s.env.shared
 
