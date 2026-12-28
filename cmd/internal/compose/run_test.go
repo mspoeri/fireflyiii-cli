@@ -261,6 +261,38 @@ func (s *RunCLISuite) runBody(stdin string, args ...string) (string, error) {
 	return stdout, err
 }
 
+func (s *RunCLISuite) TestUnusableSettings() {
+	const address, token = "http://firefly.test", "t"
+	for name, in := range map[string]struct {
+		vars map[string]string
+		want string
+	}{
+		"nothing set": {nil, "token is empty; set FIREFLY_TOKEN or --token"},
+		"no address":  {map[string]string{"FIREFLY_TOKEN": token}, "url is empty; set FIREFLY_URL or --url"},
+		"line break in the token": {
+			map[string]string{"FIREFLY_URL": address, "FIREFLY_TOKEN": token + "\n"},
+			"token contains a line break or another invalid character",
+		},
+		"negative timeout": {
+			map[string]string{"FIREFLY_URL": address, "FIREFLY_TOKEN": token, "FIREFLY_TIMEOUT": "-1s"},
+			"timeout is negative; set FIREFLY_TIMEOUT or --timeout (0 for no limit)",
+		},
+		"another scheme": {
+			map[string]string{"FIREFLY_URL": "ftp://firefly.test", "FIREFLY_TOKEN": token},
+			"url is not an http or https URL; set FIREFLY_URL or --url",
+		},
+		"query in the address": {
+			map[string]string{"FIREFLY_URL": address + "?a=b", "FIREFLY_TOKEN": token},
+			"url contains a query or a fragment; set FIREFLY_URL or --url without it",
+		},
+	} {
+		_, err := s.run([]string{"about", "get"}, in.vars, nil)
+
+		s.Require().ErrorIs(err, apperror.ErrConfig, name)
+		s.Require().EqualError(err, "invalid configuration: firefly not configured: "+in.want, name)
+	}
+}
+
 func TestRun(t *testing.T) {
 	suite.Run(t, new(RunCLISuite))
 }
