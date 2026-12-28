@@ -90,9 +90,9 @@ exist or what else [Firefly III reports](scripting.md#create-entries).
 
 ### Confirmation
 
-`data destroy` and `data purge` delete data in bulk and run only with `--yes`, also with `--batch`. Without it, they
-fail with exit code 2 and send nothing. A dry run does not need it. No command asks a question, and no other command has
-this flag.
+`data destroy`, `data purge` and `users delete` delete data in bulk and run only with `--yes`, also with `--batch`.
+Without it, they fail with exit code 2 and send nothing. A dry run does not need it. No command asks a question, and no
+other command has this flag.
 
 ## Settings
 

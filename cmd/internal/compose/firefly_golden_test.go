@@ -234,7 +234,7 @@ func (s *FireflyCommandsSuite) TestSafetyFlags() {
 				confirmed = append(confirmed, spec.OperationID)
 			}
 		}
-		s.Equal([]string{"destroyData", "purgeData"}, confirmed)
+		s.Equal([]string{"destroyData", "purgeData", "deleteUser"}, confirmed)
 	})
 }
 

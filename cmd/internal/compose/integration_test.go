@@ -341,6 +341,7 @@ func (s *WireSuite) quotedSwitch(operation *cli.OperationSpec, c *call) {
 			continue
 		}
 		quoted[first+i] = c.args[first+i] + "--dry-run"
+		quoted = confirmed(operation, quoted) // the last check of the command line comes before those of the values
 		s.refused(input{command: quoted[:2], args: quoted[2:], stdin: c.body}, "<"+arg.Name+">: an ID is a number")
 	}
 }

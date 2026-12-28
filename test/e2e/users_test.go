@@ -505,7 +505,7 @@ func (s *UsersSuite) TestDelete() {
 	s.Run("delete removes the own user only and prints nothing", func() {
 		id, kept := s.storeUser(shared, newUserEmail()), s.storeUser(shared, newUserEmail())
 
-		res := s.run(shared, "users", "delete", id)
+		res := s.run(shared, "users", "delete", confirmFlag, id)
 
 		s.Require().Zero(res.exitCode, res.stderr)
 		s.Empty(res.stdout)
@@ -514,12 +514,40 @@ func (s *UsersSuite) TestDelete() {
 	})
 
 	s.Run("delete of an unknown id is not found", func() {
-		s.requireNotFound(s.run(shared, "users", "delete", unknownID))
+		s.requireNotFound(s.run(shared, "users", "delete", confirmFlag, unknownID))
 	})
 
 	s.Run("delete without the id is a usage error", func() {
 		s.requireUsage(s.run(shared, "users", "delete"),
 			"error: usage error: users delete: missing argument <id>, see 'ff3 help users delete'")
+	})
+
+	s.Run("delete without --yes is a usage error and deletes nothing, also with --batch", func() {
+		id := s.storeUser(shared, newUserEmail())
+
+		s.requireUsage(s.run(shared, "users", "delete", id), unconfirmedLine("users delete"))
+		s.requireUsage(s.runWith(shared, cliInput{stdin: `{"path":{"id":"` + id + `"}}` + "\n"},
+			"users", "delete", "--batch"), unconfirmedLine("users delete"))
+		s.NotNil(s.attributes(shared, id), "the user must be kept")
+	})
+
+	s.Run("delete --yes with --read-only is a usage error and deletes nothing", func() {
+		id := s.storeUser(shared, newUserEmail())
+
+		s.requireUsage(s.run(shared, readOnlyFlag, "users", "delete", confirmFlag, id), readOnlyLine("users delete"))
+		s.NotNil(s.attributes(shared, id), "the user must be kept")
+	})
+
+	s.Run("delete --dry-run needs no --yes, prints the request and deletes nothing, also with --batch", func() {
+		id := s.storeUser(shared, newUserEmail())
+
+		s.requirePlanned(s.run(shared, "users", "delete", dryRun, id),
+			`{"command":"users delete","result":"planned","path":{"id":"`+id+`"},"query":{}}`)
+		res := s.runWith(shared, cliInput{stdin: `{"path":{"id":"` + id + `"}}` + "\n"},
+			"users", "delete", dryRun, "--batch")
+		s.Require().Zero(res.exitCode, res.stderr)
+		s.Equal([]batchLine{plannedLine(1)}, s.batch(res))
+		s.NotNil(s.attributes(shared, id), "the user must be kept")
 	})
 
 	s.Run("delete --batch takes the ids from the path of each envelope and reports each result", func() {
@@ -529,7 +557,7 @@ func (s *UsersSuite) TestDelete() {
 			stdin.WriteString(`{"path":{"id":"` + id + `"}}` + "\n")
 		}
 
-		res := s.runWith(shared, cliInput{stdin: stdin.String()}, "users", "delete", "--batch")
+		res := s.runWith(shared, cliInput{stdin: stdin.String()}, "users", "delete", confirmFlag, "--batch")
 
 		s.Equal(1, res.exitCode, "exit code; stderr:\n%s", res.stderr)
 		lines := s.batch(res)
@@ -595,6 +623,7 @@ func (s *UsersSuite) TestHelp() {
 				args:    []string{"<id>"},
 				flags:   []helpFlag{batchFlag()},
 				changes: verb == "delete",
+				confirm: verb == "delete",
 			})
 		})
 	}

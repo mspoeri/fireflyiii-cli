@@ -167,8 +167,9 @@ The API description is not read at run time, so the types are checked when `ff3`
 the primary currency, so it is `set-primary`. An override is also the way to keep the name of a command when upstream
 renames its operation. Other irregular names of the API are kept.
 
-`confirmedOperations`, next to it, lists the operations that need `--yes`: `destroyData` and `purgeData`. An operation
-belongs there if one call can delete everything of a kind. Adding one breaks the scripts that use it.
+`confirmedOperations`, next to it, lists the operations that need `--yes`: `destroyData`, `purgeData` and `deleteUser`.
+An operation belongs there if one call can delete everything of a kind or of a user. Adding one breaks the scripts that
+use it.
 
 `cmd/internal/compose/testdata/commands.golden` lists every command with its flags and route. `TestGolden` compares it,
 so a new API description cannot rename a command unnoticed.
