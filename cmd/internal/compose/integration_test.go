@@ -25,6 +25,7 @@ import (
 
 	"github.com/mspoeri/fireflyiii-cli/cmd/internal/compose"
 	"github.com/mspoeri/fireflyiii-cli/cmd/internal/compose/config"
+	"github.com/mspoeri/fireflyiii-cli/internal/apperror"
 	"github.com/mspoeri/fireflyiii-cli/internal/cli"
 	"github.com/mspoeri/fireflyiii-cli/internal/handler"
 )
@@ -276,6 +277,212 @@ func (s *WireSuite) compare(c *call, r *route, got *request, command string) {
 		want = r.body[0]
 	}
 	s.Equal(want, got.header.Get("Content-Type"), command)
+}
+
+// TestNothingIsSent calls every operation that changes something in the ways that must not reach the server.
+// TestEveryOperation proves that the same calls send a request otherwise.
+func (s *WireSuite) TestNothingIsSent() {
+	d := s.readSpec()
+	routes := d.routes()
+	operations := handler.FireflySpecs(
+		compose.FireflyAdapter(slog.New(slog.DiscardHandler), config.Firefly{}).Operations())
+	tested := 0
+	for i := range operations {
+		operation := &operations[i]
+		if !operation.Changes {
+			continue
+		}
+		tested++
+		r := routes[operation.OperationID]
+		c := s.call(d, operation, &r)
+		for _, in := range c.inputs(s.T(), operation) {
+			s.dryRun(in)
+			in.args = append([]string{"--dry-run", "--dry-run=false"}, in.args...)
+			s.refused(in, "--dry-run given more than once")
+		}
+		s.quotedSwitch(operation, &c)
+		for _, param := range operation.Params {
+			if param.Kind == cli.ParamBool {
+				continue
+			}
+			for _, next := range noValues() {
+				args := slices.Concat([]string{"--" + param.Flag, next}, c.args[2:])
+				s.refused(input{command: c.args[:2], args: args, stdin: c.body}, "flag needs an argument: -"+param.Flag)
+			}
+		}
+	}
+	s.Positive(tested)
+}
+
+// quotedSwitch puts --dry-run into the arguments of a call, one after the other, as quotes and a variable in zsh do.
+func (s *WireSuite) quotedSwitch(operation *cli.OperationSpec, c *call) {
+	s.T().Helper()
+	first := len(c.args) - len(operation.Args)
+	for i, arg := range operation.Args {
+		quoted := slices.Clone(c.args)
+		quoted[first+i] += " --dry-run"
+		s.refused(input{command: quoted[:2], args: quoted[2:], stdin: c.body}, "the flag --dry-run is part of another")
+		if !strings.HasSuffix(strings.ToLower(arg.Name), "id") {
+			continue
+		}
+		quoted[first+i] = c.args[first+i] + "--dry-run"
+		s.refused(input{command: quoted[:2], args: quoted[2:], stdin: c.body}, "<"+arg.Name+">: an ID is a number")
+	}
+}
+
+// TestDryRunAfterValue has a value that is not forgotten.
+func (s *WireSuite) TestDryRunAfterValue() {
+	stdout, err := s.run(s.T().Context(), nil, "rules", "fire", "--start=2026-01-01", "--dry-run", "5")
+
+	s.Require().NoError(err)
+	s.Contains(stdout, `"query":{"start":"2026-01-01"}`)
+	s.Empty(s.got)
+}
+
+// noValues returns flags that no flag in front of them takes for its value.
+func noValues() []string { return []string{"--dry-run", "--dry-run=true", "--help"} }
+
+// TestForgottenValue covers calls that are right but for a forgotten value, so nothing else would stop the request.
+func (s *WireSuite) TestForgottenValue() {
+	for _, next := range noValues() {
+		for _, args := range [][]string{
+			{"rules", "fire", "--start", next, "5"},
+			{"rule-groups", "fire", "--end", next, "5"},
+			{"recurrences", "trigger", "--date", next, "1"},
+			{"cron", "get", "--date", next, "abc"},
+			{"data", "bulk-update-transactions", "--query", next},
+		} {
+			s.refused(input{command: args[:2], args: args[2:]}, "flag needs an argument: -"+args[2][2:]+", or write ")
+		}
+		for _, name := range config.GlobalFlags() {
+			s.refused(input{command: []string{"rules", "fire"}, args: []string{"5"}},
+				"flag needs an argument: -"+name+", or write ", "--"+name, next)
+		}
+	}
+}
+
+// input is one call of an operation, as the arguments behind the verb and the standard input.
+type input struct {
+	command []string // group and verb
+	args    []string
+	stdin   string
+}
+
+// inputs returns the call for the command line and, if the operation has a batch mode, as a batch.
+func (c *call) inputs(t *testing.T, operation *cli.OperationSpec) []input {
+	t.Helper()
+	inputs := []input{{command: c.args[:2], args: c.args[2:], stdin: c.body}}
+	if operation.Batch() {
+		line, err := json.Marshal(c.envelope)
+		if err != nil {
+			t.Fatalf("envelope: %v", err)
+		}
+		inputs = append(inputs, input{command: c.args[:2], args: []string{"--batch"}, stdin: string(line)})
+	}
+
+	return inputs
+}
+
+// dryRun requires that a dry run of the call succeeds without a request.
+func (s *WireSuite) dryRun(in input) {
+	s.T().Helper()
+	args := slices.Concat(in.command, []string{"--dry-run"}, in.args)
+
+	stdout, err := s.run(s.T().Context(), strings.NewReader(in.stdin), args...)
+
+	s.Require().NoError(err, args)
+	s.Contains(stdout, `"result":"planned"`, args)
+	s.Require().Empty(s.got, args)
+}
+
+// refused requires that the call fails as a usage error with the given text, without a request.
+func (s *WireSuite) refused(in input, text string, globalFlags ...string) {
+	s.T().Helper()
+	args := slices.Concat(globalFlags, in.command, in.args)
+
+	stdout, err := s.run(s.T().Context(), strings.NewReader(in.stdin), args...)
+
+	s.Require().ErrorIs(err, apperror.ErrUsage, args)
+	s.Require().ErrorContains(err, text, args)
+	s.Empty(stdout, args)
+	s.Require().Empty(s.got, args)
+}
+
+// unsendable is a call that is refused because of its input, with the reason.
+type unsendable struct {
+	single, batch input
+	reason        string
+}
+
+// unsendables returns calls for every check of the input that protects data on the server: the text of the JSON,
+// duplicate fields, the fields that must not be missing, and the days that do not exist.
+func unsendables() map[string]*unsendable {
+	const (
+		notUTF8 = "invalid JSON: not valid UTF-8; save the input as UTF-8 without a byte order mark"
+		noDay   = `invalid value "2026-02-30", this day does not exist`
+		lost    = "; without them Firefly III loses the current values"
+	)
+	call := func(group, verb, body, envelope, reason string, args ...string) *unsendable {
+		command := []string{group, verb}
+
+		return &unsendable{
+			single: input{command: command, args: args, stdin: body},
+			batch:  input{command: command, args: []string{"--batch"}, stdin: envelope},
+			reason: reason,
+		}
+	}
+
+	return map[string]*unsendable{
+		"text that is not UTF-8": call("categories", "update", "{\"name\":\"K\xfcche\"}",
+			"{\"path\":{\"id\":7},\"body\":{\"name\":\"K\xfcche\"}}", notUTF8, "7"),
+		"an unpaired surrogate": call("categories", "update", `{"name":"K\ud800che"}`,
+			`{"path":{"id":7},"body":{"name":"K\ud800che"}}`, `invalid JSON: unpaired surrogate \ud800`, "7"),
+		"a duplicate field": call("categories", "store", `{"name":"a","name":"b"}`,
+			`{"body":{"name":"a","name":"b"}}`, "duplicate fields: name"),
+		"a user without role and blocked": call("users", "update", `{"email":"a@example.com"}`,
+			`{"path":{"id":7},"body":{"email":"a@example.com"}}`, "missing fields: role, blocked"+lost, "7"),
+		"a preference without data": call("preferences", "store", `{"name":"a"}`,
+			`{"body":{"name":"a"}}`, "missing fields: data"+lost),
+		"an ID with more than a number": call("accounts", "delete", "", `{"path":{"id":"7 --dry-run"}}`,
+			"an ID is a number from 1 to 2147483646, written in digits only", "7x"),
+		"a day in the body": call("bills", "store", `{"date":"2026-02-30"}`,
+			`{"body":{"date":"2026-02-30"}}`, "date: "+noDay),
+		"a day in a flag": call("recurrences", "trigger", "",
+			`{"path":{"id":7},"query":{"date":"2026-02-30"}}`, noDay, "--date", "2026-02-30", "7"),
+		"a day in an argument": call("exchange-rates", "delete-on-date", "",
+			`{"path":{"from":"EUR","to":"USD","date":"2026-02-30"}}`, noDay, "EUR", "USD", "2026-02-30"),
+	}
+}
+
+// TestDryRunRefuses requires that a dry run refuses an input with the error and the output of the real run.
+func (s *WireSuite) TestDryRunRefuses() {
+	for name, tc := range unsendables() {
+		s.Run(name, func() {
+			s.refused(tc.single, tc.reason)
+			for _, in := range []input{tc.single, tc.batch} {
+				ctx, dryArgs := s.T().Context(), slices.Concat(in.command, []string{"--dry-run"}, in.args)
+
+				wantOut, want := s.run(ctx, strings.NewReader(in.stdin), slices.Concat(in.command, in.args)...)
+				s.Require().Error(want)
+				out, err := s.run(ctx, strings.NewReader(in.stdin), dryArgs...)
+
+				s.Require().EqualError(err, want.Error())
+				s.Equal(errors.Is(want, apperror.ErrUsage), errors.Is(err, apperror.ErrUsage), "exit code")
+				s.Equal(wantOut, out)
+				s.Empty(s.got)
+			}
+			var line struct {
+				Result string `json:"result"`
+				Error  string `json:"error"`
+			}
+			out, err := s.run(s.T().Context(), strings.NewReader(tc.batch.stdin),
+				slices.Concat(tc.batch.command, []string{"--dry-run"}, tc.batch.args)...)
+			s.Require().Error(err)
+			s.Require().NoError(json.Unmarshal([]byte(out), &line), out)
+			s.Equal("invalid", line.Result)
+			s.Contains(line.Error, tc.reason)
+		})
+	}
 }
 
 // brokenFile is a file on a disk that fails after the first part, but not before the server has got the request.

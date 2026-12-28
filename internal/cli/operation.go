@@ -46,6 +46,8 @@ const (
 type ArgSpec struct {
 	Name  string
 	Usage string
+	// Mask is the text to show in place of the value, which is a secret. It is empty for any other argument.
+	Mask string
 }
 
 // ParamSpec describes a flag of an operation.
@@ -78,6 +80,8 @@ type OperationSpec struct {
 	// BodyShape is the output of --print-fields: the fields of a JSON body at every level, as JSON text.
 	BodyShape string
 	Results   []ResultKind
+	// Changes tells whether the operation changes something, so that it has a dry run.
+	Changes bool
 }
 
 // Batch reports whether the operation has a batch mode: its body and its results must fit into lines of JSON.
@@ -98,4 +102,6 @@ type Invocation struct {
 	Batch  bool
 	// PrintFields asks for [OperationSpec.BodyShape] instead of a run; everything but the group and the verb is empty.
 	PrintFields bool
+	// DryRun asks for the requests to be checked and printed instead of sent.
+	DryRun bool
 }

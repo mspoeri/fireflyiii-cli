@@ -55,10 +55,20 @@ func (*fakeAPI) Operations() []port.FireflyOperation {
 		{
 			ID: "storeAccount", Resource: "accounts", Body: port.BodyJSON,
 			BodyFields: []port.FireflyField{{Name: "name"}},
-			Results:    []port.ResultKind{port.ResultJSON},
+			Results:    []port.ResultKind{port.ResultJSON}, Changes: true,
 		},
-		{ID: "deleteAccount", Resource: "accounts", Args: id, Results: []port.ResultKind{port.ResultEmpty}},
-		{ID: "uploadAttachment", Resource: "attachments", Args: id, Body: port.BodyBinary},
+		{
+			ID: "deleteAccount", Resource: "accounts", Args: id, Results: []port.ResultKind{port.ResultEmpty},
+			Changes: true,
+		},
+		{ID: "uploadAttachment", Resource: "attachments", Args: id, Body: port.BodyBinary, Changes: true},
+		{
+			ID: "getCron", Resource: "cron", Results: []port.ResultKind{port.ResultJSON}, Changes: true,
+			Args: []port.FireflyArg{{Name: "key", Mask: "[key]"}, {Name: "id"}},
+			Params: []port.FireflyParam{
+				{Name: "accounts[]", List: true}, {Name: "start_date"}, {Name: "force", Kind: port.ValueBoolean},
+			},
+		},
 	}
 }
 
@@ -243,10 +253,11 @@ func (s *FireflySuite) TestCommands() {
 		commands := handler.NewFireflyCommands(
 			cli.IO{}, slog.New(slog.DiscardHandler), svc, handler.FireflySpecs(svc.Operations()), cli.Invocation{})
 
-		s.Require().Len(commands, 2)
+		s.Require().Len(commands, 3)
 		s.Equal("accounts", commands[0].Name)
 		s.Equal([]string{"delete", "list", "store"}, commands[0].Verbs)
 		s.Equal("attachments", commands[1].Name)
+		s.Equal("cron", commands[2].Name)
 		for _, command := range commands {
 			s.NotEmpty(command.Summary)
 			s.Require().ErrorIs(command.Run(s.T().Context(), nil), apperror.ErrUsage)
@@ -448,6 +459,96 @@ func (s *FireflySuite) TestPrintFields() {
 		streams.Out = brokenWriter{}
 
 		s.Require().EqualError(s.runIO(s.T().Context(), streams, inv), "write output: broken")
+	})
+}
+
+func (s *FireflySuite) TestDryRun() {
+	const bodyLine = `{"command":"accounts store","result":"planned","path":{},"query":{},"body":`
+	dry := func(inv cli.Invocation) cli.Invocation {
+		inv.DryRun = true
+
+		return inv
+	}
+
+	s.Run("needs no settings, checks the request and prints it instead of sending it", func() {
+		s.api.checkErr = port.ErrNotConfigured
+
+		s.Require().NoError(s.run("{\n  \"a\": \"<b>\", \"c\": null\n}\n", dry(store())))
+		s.Equal([]string{bodyLine + `{"a":"<b>","c":null}}`}, s.lines())
+		s.Equal([]string{"validate {\n  \"a\": \"<b>\", \"c\": null\n}"}, s.api.calls)
+	})
+
+	s.Run("prints the flags with their API names, and a secret argument as its mask", func() {
+		s.Require().NoError(s.run("", dry(cli.Invocation{
+			Group: "cron", Verb: "get", Args: []string{"s3cret", "7"},
+			Query: map[string][]string{"accounts[]": {"1"}, "start_date": {"2026-01-31"}},
+		})))
+		s.Equal([]string{`{"command":"cron get","result":"planned","path":{"id":"7","key":"[key]"},` +
+			`"query":{"accounts[]":["1"],"start_date":"2026-01-31"}}`}, s.lines())
+		s.Equal([]string{"validate"}, s.api.calls)
+	})
+
+	s.Run("prints one line per input in their order", func() {
+		s.files = map[string]string{"b": `{"n":1}`, "a": `{"n":2}`}
+
+		s.Require().NoError(s.run("", dry(store("b", "a"))))
+		s.Equal([]string{bodyLine + `{"n":1}}`, bodyLine + `{"n":2}}`}, s.lines())
+		s.Equal([]string{`validate {"n":1}`, `validate {"n":2}`}, s.api.calls)
+	})
+
+	s.Run("an invalid input gives the error of a real run and no output", func() {
+		s.files = map[string]string{"valid": `{}`, "invalid": `{"bad":1}`}
+		inv := store("valid", "invalid")
+		want := s.run("", inv)
+		s.Require().ErrorIs(want, apperror.ErrUsage)
+
+		s.Require().EqualError(s.run("", dry(inv)), want.Error())
+		s.Empty(s.out.String())
+	})
+
+	s.Run("an invalid argument is an error, with or without an input", func() {
+		for _, inv := range []cli.Invocation{upload(), {Group: "accounts", Verb: "delete"}} {
+			inv.Args = []string{"x"}
+
+			s.Require().ErrorIs(s.run("", dry(inv)), apperror.ErrUsage)
+			s.Empty(s.out.String())
+		}
+	})
+
+	s.Run("does not open the file of an upload", func() {
+		s.Require().NoError(s.run("", dry(upload("missing"))))
+		s.Equal([]string{`{"command":"attachments upload","result":"planned","path":{"id":"1"},"query":{}}`}, s.lines())
+		s.Equal([]string{"validate"}, s.api.calls)
+	})
+
+	s.Run("reports a failed write", func() {
+		streams := s.streams("{}")
+		streams.Out = brokenWriter{}
+
+		s.Require().EqualError(s.runIO(s.T().Context(), streams, dry(store())), "write output: broken")
+	})
+}
+
+func (s *FireflySuite) TestBatchDryRun() {
+	const planned = `{"input":"-","line":1,"result":"planned","kind":"dry-run"}`
+	inv := batch("store")
+	inv.DryRun = true
+
+	s.Run("only valid lines are a success and need no settings", func() {
+		s.api.checkErr = port.ErrNotConfigured
+
+		s.Require().NoError(s.run(`{"body":{"a":1}}`, inv))
+		s.Equal([]string{planned}, s.lines())
+		s.Equal([]string{`validate {"a":1}`}, s.api.calls)
+	})
+
+	s.Run("an invalid line fails the run and does not stop it", func() {
+		s.Require().EqualError(s.run(`{"body":{"a":1}}`+"\n"+`{"body":{"bad":1}}`+"\n"+`{"x":1}`+"\n", inv), errBatch)
+		s.Equal([]string{
+			planned,
+			`{"input":"-","line":2,"result":"invalid","kind":"invalid-request","error":"unknown fields: bad"}`,
+			`{"input":"-","line":3,"result":"invalid","kind":"invalid-request","error":"unknown envelope key x"}`,
+		}, s.lines())
 	})
 }
 

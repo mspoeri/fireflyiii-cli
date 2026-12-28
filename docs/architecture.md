@@ -26,6 +26,8 @@ sequenceDiagram
     H->>H: JSON to standard output
 ```
 
+With `--dry-run`, the handler leaves out `Check` and `Call` and prints the request after `Validate`.
+
 An error goes back the same way to `cmd/ff3`, which turns it into the exit code.
 
 ## Layers
@@ -47,7 +49,10 @@ command line, and adapters connect it to Firefly III.
 - `internal/domain` adds nothing to a call, because the business logic is in Firefly III. The layer keeps the direction
   from handler to domain to port the same for every component.
 - `Validate` of the port does everything that `Call` does except sending. The handler needs it to check all inputs
-  before the first request.
+  before the first request, and a dry run ends there.
+- The adapter marks every operation that changes something (`Changes`): all but the GET requests, and two GET requests
+  that make the server act, `getCron` and `testNotification`. Only these have `--dry-run`. Check a new GET operation:
+  if it acts, add it to `changes` in `meta.go` and to `TestSafetyFlags`.
 - An answer crosses the port as a kind of result or a kind of error, never as a status code. A new kind of error needs a
   sentinel in `internal/port/firefly_errors.go`, a case in `statusKind` (`outcome.go` of the adapter) and a word in
   `answerKind` (`firefly_errors.go` of the handler).
@@ -172,8 +177,9 @@ the server.
 `--print-fields` with other arguments, a flag given twice, `--batch` where it is not supported, arguments, required
 flags. This happens before the address and the token are checked. An argument that begins with a dash is refused,
 because the flag package stops at the first argument and would take a later flag for a file name. A flag does not take
-the name of a switch or a global flag for its value: the value has been forgotten, and the switch would have no effect.
-An argument with such a name behind white space, as in `"1 --batch"`, is refused for the same reason.
+the name of a switch or a global flag for its value: `recurrences trigger --date --dry-run 1`, with a forgotten date,
+would send the request. An argument with such a name behind white space, as in `"1 --dry-run"`, is refused for the same
+reason.
 
 For each input, the handler first checks the text of the JSON (`firefly_json.go`, `firefly_duplicates.go`):
 
@@ -279,10 +285,12 @@ writes the result before it reads the next line.
 ## Secrets
 
 There are two: the access token, and the cron token, which is an argument of `cron get`. Neither may appear on standard
-error.
+error or in the output of a dry run.
 
 - Log lines and transport errors contain the route from the API description, such as `/v1/cron/{cliToken}`, and not
   the real URL. They also leave out content types, which a server can fill with anything.
+- The description of an operation gives a secret argument a mask (`argMask` in `redact.go`). A dry run prints the mask
+  and not the value.
 - `redact.go` replaces both tokens in error answers and transport errors, in case a server sends the request back. It
   works on decoded text, because JSON can write the same token in several ways.
 - `net/http` writes some messages to the standard logger and quotes the server there. `cmd/ff3/main.go` therefore

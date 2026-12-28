@@ -18,9 +18,9 @@ For example, `ff3 --timeout 1m accounts update 1 changes.json`:
 | inputs | `changes.json` | Files with the data to send; `-` or nothing means stdin |
 
 The order is fixed. A flag after an argument is an error. What follows a flag with a value is its value, but not if it is
-a switch such as `--batch`, a global flag or `--help`: that is an error, because the value is missing. To search for such
-a text, write `--query=--batch`. An argument such as `"1 --batch"` is an error too: the quotes make one argument of the ID
-and the flag, and so does a variable in zsh. If the argument is meant like that, write `--` before the arguments.
+a switch such as `--dry-run`, a global flag or `--help`: that is an error, because the value is missing. To search for such
+a text, write `--query=--batch`. An argument such as `"1 --dry-run"` is an error too: the quotes make one argument of the
+ID and the flag, and so does a variable in zsh. If the argument is meant like that, write `--` before the arguments.
 
 `list`, `get`, `store` (create), `update` and `delete` mean the same in every group. `list-<name>` lists what belongs to
 one entry: `accounts list-transaction 1` lists the transactions of account 1.
@@ -68,6 +68,24 @@ $ ff3 users store --print-fields
 
 The [list of all commands](../cmd/internal/compose/testdata/commands.golden) has one line per command, with its flags
 and the API route it uses.
+
+### Dry run
+
+Every command that changes something accepts `--dry-run`. It checks the input and prints the request instead of sending
+it, one line per request:
+
+```console
+$ echo '{"name": "Savings"}' | ff3 accounts update --dry-run 1
+{"command":"accounts update","result":"planned","path":{"id":"1"},"query":{},"body":{"name":"Savings"}}
+```
+
+`path` contains the arguments, `query` the flags with their [names in the API](#batch-input), and `body` the JSON input.
+Commands without JSON input have no `body`; the file of an upload is not opened. In place of the token of `cron get`,
+`[cron token]` is printed.
+
+A dry run needs no address and no token. It refuses every mistake in arguments, flags and JSON that a real run refuses
+before it sends anything. It does not report missing settings or a missing upload file, and it does not ask Firefly III,
+so it does not notice an ID that does not exist or what else [Firefly III reports](scripting.md#create-entries).
 
 ## Settings
 
@@ -151,8 +169,8 @@ To see each request with its route, status and duration, use `ff3 --log-level de
 
 | Code | Meaning |
 | --- | --- |
-| 0 | Success. With `--batch`: every line is `ok` and has no `error` |
-| 1 | Firefly III refused a request or did not answer, something else answered in its place, an answer cannot be shown, a file cannot be read, a batch line is not `ok`, or a batch was interrupted |
+| 0 | Success. With `--batch`: every line is `ok`, or `planned` in a dry run, and has no `error` |
+| 1 | Firefly III refused a request or did not answer, something else answered in its place, an answer cannot be shown, a file cannot be read, a batch line is neither `ok` nor `planned`, or a batch was interrupted |
 | 2 | Wrong command, flag, input or setting. Nothing was sent |
 
 After code 1, earlier requests of the same call may have been carried out, and the failed request too:
@@ -167,8 +185,8 @@ In a pipe you only see the code of the last command, see
 
 ## Output
 
-Stdout contains only the answer of Firefly III. Errors and log lines go to stderr. Commands without an answer, such as
-`delete`, print nothing.
+Stdout contains only the answer of Firefly III, or the request of a [dry run](#dry-run). Errors and log lines go to
+stderr. Commands without an answer, such as `delete`, print nothing.
 
 `attachments download` and the `data export-*` commands write the file to stdout, unchanged. If such a command fails,
 `> july.csv` leaves an empty file behind, because the shell creates it before `ff3` starts.
@@ -198,7 +216,8 @@ echo '{"query": {"start": "2026-07-01", "end": "2026-07-31", "accounts[]": [1, 2
 A line is not sent if it contains an unknown name, an empty list, an empty value in `query` (or one of only spaces), or
 a key that appears twice, in `body` too. A line may be up to 10 MiB. The number of lines is not limited.
 
-After `--batch`, `ff3` expects only file names. Flags and arguments go into the lines.
+After `--batch`, `ff3` expects only file names. Flags and arguments go into the lines. Only `--dry-run` stays on the
+command line and applies to all of them.
 
 Differences from a normal call:
 
@@ -225,7 +244,7 @@ Each line that was read gives one line of output, in the same order:
 | Key | Contains |
 | --- | --- |
 | `input`, `line` | The file (`-` for stdin) and the line number |
-| `result` | `ok`, `invalid`, `failed` or `unknown`, see [Check the results](scripting.md#check-the-results) |
+| `result` | `ok`, `invalid`, `failed` or `unknown`, see [Check the results](scripting.md#check-the-results); `planned` for a valid line of a [dry run](#dry-run) |
 | `kind` | More detail, see below |
 | `body` | The answer, only if `result` is `ok` |
 | `error` | The error message |
@@ -234,6 +253,7 @@ Each line that was read gives one line of output, in the same order:
 | `result` | Possible values of `kind` |
 | --- | --- |
 | `ok` | `json`, `binary` or `empty`: the type of the answer |
+| `planned` | `dry-run` |
 | `invalid` | `invalid-request` |
 | `failed` | `unauthorized`, `forbidden`, `not-found`, `rejected`, `redirected`, `server`, `unexpected` |
 | `unknown` | `transport` |

@@ -94,7 +94,7 @@ func synopsis(spec *cli.OperationSpec) string {
 }
 
 func writeOperationFlags(w io.Writer, spec *cli.OperationSpec) {
-	if len(spec.Params) == 0 && !spec.Batch() && spec.Body != cli.BodyJSON {
+	if len(spec.Params) == 0 && !spec.Batch() && spec.Body != cli.BodyJSON && !spec.Changes {
 		return
 	}
 	fmt.Fprint(w, "\nFlags:\n")
@@ -107,6 +107,10 @@ func writeOperationFlags(w io.Writer, spec *cli.OperationSpec) {
 	}
 	if spec.Body == cli.BodyJSON {
 		fmt.Fprintf(w, "  --%s\n%sprint the fields the body accepts as JSON, send nothing and exit\n", printFieldsFlag,
+			detailIndent)
+	}
+	if spec.Changes {
+		fmt.Fprintf(w, "  --%s\n%scheck the input and print the request as JSON, send nothing and exit\n", dryRunFlag,
 			detailIndent)
 	}
 }

@@ -229,6 +229,20 @@ func (s *APISuite) TestOperations() {
 		s.Equal([]string{"all", "asset", "cash"}, types.Enum)
 	})
 
+	s.Run("tells what changes something, also with a GET request", func() {
+		for id, want := range map[string]bool{
+			"updateAccount": true, "uploadAttachment": true, "deleteAccount": true, "getCron": true,
+			"listAccount": false, "downloadAttachment": false,
+		} {
+			s.Equal(want, operations[id].Changes, id)
+		}
+	})
+
+	s.Run("masks the only argument that is a secret", func() {
+		s.Equal("[cron token]", operations["getCron"].Args[0].Mask)
+		s.Empty(operations["deleteAccount"].Args[0].Mask)
+	})
+
 	s.Run("tells the body and result kinds", func() {
 		s.Equal(port.BodyJSON, operations["updateAccount"].Body)
 		s.Contains(operations["updateAccount"].BodyFields, port.FireflyField{

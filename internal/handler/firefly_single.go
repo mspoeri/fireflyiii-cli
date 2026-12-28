@@ -33,7 +33,7 @@ func (r *fireflyRun) single(ctx context.Context) error {
 			return requestError(r.spec, "", err)
 		}
 
-		return r.call(ctx, nil)
+		return r.send(ctx, nil)
 	}
 }
 
@@ -72,7 +72,7 @@ func (r *fireflyRun) singleJSON(ctx context.Context) error {
 		}
 	}
 	for _, doc := range documents {
-		if err := r.call(ctx, bytes.NewReader(doc.data)); err != nil {
+		if err := r.send(ctx, doc.data); err != nil {
 			return err
 		}
 	}
@@ -81,10 +81,13 @@ func (r *fireflyRun) singleJSON(ctx context.Context) error {
 }
 
 // singleBinary checks the values and then streams the one input. The first bytes are read before the request starts, so
-// that an input that cannot be read, such as a directory, sends nothing.
+// that an input that cannot be read, such as a directory, sends nothing. A dry run does not open the input.
 func (r *fireflyRun) singleBinary(ctx context.Context) error {
 	if err := r.svc.Validate(r.request(nil)); err != nil {
 		return requestError(r.spec, "", err)
+	}
+	if r.inv.DryRun {
+		return r.plan(nil)
 	}
 	var callErr error
 	err := cli.ForEachInput(r.streams, r.inv.Inputs, func(_ string, in io.Reader) error {
@@ -98,6 +101,18 @@ func (r *fireflyRun) singleBinary(ctx context.Context) error {
 	})
 
 	return errors.Join(callErr, err)
+}
+
+// send sends one checked request with the given JSON body, nil without one, or only prints it in a dry run.
+func (r *fireflyRun) send(ctx context.Context, body []byte) error {
+	switch {
+	case r.inv.DryRun:
+		return r.plan(body)
+	case body == nil:
+		return r.call(ctx, nil)
+	default:
+		return r.call(ctx, bytes.NewReader(body))
+	}
 }
 
 // call sends one request and writes its result to standard output.

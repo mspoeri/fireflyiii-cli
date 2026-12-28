@@ -32,12 +32,13 @@ func fireflySpec(operation *port.FireflyOperation) cli.OperationSpec {
 		Summary:      operation.Summary,
 		Body:         bodyKind(operation.Body),
 		BodyRequired: operation.BodyRequired,
+		Changes:      operation.Changes,
 	}
 	if operation.Body == port.BodyJSON {
 		spec.BodyFields, spec.BodyShape = fieldNames(operation.BodyFields), bodyShape(operation.BodyFields)
 	}
 	for _, arg := range operation.Args {
-		spec.Args = append(spec.Args, cli.ArgSpec{Name: arg.Name, Usage: arg.Usage})
+		spec.Args = append(spec.Args, cli.ArgSpec{Name: arg.Name, Usage: arg.Usage, Mask: arg.Mask})
 	}
 	for i := range operation.Params {
 		spec.Params = append(spec.Params, paramSpec(&operation.Params[i]))

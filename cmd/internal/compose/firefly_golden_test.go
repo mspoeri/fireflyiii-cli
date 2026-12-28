@@ -4,6 +4,7 @@ package compose_test
 
 import (
 	"bytes"
+	"errors"
 	"flag"
 	"io/fs"
 	"log/slog"
@@ -187,11 +188,38 @@ func (s *FireflyCommandsSuite) TestNames() {
 	s.Run("no operation has two equal flags or one that the CLI uses itself", func() {
 		for i := range s.specs {
 			spec := &s.specs[i]
-			seen := map[string]bool{"batch": true, "h": true, "help": true}
+			seen := map[string]bool{"batch": true, "print-fields": true, "dry-run": true, "h": true, "help": true}
 			for _, param := range spec.Params {
 				s.False(seen[param.Flag], "%s %s --%s", spec.Group, spec.Verb, param.Flag)
 				seen[param.Flag] = true
 			}
+		}
+	})
+}
+
+// accepts tells whether the command of spec knows flag, and requires that its help says the same.
+func (s *FireflyCommandsSuite) accepts(spec *cli.OperationSpec, flagName string) bool {
+	s.T().Helper()
+	_, err := config.LoadOperation(spec.Group, []string{spec.Verb, flagName}, s.specs)
+	accepted := !errors.Is(err, apperror.ErrInvalidFlag)
+	var help bytes.Buffer
+	config.CLIUsage(s.specs)(&help, spec.Group, spec.Verb)
+	s.Equal(accepted, strings.Contains(help.String(), "\n  "+flagName+"\n"), "help %s %s", spec.Group, spec.Verb)
+
+	return accepted
+}
+
+// TestSafetyFlags goes through all operations, so that a new one cannot change something without a dry run.
+func (s *FireflyCommandsSuite) TestSafetyFlags() {
+	s.Run("every operation that changes something has --dry-run, and no other one", func() {
+		for i := range s.specs {
+			spec := &s.specs[i]
+			route := s.operations[spec.OperationID].route
+			acts := !strings.HasPrefix(route, "GET ") ||
+				slices.Contains([]string{"getCron", "testNotification"}, spec.OperationID)
+
+			s.Equal(acts, spec.Changes, route)
+			s.Equal(acts, s.accepts(spec, "--dry-run"), route)
 		}
 	})
 }
@@ -212,11 +240,17 @@ func (s *FireflyCommandsSuite) TestSwitchesAreNoValues() {
 			}
 		}
 	}
-	s.Subset(slices.Collect(maps.Keys(switches)), []string{"batch", "print-fields"})
+	s.Subset(slices.Collect(maps.Keys(switches)), []string{"batch", "print-fields", "dry-run"})
 	for name := range switches {
 		_, err := config.LoadOperation("accounts", []string{"list", "--limit", "--" + name}, s.specs)
 		s.Require().ErrorIs(err, apperror.ErrInvalidFlag, name)
 	}
+
+	inv, err := config.LoadOperation("rules", []string{"fire", "--start=2026-01-01", "--dry-run", "5"}, s.specs)
+	s.Require().NoError(err, "the value of --start is there")
+	s.True(inv.DryRun)
+	s.Equal([]string{"2026-01-01"}, inv.Query["start"])
+	s.Equal([]string{"5"}, inv.Args)
 }
 
 // TestGlobalFlags keeps the names of the global flags free: behind the arguments, a global flag gets a hint of its own,

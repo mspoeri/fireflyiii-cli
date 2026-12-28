@@ -18,6 +18,16 @@ const (
 	tokenMask    = "[token]"
 )
 
+// argMask returns the text that replaces the value of a path argument wherever it is shown, or an empty string if the
+// value is no secret.
+func argMask(name string) string {
+	if name == cronTokenArg {
+		return cronMask
+	}
+
+	return ""
+}
+
 // redactor removes the access token and the cron token of a request from texts, in case a server or proxy echoes the
 // request.
 type redactor struct {
@@ -33,9 +43,9 @@ func newRedactor(token string, meta *operationMeta, args []string) *redactor {
 	}
 	add(token, tokenMask)
 	for i, arg := range meta.Args {
-		if arg.Name == cronTokenArg {
-			add(args[i], cronMask)
-			add(url.PathEscape(args[i]), cronMask)
+		if mask := argMask(arg.Name); mask != "" {
+			add(args[i], mask)
+			add(url.PathEscape(args[i]), mask)
 		}
 	}
 	// The longest first: a secret that starts with another one must not keep its rest.
