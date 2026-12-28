@@ -88,11 +88,17 @@ type OperationSpec struct {
 	Paged bool
 	// Confirm tells whether the operation runs only with [Invocation.Yes] or as a dry run.
 	Confirm bool
+	// Tool marks a command that is no operation of the API, but combines several of them. OperationID is then the one
+	// that changes something. A tool has no batch mode, and its dry run sends the requests that only read. It takes no
+	// inputs: Body is [BodyNone], so there are no fields to print either.
+	Tool bool
 }
 
-// Batch reports whether the operation has a batch mode: its body and its results must fit into lines of JSON.
+// Batch reports whether the operation has a batch mode: it is no tool, and its body and its results fit into lines of
+// JSON.
 func (s *OperationSpec) Batch() bool {
-	return s.Body != BodyBinary && (!slices.Contains(s.Results, ResultBinary) || slices.Contains(s.Results, ResultJSON))
+	return !s.Tool && s.Body != BodyBinary &&
+		(!slices.Contains(s.Results, ResultBinary) || slices.Contains(s.Results, ResultJSON))
 }
 
 // Invocation is one run of an operation as given on the command line.
