@@ -64,9 +64,3 @@ func (f *Firefly) Call(ctx context.Context, req port.FireflyRequest) (port.Firef
 
 	return f.api.Call(ctx, req)
 }
-
-// IgnoredSearchOperators returns the operators in a query for transactions that Firefly III drops without an error:
-// each name once, in the order of the query and in lower case.
-func (f *Firefly) IgnoredSearchOperators(query string) []string {
-	return f.api.IgnoredSearchOperators(query)
-}

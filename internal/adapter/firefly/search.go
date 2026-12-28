@@ -65,10 +65,10 @@ const invisible = "\x00\u00ad\u034f\u061c\u115f\u1160\u17b4\u17b5\u180e\u200b\u2
 	"\u2060\u2061\u2062\u2063\u2064\u2065\u206a\u206b\u206c\u206d\u206e\u206f\u2800\u3164\ufeff\uffa0" +
 	"\U0001d159\U0001d173\U0001d174\U0001d175\U0001d176\U0001d177\U0001d178\U0001d179\U0001d17a\U000e0020"
 
-// IgnoredSearchOperators returns the operators in query that Firefly III drops: names that it does not know or never
+// ignoredSearchOperators returns the operators in query that Firefly III drops: names that it does not know or never
 // applies, and any name that it loses because another name or a bracket follows before a value. Each name is there
 // once, in the order of the query and in lower case.
-func (*API) IgnoredSearchOperators(query string) []string {
+func ignoredSearchOperators(query string) []string {
 	effective := map[string]bool{}
 	for name := range strings.FieldsSeq(searchOperators) {
 		effective[name] = true
@@ -101,7 +101,7 @@ func (a *API) warnIgnoredOperators(ctx context.Context, operationID string, quer
 	if operationID != opSearchTransactions {
 		return
 	}
-	for _, name := range a.IgnoredSearchOperators(strings.Join(query["query"], " ")) {
+	for _, name := range ignoredSearchOperators(strings.Join(query["query"], " ")) {
 		a.logger.WarnContext(ctx, "search operator ignored by Firefly III", slog.String("operator", name))
 	}
 }

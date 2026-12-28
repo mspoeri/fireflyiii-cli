@@ -3,7 +3,6 @@
 package firefly
 
 import (
-	"log/slog"
 	"net/http"
 	"slices"
 	"strings"
@@ -24,7 +23,7 @@ func TestSearch(t *testing.T) {
 }
 
 func (*SearchSuite) ignored(query string) []string {
-	return New(slog.New(slog.DiscardHandler), Options{}).IgnoredSearchOperators(query)
+	return ignoredSearchOperators(query)
 }
 
 func (s *SearchSuite) TestKnownOperators() {
