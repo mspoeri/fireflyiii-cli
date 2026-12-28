@@ -136,9 +136,10 @@ $ echo '{"nmae": "Food"}' | ff3 categories store
 error: usage error: -: invalid request: unknown fields: nmae
 ```
 
-Missing fields, wrong dates and duplicate names are reported by Firefly III. Only a missing `role`
-or `blocked` in [`users update`](#users) is reported by `ff3`, before anything is sent. If Firefly III refuses one of
-several files, `ff3` stops there: the files before it have been created, the files after it have not been sent.
+Missing fields, wrong dates and duplicate names are reported by Firefly III. Only a missing `role` or `blocked` in
+[`users update`](#users) and a missing `data` in `preferences store` are reported by `ff3`, before anything is sent. If
+Firefly III refuses one of several files, `ff3` stops there: the files before it have been created, the files after it
+have not been sent.
 
 ## Change entries
 

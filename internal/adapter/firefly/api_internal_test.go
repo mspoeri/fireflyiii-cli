@@ -346,7 +346,7 @@ func (s *APISuite) TestValidate() {
 	})
 }
 
-// TestMissingFields covers a body without a required field, for the real operation and for one that requires two.
+// TestMissingFields covers a body without a required field, for the real operations and for one that requires two.
 func (s *APISuite) TestMissingFields() {
 	table := client.Bindings()
 	table["requiresTwo"] = func() client.Binding {
@@ -355,13 +355,18 @@ func (s *APISuite) TestMissingFields() {
 
 		return b
 	}
-	for name, in := range map[string]struct{ id, body, missing string }{
-		"a user without a role":  {"updateUser", `{"blocked":true}`, "role"},
-		"a user without blocked": {"updateUser", `{"role":"demo"}`, "blocked"},
-		"two missing fields":     {"requiresTwo", `{}`, "name, active"},
+	for name, in := range map[string]struct {
+		id            string
+		args          []string
+		body, missing string
+	}{
+		"a user without a role":     {"updateUser", []string{"1"}, `{"blocked":true}`, "role"},
+		"a user without blocked":    {"updateUser", []string{"1"}, `{"role":"demo"}`, "blocked"},
+		"a preference without data": {"storePreference", nil, `{"name":"a"}`, "data"},
+		"two missing fields":        {"requiresTwo", []string{"1"}, `{}`, "name, active"},
 	} {
 		request := func() port.FireflyRequest {
-			return port.FireflyRequest{OperationID: in.id, Args: []string{"1"}, Body: strings.NewReader(in.body)}
+			return port.FireflyRequest{OperationID: in.id, Args: in.args, Body: strings.NewReader(in.body)}
 		}
 		want := "invalid request: missing fields: " + in.missing +
 			"; without them Firefly III loses the current values"
