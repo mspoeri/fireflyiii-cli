@@ -289,4 +289,23 @@ func (s *APISuite) TestIgnoredOperatorWarning() {
 		s.Require().NoError(err)
 		s.NotContains(s.logs.String(), "level=WARN")
 	})
+
+	s.Run("warns once about a list of several pages", func() {
+		server := answers(
+			pageOf(1, 3, 3, transaction("1", "1")), pageOf(2, 3, 3, transaction("1", "1")),
+			pageOf(1, 3, 3, transaction("1", "1")), pageOf(3, 3, 3, transaction("2", "2")),
+		)
+		api := s.api(server)
+		api.table = client.Bindings()
+
+		_, err := api.CallAll(s.T().Context(), port.FireflyRequest{
+			OperationID: opSearchTransactions, Query: map[string][]string{"query": {"foo:1 bar:2 foo:3"}},
+		})
+
+		s.Require().NoError(err)
+		s.Len(server.queries, 4)
+		s.Equal(2, strings.Count(s.logs.String(), "level=WARN"))
+		s.Equal(1, strings.Count(s.logs.String(), "operator=foo"))
+		s.Equal(1, strings.Count(s.logs.String(), "operator=bar"))
+	})
 }

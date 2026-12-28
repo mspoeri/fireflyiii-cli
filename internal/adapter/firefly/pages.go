@@ -58,7 +58,7 @@ const (
 // An error of a call is returned as it is. The other errors are [port.ErrListChanged], [port.ErrPageIgnored],
 // [port.ErrListTooLarge] and [port.ErrNoList].
 func (a *API) CallAll(ctx context.Context, req port.FireflyRequest) (port.FireflyResult, error) {
-	data, err := a.readPage(ctx, req, 1, maxListBytes)
+	data, err := a.readPage(ctx, req, 1, maxListBytes, true)
 	if err != nil {
 		return port.FireflyResult{}, err
 	}
@@ -106,7 +106,7 @@ func (a *API) readPages(ctx context.Context, req port.FireflyRequest, first page
 	}
 	previous := first
 	for number := 2; number <= first.pages; number++ {
-		data, err := a.readPage(ctx, req, number, left)
+		data, err := a.readPage(ctx, req, number, left, false)
 		if err != nil {
 			return nil, err
 		}
@@ -139,7 +139,7 @@ func (a *API) readPages(ctx context.Context, req port.FireflyRequest, first page
 //
 // A change after this request does no harm to the pages read so far. On the pages to come it shows like any other.
 func (a *API) confirm(ctx context.Context, req port.FireflyRequest, p page) error {
-	data, err := a.readPage(ctx, req, p.current, maxListBytes)
+	data, err := a.readPage(ctx, req, p.current, maxListBytes, false)
 	if err != nil {
 		return err
 	}
@@ -154,8 +154,10 @@ func (a *API) confirm(ctx context.Context, req port.FireflyRequest, p page) erro
 	return nil
 }
 
-// readPage requests one page and returns its answer of at most limit bytes.
-func (a *API) readPage(ctx context.Context, req port.FireflyRequest, number, limit int) ([]byte, error) {
+// readPage requests one page and returns its answer of at most limit bytes. warn is as in send.
+func (a *API) readPage(
+	ctx context.Context, req port.FireflyRequest, number, limit int, warn bool,
+) ([]byte, error) {
 	if ctx.Err() != nil {
 		return nil, &port.TransportError{Cause: context.Cause(ctx)}
 	}
@@ -164,7 +166,7 @@ func (a *API) readPage(ctx context.Context, req port.FireflyRequest, number, lim
 	query["page"] = []string{strconv.Itoa(number)}
 	req.Query = query
 
-	result, err := a.Call(ctx, req)
+	result, err := a.send(ctx, req, warn)
 	if err != nil {
 		return nil, err
 	}
