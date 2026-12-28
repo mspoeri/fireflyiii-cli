@@ -270,6 +270,21 @@ func (s *UsersSuite) TestUpdate() {
 		}
 	})
 
+	// 6.7.23 cannot read the body and takes role and blocked as missing, see the case above.
+	s.Run("update with a body that is not UTF-8 is a usage error and keeps role and blocked", func() {
+		email := newUserEmail()
+		id := s.str(s.apiStore(shared, "/v1/users",
+			`{"email":"`+email+`","role":"demo","blocked":true,"blocked_code":"email_changed"}`), "id")
+		before := s.attributes(shared, id)
+		body := "{\"email\":\"\xfc" + email + `","role":"demo","blocked":true}`
+
+		res := s.runWith(shared, cliInput{stdin: body}, "users", "update", id)
+
+		s.requireUsage(res, "error: usage error: -: invalid request: invalid JSON: not valid UTF-8; "+
+			"save the input as UTF-8 without a byte order mark")
+		s.Equal(before, s.attributes(shared, id), "the user must be unchanged")
+	})
+
 	// The spec has one schema for body and answer, so no field of the answer is unknown.
 	s.Run("the attributes of get without nulls are a valid update", func() {
 		id, email := s.storeUser(shared, newUserEmail()), newUserEmail()

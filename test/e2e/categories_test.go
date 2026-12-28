@@ -284,6 +284,78 @@ func (s *CategoriesSuite) TestUpdate() {
 	})
 }
 
+// TestUnreadableJSON covers JSON that Go accepts and the JSON decoder of PHP does not. 6.7.23 takes such a body as
+// empty, so an update would report success and change nothing.
+func (s *CategoriesSuite) TestUnreadableJSON() {
+	shared := s.env.shared
+	const (
+		notUTF8  = "invalid JSON: not valid UTF-8; save the input as UTF-8 without a byte order mark"
+		unpaired = `invalid JSON: unpaired surrogate \ud800`
+	)
+	bodies := map[string]struct{ body, message string }{
+		"Latin-1 text":              {"{\"name\":\"K\xfcche\"}", notUTF8},
+		"an unpaired surrogate":     {`{"name":"K\ud800che"}`, unpaired},
+		"a Latin-1 key":             {"{\"n\xe4me\":\"Food\"}", notUTF8},
+		"an unpaired surrogate key": {`{"\ud800":"Food"}`, unpaired},
+	}
+
+	for name, tc := range bodies {
+		s.Run("update with "+name+" is a usage error and changes nothing", func() {
+			id := s.storeCategory(shared)
+			before := s.category(shared, id)
+
+			res := s.runWith(shared, cliInput{stdin: tc.body}, "categories", "update", id)
+
+			s.requireUsage(res, "error: usage error: -: invalid request: "+tc.message)
+			s.Equal(before, s.category(shared, id), "the category must be unchanged")
+		})
+	}
+
+	s.Run("update --batch reports the unreadable lines as invalid, sends the others and exits with 1", func() {
+		first, second, third := s.storeCategory(shared), s.storeCategory(shared), s.storeCategory(shared)
+		beforeFirst, beforeSecond, name := s.category(shared, first), s.category(shared, second), newCategoryName()
+		stdin := `{"path":{"id":` + first + "},\"body\":{\"name\":\"K\xfcche\"}}\n" +
+			`{"path":{"id":` + second + `},"body":{"name":"K\ud800che"}}` + "\n" +
+			`{"path":{"id":` + third + `},"body":{"name":"` + name + `"}}` + "\n"
+
+		res := s.runWith(shared, cliInput{stdin: stdin}, "categories", "update", "--batch")
+
+		s.Require().Equal(1, res.exitCode, res.stderr)
+		lines := s.batch(res)
+		s.Require().Len(lines, 3)
+		s.Equal([]string{"invalid", "invalid", "ok"}, []string{lines[0].Result, lines[1].Result, lines[2].Result})
+		s.Equal(notUTF8, lines[0].Error)
+		s.Equal(unpaired, lines[1].Error)
+		s.Equal(beforeFirst, s.category(shared, first), "the first category must be unchanged")
+		s.Equal(beforeSecond, s.category(shared, second), "the second category must be unchanged")
+		s.Equal(name, s.str(s.category(shared, third), "name"))
+	})
+
+	s.Run("store of two files sends nothing if the second one is not UTF-8", func() {
+		name := newCategoryName()
+		files := map[string]string{"a.json": `{"name":"` + name + `"}`, "b.json": "{\"name\":\"K\xfcche\"}"}
+
+		res := s.runWith(shared, cliInput{files: files}, "categories", "store", inputPath("a.json"), inputPath("b.json"))
+
+		s.requireUsage(res, "error: usage error: /in/b.json: invalid request: "+notUTF8)
+		s.NotContains(s.categoryNames(shared), name, "the category must not exist")
+	})
+
+	s.Run("update accepts UTF-8, a surrogate pair and an escaped backslash", func() {
+		for body, want := range map[string]string{
+			`{"notes":"K\u00fcche für"}`: "Küche für",
+			`{"notes":"\ud83d\ude00 😀"}`: "😀 😀",
+			`{"notes":"a\\ud800"}`:       `a\ud800`,
+		} {
+			id := s.storeCategory(shared)
+
+			s.requireJSON(s.runWith(shared, cliInput{stdin: body}, "categories", "update", id))
+
+			s.Equal(want, s.str(s.category(shared, id), "notes"), body)
+		}
+	})
+}
+
 func (s *CategoriesSuite) TestDelete() {
 	shared := s.env.shared
 
