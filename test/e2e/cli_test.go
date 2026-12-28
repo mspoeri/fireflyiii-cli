@@ -51,12 +51,35 @@ func (s *CLISuite) TestCommands() {
 		s.Regexp(`^\S+\n$`, res.stdout)
 	})
 
+	s.Run("licenses prints the project license, the upstream notice and the third-party notices", func() {
+		res := s.run(nil, "licenses")
+
+		s.Equal(0, res.exitCode, res.stderr)
+		s.Empty(res.stderr)
+		for _, text := range []string{
+			"Copyright (c) 2026 mspoeri",
+			"SPDX-License-Identifier: AGPL-3.0-only",
+			"https://github.com/mspoeri/fireflyiii-cli",
+			"https://github.com/firefly-iii/api-docs",
+			"GNU AFFERO GENERAL PUBLIC LICENSE",
+			"Copyright 2009 The Go Authors.",
+			"github.com/apapsch/go-jsonmerge/v2",
+			"github.com/google/uuid",
+			"github.com/oapi-codegen/oapi-codegen/v2",
+			"github.com/oapi-codegen/runtime",
+			"go.yaml.in/yaml/v3",
+		} {
+			s.Contains(res.stdout, text)
+		}
+	})
+
 	s.Run("help exits 0 and lists the commands", func() {
 		res := s.run(nil, "help")
 
 		s.Equal(0, res.exitCode, res.stderr)
 		s.Contains(res.stdout, "Usage: ff3")
 		s.Contains(res.stdout, "version")
+		s.Contains(res.stdout, "licenses")
 	})
 
 	s.Run("an unknown command is a usage error with exit code 2", func() {
