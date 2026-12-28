@@ -30,7 +30,9 @@ const (
 
 // reading returns the methods of the port that change nothing, whatever they are called with.
 func reading() []string {
-	return []string{"Check", "ExtentOf", "LinkTypes", "Links", "Operations", "Splits", "Validate"}
+	return []string{
+		"Check", "ExtentOf", "LinkTypes", "Links", "MaxLength", "Operations", "Splits", "StoredText", "Validate",
+	}
 }
 
 // changingMethod is a call of a method of the port that can change something.

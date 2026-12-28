@@ -74,7 +74,8 @@ only the server is new, start at step 3 below.
    `operatorsWithoutEffect` in the same file lists the operators that the server knows but never applies. The `search`
    tests fail if it starts to apply one. To find new ones, look in `updateCollector` of `OperatorQuerySearch.php` for a
    branch that does nothing.
-10. Update the versions and the facts in the comments of `overlay.yaml` and `search.go`, in
+10. Compare the rules in `text.go` of the adapter with the sources that its comments name.
+11. Update the versions and the facts in the comments of `overlay.yaml`, `search.go` and `text.go`, in
     [Known limits](known-limits.md), in [Search transactions](scripting.md#search-transactions) and on this page.
 
 ### New, renamed and removed operations

@@ -10,6 +10,7 @@ type FireflyAPI interface {
 	OperationAPI
 	ListAPI
 	LinkAPI
+	TextRules
 }
 
 // OperationAPI is the catalogue of operations, a check that sends nothing, and a call.
@@ -91,6 +92,27 @@ type Link struct {
 	// From and To are journal IDs.
 	From, To string
 }
+
+// TextRules tells how Firefly III takes a text, before it is sent. The methods send nothing.
+type TextRules interface {
+	// StoredText returns the form of a text that Firefly III keeps as it is. Firefly III cleans the text that it
+	// receives, so only this form is stored or, for a query, read as it was sent. It is empty if nothing is left.
+	StoredText(field TextField, text string) string
+	// MaxLength returns the number of characters that Firefly III accepts in a field, or 0 if that is left to the server.
+	MaxLength(field TextField) int
+}
+
+// TextField is a field whose text Firefly III cleans in its own way.
+type TextField int
+
+// The text fields.
+const (
+	TextTag TextField = iota
+	TextCategory
+	TextNote
+	TextGroupTitle
+	TextQuery
+)
 
 // FireflyRequest is one call of an operation.
 type FireflyRequest struct {
