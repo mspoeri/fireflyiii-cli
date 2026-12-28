@@ -233,6 +233,7 @@ func (s *DryRunSuite) TestQuotedValue() {
 
 	s.Run("search transactions takes such a text", func() {
 		s.requireJSON(s.run(s.env.shared, "search", "transactions", "--query", "e2e "+dryRun+" "+randomSuffix()))
+		s.requireJSON(s.run(s.env.shared, "search", "transactions", "--query", dryRun+" "+randomSuffix()))
 	})
 }
 
