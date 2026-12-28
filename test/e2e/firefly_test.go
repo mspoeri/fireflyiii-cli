@@ -437,6 +437,9 @@ func TestFirefly(t *testing.T) {
 	t.Run("flag-order", func(t *testing.T) {
 		suite.Run(t, &FlagOrderSuite{env: env})
 	})
+	t.Run("batch-example", func(t *testing.T) {
+		suite.Run(t, &BatchExampleSuite{env: env})
+	})
 	// One subtest per command group, named exactly like the group (docs/development.md, "Writing end-to-end tests").
 	t.Run("about", func(t *testing.T) {
 		suite.Run(t, &AboutSuite{env: env})
