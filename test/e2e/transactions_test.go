@@ -233,6 +233,80 @@ func (s *TransactionsSuite) TestList() {
 	})
 }
 
+// TestUnreadableDates covers the commands that ignore a date the server cannot read (docs/known-limits.md, "Ignored
+// filters"). ff3 cannot refuse such a date: the server also reads "tomorrow", and only PHP knows what is a date.
+func (s *TransactionsSuite) TestUnreadableDates() {
+	shared := s.env.shared
+	account := s.storeAccount(shared)
+	group, _ := s.storeTransaction(shared, withdrawal(account, "e2e date "+randomSuffix(), "2026-08-14", "1"))
+
+	s.Run("list ignores a start date that it cannot read on 6.7.23", func() {
+		s.NotContains(s.ids(s.allPages(shared, "transactions", "list", "--start", "2030-01-01")), group)
+		s.Contains(s.ids(s.allPages(shared, "transactions", "list", "--start", "nonsense")), group)
+	})
+
+	s.Run("list --batch ignores a start date that it cannot read on 6.7.23", func() {
+		stdin := `{"query":{"start":"nonsense","end":"2026-08-14","limit":1000}}` + "\n"
+
+		lines := s.batch(s.runWith(shared, cliInput{stdin: stdin}, "transactions", "list", "--batch"))
+
+		s.Require().Len(lines, 1)
+		s.Equal("ok", lines[0].Result)
+		s.Contains(s.ids(s.items(s.decodeJSON(lines[0].Body), "data")), group)
+	})
+
+	s.Run("list reads dates in other notations", func() {
+		for _, start := range []string{"1 January 2030", "2030-01-01T00:00:00+02:00", "tomorrow"} {
+			s.NotContains(s.ids(s.allPages(shared, "transactions", "list", "--start", start)), group, start)
+		}
+	})
+
+	budget := s.storeBudget(shared)
+	category := s.str(s.apiStore(shared, "/v1/categories", `{"name":"e2e category `+randomSuffix()+`"}`), "id")
+	tagName := "e2e tag " + randomSuffix()
+	tag := s.str(s.apiStore(shared, "/v1/tags", `{"tag":"`+tagName+`"}`), "id")
+	recurrence, _ := s.storeRecurrence(shared)
+	s.storeBudgetLimit(shared, budget, "2026-08-01", "2026-08-31", "20")
+	s.apiStore(shared, "/v1/transactions", s.jsonBody(map[string]any{"transactions": []any{map[string]any{
+		"type": "withdrawal", "description": "e2e filed", "date": "2026-08-14", "amount": "1", "source_id": account,
+		"destination_name": "e2e filed shop", "budget_id": budget, "category_id": category, "tags": []string{tagName},
+	}}}))
+	for _, args := range [][]string{
+		{"budgets", "list"},
+		{"budgets", "get", budget},
+		{"budgets", "list-limit", budget},
+		{"budgets", "list-transaction", budget},
+		{"budgets", "list-transaction-without-budget"},
+		{"categories", "get", category},
+		{"categories", "list-transaction", category},
+		{"currencies", "list-budget-limit", "EUR"},
+		{"currencies", "list-transaction", "EUR"},
+		{"link-types", "list-transaction", "1"},
+		{"recurrences", "list-transaction", recurrence},
+		{"tags", "list-transaction", tag},
+	} {
+		s.Run(args[0]+" "+args[1]+" ignores dates that it cannot read on 6.7.23", func() {
+			dated := append([]string{args[0], args[1], "--start", "nonsense", "--end", "nonsense"}, args[2:]...)
+
+			want := s.field(s.requireJSON(s.run(shared, args...)), "data")
+			s.NotEmpty(want)
+			s.Equal(want, s.field(s.requireJSON(s.run(shared, dated...)), "data"))
+		})
+	}
+
+	s.Run("currencies list-account ignores a date that it cannot read on 6.7.23", func() {
+		want := s.ids(s.allPages(shared, "currencies", "list-account", "EUR"))
+
+		s.Equal(want, s.ids(s.allPages(shared, "currencies", "list-account", "--date", "nonsense", "EUR")))
+	})
+
+	s.Run("insight expense-total reports a date that it cannot read", func() {
+		res := s.run(shared, "insight", "expense-total", "--start", "nonsense", "--end", "2030-12-31")
+
+		s.requireFailure(res, 1, `(?m)^error: firefly api: rejected: The start is not a valid date\.`)
+	})
+}
+
 func (s *TransactionsSuite) TestListAttachment() {
 	shared := s.env.shared
 
