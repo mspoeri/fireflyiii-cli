@@ -27,8 +27,8 @@ No command asks for confirmation.
   left, you get the data of all accounts.
 - `insight transfer-total`, `transfer-tag` and `transfer-no-tag` apply `--accounts` only to the account that receives
   the money.
-- `recurrences list-transaction` and `link-types list-transaction` return the transactions of all recurrences or link
-  types.
+- `recurrences list-transaction` and `link-types list-transaction` return all transactions if the recurrence or link
+  type has none.
 - `search accounts` ignores `--limit` and `--page`.
 - `rule-groups test` ignores `--limit`, `--search-limit` and `--triggered-limit`.
 - `search transactions` ignores these operators, and `ff3` [warns](scripting.md#search-transactions) about them:
