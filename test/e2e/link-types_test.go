@@ -185,16 +185,25 @@ func (s *LinkTypesSuite) TestList() {
 	})
 }
 
-// TestListTransaction does not assert that a list lacks the transactions of other link types: 6.7.23 does not filter
-// this list by the link type (a new link type without links lists all transactions).
+// TestListTransaction expects an error of the server: 6.7.23 filters this list by the link type only if the link type
+// links transactions. Without any, it returns all transactions of the user.
 func (s *LinkTypesSuite) TestListTransaction() {
 	shared := s.env.shared
 	id := s.storeLinkType(shared)
 	groups, journals := s.transactionPair(shared, "2026-10-07")
 	s.link(shared, id, journals[0], journals[1])
 
-	s.Run("list-transaction contains both transactions that the own link type links", func() {
-		s.Subset(s.ids(s.allPages(shared, "link-types", "list-transaction", id)), groups)
+	s.Run("list-transaction lists exactly the two transactions that the own link type links", func() {
+		s.ElementsMatch(groups, s.ids(s.allPages(shared, "link-types", "list-transaction", id)))
+	})
+
+	s.Run("list-transaction of a link type without links lists all transactions", func() {
+		unused := s.storeLinkType(shared)
+
+		all := s.ids(s.allPages(shared, "transactions", "list"))
+
+		s.Subset(all, groups)
+		s.ElementsMatch(all, s.ids(s.allPages(shared, "link-types", "list-transaction", unused)))
 	})
 
 	s.Run("list-transaction filters by date range and type", func() {
