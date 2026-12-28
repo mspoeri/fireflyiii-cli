@@ -121,6 +121,7 @@ An operation that the overlay adds probably gets another ID when upstream adds i
 | `spec-routes` (e2e) | Routes that the server has and the spec with the overlay lacks, and the reverse |
 | `spec-params` (e2e) | Flags that the server does not read. It does not report parameters that the spec lacks |
 | `search-operators` (e2e) | Search operators that the server has and `ff3` does not know, and the reverse |
+| `no-effect` (e2e) | A removed field or flag that the server now reads. Remove its overlay action then |
 | The test of each group (e2e) | Different behaviour: answers, field names, error messages |
 
 After `make docker`, the three comparisons with the server run on their own. For one group, add its name, for example
@@ -135,7 +136,8 @@ go test -tags e2e -count=1 -run '^TestFirefly$/^(spec-routes|spec-params|search-
 ## Rules for the overlay
 
 An action belongs in `overlay.yaml` only if a command would otherwise not work, lose data, or do something else than
-it says. Style and lint findings in the spec are no reason. Every action needs
+it says. That includes fields and parameters that the server ignores: the overlay removes them, so that `ff3` refuses
+them. Style and lint findings in the spec are no reason. Every action needs
 
 - a test for its effect in `internal/adapter/firefly/client/overlay_test.go`, or in `operations_test.go` for an answer
   or a required body field.
@@ -242,7 +244,6 @@ list needs the right `explode`:
 | `TransactionSplitStore` | `latitude`, `longitude`, `zoom_level` | 200, stored. With only some of them: 200, no location. A latitude of 91 gives 422 |
 | `TransactionSplitUpdate` | `latitude`, `longitude`, `zoom_level` | 200, changed. Three times `null` removes the location. If one is missing: 500. The range is not checked: 91 is stored as latitude |
 | `TransactionStore` | `batch_submission` | `true` stores a journal that is not completed. Only such journals are processed by `batch finish` |
-| `TransactionUpdate` | `batch_submission` | None: the update request reads it, but nothing uses it. After an update with `true`, `batch finish` with `apply_rules=true` did not run the rules |
 | `RuleTriggerUpdate` | `prohibited` | `true` negates the trigger. Without the field, reading a rule and sending it back turned `true` into `false` |
 | `AttachableType` | `Category` | 200 |
 | `AttachableType` | `Transaction` | 200, but it needs the ID of a database row that the API never shows. The usable type is `TransactionJournal` with the `transaction_journal_id` |
@@ -262,6 +263,32 @@ mark the commit as a breaking change. Also add it to the commands named under
 | `users update` | `blocked` | Without it, 200 and a blocked user is unblocked, also if the body has a `role`. `null` gives 422 |
 | `preferences store` | `data` | Without it, 200 with the ID 0, and an existing preference of that name is gone. `null` and an empty text do the same. `language` and `locale` stay, and the answer is a 500. `preferences update` needs no entry: the server answers 422 |
 
+### Fields without effect
+
+The server accepts these body fields and ignores them. The overlay removes them, so that `ff3` refuses them instead of
+reporting success. Each was sent with a value that differs from the stored one; the answer was 200.
+
+| Command | Field | What the server does |
+| --- | --- | --- |
+| `budgets store`, `budgets update` | `order` | Puts a new budget last, and an update does not move it |
+| `budgets store`, `budgets update` | `fire_webhooks` | Fires the webhooks with `false` too |
+| `budgets store-limit`, `budgets update-limit` | `budget_id` | Uses the ID in the path |
+| `budgets store-limit`, `budgets update-limit` | `period` | Stores no period |
+| `budgets update-limit` | `created_at`, `updated_at`, `spent`, `pc_amount`, `object_has_currency_setting`, all `primary_currency_*`, and name, symbol and decimal places of the currency | Changes nothing. The currency is set by its ID or code |
+| `exchange-rates update` | `from`, `to` | Keeps the two currencies |
+| `link-types store` | `editable` | Always stores `true` |
+| `piggy-banks store`, `piggy-banks update` | `active` | Stores `true`, and an update does not change it |
+| `piggy-banks store` | `current_amount` | Stores 0. The field works in the items of `accounts` |
+| `piggy-banks store`, `piggy-banks update` | `name` in `accounts`, for `store` also `id` | Reads `account_id` |
+| `preferences store`, `users store`, `users update` | `created_at`, `updated_at` | Sets the times itself |
+| `rules store`, `rules update` | `order` in `triggers` and `actions` | Numbers them by their position in the list |
+| `transactions update` | `batch_submission` | Runs the rules at once, and the journal stays completed |
+| `transactions update` | Name, symbol and decimal places of the currency, symbol and decimal places of the foreign currency | Changes nothing. The currencies are set by ID or code |
+| `webhooks update` | `secret` | Keeps the secret |
+
+The schemas of `link-types store`, `preferences store` and the two `users` commands also describe the answers. The
+fields are missing there too, but `ff3` passes answers on unread, so its output still has them.
+
 ### Answers
 
 `currencies set-primary`: the spec says 204, the server answers 200 with the currency. The command would work without
@@ -270,22 +297,24 @@ the correction, but its help would announce no output.
 ## Differences without a correction
 
 The code works around some of them; the reasons are in [Architecture](architecture.md#checks-before-sending). Errors of
-the server, and fields that it accepts and ignores, are in [Known limits](known-limits.md). Each of the errors has an
-end-to-end test that expects it. `knownIgnored` in `test/e2e/drift_test.go` lists the flags that the server ignores; the
-test fails if it starts to read one.
+the server are in [Known limits](known-limits.md). Each of them has an end-to-end test that expects it. `knownIgnored`
+in `test/e2e/drift_test.go` lists the flags that the server ignores; the test fails if it starts to read one.
 
 ### Required fields
 
-Several schemas require fields that they do not define. `ff3` does not check the `required` lists of the spec, only the
-[fields that the overlay lists](#required-body-fields), so these mistakes block no request. `--print-fields` marks only
-defined fields as required, so it leaves these out. A check of the lists can be added when none of the mistakes is left:
+Several schemas require fields that they do not define: `BudgetLimitStore` and `PiggyBankAccountStore` because the
+overlay removes the field, the others by mistake of the spec. `ff3` does not check the `required` lists of the spec, only
+the [fields that the overlay lists](#required-body-fields), so this blocks no request. `--print-fields` marks only
+defined fields as required, so it leaves these out. A check of the lists can be added when none of them is left:
 
 | Schema | Requires, but does not define | Server |
 | --- | --- | --- |
 | `AccountUpdate` | `type` | 200 without it. With it, the server also requires `account_role` |
+| `BudgetLimitStore` | `budget_id` | 200 without it; the budget is in the path |
 | `CurrencyExchangeRateStore` | `rates` | Wants the defined `rate`; `rates` alone gives 422 |
 | `CurrencyExchangeRateStoreByDate` | `date` | 200 without it; the date is in the path |
 | `PiggyBankStore` | `account_id` | Wants `account_id` in the items of `accounts` |
+| `PiggyBankAccountStore` | `id` | Wants `account_id`; `id` alone gives 422 |
 | `PiggyBankAccountUpdate` | `id` | Wants the defined `account_id`; `id` alone gives 422 |
 | `WebhookStore` | `trigger`, `response`, `delivery` | Wants the defined plurals; the singular fields give 422 |
 

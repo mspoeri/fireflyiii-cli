@@ -61,15 +61,15 @@ it before an [update](scripting.md#split-transactions), which deletes the splits
 
 ### Fields without effect
 
-The command reports success, but these fields change nothing:
+`ff3` refuses the fields that Firefly III is known to [always ignore](firefly-iii-api.md#fields-without-effect).
+To make a currency primary, use `currencies set-primary` or the field `default`. To change the currency of a piggy bank,
+use `transaction_currency_id`.
 
-| Command | Field |
-| --- | --- |
-| `accounts update` | `latitude`, `longitude` and `zoom_level`, all three `null`. The location stays |
-| `link-types store` | `editable` |
-| `budgets store-limit`, `budgets update-limit` | `period` |
-| `webhooks update` | `secret` |
-| `transactions update` | `batch_submission` |
+An object from `get` can hold such fields, and `ff3` then reports `unknown fields`. Remove them before an update, as
+in [this recipe](scripting.md#change-a-list-inside-an-entry); `--print-fields` prints the accepted ones.
+
+`accounts update` cannot remove the location of an account: with `null` in `latitude`, `longitude` and `zoom_level` it
+reports success, but the location stays.
 
 If you send an account with both `object_group_id` and `object_group_title`, the ID wins. To change the group by its
 title, leave out the ID. To take an account out of its group, send only `"object_group_title": ""`.

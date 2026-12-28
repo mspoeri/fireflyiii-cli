@@ -46,7 +46,7 @@ arguments:
 
 ```console
 $ ff3 users store --print-fields
-{"blocked":"boolean","blocked_code":"string, one of: email_changed","created_at":"string","email":"string, required","role":"string, one of: demo, owner","updated_at":"string"}
+{"blocked":"boolean","blocked_code":"string, one of: email_changed","email":"string, required","role":"string, one of: demo, owner"}
 ```
 
 - A value is described by its type: `string`, `integer`, `number` or `boolean`. `any` stands for a value that `ff3` does

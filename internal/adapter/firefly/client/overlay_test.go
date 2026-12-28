@@ -234,9 +234,6 @@ func (s *OverlaySuite) TestBodyProperties() {
 		"transaction store in a batch": {
 			reflect.TypeFor[client.TransactionStore](), "batch_submission", reflect.TypeFor[*bool](),
 		},
-		"transaction update in a batch": {
-			reflect.TypeFor[client.TransactionUpdate](), "batch_submission", reflect.TypeFor[*bool](),
-		},
 		"negated rule trigger in an update": {
 			reflect.TypeFor[client.RuleTriggerUpdate](), "prohibited", reflect.TypeFor[*bool](),
 		},
@@ -256,10 +253,44 @@ func (s *OverlaySuite) TestRemovedProperties() {
 	}{
 		"new currency":     {reflect.TypeFor[client.CurrencyStore](), []string{"primary"}},
 		"changed currency": {reflect.TypeFor[client.CurrencyUpdate](), []string{"primary"}},
-		"new piggy bank":   {reflect.TypeFor[client.PiggyBankStore](), []string{"transaction_currency_code"}},
-		"changed piggy bank": {
-			reflect.TypeFor[client.PiggyBankUpdate](), []string{"currency_id", "currency_code"},
+		"new piggy bank": {
+			reflect.TypeFor[client.PiggyBankStore](),
+			[]string{"transaction_currency_code", "active", "current_amount"},
 		},
+		"changed piggy bank": {
+			reflect.TypeFor[client.PiggyBankUpdate](), []string{"currency_id", "currency_code", "active"},
+		},
+		"new budget":       {reflect.TypeFor[client.BudgetStore](), []string{"order", "fire_webhooks"}},
+		"changed budget":   {reflect.TypeFor[client.BudgetUpdate](), []string{"order", "fire_webhooks"}},
+		"new budget limit": {reflect.TypeFor[client.BudgetLimitStore](), []string{"budget_id", "period"}},
+		"changed budget limit": {
+			reflect.TypeFor[client.BudgetLimitUpdate](),
+			[]string{
+				"budget_id", "created_at", "updated_at", "period", "spent", "pc_amount",
+				"object_has_currency_setting", "currency_name", "currency_symbol",
+				"currency_decimal_places", "primary_currency_id", "primary_currency_code",
+				"primary_currency_name", "primary_currency_symbol", "primary_currency_decimal_places",
+			},
+		},
+		"changed exchange rate":           {reflect.TypeFor[client.CurrencyExchangeRateUpdate](), []string{"from", "to"}},
+		"trigger of a new rule":           {reflect.TypeFor[client.RuleTriggerStore](), []string{"order"}},
+		"trigger of a changed rule":       {reflect.TypeFor[client.RuleTriggerUpdate](), []string{"order"}},
+		"action of a new rule":            {reflect.TypeFor[client.RuleActionStore](), []string{"order"}},
+		"action of a changed rule":        {reflect.TypeFor[client.RuleActionUpdate](), []string{"order"}},
+		"link type":                       {reflect.TypeFor[client.LinkType](), []string{"editable"}},
+		"user":                            {reflect.TypeFor[client.User](), []string{"created_at", "updated_at"}},
+		"preference":                      {reflect.TypeFor[client.Preference](), []string{"created_at", "updated_at"}},
+		"account of a new piggy bank":     {reflect.TypeFor[client.PiggyBankAccountStore](), []string{"id", "name"}},
+		"account of a changed piggy bank": {reflect.TypeFor[client.PiggyBankAccountUpdate](), []string{"name"}},
+		"changed webhook":                 {reflect.TypeFor[client.WebhookUpdate](), []string{"secret"}},
+		"changed split": {
+			reflect.TypeFor[client.TransactionSplitUpdate](),
+			[]string{
+				"currency_name", "currency_symbol", "currency_decimal_places", "foreign_currency_symbol",
+				"foreign_currency_decimal_places",
+			},
+		},
+		"changed transaction": {reflect.TypeFor[client.TransactionUpdate](), []string{"batch_submission"}},
 	}
 	for name, tt := range tests {
 		for _, removed := range tt.properties {
