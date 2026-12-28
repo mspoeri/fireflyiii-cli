@@ -246,6 +246,7 @@ func (s *BodySuite) TestCheckBody() {
 	transaction := reflect.TypeFor[client.TransactionStore]()
 	account := reflect.TypeFor[client.AccountUpdate]()
 	rates := reflect.TypeFor[client.CurrencyExchangeRateStoreByPair]()
+	recurrence := reflect.TypeFor[client.RecurrenceStore]()
 	for name, in := range map[string]struct {
 		t    reflect.Type
 		body string
@@ -255,10 +256,35 @@ func (s *BodySuite) TestCheckBody() {
 		"surrounding space":        {account, " \n{}\n ", ""},
 		"required is not enforced": {transaction, `{}`, ""},
 		"null in a field":          {account, `{"name":null,"active":null}`, ""},
-		"date is not checked":      {transaction, `{"transactions":[{"date":"2028-01-05"}]}`, ""},
-		"map":                      {rates, `{"2026-04-01":"1.1"}`, ""},
-		"unknown field":            {account, `{"foo":"x"}`, "unknown fields: foo"},
-		"unknown fields sorted":    {account, `{"z":1,"name":1,"a":{"b":2}}`, "unknown fields: a, z"},
+		"existing day":             {transaction, `{"transactions":[{"date":"2028-02-29T10:00:00Z"}]}`, ""},
+		"date in another notation": {transaction, `{"transactions":[{"date":"tomorrow","due_date":null}]}`, ""},
+		"text that is no date":     {transaction, `{"transactions":[{"description":"2026-02-30"}]}`, ""},
+		"missing day": {
+			transaction, `{"transactions":[{"date":"2026-02-28"},{"date":"2026-02-30"}]}`,
+			`transactions[1].date: invalid value "2026-02-30", this day does not exist`,
+		},
+		"missing day with a time": {
+			transaction, `{"transactions":[{"due_date":" 2026-13-01T10:00:00+01:00"}]}`,
+			`transactions[0].due_date: invalid value " 2026-13-01T10:00:00+01:00", this day does not exist`,
+		},
+		"missing day of a yearly repetition": {
+			recurrence, `{"repetitions":[{"type":"yearly","moment":"2027-02-30"}]}`,
+			`repetitions[0].moment: invalid value "2027-02-30", this day does not exist`,
+		},
+		"moments that are no date": {
+			recurrence, `{"repetitions":[{"type":"daily","moment":""},{"type":"monthly","moment":"3"},` +
+				`{"type":"ndom","moment":"2,3"},{"type":"yearly","moment":"2027-02-28"}]}`, "",
+		},
+		"missing day as a key": {
+			rates, `{"2026-02-28":"1.1","2026-02-30":"1.2"}`,
+			`2026-02-30: invalid value "2026-02-30", this day does not exist`,
+		},
+		"enum before missing day": {
+			account, `{"opening_balance_date":"2026-02-30","account_role":"boss"}`, `account_role: invalid value "boss"`,
+		},
+		"map":                   {rates, `{"2026-04-01":"1.1"}`, ""},
+		"unknown field":         {account, `{"foo":"x"}`, "unknown fields: foo"},
+		"unknown fields sorted": {account, `{"z":1,"name":1,"a":{"b":2}}`, "unknown fields: a, z"},
 		"unknown nested field": {
 			transaction, `{"transactions":[{},{"foo":1}],"bar":1}`, "unknown fields: bar, transactions[1].foo",
 		},

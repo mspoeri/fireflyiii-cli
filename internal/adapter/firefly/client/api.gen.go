@@ -4961,7 +4961,7 @@ type RecurrenceRepetitionStore struct {
 	//
 	//
 	// Example: 3
-	Moment string `json:"moment"`
+	Moment Date `json:"moment"`
 
 	// Skip How many occurrences to skip. 0 means skip nothing. 1 means every other.
 	//
@@ -5000,7 +5000,7 @@ type RecurrenceRepetitionUpdate struct {
 	//
 	//
 	// Example: 3
-	Moment *string `json:"moment,omitempty"`
+	Moment *Date `json:"moment,omitempty"`
 
 	// Skip How many occurrences to skip. 0 means skip nothing. 1 means every other.
 	//

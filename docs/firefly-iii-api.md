@@ -55,7 +55,8 @@ only the server is new, start at step 3 below.
 
 5. Read the diff of `commands.golden`, see
    [New, renamed and removed operations](#new-renamed-and-removed-operations).
-6. [Check every overlay action](#checking-the-overlay) by hand.
+6. [Check every overlay action](#checking-the-overlay) by hand. A new field that holds a date but has no format `date`
+   or `date-time` needs an [overlay entry](#evidence-for-the-overlay), or `ff3` does not refuse a day that does not exist.
 7. Run the checks for Go changes of [AGENTS.md](../AGENTS.md). [Which check reports what](#which-check-reports-what)
    helps with a failure. The end-to-end tests expect most known errors of the server, so a fixed one shows up as a
    failed test. If `search-operators` fails, add or remove the names that it reports in `searchOperators` in
@@ -211,6 +212,7 @@ Some dates have no format `date` in the spec. `ff3` needs it to refuse a day tha
 | Command | Value | Evidence |
 | --- | --- | --- |
 | `exchange-rates get-on-date`, `delete-on-date`, `update-on-date`, `store-by-date` | `<date>` | `delete-on-date EUR USD 2026-02-30` deleted the rate of 2026-03-02 |
+| `recurrences store`, `recurrences update` | `repetitions[].moment`, a date only for the type `yearly` | `2027-02-30` repeated on March 2. `2027-13-01` gave a 500 but was saved, and then `recurrences list` gave a 500 too |
 | `autocomplete get-accounts` | `--date` | 422 for `2026-02-30`; the format is added so that all dates are checked in the same way |
 
 The server reads lists in two forms, and drops values without an error if it gets the other one. An action that adds a
