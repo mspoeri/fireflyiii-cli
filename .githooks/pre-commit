@@ -9,7 +9,7 @@ set -eu
 # variables are unset, because `git commit -a` and `git commit <file>` pass an index of their own in GIT_INDEX_FILE.
 status=0
 git diff --cached --quiet --no-ext-diff --no-renames -- \
-  '*.go' go.mod go.sum tools Makefile .golangci.yaml api ':(glob)**/testdata/**' || status=$?
+  '*.go' go.mod go.sum tools Makefile .golangci.yaml api ':(glob)**/testdata/**' LICENSE internal/licenses || status=$?
 case "${status}" in
   0) exit 0 ;;
   1) ;;

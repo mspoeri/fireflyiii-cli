@@ -15,3 +15,35 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
 SPDX-License-Identifier: AGPL-3.0-only
 Source code: https://github.com/mspoeri/fireflyiii-cli
 The source of a release is the tag with the version that "ff3 version" prints.
+
+
+API description of Firefly III
+------------------------------
+
+This program contains and is derived from the API description of Firefly III.
+
+Author:    James Cole <james@firefly-iii.org>, the contact named in the file.
+           The file has no copyright line, and its repository names no copyright
+           holder for it.
+License:   GNU Affero General Public License, version 3
+Source:    https://github.com/firefly-iii/api-docs
+Commit:    599501f4eb55b4078f4670d27bd9eebd370b8f31
+File:      dist/firefly-iii-v6.7.8-v1.yaml
+
+In the source code, api/firefly-iii/v1.yaml is an unchanged copy of that file.
+These files are generated from it, with the changes in
+api/firefly-iii/overlay.yaml applied, since 2026-12-22:
+
+    internal/adapter/firefly/client/api.gen.go
+    internal/adapter/firefly/client/operations.gen.go
+    cmd/internal/compose/testdata/commands.golden
+
+The names, flags and help texts of the commands come from these files.
+
+
+Third-party software
+--------------------
+
+The program also contains the Go standard library and runtime, Go modules, and
+code from the templates of oapi-codegen. Their licenses and notices are in the
+directory internal/licenses/third_party of the source code.
