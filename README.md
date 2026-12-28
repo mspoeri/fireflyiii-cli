@@ -90,7 +90,8 @@ export FIREFLY_TOKEN=...
 ff3 about get
 ```
 
-A [config file](docs/reference.md#config-file) works too.
+A [config file](docs/reference.md#config-file) works too. [Known limits](docs/known-limits.md#known-limits) names the
+Firefly III version that `ff3` is tested with.
 
 ## Help
 
