@@ -320,16 +320,25 @@ func (s *RecurrencesSuite) TestList() {
 	})
 }
 
-// TestListTransaction does not assert that a list lacks the transactions of other recurrences: 6.7.23 does not
-// filter this list by the recurrence.
+// TestListTransaction expects an error of the server: 6.7.23 filters this list by the recurrence only if the recurrence
+// has transactions. Without any, it returns all transactions of the user.
 func (s *RecurrencesSuite) TestListTransaction() {
 	shared := s.env.shared
 	id, _ := s.storeRecurrence(shared)
 	created := s.trigger(shared, id, "2030-02-01")
 	s.Require().NotEmpty(created, "the trigger of recurrence %s created no transaction", id)
 
-	s.Run("list-transaction contains the transaction that the own recurrence created", func() {
-		s.Subset(s.ids(s.allPages(shared, "recurrences", "list-transaction", "--type", "withdrawal", id)), created)
+	s.Run("list-transaction lists exactly the transactions that the own recurrence created", func() {
+		s.ElementsMatch(created, s.ids(s.allPages(shared, "recurrences", "list-transaction", id)))
+	})
+
+	s.Run("list-transaction of a recurrence without transactions lists all transactions", func() {
+		unused, _ := s.storeRecurrence(shared)
+
+		all := s.ids(s.allPages(shared, "transactions", "list"))
+
+		s.Contains(all, created[0])
+		s.ElementsMatch(all, s.ids(s.allPages(shared, "recurrences", "list-transaction", unused)))
 	})
 
 	s.Run("list-transaction filters by date range and type", func() {
@@ -338,6 +347,9 @@ func (s *RecurrencesSuite) TestListTransaction() {
 
 		deposits := s.allPages(shared, "recurrences", "list-transaction", "--type", "deposit", id)
 		s.NotContains(s.ids(deposits), created[0])
+
+		withdrawals := s.allPages(shared, "recurrences", "list-transaction", "--type", "withdrawal", id)
+		s.ElementsMatch(created, s.ids(withdrawals))
 	})
 
 	s.Run("a type outside the enum is a usage error that lists every value in spec order", func() {
