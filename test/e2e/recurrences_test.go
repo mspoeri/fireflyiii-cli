@@ -395,6 +395,28 @@ func (s *RecurrencesSuite) TestUpdate() {
 		s.Equal(title, s.str(s.recurrenceAttributes(shared, id), "title"), "the recurrence must be unchanged")
 	})
 
+	// The server would repeat on March 2. It would also save 2027-13-01, and then fail to list any recurrence.
+	s.Run("a yearly moment whose day does not exist exits 2 and sends nothing", func() {
+		title := newRecurrenceTitle()
+		body := s.cliRecurrence(shared, title)
+		body["repetitions"] = []any{map[string]any{"type": "yearly", "moment": "2027-02-30"}}
+		const line = `error: usage error: -: invalid request: repetitions[0].moment: invalid value "2027-02-30", ` +
+			"this day does not exist"
+
+		s.requireUsage(s.runWith(shared, cliInput{stdin: s.jsonBody(body)}, "recurrences", "store"), line)
+		s.NotContains(s.recurrenceTitles(shared), title, "the recurrence must not exist")
+
+		id, _ := s.storeRecurrence(shared)
+		before := s.recurrenceAttributes(shared, id)
+		update := s.jsonBody(map[string]any{
+			"repetitions":  body["repetitions"],
+			"transactions": []any{map[string]any{"id": s.recurrenceTransactionID(shared, id)}},
+		})
+
+		s.requireUsage(s.runWith(shared, cliInput{stdin: update}, "recurrences", "update", id), line)
+		s.Equal(before, s.recurrenceAttributes(shared, id), "the recurrence must be unchanged")
+	})
+
 	s.Run("update of a get response needs stripping to the update schema", func() {
 		id, title := s.storeRecurrence(shared)
 		got := s.requireJSON(s.run(shared, "recurrences", "get", id))
