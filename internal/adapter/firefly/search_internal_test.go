@@ -217,6 +217,100 @@ func (s *SearchSuite) TestCleanedQuery() {
 	}
 }
 
+// TestEmptyTerms has the queries that Firefly III applies with an empty value. Where TestLostOperators has a query too,
+// its operator is in exactly one of the two results.
+func (s *SearchSuite) TestEmptyTerms() {
+	word := []string{""}
+	for name, in := range map[string]struct {
+		query string
+		want  []string
+	}{
+		"empty query":                       {"", nil},
+		"only spaces":                       {"   ", nil},
+		"only a minus":                      {"-", nil},
+		"words":                             {`foo "bar baz" -"x"`, nil},
+		"values":                            {`tag_is:x type:"y" -from:-z`, nil},
+		"end of the query":                  {"type:x tag_is:", []string{"tag_is"}},
+		"spaces at the end":                 {"type:x tag_is:  ", []string{"tag_is"}},
+		"minus at the end":                  {"tag_is:-", []string{"tag_is"}},
+		"end of the query in brackets":      {"(tag_is:", []string{"tag_is"}},
+		"negated and in upper case":         {"-TAG_IS:", []string{"tag_is"}},
+		"empty quotes":                      {`tag_is:"" type:x`, []string{"tag_is"}},
+		"space in quotes":                   {`tag_is:"  " type:x`, []string{"tag_is"}},
+		"space before the quotes":           {`tag_is: "" type:x`, []string{"tag_is"}},
+		"colon in quotes":                   {`tag_is:":"`, []string{"tag_is"}},
+		"colons and quotes in quotes":       {`tag_is:"::" type:x`, []string{"tag_is"}},
+		"colon behind the colon":            {"tag:: type:x", []string{"tag"}},
+		"quote that is not closed":          {`type:x tag:"`, []string{"tag"}},
+		"escaped quote":                     {`tag:"\""`, nil},
+		"colon behind a space in quotes":    {`tag:" :"`, nil},
+		"colon in front of a value":         {"tag:::x", nil},
+		"invisible at the end":              {"tag:\u200e", []string{"tag"}},
+		"invisible in quotes":               {"tag:\"\u200e\"", []string{"tag"}},
+		"no-break space at the end":         {"tag:\u00a0", []string{"tag"}},
+		"control character at the end":      {"tag:\x01", []string{"tag"}},
+		"line feed in quotes":               {"tag:\"\n\"", []string{"tag"}},
+		"empty word":                        {`""`, word},
+		"empty word next to others":         {`type:x "" y`, word},
+		"negated empty word":                {`-""`, word},
+		"empty word in brackets":            {`type:x ("")`, word},
+		"space as a word":                   {`" " type:x`, word},
+		"empty word in front of a name":     {`""tag:x`, word},
+		"colon as a word":                   {`":"`, nil},
+		"empty brackets":                    {"() type:x", nil},
+		"several, each once":                {`tag:"" "" from:"" TAG:"" ""`, []string{"tag", "", "from"}},
+		"unknown operator":                  {`foo:""`, []string{"foo"}},
+		"lost to another name":              {"tag_is: type:x", nil},
+		"lost to a bracket":                 {"tag_is:(a b)", nil},
+		"lost to a closing bracket":         {"(tag_is:) type:x", nil},
+		"lost, and the next one is empty":   {"tag_is: type:", []string{"type"}},
+		"value before a closing bracket":    {"(tag:x)", nil},
+		"closing bracket as the value":      {"tag:)", nil},
+		"empty quotes before a bracket end": {`(tag:"")`, []string{"tag"}},
+	} {
+		s.Equal(in.want, emptySearchTerms(in.query), "%s: %q", name, in.query)
+	}
+
+	s.Run("a long query", func() {
+		const n = 1 << 20
+		s.Equal([]string{"foo"}, emptySearchTerms(strings.Repeat(`-("x" a:b `, n)+"foo:"))
+	})
+}
+
+func (s *SearchSuite) TestCheckQuery() {
+	for name, tc := range map[string]struct {
+		query string
+		want  *port.QueryError // nil if the query is accepted
+	}{
+		"accepted": {`type:withdrawal "a b" -tag_is:x`, nil},
+		"unknown, in front of a lost one": {
+			"foo:1 tag: type:x", &port.QueryError{Reason: port.QueryOperatorIgnored, Operator: "foo"},
+		},
+		"known, but never applied": {
+			"USER_ACTION:x", &port.QueryError{Reason: port.QueryOperatorIgnored, Operator: "user_action"},
+		},
+		"unknown and lost":           {"foo:(a)", &port.QueryError{Reason: port.QueryOperatorIgnored, Operator: "foo"}},
+		"lost, in front of an empty": {"tag:(a) type:", &port.QueryError{Reason: port.QueryOperatorLost, Operator: "tag"}},
+		"lost, behind an empty": {
+			`type:"" tag: from:x`, &port.QueryError{Reason: port.QueryOperatorLost, Operator: "tag"},
+		},
+		"empty value": {`tag:"" ""`, &port.QueryError{Reason: port.QueryOperatorEmpty, Operator: "tag"}},
+		"empty word":  {`type:x ""`, &port.QueryError{Reason: port.QueryOperatorEmpty}},
+	} {
+		s.Run(name, func() {
+			err := new(API).CheckQuery(tc.query)
+
+			if tc.want == nil {
+				s.Require().NoError(err)
+
+				return
+			}
+			s.Equal(tc.want, err)
+			s.Require().EqualError(err, "query refused")
+		})
+	}
+}
+
 // TestLongQueries has queries that take minutes if the work grows with the square of the length, and that end the
 // process if every bracket needs a stack frame of its own.
 func (s *SearchSuite) TestLongQueries() {

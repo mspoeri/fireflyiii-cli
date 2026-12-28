@@ -4,6 +4,8 @@ import (
 	"context"
 	"log/slog"
 	"strings"
+
+	"github.com/mspoeri/fireflyiii-cli/internal/port"
 )
 
 // opSearchTransactions is the ID of the operation whose query has search operators.
@@ -66,22 +68,55 @@ func ignoredSearchOperators(query string) []string {
 		delete(effective, name)
 	}
 
-	var ignored []string
-	seen := map[string]bool{}
-	report := func(name string, applied bool) {
-		name = strings.Map(lowerASCII, name)
-		if name == "" || seen[name] || applied && effective[name] {
-			return
+	return searchNames(query, func(t searchTerm) bool {
+		return t.name != "" && (!t.applied || !effective[t.name])
+	})
+}
+
+// emptySearchTerms returns the operators in query that Firefly III applies with an empty value, and "" for an empty
+// word in quotes. Each one is there once, in the order of the query, and names are in lower case. A value of only
+// invisible characters counts as empty too, because a database can take it for that.
+func emptySearchTerms(query string) []string {
+	return searchNames(query, func(t searchTerm) bool {
+		return t.applied && (t.name != "" || t.quoted) && trimText(t.value) == ""
+	})
+}
+
+// CheckQuery returns a [*port.QueryError] for a query for transactions that Firefly III does not apply as it is
+// written.
+func (*API) CheckQuery(query string) error {
+	if ignored := ignoredSearchOperators(query); len(ignored) > 0 {
+		refused := &port.QueryError{Reason: port.QueryOperatorIgnored, Operator: ignored[0]}
+		// The same name with a value tells whether the name or the missing value is the reason.
+		if len(ignoredSearchOperators(ignored[0]+":x")) == 0 {
+			refused.Reason = port.QueryOperatorLost
 		}
-		seen[name] = true
-		ignored = append(ignored, name)
+
+		return refused
 	}
-	scan := queryScan{query: cleanLine(query)}
-	for scan.pos < len(scan.query) {
-		scan.term(report)
+	if empty := emptySearchTerms(query); len(empty) > 0 {
+		return &port.QueryError{Reason: port.QueryOperatorEmpty, Operator: empty[0]}
 	}
 
-	return ignored
+	return nil
+}
+
+// searchNames returns the names of the terms in query that match, each once, in the order of the query.
+func searchNames(query string, match func(t searchTerm) bool) []string {
+	var names []string
+	seen := map[string]bool{}
+	scan := queryScan{query: cleanLine(query)}
+	for scan.pos < len(scan.query) {
+		scan.term(func(t searchTerm) {
+			t.name = strings.Map(lowerASCII, t.name)
+			if !seen[t.name] && match(t) {
+				seen[t.name] = true
+				names = append(names, t.name)
+			}
+		})
+	}
+
+	return names
 }
 
 // warnIgnoredOperators logs the ignored operators in the query of a transaction search. Firefly III drops them without
@@ -105,6 +140,24 @@ func lowerASCII(r rune) rune {
 	return r
 }
 
+// searchTerm is a part of a search query: an operator with its value, or a word.
+type searchTerm struct {
+	// name is the operator, empty for a word, a bracket and the end of the query.
+	name string
+	// value is the value of the operator or the word.
+	value string
+	// quoted tells whether value was in quotes.
+	quoted bool
+	// applied is false for an operator that Firefly III loses, and for a bracket.
+	applied bool
+}
+
+// fieldValue removes what createNode in QueryParser.php removes from the value of an operator, except for a backslash
+// in front of a quote. The result is empty if the value of Firefly III is empty.
+func fieldValue(token string) string {
+	return strings.TrimRight(strings.TrimLeft(token, `:"`), `"`)
+}
+
 // queryScan splits a search query into terms as QueryParser.php of Firefly III 6.7.23 does. Brackets are only counted,
 // so their depth costs nothing. Every special character is ASCII, so the scan can go byte by byte.
 type queryScan struct {
@@ -114,31 +167,45 @@ type queryScan struct {
 	depth int
 }
 
-// term reads up to the end of the next term and calls report for every name in it, or for "" without one. A name is
+// term reads up to the end of the next term and calls report for every name in it, or once without a name. A name is
 // applied if a value or the end of the query follows. Firefly III loses it if another name or a bracket comes first.
-func (s *queryScan) term(report func(name string, applied bool)) {
-	name := ""
+func (s *queryScan) term(report func(t searchTerm)) {
+	t := searchTerm{}
 	for s.pos < len(s.query) {
-		if opened := s.open(); opened != 0 {
-			report(name, opened == '"')
+		opened, text := s.open()
+		if opened != 0 {
+			t.value, t.quoted = text, opened == '"'
+			t.applied = t.quoted
+			report(t.changed())
 
 			return
 		}
 		token, end := s.token()
 		if end != ':' {
-			report(name, token != "" || end == 0)
+			t.value, t.applied = token, token != "" || end == 0
+			report(t.changed())
 
 			return
 		}
-		report(name, false)
-		name = token
+		report(t)
+		t.name = token
 	}
-	report(name, true)
+	t.applied = true
+	report(t)
+}
+
+// changed returns t with the value as Firefly III applies it.
+func (t searchTerm) changed() searchTerm {
+	if t.name != "" {
+		t.value = fieldValue(t.value)
+	}
+
+	return t
 }
 
 // open skips the characters that do not belong to a token. If a bracket or a quoted text follows, it moves behind the
-// bracket or the text and returns the first character of it, otherwise 0.
-func (s *queryScan) open() byte {
+// bracket or the text and returns the first character of it, otherwise 0. The text is returned without its quotes.
+func (s *queryScan) open() (byte, string) {
 	rest := s.query[s.pos:]
 	s.pos += len(rest) - len(strings.TrimLeft(rest, " -"))
 	switch {
@@ -146,13 +213,11 @@ func (s *queryScan) open() byte {
 		s.depth++
 		s.pos++
 
-		return '('
+		return '(', ""
 	case strings.HasPrefix(s.query[s.pos:], `"`):
-		s.skipQuoted()
-
-		return '"'
+		return '"', s.quoted()
 	default:
-		return 0
+		return 0, ""
 	}
 }
 
@@ -177,14 +242,17 @@ func (s *queryScan) token() (string, byte) {
 	return s.query[start:], 0
 }
 
-// skipQuoted moves from an opening quote to behind the closing one, or to the end of the query without one. A quote
-// after a single backslash does not close; after two backslashes it does.
-func (s *queryScan) skipQuoted() {
+// quoted moves from an opening quote to behind the closing one, or to the end of the query without one, and returns the
+// text between them. A quote after a single backslash does not close; after two backslashes it does.
+func (s *queryScan) quoted() string {
+	start := s.pos + 1
 	for s.pos++; s.pos < len(s.query); s.pos++ {
 		if s.query[s.pos] == '"' && (s.query[s.pos-1] != '\\' || s.query[s.pos-2] == '\\') {
 			s.pos++
 
-			return
+			return s.query[start : s.pos-1]
 		}
 	}
+
+	return s.query[start:]
 }
