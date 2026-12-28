@@ -109,7 +109,7 @@ func writeOperationFlags(w io.Writer, spec *cli.OperationSpec) {
 		{spec.Batch(), batchFlag, "read NDJSON request envelopes from the inputs, one request per line\n" +
 			detailIndent + exampleLabel(spec) + ": " + spec.BatchExample},
 		{spec.Body == cli.BodyJSON, printFieldsFlag, "print the fields the body accepts as JSON, send nothing and exit"},
-		{spec.Changes, dryRunFlag, "check the input and print the request as JSON, send nothing and exit"},
+		{spec.Changes, dryRunFlag, dryRunUsage(spec)},
 		{spec.Confirm, yesFlag, "confirm that data is deleted in bulk; without it, nothing is sent"},
 	} {
 		if s.available {
@@ -126,6 +126,14 @@ func exampleLabel(spec *cli.OperationSpec) string {
 	}
 
 	return "example"
+}
+
+func dryRunUsage(spec *cli.OperationSpec) string {
+	if spec.Tool {
+		return "read and check everything, print the planned change as JSON, change nothing and exit"
+	}
+
+	return "check the input and print the request as JSON, send nothing and exit"
 }
 
 func writeParam(w io.Writer, param *cli.ParamSpec) {

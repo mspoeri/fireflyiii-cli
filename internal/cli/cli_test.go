@@ -229,6 +229,10 @@ func (s *CLISuite) TestOperationSpec() {
 	}
 }
 
+func (s *CLISuite) TestTool() {
+	s.False((&cli.OperationSpec{Tool: true, Results: []cli.ResultKind{cli.ResultJSON}}).Batch(), "no batch mode")
+}
+
 func (s *CLISuite) TestShownArg() {
 	for arg, want := range map[string]string{
 		"--token=a": "--token=", "-token=a": "-token=", "--=x": "--=", "--a=b=c": "--a=",

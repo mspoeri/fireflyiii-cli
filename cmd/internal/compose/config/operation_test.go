@@ -71,6 +71,12 @@ func operationSpecs() []cli.OperationSpec {
 			BatchExample: `{"query":{"objects":"tags"}}`,
 			Results:      []cli.ResultKind{cli.ResultEmpty}, Changes: true, Confirm: true,
 		},
+		{
+			Group: "tools", Verb: "join", Summary: "Join two things.",
+			Args:   []cli.ArgSpec{{Name: "id", Usage: "The first."}, {Name: "id", Usage: "The second."}},
+			Params: []cli.ParamSpec{{Flag: "type", Name: "type", Type: "string", Required: true, Usage: "How."}},
+			Tool:   true, Changes: true,
+		},
 	}
 }
 
@@ -195,6 +201,13 @@ func (s *OperationSuite) TestInvocation() {
 			[]string{"data", "destroy", "--dry-run", "--batch"},
 			cli.Invocation{Group: "data", Verb: "destroy", Query: none, Batch: true, DryRun: true},
 		},
+		"a tool with two arguments of the same name": {
+			[]string{"tools", "join", "--dry-run", "--type", "x", "--", "-12", "7"},
+			cli.Invocation{
+				Group: "tools", Verb: "join", Query: map[string][]string{"type": {"x"}}, Args: []string{"-12", "7"},
+				DryRun: true,
+			},
+		},
 		"batch needs no required flag": {
 			[]string{"insight", "asset", "--batch"},
 			cli.Invocation{Group: "insight", Verb: "asset", Query: none, Batch: true},
@@ -235,6 +248,9 @@ func (s *OperationSuite) TestErrors() {
 		},
 		"attachments upload: --batch not supported, see 'ff3 help attachments upload'": {
 			"attachments", "upload", "--batch",
+		},
+		"tools join: --batch not supported, see 'ff3 help tools join'": {
+			"tools", "join", "--batch",
 		},
 		"insight asset: missing flags --start, --end, see 'ff3 help insight asset'": {
 			"insight", "asset",
@@ -521,7 +537,7 @@ func (s *OperationSuite) TestErrors() {
 	})
 
 	s.Run("--print-fields is unknown without a JSON body", func() {
-		for _, args := range [][]string{{"accounts", "list"}, {"attachments", "upload"}} {
+		for _, args := range [][]string{{"accounts", "list"}, {"attachments", "upload"}, {"tools", "join"}} {
 			_, err := s.load(append(args, "--print-fields")...)
 
 			s.Require().EqualError(err, "invalid flag: flag provided but not defined: -print-fields")
@@ -682,6 +698,14 @@ func (s *OperationSuite) TestUsage() {
 			"  --objects string\n        What. (required)\n"+batch(`{"query":{"objects":"tags"}}`)+dryRun+
 			"  --yes\n        confirm that data is deleted in bulk; without it, nothing is sent\n",
 			s.usage("data", "destroy"))
+	})
+
+	s.Run("a tool shows no --batch, and what its dry run does", func() {
+		s.Equal("Usage: ff3 [global flags] tools join [flags] <id> <id>\n\nJoin two things.\n\n"+
+			"Arguments:\n  <id>\n        The first.\n  <id>\n        The second.\n\n"+
+			"Flags:\n  --type string\n        How. (required)\n"+
+			"  --dry-run\n        read and check everything, print the planned change as JSON, change nothing and exit\n",
+			s.usage("tools", "join"))
 	})
 
 	s.Run("an upload shows --dry-run only", func() {
