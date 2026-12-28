@@ -50,7 +50,7 @@ func (s *ProcessSuite) TestFailures() {
 
 	for name, tc := range map[string]failure{
 		"nothing listens": {
-			url:  s.closedAddress(),
+			url:  "http://127.0.0.1:1", // no server gets this port by chance, unlike that of a server that has ended
 			want: `transport: get /v1/about: dial tcp 127\.0\.0\.1:\d+: connect: connection refused`,
 		},
 		"the server hangs up without an answer": {
@@ -434,15 +434,6 @@ func (s *ProcessSuite) TestManyFiles() {
 
 	s.Require().NoError(err)
 	s.Equal(count, strings.Count(string(stdout), `"result":"ok"`))
-}
-
-// closedAddress returns the URL of a server that has ended.
-func (s *ProcessSuite) closedAddress() string {
-	s.T().Helper()
-	server := httptest.NewServer(nil)
-	server.Close()
-
-	return server.URL
 }
 
 // serveTLS starts a server with a certificate that no one trusts.
