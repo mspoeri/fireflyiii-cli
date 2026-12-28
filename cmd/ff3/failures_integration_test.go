@@ -3,6 +3,7 @@
 package main_test
 
 import (
+	"context"
 	"crypto/sha256"
 	"fmt"
 	"io"
@@ -11,8 +12,11 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
+	"syscall"
 	"time"
 )
 
@@ -338,6 +342,94 @@ func (s *ProcessSuite) TestInputFiles() {
 			s.Equal(tc.code, code)
 		})
 	}
+}
+
+// batchFiles writes one batch line per file, for the accounts 1, 2 and so on, and returns the names.
+func (s *ProcessSuite) batchFiles(count int) []string {
+	s.T().Helper()
+	dir := s.T().TempDir()
+	names := make([]string, count)
+	for i := range names {
+		names[i] = filepath.Join(dir, strconv.Itoa(i+1))
+		s.Require().NoError(os.WriteFile(names[i], fmt.Appendf(nil, `{"path":{"id":"%d"}}`, i+1), 0o600))
+	}
+
+	return names
+}
+
+// TestBatchFiles covers a second file that cannot be read. A batch sends the lines of a file as it reads them, so the
+// names must be checked before.
+func (s *ProcessSuite) TestBatchFiles() {
+	server := s.refuse("a request was sent")
+	files := s.batchFiles(2)
+	good, locked, missing := files[0], files[1], files[1]+".gone"
+	s.Require().NoError(os.Chmod(locked, 0))
+
+	for name, tc := range map[string]struct {
+		file, want string
+		code       int
+	}{
+		"a missing one":              {missing, "error: open input: open " + missing + ": ", 1},
+		"a directory":                {filepath.Dir(good), "error: read " + filepath.Dir(good) + ": is a directory", 1},
+		"an empty name":              {"", "error: usage error: a file name is empty", 2},
+		"one without the permission": {locked, "error: open input: open " + locked + ": permission denied", 1},
+	} {
+		s.Run(name, func() {
+			if tc.file == locked && os.Getuid() == 0 {
+				s.T().Skip("root can read every file")
+			}
+			p := s.start(settings(server.URL), "accounts", "delete", "--batch", good, tc.file)
+
+			stdout, code := s.finish(p)
+
+			s.Empty(stdout)
+			s.Contains(p.stderr.String(), tc.want)
+			s.Equal(tc.code, code)
+		})
+	}
+}
+
+// TestPipes has two named pipes that one writer fills one after the other: it opens the second one only when the first
+// one is read. The time limit of start ends a program that waits for the second one too early.
+func (s *ProcessSuite) TestPipes() {
+	server := s.serve(answer(http.StatusNoContent, "", ""))
+	dir := s.T().TempDir()
+	first, second := filepath.Join(dir, "1"), filepath.Join(dir, "2")
+	s.Require().NoError(syscall.Mkfifo(first, 0o600))
+	s.Require().NoError(syscall.Mkfifo(second, 0o600))
+	ctx, cancel := context.WithTimeout(s.T().Context(), patience)
+	defer cancel()
+	writer := exec.CommandContext(ctx, "/bin/sh")
+	writer.Args = append(writer.Args, "-c",
+		`echo '{"path":{"id":"1"}}' > "$1"; echo '{"path":{"id":"2"}}' > "$2"`, "sh", first, second)
+	s.Require().NoError(writer.Start())
+
+	p := s.start(settings(server.URL), "accounts", "delete", "--batch", first, second)
+	stdout, code := s.finish(p)
+
+	s.Zero(code, p.stderr)
+	lines := strings.Split(stdout, "\n")
+	s.Require().Len(lines, 3)
+	s.Contains(lines[0], first)
+	s.Contains(lines[1], second)
+	s.Require().NoError(writer.Wait())
+}
+
+// TestManyFiles has more files than the program may hold open.
+func (s *ProcessSuite) TestManyFiles() {
+	const count = 100
+	server := s.serve(answer(http.StatusNoContent, "", ""))
+	ctx, cancel := context.WithTimeout(s.T().Context(), patience)
+	defer cancel()
+	command := exec.CommandContext(ctx, "/bin/sh")
+	command.Args = append(command.Args, "-c", `ulimit -n 32; exec ./ff3 accounts delete --batch "$@"`, "sh")
+	command.Args = append(command.Args, s.batchFiles(count)...)
+	command.Dir, command.Env = s.dir, append(settings(server.URL), "GORACE=atexit_sleep_ms=0")
+
+	stdout, err := command.Output()
+
+	s.Require().NoError(err)
+	s.Equal(count, strings.Count(string(stdout), `"result":"ok"`))
 }
 
 // closedAddress returns the URL of a server that has ended.

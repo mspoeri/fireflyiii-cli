@@ -5,10 +5,12 @@ package compose_test
 import (
 	"bytes"
 	"io"
+	"io/fs"
 	"log/slog"
 	"os"
 	"strings"
 	"testing"
+	"testing/fstest"
 
 	"github.com/stretchr/testify/suite"
 
@@ -49,6 +51,7 @@ func (s *RunCLISuite) runIO(
 
 			return io.NopCloser(strings.NewReader(content)), nil
 		},
+		StatFile: func(name string) (fs.FileInfo, error) { return fstest.MapFS{name: {}}.Stat(name) },
 		LookupEnv: func(key string) (string, bool) {
 			v, ok := vars[key]
 

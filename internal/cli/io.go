@@ -4,7 +4,9 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"slices"
+	"syscall"
 
 	"github.com/mspoeri/fireflyiii-cli/internal/apperror"
 )
@@ -27,6 +29,8 @@ type IO struct {
 	InIsTerminal bool
 	// Open opens a file by name. It is injected like the other process inputs so that tests need no file system.
 	Open func(name string) (io.ReadCloser, error)
+	// Stat describes a file by name without opening it.
+	Stat func(name string) (fs.FileInfo, error)
 }
 
 // InputOption customizes ForEachInput.
@@ -48,9 +52,12 @@ func WithMaxBytes(n int64) InputOption {
 // the argument "-", and standard input alone if there are no arguments. name is the argument ("-" for standard
 // input). The reader is valid during the call only.
 //
-// If standard input would be read but is an interactive terminal, ForEachInput fails with an error that matches
-// [apperror.ErrUsage] before it reads anything, instead of waiting for input. A file that cannot be opened and an
-// error returned by fn stop the iteration and are returned with the input name.
+// All arguments are checked before the first call of fn, so that a wrong name does not stop a command halfway: a file
+// must exist, be readable and not be a directory. Every file is opened only when it is its turn, because a pipe can
+// wait for the one before it, and a process cannot hold any number of open files. If a file fails the check, or if
+// standard input would be read but is an interactive terminal, ForEachInput fails before it reads anything. The errors
+// for the terminal and for an empty name match [apperror.ErrUsage]. An error returned by fn stops the iteration and is
+// returned with the input name.
 func ForEachInput(streams IO, args []string, fn func(name string, r io.Reader) error, opts ...InputOption) error {
 	var options inputOptions
 	for _, opt := range opts {
@@ -65,6 +72,11 @@ func ForEachInput(streams IO, args []string, fn func(name string, r io.Reader) e
 	}
 
 	for _, name := range args {
+		if err := checkInput(streams, name); err != nil {
+			return err
+		}
+	}
+	for _, name := range args {
 		if err := readInput(streams, name, fn, options); err != nil {
 			return err
 		}
@@ -73,17 +85,63 @@ func ForEachInput(streams IO, args []string, fn func(name string, r io.Reader) e
 	return nil
 }
 
-func readInput(streams IO, name string, fn func(string, io.Reader) error, options inputOptions) error {
-	r, closeInput, err := openInput(streams, name)
+// checkInput returns the error that reading the input would give, as far as it can be known without waiting for data.
+func checkInput(streams IO, name string) error {
+	switch {
+	case name == stdinName && streams.In == nil:
+		return fmt.Errorf("%w: no standard input available", apperror.ErrUsage)
+	case name == stdinName:
+		return nil
+	case name == "":
+		return fmt.Errorf("%w: a file name is empty", apperror.ErrUsage)
+	case streams.Open == nil || streams.Stat == nil:
+		return fmt.Errorf("%w: reading files is not available, got %q", apperror.ErrUsage, name)
+	default:
+		return checkFile(streams, name)
+	}
+}
+
+// checkFile opens and closes a regular file, which shows a missing permission. A file that Stat does not find is opened
+// too, for the error. Opening a pipe would wait for its writer, and closing it would end the writer.
+func checkFile(streams IO, name string) error {
+	info, err := streams.Stat(name)
+	if err == nil && info.IsDir() {
+		return &fs.PathError{Op: "read", Path: name, Err: syscall.EISDIR}
+	}
+	if err == nil && !info.Mode().IsRegular() {
+		return nil
+	}
+	f, err := streams.Open(name)
 	if err != nil {
 		return err
 	}
-	readErr := consume(name, r, fn, options)
-	if closeErr := closeInput(); closeErr != nil {
-		return errors.Join(readErr, fmt.Errorf("close %s: %w", name, closeErr))
+
+	return closeInput(name, f)
+}
+
+// readInput passes an input that checkInput has accepted to fn.
+func readInput(streams IO, name string, fn func(string, io.Reader) error, options inputOptions) error {
+	if name == stdinName {
+		return consume(name, streams.In, fn, options)
+	}
+	f, err := streams.Open(name)
+	if err != nil {
+		return err
+	}
+	readErr := consume(name, f, fn, options)
+	if closeErr := closeInput(name, f); closeErr != nil {
+		return errors.Join(readErr, closeErr)
 	}
 
 	return readErr
+}
+
+func closeInput(name string, f io.Closer) error {
+	if err := f.Close(); err != nil {
+		return fmt.Errorf("close %s: %w", name, err)
+	}
+
+	return nil
 }
 
 // consume passes the input to fn, limited if the options ask for it.
@@ -102,25 +160,4 @@ func consume(name string, r io.Reader, fn func(string, io.Reader) error, options
 	}
 
 	return nil
-}
-
-// openInput returns the reader of an input and the function that closes it.
-func openInput(streams IO, name string) (io.Reader, func() error, error) {
-	noClose := func() error { return nil }
-	if name == stdinName {
-		if streams.In == nil {
-			return nil, noClose, fmt.Errorf("%w: no standard input available", apperror.ErrUsage)
-		}
-
-		return streams.In, noClose, nil
-	}
-	if streams.Open == nil {
-		return nil, noClose, fmt.Errorf("%w: reading files is not available, got %q", apperror.ErrUsage, name)
-	}
-	f, err := streams.Open(name)
-	if err != nil {
-		return nil, noClose, err
-	}
-
-	return f, f.Close, nil
 }
