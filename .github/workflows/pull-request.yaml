@@ -229,6 +229,15 @@ jobs:
       # The summary of the tests only informs: whatever happens in these steps, the result of the job stays the same.
       # Their limits add up to less than the one of the job, which would fail it. GitHub limits the size of the summary
       # and the number of annotations per step, so each suite has a step of its own.
+      - name: Download Mutation Report
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        timeout-minutes: 1
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: mutation-report    # Not name, because a missing artifact would then show an error in the run
+          merge-multiple: true
+          path: build/mutation    # Not build/reports, which the badges are made from
       - name: Summarize Tests
         if: ${{ !cancelled() }}
         continue-on-error: true
@@ -243,9 +252,19 @@ jobs:
         timeout-minutes: 1
         env:
           CODE_RESULT: ${{ needs.code.result }}
+          MUTATION_REPORT: build/mutation/mutation.json
         run: |
           bash .github/scripts/test-summary.sh list unit >> "${GITHUB_STEP_SUMMARY}"
           bash .github/scripts/test-summary.sh errors unit
+      - name: Summarize Coverage and Mutation Tests
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        timeout-minutes: 1
+        env:
+          MUTATION_REPORT: build/mutation/mutation.json
+        run: |
+          bash .github/scripts/test-summary.sh coverage >> "${GITHUB_STEP_SUMMARY}"
+          bash .github/scripts/test-summary.sh mutation >> "${GITHUB_STEP_SUMMARY}"
       - name: Summarize Integration Tests
         if: ${{ !cancelled() }}
         continue-on-error: true
