@@ -63,6 +63,10 @@ var (
 	ErrNoList = errors.New("the answer is not a page of a list")
 )
 
+// ErrAnswer marks an answer of [LinkAPI] that cannot be read or lacks something that is needed to go on. After a
+// change, it does not tell whether the change was made.
+var ErrAnswer = errors.New("unusable answer")
+
 // InvalidRequestError says why a request failed its check. It matches [ErrInvalidRequest].
 type InvalidRequestError struct {
 	// Arg or Param is the name of the argument or parameter with the invalid value; both are empty for any other

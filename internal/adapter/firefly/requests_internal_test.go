@@ -58,6 +58,38 @@ func portMethods() map[string]portMethod {
 			answers: []string{pageOf(1, 2, 2, account("1")), pageOf(2, 2, 2, account("2"))},
 			reads:   []string{"listAccount", "listAccount"},
 		},
+		"Splits": {
+			call: func(ctx context.Context, a *API) error {
+				_, err := a.Splits(ctx, "12")
+
+				return err
+			},
+			answers: []string{single("14")}, reads: []string{"getTransaction"},
+		},
+		"LinkTypes": {
+			call: func(ctx context.Context, a *API) error {
+				_, err := a.LinkTypes(ctx)
+
+				return err
+			},
+			answers: []string{pageOf(1, 1, 0)}, reads: []string{"listLinkType"},
+		},
+		"Links": {
+			call: func(ctx context.Context, a *API) error {
+				_, err := a.Links(ctx, "14")
+
+				return err
+			},
+			answers: []string{pageOf(1, 1, 0)}, reads: []string{"listLinksByJournal"},
+		},
+		"StoreLink": {
+			call: func(ctx context.Context, a *API) error {
+				_, err := a.StoreLink(ctx, port.Link{TypeID: "4", From: "14", To: "8"})
+
+				return err
+			},
+			answers: []string{`{"data":{"id":"31"}}`}, changes: "storeTransactionLink",
+		},
 		"ExtentOf": {call: func(_ context.Context, a *API) error {
 			a.ExtentOf([]byte(pageOf(1, 1, 0)))
 

@@ -29,7 +29,9 @@ const (
 )
 
 // reading returns the methods of the port that change nothing, whatever they are called with.
-func reading() []string { return []string{"Check", "ExtentOf", "Operations", "Validate"} }
+func reading() []string {
+	return []string{"Check", "ExtentOf", "LinkTypes", "Links", "Operations", "Splits", "Validate"}
+}
 
 // changingMethod is a call of a method of the port that can change something.
 type changingMethod struct {
@@ -49,6 +51,11 @@ func changing() map[string]changingMethod {
 		}},
 		"CallAll": {operation, func(ctx context.Context, api port.FireflyAPI) error {
 			_, err := api.CallAll(ctx, port.FireflyRequest{OperationID: operation})
+
+			return err
+		}},
+		"StoreLink": {"storeTransactionLink", func(ctx context.Context, api port.FireflyAPI) error {
+			_, err := api.StoreLink(ctx, port.Link{})
 
 			return err
 		}},
@@ -75,6 +82,12 @@ func (f *guardedFake) CallAll(context.Context, port.FireflyRequest) (port.Firefl
 	f.got = append(f.got, "CallAll")
 
 	return port.FireflyResult{}, nil
+}
+
+func (f *guardedFake) StoreLink(context.Context, port.Link) (string, error) {
+	f.got = append(f.got, "StoreLink")
+
+	return "", nil
 }
 
 type GuardSuite struct {

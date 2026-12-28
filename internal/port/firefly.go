@@ -9,6 +9,7 @@ import (
 type FireflyAPI interface {
 	OperationAPI
 	ListAPI
+	LinkAPI
 }
 
 // OperationAPI is the catalogue of operations, a check that sends nothing, and a call.
@@ -47,6 +48,48 @@ type ListExtent struct {
 	Total int
 	// Cut tells whether the list has more pages than the one in the answer.
 	Cut bool
+}
+
+// OperationStoreTransactionLink is the operation with which [LinkAPI] changes something. The domain asks for it whether
+// a change is allowed.
+const OperationStoreTransactionLink = "storeTransactionLink"
+
+// OperationGetTransaction is the operation that reads a transaction. Validate checks the ID of a transaction with it.
+const OperationGetTransaction = "getTransaction"
+
+// LinkAPI reads and creates links between transactions. Besides the errors of Call, and those of CallAll for a list,
+// the methods return [ErrAnswer].
+type LinkAPI interface {
+	// Splits returns all splits of a transaction, at least one.
+	Splits(ctx context.Context, transactionID string) ([]Split, error)
+	// LinkTypes returns all link types.
+	LinkTypes(ctx context.Context) ([]LinkType, error)
+	// Links returns all links of a split, in both directions.
+	Links(ctx context.Context, journalID string) ([]Link, error)
+	// StoreLink creates a link, whose ID is ignored, and returns the new ID. It changes something, with
+	// [OperationStoreTransactionLink]. After [ErrTransport], [ErrServer], [ErrUnexpected] or [ErrAnswer], the link may
+	// exist.
+	StoreLink(ctx context.Context, link Link) (string, error)
+}
+
+// Split is a part of a transaction.
+type Split struct {
+	JournalID, Description string
+}
+
+// LinkType is a kind of link. Both texts are the same if its links have no direction.
+type LinkType struct {
+	ID, Name string
+	// Forward is the text between From and To of a [Link], such as "refunds", and Backward the one between To and From,
+	// such as "is refunded by".
+	Forward, Backward string
+}
+
+// Link is a link between two splits. From is the subject of [LinkType.Forward].
+type Link struct {
+	ID, TypeID string
+	// From and To are journal IDs.
+	From, To string
 }
 
 // FireflyRequest is one call of an operation.

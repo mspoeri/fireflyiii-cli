@@ -164,7 +164,7 @@ func exampleBody(meta *client.OperationMeta) client.FieldMeta {
 	if meta.ID == storePreferenceOperation {
 		body.Fields = slices.Clone(body.Fields)
 		for i := range body.Fields {
-			if field := &body.Fields[i]; field.Name == "name" {
+			if field := &body.Fields[i]; field.Name == keyName {
 				field.Sample = placeholder(field.Name)
 			}
 		}
@@ -236,7 +236,7 @@ func exampleFields(object client.FieldMeta) []client.FieldMeta {
 // optionalField returns the field that shows best what a change looks like: a text for people. Lists are the last
 // choice, because an update replaces the whole list.
 func optionalField(fields []client.FieldMeta) client.FieldMeta {
-	for _, name := range []string{"name", "title", "description", "notes"} {
+	for _, name := range []string{keyName, "title", "description", "notes"} {
 		if i := slices.IndexFunc(fields, func(f client.FieldMeta) bool { return f.Name == name }); i >= 0 {
 			return fields[i]
 		}
