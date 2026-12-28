@@ -557,3 +557,96 @@ func (s *AllPagesSuite) TestErrors() {
 		})
 	}
 }
+
+// cutOff is the message of the warning about a list that has more entries than the answer.
+const cutOff = "list is cut off"
+
+// requireCutOff requires that res has one warning about a cut-off list on stderr and nothing else there. shown is a
+// regular expression.
+func (s *AllPagesSuite) requireCutOff(res dockerResult, shown string, total int) {
+	s.T().Helper()
+
+	s.Require().Zero(res.exitCode, "exit code; stderr:\n%s", res.stderr)
+	s.Require().Equal(1, strings.Count(res.stderr, "\n"), "one line on stderr:\n%s", res.stderr)
+	s.Regexp(` level=WARN msg="`+cutOff+`" .*\bshown=`+shown+` total=`+strconv.Itoa(total)+`\b`, res.stderr)
+	s.Contains(res.stderr, allFlag, "the warning must name the way out")
+}
+
+func (s *AllPagesSuite) TestWarning() {
+	for name, list := range s.longLists() {
+		s.Run("a list that is cut off: "+name, func() {
+			// shown has the unit of total, otherwise it can be larger than total. For the search that counts tags the
+			// server does not tell how many of them are in the answer.
+			shown := strconv.Itoa(defaultPage)
+			if list.total > list.splits && list.splits > 0 {
+				shown = `\d+`
+			}
+
+			res := s.run(s.own, list.args...)
+
+			s.requireCutOff(res, shown, list.total)
+			page := s.run(s.own, list.with("--page", "1")...)
+			s.Require().Zero(page.exitCode, page.stderr)
+			s.Equal(page.stdout, res.stdout, "stdout must stay as the server has sent it")
+		})
+	}
+
+	s.Run("the warning follows the log settings and does not change stdout", func() {
+		warned := s.run(s.own, "--log-format", "json", "categories", "list")
+		silent := s.run(s.own, "--log-level", "error", "categories", "list")
+
+		s.Require().Zero(silent.exitCode, silent.stderr)
+		s.Empty(silent.stderr)
+		s.Equal(silent.stdout, warned.stdout)
+		line := s.decodeJSON([]byte(warned.stderr))
+		s.Equal("WARN", s.str(line, "level"))
+		s.Equal(cutOff, s.str(line, "msg"))
+		s.Equal(json.Number(strconv.Itoa(defaultPage)), s.field(line, "shown"))
+		s.Equal(json.Number(strconv.Itoa(manyEntries)), s.field(line, "total"))
+	})
+}
+
+func (s *AllPagesSuite) TestNoWarning() {
+	period := []string{"accounts", "list-transaction", s.single, "--start", "2026-02-01", "--end", pageDay}
+
+	s.Run("a list that fills one page exactly is complete", func() {
+		res := s.run(s.own, period...)
+
+		doc := s.requireJSON(res)
+		s.Empty(res.stderr)
+		s.Equal(defaultPage, s.number(doc, "total"))
+		s.Equal(1, s.number(doc, "total_pages"))
+		s.Len(s.items(doc, "data"), defaultPage)
+	})
+
+	for name, args := range map[string][]string{
+		"with --limit":                       {"categories", "list", "--limit", "10"},
+		"with --page":                        {"categories", "list", "--page", "1"},
+		"with --page on the last page":       {"categories", "list", "--page", "2"},
+		"with --limit for splits":            {"accounts", "list-transaction", s.split, "--limit", "10"},
+		"a complete list with splits":        {"accounts", "list-transaction", s.small},
+		"a complete search":                  {"search", "transactions", "--query", s.smallMarker},
+		"a complete search that counts tags": {"search", "transactions", "--query", s.smallMarker + " has_any_tag:true"},
+		"a complete search for a tag":        {"search", "transactions", "--query", "tag_is:a" + s.marker},
+		"an empty search":                    {"search", "transactions", "--query", "no" + s.marker},
+		"a list without pages":               {"search", "accounts", "--query", s.marker, "--field", "name"},
+		"a single entry":                     {"accounts", "get", s.small},
+	} {
+		s.Run(name, func() {
+			res := s.run(s.own, args...)
+
+			s.requireJSON(res)
+			s.Empty(res.stderr)
+		})
+	}
+
+	s.Run("with --batch", func() {
+		res := s.runWith(s.own, cliInput{stdin: "{}\n" + `{"query":{"limit":10}}` + "\n"}, "categories", "list", "--batch")
+
+		s.Require().Zero(res.exitCode, "exit code; stderr:\n%s", res.stderr)
+		s.Empty(res.stderr)
+		lines := s.batch(res)
+		s.Require().Len(lines, 2)
+		s.Len(s.items(s.decodeJSON(lines[0].Body), "data"), defaultPage)
+	})
+}
