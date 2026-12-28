@@ -199,7 +199,11 @@ Not checked:
 
 - The `required` lists of the API description, because [several are wrong](firefly-iii-api.md#required-fields).
 - Formats. Firefly III accepts more than its description says, for example `2026-07-01` in a field of the format
-  `date-time`, and a Go type for dates would refuse it.
+  `date-time`, and decoding into a Go time would refuse it.
+- Dates, except for a day that does not exist. Some commands of Firefly III also read `tomorrow` or `-1 month`, and even
+  `2026-01-0x` is a date for PHP. Only PHP can tell which text it cannot read.
+  [Known limits](known-limits.md#ignored-filters) lists the commands that ignore such a value.
+- Dates in the text of a search or of a rule trigger. Only the server knows which part of the text is a date.
 - Operators in the query of `search transactions`. One that the server ignores only gives a warning, because a newer
   server can know more of them. To find them, `search.go` cleans and splits a copy of the query as the server does.
 - Path values against their enum. The server knows names that the description lacks, for example
