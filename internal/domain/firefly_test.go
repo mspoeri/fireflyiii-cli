@@ -42,12 +42,6 @@ func (f *fakeAPI) Call(_ context.Context, req port.FireflyRequest) (port.Firefly
 	return port.FireflyResult{Kind: port.ResultJSON}, errCall
 }
 
-func (f *fakeAPI) IgnoredSearchOperators(query string) []string {
-	f.got = append(f.got, "operators "+query)
-
-	return []string{"foo"}
-}
-
 type FireflySuite struct {
 	suite.Suite
 }
@@ -63,8 +57,7 @@ func (s *FireflySuite) TestFirefly() {
 		result, err := svc.Call(s.T().Context(), port.FireflyRequest{OperationID: "change"})
 		s.Require().ErrorIs(err, errCall)
 		s.Equal(port.ResultJSON, result.Kind)
-		s.Equal([]string{"foo"}, svc.IgnoredSearchOperators("foo:1"))
-		s.Equal([]string{"validate a", "call change", "operators foo:1"}, api.got)
+		s.Equal([]string{"validate a", "call change"}, api.got)
 		s.Require().NoError(svc.Allow("change"))
 	})
 }
