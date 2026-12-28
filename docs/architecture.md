@@ -299,6 +299,9 @@ The guard of the domain asks for the operation before the first page, so the rea
   search. In the last case a split with three tags has three rows and can be on several pages, so a repeated split is
   left out. A changed list can look the same, so `confirm` requests the page before once more and compares the splits.
   The comment of `CallAll` says which changes stay unnoticed.
+- The warning about a cut-off list (`warnCutOff` in the handler) uses only the numbers in `meta.pagination`. It comes
+  after the answer is printed, so it does not delay the output. It reads the text of the answer once more, but does not
+  copy the entries.
 - If the pages do not fit together, there is no result: a list with a gap would look complete. An empty page is such a
   gap unless the whole list is empty. In every list but transactions, `total` counts the entries, so their number has
   to fit it too (`miscounted`).
