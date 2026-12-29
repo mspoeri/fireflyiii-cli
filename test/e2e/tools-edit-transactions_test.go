@@ -707,6 +707,44 @@ func (s *ToolsSuite) TestEditDryRun() {
 	})
 }
 
+// foundCount matches the log line of a dry run with the number of splits that the search found.
+var foundCount = regexp.MustCompile(`(?m) level=INFO msg="splits found" count=(\d+)$`)
+
+// TestEditExpect takes the number of a dry run for the real run, and uses it again after the search finds more.
+func (s *ToolsSuite) TestEditExpect() {
+	shared := s.env.shared
+	marker := newSearchMarker()
+	group := s.bookGroup(shared, "2026-12-07", map[string]any{"description": marker + " one"},
+		map[string]any{"description": "e2e other " + randomSuffix()}, map[string]any{"description": marker + " two"})
+	single := s.bookOne(shared, "2026-12-06", map[string]any{"description": marker + " three"})
+	added := edits{keyCategory: {Old: nil, New: marker}}
+	splits := s.inSearchOrder(shared, marker, group[0], group[2], single)
+	planned, done := make([]string, 0, len(splits)), make([]string, 0, len(splits))
+	for _, split := range splits {
+		planned = append(planned, s.editLine("planned", split, added))
+		done = append(done, s.editLine("ok", split, added))
+	}
+
+	preview := s.edit(shared, marker, "--category", marker, dryRun)
+
+	s.requireEditLines(preview, planned...)
+	match := foundCount.FindStringSubmatch(preview.stderr)
+	s.Require().NotNil(match, "no number of splits on stderr:\n%s", preview.stderr)
+	s.Require().Equal("3", match[1])
+	command := []string{"--category", marker, "--expect", match[1]}
+
+	s.requireEditLines(s.edit(shared, marker, command...), done...)
+
+	late := s.bookOne(shared, "2026-12-05", map[string]any{"description": marker + " late"})
+	before := s.snapshot(shared, late.id)
+	requests := s.requestsDuring(shared, func() {
+		s.requireFailure(s.edit(shared, marker, command...), 1, `(?m)^error: .*found 4, expected 3`)
+	})
+
+	s.Empty(changing(requests))
+	s.Equal(before, s.snapshot(shared, late.id))
+}
+
 // inSearchOrder returns splits in the order in which the query finds them on f. The query must find exactly these.
 func (s *ToolsSuite) inSearchOrder(f *firefly, query string, splits ...ownTransaction) []ownTransaction {
 	s.T().Helper()
@@ -1129,6 +1167,7 @@ func (s *ToolsSuite) TestEditHelp() {
 				{entry: "--remove-tag string (repeatable)"},
 				{entry: "--category string"},
 				{entry: "--append-note string"},
+				{entry: "--expect integer"},
 			},
 			changes:  true,
 			examples: true,
