@@ -19,11 +19,14 @@ type object = map[string]any
 // route is an operation as the spec with the overlay describes it. It is read from the two YAML files and shares no
 // code with the generated client, so it finds what the generator, its template or the adapter get wrong.
 type route struct {
-	method, path string
-	parameters   []object // of the path and the query
-	body         []string // content types, empty without a body
-	required     []string // body fields of x-ff3-required
-	answers      []string // content types of the 2xx answers
+	id, method, path, summary string
+
+	parameters []object // of the path and the query
+	body       []string // content types, empty without a body
+	schema     object   // of the body, nil without a body; can be a reference
+	required   []string // body fields of x-ff3-required
+	answers    []string // content types of the 2xx answers
+	list       bool     // the field data of a 2xx answer is a list
 }
 
 // spec is the vendored spec with the overlay applied.
@@ -135,26 +138,47 @@ func (d *spec) routes() map[string]route {
 			if operation == nil {
 				continue
 			}
-			r := route{method: strings.ToUpper(method), path: path}
+			r := route{
+				id: text(operation["operationId"]), method: strings.ToUpper(method), path: path,
+				summary: text(operation["summary"]),
+			}
 			for _, parameter := range objects(operation["parameters"]) {
 				if parameter = d.resolve(parameter); parameter["in"] != "header" {
 					r.parameters = append(r.parameters, parameter)
 				}
 			}
-			r.body = contentTypes(d.resolve(mapping(operation["requestBody"])))
+			body := d.resolve(mapping(operation["requestBody"]))
+			r.body = contentTypes(body)
+			if len(r.body) > 0 {
+				r.schema = mapping(mapping(mapping(body["content"])[r.body[0]])["schema"])
+			}
 			for _, name := range listOf(mapping(operation["requestBody"])["x-ff3-required"]) {
 				r.required = append(r.required, text(name))
 			}
 			for status, answer := range mapping(operation["responses"]) {
 				if strings.HasPrefix(status, "2") {
-					r.answers = append(r.answers, contentTypes(d.resolve(mapping(answer)))...)
+					answer := d.resolve(mapping(answer))
+					r.answers = append(r.answers, contentTypes(answer)...)
+					r.list = r.list || d.hasList(answer)
 				}
 			}
-			routes[text(operation["operationId"])] = r
+			routes[r.id] = r
 		}
 	}
 
 	return routes
+}
+
+// hasList tells whether the field data of an answer is a list.
+func (d *spec) hasList(answer object) bool {
+	for _, content := range mapping(answer["content"]) {
+		schema := d.resolve(mapping(mapping(content)["schema"]))
+		if d.resolve(mapping(mapping(schema["properties"])["data"]))["type"] == "array" {
+			return true
+		}
+	}
+
+	return false
 }
 
 // resolve follows a reference such as #/components/schemas/Name.

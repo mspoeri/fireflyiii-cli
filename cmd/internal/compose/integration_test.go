@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"iter"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -82,12 +83,19 @@ func (s *WireSuite) SetupTest() {
 
 func (s *WireSuite) TearDownTest() { s.server.Close() }
 
-// run runs the CLI with the given standard input and returns the output.
+// run runs the CLI with the given standard input against the server and returns the output.
 func (s *WireSuite) run(ctx context.Context, stdin io.Reader, args ...string) (string, error) {
 	s.T().Helper()
+	stdout, _, err := s.runRaw(ctx, stdin, append([]string{"--url", s.server.URL, "--token", "t0k3n"}, args...)...)
+
+	return stdout, err
+}
+
+// runRaw runs the CLI without settings of its own and returns standard output and standard error.
+func (*WireSuite) runRaw(ctx context.Context, stdin io.Reader, args ...string) (string, string, error) {
 	var stdout, stderr bytes.Buffer
 	err := compose.RunCLI(ctx, compose.CLIProcess{
-		Args:      append([]string{"--url", s.server.URL, "--token", "t0k3n"}, args...),
+		Args:      args,
 		LookupEnv: func(string) (string, bool) { return "", false },
 		ReadFile:  os.ReadFile,
 		OpenFile:  func(name string) (io.ReadCloser, error) { return os.Open(filepath.Clean(name)) },
@@ -97,7 +105,7 @@ func (s *WireSuite) run(ctx context.Context, stdin io.Reader, args ...string) (s
 		Stderr:    &stderr,
 	})
 
-	return stdout.String(), err
+	return stdout.String(), stderr.String(), err
 }
 
 // only returns the one request since the last call.
@@ -108,6 +116,25 @@ func (s *WireSuite) only(command string) request {
 	s.got = nil
 
 	return got
+}
+
+// operations returns the commands with their operations of the spec, and requires that each side has all of the other.
+func (s *WireSuite) operations(d *spec) iter.Seq2[*cli.OperationSpec, *route] {
+	s.T().Helper()
+	routes := d.routes()
+	specs := handler.FireflySpecs(
+		compose.FireflyAdapter(slog.New(slog.DiscardHandler), config.Firefly{}).Operations())
+	s.Len(specs, len(routes), "every operation of the spec has a command")
+
+	return func(yield func(*cli.OperationSpec, *route) bool) {
+		for i := range specs {
+			r, ok := routes[specs[i].OperationID]
+			s.Require().True(ok, "%s is not in the spec", specs[i].OperationID)
+			if !yield(&specs[i], &r) {
+				return
+			}
+		}
+	}
 }
 
 // call is one call of an operation, for the command line and for a batch.
@@ -227,16 +254,8 @@ func (s *WireSuite) decodePath(path string) string {
 // compares the request with the spec and the overlay. It is one test: an operation is a row of its table.
 func (s *WireSuite) TestEveryOperation() {
 	d := s.readSpec()
-	routes := d.routes()
-	operations := handler.FireflySpecs(
-		compose.FireflyAdapter(slog.New(slog.DiscardHandler), config.Firefly{}).Operations())
-	s.Len(operations, len(routes), "every operation of the spec has a command")
-
-	for i := range operations {
-		operation := &operations[i]
-		r, ok := routes[operation.OperationID]
-		s.Require().True(ok, "%s is not in the spec", operation.OperationID)
-		c := s.call(d, operation, &r)
+	for operation, r := range s.operations(d) {
+		c := s.call(d, operation, r)
 		command := strings.Join(c.args, " ")
 
 		stdout, err := s.run(s.T().Context(), strings.NewReader(c.body), confirmed(operation, c.args)...)
@@ -244,7 +263,7 @@ func (s *WireSuite) TestEveryOperation() {
 		s.Require().NoError(err, command)
 		s.Equal("{}\n", stdout, command)
 		single := s.only(command)
-		s.compare(&c, &r, &single, command)
+		s.compare(&c, r, &single, command)
 
 		if !operation.Batch() {
 			continue
@@ -303,18 +322,13 @@ func (s *WireSuite) compare(c *call, r *route, got *request, command string) {
 // TestEveryOperation proves that the same calls send a request otherwise.
 func (s *WireSuite) TestNothingIsSent() {
 	d := s.readSpec()
-	routes := d.routes()
-	operations := handler.FireflySpecs(
-		compose.FireflyAdapter(slog.New(slog.DiscardHandler), config.Firefly{}).Operations())
 	tested := 0
-	for i := range operations {
-		operation := &operations[i]
+	for operation, r := range s.operations(d) {
 		if !operation.Changes {
 			continue
 		}
 		tested++
-		r := routes[operation.OperationID]
-		c := s.call(d, operation, &r)
+		c := s.call(d, operation, r)
 		for _, in := range c.inputs(s.T(), operation) {
 			s.dryRun(in)
 			for _, misplaced := range in.with("--read-only") {
@@ -534,22 +548,17 @@ func (s *WireSuite) TestForgottenValue() {
 func (s *WireSuite) TestAllPages() {
 	const pages = 3
 	d := s.readSpec()
-	routes := d.routes()
-	operations := handler.FireflySpecs(
-		compose.FireflyAdapter(slog.New(slog.DiscardHandler), config.Firefly{}).Operations())
 	s.answer = func(n int) string {
 		return fmt.Sprintf(`{"data":[{"type":"x","id":"%d"}],"meta":{"pagination":{"total":%d,"count":1,"per_page":1,`+
 			`"current_page":%d,"total_pages":%d}}}`, n, pages, n, pages)
 	}
 	tested := 0
-	for i := range operations {
-		operation := &operations[i]
+	for operation, r := range s.operations(d) {
 		if !operation.Paged {
 			continue
 		}
 		tested++
-		r := routes[operation.OperationID]
-		c := s.call(d, operation, &r)
+		c := s.call(d, operation, r)
 		args := slices.DeleteFunc(slices.Clone(c.args), func(arg string) bool { return strings.HasPrefix(arg, "--page=") })
 
 		stdout, err := s.run(s.T().Context(), strings.NewReader(""), append(args, "--all")...)
@@ -560,7 +569,7 @@ func (s *WireSuite) TestAllPages() {
 		s.Require().Len(s.got, pages, args)
 		for n := range pages {
 			c.query["page"] = []string{strconv.Itoa(n + 1)}
-			s.compare(&c, &r, &s.got[n], fmt.Sprint(args, " page ", n+1))
+			s.compare(&c, r, &s.got[n], fmt.Sprint(args, " page ", n+1))
 		}
 		s.got = nil
 
