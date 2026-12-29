@@ -34,6 +34,9 @@ only the server is new, start at step 3 below.
 
 ### Upgrading to a new version
 
+The [nightly contract tests](development.md#newest-firefly-iii-every-night) show whether the newest server already breaks
+something, before you upgrade.
+
 1. Look at the changes. Upstream puts the current date into the examples of every file, so this hides the dates:
 
    ```bash

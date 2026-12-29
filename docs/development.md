@@ -145,6 +145,34 @@ docker volume prune -f --all --filter label=e2e=fireflyiii-cli   # without --all
 If the run needs more time, read the comment at `CONTRACT_TIMEOUT` in the [Makefile](../Makefile): the limit of the job
 in CI has to grow with it.
 
+### Newest Firefly III every night
+
+The workflow [Nightly Contract](../.github/workflows/nightly-contract.yaml) runs the contract tests of main every night
+against `fireflyiii/core:latest`, the newest stable release of Firefly III. A failure stops neither a pull request nor
+a release:
+
+- If the job "Contract Tests" fails, the new version usually behaves differently than `ff3` or a test expects.
+  [Which check reports what](firefly-iii-api.md#which-check-reports-what) helps to find out what has changed.
+- If the job "Find Version" fails, the registry did not answer or the tag does not exist, so nothing was tested.
+
+The summary of the run has the version, the failed tests and the command that runs the same image locally. To test the
+newest release without a run in CI:
+
+```sh
+docker pull fireflyiii/core:latest    # otherwise Docker takes an older one that it already has
+make contract-test E2E_FIREFLY_IMAGE=fireflyiii/core:latest
+```
+
+- If the newest release is the image in the [Makefile](../Makefile), the tests are skipped, because every pull request
+  has run them with it.
+- The run fails every night until `ff3` or the tests are changed, or a newer release behaves as before.
+- To test another image, for example `fireflyiii/core:develop`, start the workflow under Actions with "Run workflow".
+  A run that is started like this never skips the tests.
+- GitHub mails a failure to the person who last changed the `cron` line of the workflow, if their notification settings
+  allow it. No issue is opened.
+- GitHub disables the schedule after 60 days without activity in the repository. Enable it again under Actions.
+  From then on, GitHub mails the person who has enabled it.
+
 ### End-to-end tests
 
 `make e2e-test` tests the image that is there, which can be out of date; `make docker` builds a new one. Set
