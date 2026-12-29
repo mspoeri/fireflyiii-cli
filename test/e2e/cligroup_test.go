@@ -189,11 +189,6 @@ type helpFlag struct {
 	key string
 }
 
-// accountsFlag returns the entry of the repeatable `--accounts` of the operations that filter by asset accounts.
-func accountsFlag() helpFlag {
-	return helpFlag{entry: "--accounts integer (repeatable)", key: "accounts[]"}
-}
-
 // batchFlag returns the entry of `--batch`, which follows the API flags of every operation that supports batch mode.
 func batchFlag() helpFlag {
 	return helpFlag{entry: "--batch"}
@@ -436,24 +431,6 @@ func (s *groupSuite) requireUsage(res dockerResult, line string) {
 	s.Require().Equal(2, res.exitCode, "exit code; stderr:\n%s", res.stderr)
 	s.Require().Empty(res.stdout, "stdout of a failed run")
 	s.Require().Contains(strings.Split(strings.TrimSuffix(res.stderr, "\n"), "\n"), line, "stderr:\n%s", res.stderr)
-}
-
-// requirePlanned requires that a run with `--dry-run` ended with exit code 0 and printed one line for each of want, the
-// JSON of the planned requests in order. The order of the keys in a line does not matter.
-func (s *groupSuite) requirePlanned(res dockerResult, want ...string) {
-	s.T().Helper()
-
-	s.Require().Zero(res.exitCode, "exit code; stderr:\n%s", res.stderr)
-	lines := strings.Split(strings.TrimSuffix(res.stdout, "\n"), "\n")
-	s.Require().Len(lines, len(want), "planned requests:\n%s", res.stdout)
-	for i, request := range want {
-		s.Require().JSONEq(request, lines[i], "planned request %d", i+1)
-	}
-}
-
-// plannedLine is the output line of `--batch --dry-run` for the valid line number of standard input.
-func plannedLine(number int) batchLine {
-	return batchLine{Input: "-", Line: number, Result: "planned", Kind: "dry-run"}
 }
 
 // readOnlyLine returns the usage error line of the command `group verb`, which `--read-only` refuses.

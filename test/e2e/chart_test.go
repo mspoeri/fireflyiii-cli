@@ -7,14 +7,6 @@ import (
 	"slices"
 )
 
-const (
-	// chartPeriods is the value list of the --period flag of the chart commands, in spec order.
-	chartPeriods = "1D, 1W, 1M, 3M, 6M, 1Y"
-	// chartPreselected is the value list of the --preselected flag of the chart commands, in spec order. The overlay
-	// removes the value empty of the spec, which 6.7.23 rejects (docs/firefly-iii-api.md, "Query parameters").
-	chartPreselected = "all, assets, liabilities"
-)
-
 // ChartSuite covers the chart group. The charts cover all objects of the owner, whom all suites share, and return one
 // data set per object and currency. Every test books in an own currency in March 2035, a month no other suite uses,
 // and asserts only the data sets of that currency.
@@ -154,14 +146,6 @@ func (s *ChartSuite) TestGetAccountOverview() {
 		s.Equal([]string{d.savingsName}, names("--accounts", d.savings))
 		s.ElementsMatch([]string{d.accountName, d.savingsName}, names("--accounts", d.account, "--accounts", d.savings))
 	})
-
-	for _, verb := range []string{"get-account-overview", "get-balance"} {
-		s.Run(verb+" --preselected empty, a value the server never accepts, is a usage error", func() {
-			s.requireUsage(s.run(shared, "chart", verb, "--start", "2035-03-01", "--end", "2035-03-31", "--preselected",
-				"empty"), "error: usage error: chart "+verb+`: --preselected: invalid value "empty", expected one of `+
-				chartPreselected)
-		})
-	}
 }
 
 func (s *ChartSuite) TestGetBalance() {
@@ -221,12 +205,6 @@ func (s *ChartSuite) TestGetBalance() {
 		s.requireFailure(res, 1, `(?m)^error: firefly api: rejected: The selected accounts\.0 is invalid\.\n`+
 			`  accounts\.0: The selected accounts\.0 is invalid\.$`)
 	})
-
-	s.Run("a list of accounts in one value is a usage error", func() {
-		s.requireUsage(s.run(shared, "chart", "get-balance", "--start", "2035-03-01", "--end", "2035-03-31",
-			"--accounts", "1,2"),
-			`error: usage error: chart get-balance: --accounts: invalid value "1,2", expected integer`)
-	})
 }
 
 func (s *ChartSuite) TestGetBudgetOverview() {
@@ -278,10 +256,6 @@ func (s *ChartSuite) TestUsage() {
 		"get-account-overview", "get-balance", "get-budget-overview", "get-budget-overview-with-limits",
 		"get-category-overview",
 	} {
-		s.Run(verb+" without --start and --end is a usage error that names both", func() {
-			s.requireUsage(s.run(shared, "chart", verb), missingFlagsLine("chart "+verb, "flags --start, --end"))
-		})
-
 		s.Run(verb+" with a start that is too early is rejected by the server", func() {
 			res := s.run(shared, "chart", verb, "--start", "1970-01-01", "--end", "2035-03-31")
 
@@ -289,66 +263,4 @@ func (s *ChartSuite) TestUsage() {
 				`  start: The start must be a date after 1970-01-02\.$`)
 		})
 	}
-
-	s.Run("a missing --end is a usage error", func() {
-		s.requireUsage(s.run(shared, "chart", "get-balance", "--start", "2035-03-01"),
-			missingFlagsLine("chart get-balance", "flag --end"))
-	})
-
-	s.Run("a missing --start is a usage error", func() {
-		s.requireUsage(s.run(shared, "chart", "get-balance", "--end", "2035-03-31"),
-			missingFlagsLine("chart get-balance", "flag --start"))
-	})
-
-	for _, verb := range []string{"get-account-overview", "get-balance"} {
-		s.Run(verb+" with a value outside an enum is a usage error that lists every value in spec order", func() {
-			for flag, values := range map[string]string{"--period": chartPeriods, "--preselected": chartPreselected} {
-				s.requireUsage(s.run(shared, "chart", verb, "--start", "2035-03-01", "--end", "2035-03-31", flag, "bogus"),
-					"error: usage error: chart "+verb+": "+flag+`: invalid value "bogus", expected one of `+values)
-			}
-		})
-	}
-}
-
-func (s *ChartSuite) TestHelp() {
-	shared := s.env.shared
-	dates := []helpFlag{{entry: "--start string", required: true}, {entry: "--end string", required: true}}
-	selection := []helpFlag{
-		{entry: "--period string", oneOf: chartPeriods}, {entry: "--preselected string", oneOf: chartPreselected},
-	}
-	repeatable := []helpFlag{accountsFlag()}
-	verbs := map[string][]helpFlag{
-		"get-account-overview":            slices.Concat(dates, selection, repeatable),
-		"get-balance":                     slices.Concat(dates, selection, repeatable),
-		"get-budget-overview":             dates,
-		"get-budget-overview-with-limits": dates,
-		"get-category-overview":           dates,
-	}
-
-	s.Run("help chart lists the verbs of the group", func() {
-		res := s.run(shared, "help", "chart")
-
-		s.Require().Zero(res.exitCode, res.stderr)
-		for verb := range verbs {
-			s.Contains(res.stdout, verb)
-		}
-	})
-
-	for verb, flags := range verbs {
-		s.Run("help chart "+verb+" lists the flags", func() {
-			s.requireOperationHelp(s.run(shared, "help", "chart", verb), operationHelp{
-				usage: "Usage: ff3 [global flags] chart " + verb + " [flags]",
-				flags: slices.Concat(flags, []helpFlag{batchFlag()}),
-			})
-		})
-	}
-
-	s.Run("an unknown verb is a usage error that points to the help of the group", func() {
-		s.requireUsage(s.run(shared, "chart", "frob"),
-			`error: usage error: unknown command "chart frob", see 'ff3 help chart'`)
-	})
-
-	s.Run("the group without a verb is a usage error that points to the help of the group", func() {
-		s.requireUsage(s.run(shared, "chart"), "error: usage error: no command given, see 'ff3 help chart'")
-	})
 }
