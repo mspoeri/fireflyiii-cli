@@ -397,30 +397,17 @@ func (s *APISuite) TestMissingFields() {
 		"a preference without data": {"storePreference", nil, `{"name":"a"}`, "data"},
 		"two missing fields":        {"requiresTwo", []string{"1"}, `{}`, "name, active"},
 	} {
-		request := func() port.FireflyRequest {
-			return port.FireflyRequest{OperationID: in.id, Args: in.args, Body: strings.NewReader(in.body)}
-		}
-		want := "invalid request: missing fields: " + in.missing +
-			"; without them Firefly III loses the current values"
-
-		s.Run("Validate refuses "+name, func() {
-			api := s.api(s.noTransport())
-			api.table = table
-
-			err := api.Validate(request())
-
-			s.Require().ErrorIs(err, port.ErrInvalidRequest)
-			s.Require().EqualError(err, want)
-		})
-
 		s.Run("Call refuses "+name+" and sends nothing", func() {
 			api := s.api(s.noTransport())
 			api.table = table
 
-			_, err := api.Call(s.T().Context(), request())
+			_, err := api.Call(s.T().Context(), port.FireflyRequest{
+				OperationID: in.id, Args: in.args, Body: strings.NewReader(in.body),
+			})
 
 			s.Require().ErrorIs(err, port.ErrInvalidRequest)
-			s.Require().EqualError(err, want)
+			s.Require().EqualError(err, "invalid request: missing fields: "+in.missing+
+				"; without them Firefly III loses the current values")
 		})
 	}
 }
