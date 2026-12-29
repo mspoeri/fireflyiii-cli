@@ -293,6 +293,12 @@ func (s *OperationSuite) TestErrors() {
 		inv, err = s.load("insight", "asset", "--start", "--", "--end", "b", "--accounts", "1")
 		s.Require().NoError(err)
 		s.Equal([]string{"--"}, inv.Query["start"])
+
+		inv, err = s.load("tools", "join", "--type", "--", "1", "--dry-run", "2")
+		s.Require().NoError(err)
+		s.Equal([]string{"--"}, inv.Query["type"])
+		s.Equal([]string{"1", "2"}, inv.Args)
+		s.True(inv.DryRun)
 	})
 
 	s.Run("the name of a switch or a global flag behind a flag is no value", func() {
