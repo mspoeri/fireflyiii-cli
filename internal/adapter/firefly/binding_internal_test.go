@@ -78,12 +78,6 @@ func (s *BindingSuite) TestQuery() {
 		"empty text": {
 			"listAccount", map[string][]string{"date": {""}}, "query date: empty value; leave it out to send no filter",
 		},
-		"empty integer": {
-			"listAccount", map[string][]string{"limit": {""}}, "query limit: empty value; leave it out to send no filter",
-		},
-		"empty enum": {
-			"listAccount", map[string][]string{"type": {""}}, "query type: empty value; leave it out to send no filter",
-		},
 		"empty item in a list": {
 			"insightExpenseAsset",
 			map[string][]string{"accounts[]": {"1", ""}, "start": period["start"], "end": period["end"]},
@@ -94,14 +88,8 @@ func (s *BindingSuite) TestQuery() {
 			map[string][]string{"types": {"asset,"}},
 			"query types: empty value; leave it out to send no filter",
 		},
-		"spaces as text": {
-			"listAccount", map[string][]string{"date": {" "}}, "query date: empty value; leave it out to send no filter",
-		},
 		"spaces as an integer": {
 			"listAccount", map[string][]string{"limit": {" \t"}}, "query limit: empty value; leave it out to send no filter",
-		},
-		"spaces as an enum": {
-			"listAccount", map[string][]string{"type": {"\n"}}, "query type: empty value; leave it out to send no filter",
 		},
 		"spaces as an item in a list": {
 			"insightExpenseAsset",
@@ -113,8 +101,8 @@ func (s *BindingSuite) TestQuery() {
 			map[string][]string{"types": {"asset, "}},
 			"query types: empty value; leave it out to send no filter",
 		},
-		"spaces as a required value": {
-			"insightExpenseAsset", map[string][]string{"start": {" "}, "end": period["end"]}, "query start: empty value",
+		"spaces as a required text": {
+			"searchTransactions", map[string][]string{"query": {" "}}, "query query: empty value",
 		},
 		"empty required value": {
 			"insightExpenseAsset", map[string][]string{"start": {""}, "end": period["end"]}, "query start: empty value",

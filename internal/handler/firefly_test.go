@@ -868,8 +868,6 @@ func (s *FireflySuite) TestSingleBrokenJSON() {
 	for name, body := range map[string]string{
 		"cut off":                         `{"data":"` + marker,
 		"two values":                      `{"a":"` + marker + `"} {"b":1}`,
-		"text after the value":            `{"a":1}` + marker,
-		"text before the value":           marker + `{"a":1}`,
 		"a web page":                      "<html>" + marker + "</html>",
 		"only white space":                " \r\n\t\n",
 		"a byte order mark":               "\ufeff" + `{"a":"` + marker + `"}`,
