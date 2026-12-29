@@ -4,8 +4,8 @@ Checked with Firefly III 6.7.23.
 
 ## Commands that can lose data
 
-`data destroy`, `data purge` and `users delete` run only with `--yes`. Every other command acts at once, without a
-question. [`--dry-run`](reference.md#dry-run) shows what a command would change without changing it, and
+`data destroy`, `data purge` and `users delete` run only with `--yes`. Every other command that changes data acts at
+once, without a question. [`--dry-run`](reference.md#dry-run) shows what a command would change without changing it, and
 [`--read-only`](reference.md#read-only-mode) refuses every command that changes something.
 
 - `data destroy` deletes everything of one kind, for example all budgets with `--objects budgets`. `data purge`
@@ -157,3 +157,13 @@ Firefly III refuses attachments to a recurrence.
 
 `ff3` refuses some fields that Firefly III would accept, such as a new `order` for an existing bill. The full
 list is in [Fields the CLI cannot set](firefly-iii-api.md#fields-the-cli-cannot-set).
+
+## One token for each address
+
+The [keychain](reference.md#keychain) has one token for each address of Firefly III. Two config files for two users of
+the same address would share it, and a command would act for the wrong user. `ff3 init` therefore asks before it
+replaces another token. Answer no, and it offers to save the token in the config file.
+
+If you reach the same Firefly III under two addresses, for example one at home and one outside, run `ff3 init` once for
+each. Create another token for the second address, because Firefly III shows a token only once. The config file
+then has the address of the last run. For the other one, use `--url` or `FIREFLY_URL`.
