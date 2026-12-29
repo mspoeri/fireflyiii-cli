@@ -90,20 +90,9 @@ type InvalidRequestError struct {
 	Reason string
 }
 
-// Error returns the detail after the text of [ErrInvalidRequest].
-func (e *InvalidRequestError) Error() string { return ErrInvalidRequest.Error() + ": " + e.Detail() }
-
-// Detail returns the reason with the name it belongs to, for example "query type: invalid value ...".
-func (e *InvalidRequestError) Detail() string {
-	switch {
-	case e.Arg != "":
-		return "path " + e.Arg + ": " + e.Reason
-	case e.Param != "":
-		return "query " + e.Param + ": " + e.Reason
-	default:
-		return e.Reason
-	}
-}
+// Error returns the reason after the text of [ErrInvalidRequest]. Arg and Param are left to the caller, who knows what
+// the user calls them.
+func (e *InvalidRequestError) Error() string { return ErrInvalidRequest.Error() + ": " + e.Reason }
 
 // Unwrap returns [ErrInvalidRequest].
 func (*InvalidRequestError) Unwrap() error { return ErrInvalidRequest }
@@ -135,14 +124,8 @@ type ResponseError struct {
 	Fields map[string][]string
 }
 
-// Error returns the kind and the message, if there is one.
-func (e *ResponseError) Error() string {
-	if e.Message == "" {
-		return e.Kind.Error()
-	}
-
-	return e.Kind.Error() + ": " + e.Message
-}
+// Error returns the kind. The message is left to the caller, because not every answer has one.
+func (e *ResponseError) Error() string { return e.Kind.Error() }
 
 // Unwrap returns the kind.
 func (e *ResponseError) Unwrap() error { return e.Kind }

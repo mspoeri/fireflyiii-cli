@@ -111,7 +111,16 @@ func callError(spec *cli.OperationSpec, err error) error {
 		return err
 	}
 
-	return fmt.Errorf("firefly api: %w%s", err, answerDetails(spec, answer))
+	return fmt.Errorf("firefly api: %w%s%s", err, answerMessage(answer), answerDetails(spec, answer))
+}
+
+// answerMessage returns the text of the API as it follows the kind of a failure, or nothing if the answer has none.
+func answerMessage(answer *port.ResponseError) string {
+	if answer.Message == "" {
+		return ""
+	}
+
+	return ": " + answer.Message
 }
 
 // answerDetails returns what follows the message of a failure: a hint, or one line per field message.
@@ -161,14 +170,14 @@ func fieldLines(fields map[string][]string) string {
 func batchError(err error) batchLine {
 	invalid, refused := errors.AsType[*port.InvalidRequestError](err)
 	if refused && !errors.Is(err, port.ErrNotFound) {
-		return batchLine{Result: "invalid", Kind: "invalid-request", Error: invalid.Detail()}
+		return batchLine{Result: "invalid", Kind: "invalid-request", Error: invalidDetail(invalid)}
 	}
 	if transport, ok := errors.AsType[*port.TransportError](err); ok {
 		return batchLine{Result: "unknown", Kind: "transport", Error: transport.Cause.Error()}
 	}
 	line := batchLine{Result: "failed", Kind: "unexpected", Error: err.Error()}
 	if refused {
-		line.Kind, line.Error = answerKind(err), invalid.Detail()
+		line.Kind, line.Error = answerKind(err), invalidDetail(invalid)
 	}
 	if answer, ok := errors.AsType[*port.ResponseError](err); ok {
 		line.Kind, line.Fields = answerKind(answer), answer.Fields
@@ -182,6 +191,19 @@ func batchError(err error) batchLine {
 	}
 
 	return line
+}
+
+// invalidDetail returns the reason with the key and the name of the value in the input line, for example "query type:
+// invalid value ...".
+func invalidDetail(invalid *port.InvalidRequestError) string {
+	switch {
+	case invalid.Arg != "":
+		return "path " + invalid.Arg + ": " + invalid.Reason
+	case invalid.Param != "":
+		return "query " + invalid.Param + ": " + invalid.Reason
+	default:
+		return invalid.Reason
+	}
 }
 
 func answerKind(err error) string {

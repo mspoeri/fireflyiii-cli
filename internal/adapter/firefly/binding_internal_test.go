@@ -37,7 +37,7 @@ func (s *BindingSuite) TestPath() {
 			err := b.bindPath([]string{value})
 
 			s.Require().ErrorIs(err, port.ErrInvalidRequest)
-			s.Require().EqualError(err, `invalid request: path tag: invalid value "`+value+`"`)
+			s.Equal(`invalid request: path tag: invalid value "`+value+`"`, fullText(err))
 		}
 	})
 
@@ -136,7 +136,7 @@ func (s *BindingSuite) TestQuery() {
 			err := s.sample(in.id).bindQuery(in.query)
 
 			s.Require().ErrorIs(err, port.ErrInvalidRequest)
-			s.Require().EqualError(err, "invalid request: "+in.want)
+			s.Equal("invalid request: "+in.want, fullText(err))
 		})
 	}
 
@@ -145,7 +145,7 @@ func (s *BindingSuite) TestQuery() {
 
 		err := s.sample("insightExpenseAsset").bindQuery(query)
 
-		s.Require().EqualError(err, `invalid request: query accounts[]: invalid value "1,2", expected integer`)
+		s.Equal(`invalid request: query accounts[]: invalid value "1,2", expected integer`, fullText(err))
 	})
 
 	s.Run("repeated values and a comma list mean the same for a list that is not exploded", func() {
@@ -192,11 +192,11 @@ func (s *BindingSuite) TestMissingDay() {
 		s.Run(value, func() {
 			err := s.sample("listAccount").bindQuery(map[string][]string{"start": {value}})
 			s.Require().ErrorIs(err, port.ErrInvalidRequest)
-			s.Require().EqualError(err, `invalid request: query start: invalid value "`+value+`"`+reason)
+			s.Equal(`invalid request: query start: invalid value "`+value+`"`+reason, fullText(err))
 
 			err = onDate.bindPath([]string{"EUR", "USD", value})
 			s.Require().ErrorIs(err, port.ErrInvalidRequest)
-			s.Require().EqualError(err, `invalid request: path date: invalid value "`+value+`"`+reason)
+			s.Equal(`invalid request: path date: invalid value "`+value+`"`+reason, fullText(err))
 		})
 	}
 
@@ -232,11 +232,11 @@ func (s *BindingSuite) TestDate() {
 
 			err := s.sample("listAccount").bindQuery(map[string][]string{"start": {value}})
 			s.Require().ErrorIs(err, port.ErrInvalidRequest)
-			s.Require().EqualError(err, "invalid request: query start: "+reason)
+			s.Equal("invalid request: query start: "+reason, fullText(err))
 
 			err = onDate.bindPath([]string{"EUR", "USD", value})
 			s.Require().ErrorIs(err, port.ErrInvalidRequest)
-			s.Require().EqualError(err, "invalid request: path date: "+reason)
+			s.Equal("invalid request: path date: "+reason, fullText(err))
 		})
 	}
 }
@@ -380,7 +380,7 @@ func (s *BodySuite) TestCheckBody() {
 			}
 
 			s.Require().ErrorIs(err, port.ErrInvalidRequest)
-			s.Require().EqualError(err, "invalid request: "+in.want)
+			s.Equal("invalid request: "+in.want, fullText(err))
 		})
 	}
 }
@@ -423,7 +423,7 @@ func (s *BodySuite) TestCheckBodyRequired() {
 			}
 
 			s.Require().ErrorIs(err, port.ErrInvalidRequest)
-			s.Require().EqualError(err, "invalid request: "+in.want)
+			s.Equal("invalid request: "+in.want, fullText(err))
 		})
 	}
 }

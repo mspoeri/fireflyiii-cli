@@ -214,10 +214,10 @@ func (s *IDSuite) TestPathArgs() {
 
 			switch kinds[b.Meta.Path][i] {
 			case kindID:
-				s.Require().EqualError(err, "invalid request: path "+arg.Name+": "+reasonNoID, id)
+				s.Equal("invalid request: path "+arg.Name+": "+reasonNoID, fullText(err), id)
 			case kindDate:
-				s.Require().EqualError(err, "invalid request: path "+arg.Name+
-					`: invalid value "1 x", expected a date YYYY-MM-DD`, id)
+				s.Equal("invalid request: path "+arg.Name+
+					`: invalid value "1 x", expected a date YYYY-MM-DD`, fullText(err), id)
 			default:
 				s.Require().NoError(err, "%s: %s", id, arg.Name)
 			}
@@ -447,7 +447,7 @@ func (s *IDSuite) TestBodyIDs() {
 
 				return
 			}
-			s.Require().EqualError(err, "invalid request: "+in.want)
+			s.Equal("invalid request: "+in.want, fullText(err))
 		})
 	}
 }

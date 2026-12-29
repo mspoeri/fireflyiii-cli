@@ -162,7 +162,7 @@ func testFailure(err error) string {
 	answer, ok := errors.AsType[*port.ResponseError](err)
 	switch {
 	case ok && errors.Is(answer, port.ErrServer):
-		return "firefly api: " + printable(answer.Error())
+		return "firefly api: " + printable(answer.Error()+answerMessage(answer))
 	case ok && answer.Unauthenticated:
 		return "Firefly III does not accept the token. Copy it completely; it is shown only once."
 	case ok && errors.Is(answer, port.ErrRedirected):
