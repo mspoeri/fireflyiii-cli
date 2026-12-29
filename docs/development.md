@@ -76,7 +76,8 @@ Rules for a new test:
 ### End-to-end tests
 
 `make e2e-test` tests the image that is there, which can be out of date; `make docker` builds a new one. Set
-`E2E_CLI_IMAGE` to test another image.
+`E2E_CLI_IMAGE` to test another image. CI sets it to the image that the pull request run has pushed, which is the one
+that is [released](releases.md#from-merge-to-release).
 
 `TestFirefly` starts one Firefly III with its own PostgreSQL for the whole run, and the suites run in it one after
 another. `test/e2e/firefly/firefly.sh` starts it, and `make firefly-up` uses the same script. For a failed test, the
@@ -229,7 +230,7 @@ For now, only collaborators can open pull requests. Everybody else opens an
 
 GitHub runs the checks for a first-time contributor only after a maintainer has chosen "Approve workflows to run". A
 pull request from a fork is not turned back into a draft, and its merge releases nothing, because its token is
-read-only.
+read-only. For the same reason its image is not pushed: the end-to-end job packages one from the binaries of the run.
 
 ### Clearing the build cache
 
