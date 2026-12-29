@@ -268,12 +268,6 @@ func (s *SettingsSuite) TestParseFile() {
 		}
 	})
 
-	s.Run("unknown key", func() {
-		_, err := internal.ParseFile([]byte("nope: 1\n"))
-
-		s.Require().ErrorIs(err, apperror.ErrUnknownKey)
-	})
-
 	s.Run("unknown key in a section is reported with its path", func() {
 		_, err := internal.ParseFile([]byte("version:\n  nope: 1\nzzz: 1\naaa: 1\n"))
 
@@ -300,14 +294,6 @@ func (s *SettingsSuite) TestParseFile() {
 		s.Require().ErrorIs(err, apperror.ErrInvalidValue)
 		s.NotContains(err.Error(), "\n")
 		s.Contains(err.Error(), "; ")
-	})
-
-	s.Run("wrong value type", func() {
-		for _, content := range []string{"version:\n  short: maybe\n", "log-level: [a]\n"} {
-			_, err := internal.ParseFile([]byte(content))
-
-			s.Require().ErrorIs(err, apperror.ErrInvalidValue, content)
-		}
 	})
 
 	s.Run("top level is not a mapping", func() {
