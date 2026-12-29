@@ -11,6 +11,7 @@ import (
 	"slices"
 
 	"github.com/mspoeri/fireflyiii-cli/cmd/internal/compose/config"
+	"github.com/mspoeri/fireflyiii-cli/internal/adapter/firefly"
 	"github.com/mspoeri/fireflyiii-cli/internal/cli"
 	"github.com/mspoeri/fireflyiii-cli/internal/handler"
 )
@@ -28,13 +29,17 @@ type CLIProcess struct {
 	StatFile        func(name string) (fs.FileInfo, error)
 	Stdin           io.Reader
 	StdinIsTerminal bool
-	Stdout          io.Writer
-	Stderr          io.Writer
+	// GetSecret reads an entry of the keychain. RuntimeDir is the directory in which the session bus of the user can be,
+	// through which GetSecret reaches the keychain; it is empty on a system whose keychain needs no bus.
+	GetSecret  func(service, account string) (string, error)
+	RuntimeDir string
+	Stdout     io.Writer
+	Stderr     io.Writer
 }
 
-// RunCLI loads the configuration once, creates the adapter, the service and the commands, and runs the
-// command named on the command line.
-func RunCLI(ctx context.Context, p CLIProcess) error {
+// RunCLI loads the configuration once, creates the adapters, the service and the commands, and runs the
+// command named on the command line. A token in the keychain is a part of the configuration.
+func RunCLI(ctx context.Context, p *CLIProcess) error {
 	cfg, err := config.LoadCLI(p.Args, config.Sources{LookupEnv: p.LookupEnv, ReadFile: p.ReadFile, Lstat: p.Lstat})
 	if err != nil {
 		return fmt.Errorf("load configuration: %w", err)
@@ -46,17 +51,22 @@ func RunCLI(ctx context.Context, p CLIProcess) error {
 
 	logger.DebugContext(ctx, "run command", slog.String("command", cfg.Command))
 
-	svc := FireflyDomain(FireflyAdapter(logger, cfg.Firefly), cfg.Firefly)
-	specs := slices.Concat(handler.FireflySpecs(svc.Operations()), handler.ToolSpecs())
-	// The flags of an operation are known only now, because they come from the operations of the service.
+	keychain := KeychainAdapter(p)
+	specs := slices.Concat(handler.FireflySpecs(firefly.Operations()), handler.ToolSpecs())
 	inv, err := config.LoadOperation(cfg.Command, cfg.Args, specs)
 	switch {
 	case errors.Is(err, flag.ErrHelp):
 		cfg.Command, cfg.Args = cli.HelpCommand, []string{inv.Group, inv.Verb}
 	case err != nil:
 		return err
-	default: // run the command
+	case inv.Group != "": // a command of Firefly III
+		err = config.LoadToken(ctx, &cfg, keychain)
+		if err != nil {
+			return err
+		}
+	default: // a command that needs no token
 	}
+	svc := FireflyDomain(FireflyAdapter(logger, cfg.Firefly), cfg.Firefly)
 
 	streams := cli.IO{
 		In: p.Stdin, Out: p.Stdout, Err: p.Stderr, InIsTerminal: p.StdinIsTerminal, Open: p.OpenFile, Stat: p.StatFile,

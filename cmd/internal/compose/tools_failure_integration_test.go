@@ -121,7 +121,7 @@ func (s *ToolsFailureSuite) TearDownSubTest() { s.server.Close() }
 func (s *ToolsFailureSuite) run(args ...string) (string, string) {
 	s.T().Helper()
 	var stdout bytes.Buffer
-	err := compose.RunCLI(s.T().Context(), compose.CLIProcess{
+	err := compose.RunCLI(s.T().Context(), &compose.CLIProcess{
 		Args:      append([]string{"--url", s.server.URL, "--token", "t0k3n", "tools"}, args...),
 		LookupEnv: func(string) (string, bool) { return "", false },
 		Stdin:     strings.NewReader(""), Stdout: &stdout, Stderr: io.Discard,

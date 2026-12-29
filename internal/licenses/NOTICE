@@ -48,3 +48,12 @@ The program also contains the Go standard library and runtime, Go modules, and
 code from the templates of oapi-codegen. Their licenses and notices are in the
 directory internal/licenses/third_party of the source code, and "ff3 licenses"
 prints them.
+
+On macOS, it contains the file keyring_darwin.go of the module
+github.com/zalando/go-keyring. Unlike the rest of that module, the file is not
+under the MIT License:
+
+    Copyright 2013 Google Inc. All Rights Reserved.
+    Licensed under the Apache License, Version 2.0
+
+The text of that license is in third_party/github.com/oapi-codegen/runtime.

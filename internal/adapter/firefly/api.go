@@ -95,11 +95,16 @@ func newTransport(timeout time.Duration) *http.Transport {
 	}
 }
 
-// Operations returns the available operations, sorted by ID.
-func (a *API) Operations() []port.FireflyOperation {
-	operations := make([]port.FireflyOperation, 0, len(a.table))
-	for _, id := range slices.Sorted(maps.Keys(a.table)) {
-		b := binding(a.table[id]())
+// Operations is [port.OperationAPI.Operations].
+func (*API) Operations() []port.FireflyOperation { return Operations() }
+
+// Operations returns the operations of the API, sorted by ID. They are the same for every setting, so they are known
+// before there is an [API].
+func Operations() []port.FireflyOperation {
+	table := client.Bindings()
+	operations := make([]port.FireflyOperation, 0, len(table))
+	for _, id := range slices.Sorted(maps.Keys(table)) {
+		b := binding(table[id]())
 		operations = append(operations, describe(&b))
 	}
 

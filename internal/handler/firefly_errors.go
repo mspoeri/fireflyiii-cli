@@ -133,16 +133,17 @@ func answerDetails(spec *cli.OperationSpec, answer *port.ResponseError) string {
 	}
 }
 
-// tokenHint names the token and, if the command has one, its first argument. Two arguments are known to give the same
+// tokenHint names the token and, if the command has one, its first argument. It does not name the source of the token,
+// which can be a variable, a flag, the config file or the keychain. Two arguments are known to give the same
 // answer as a wrong token: the ID of a webhook that does not exist, and a wrong cron token. Only the first argument
 // does so; an unknown ID in a later one gives a 404. A tool sends other requests, for which this is not known.
 func tokenHint(spec *cli.OperationSpec) string {
-	const hint = "; check FIREFLY_TOKEN"
+	const hint = "; check the access token"
 	if len(spec.Args) == 0 || spec.Tool {
 		return hint
 	}
 
-	return hint + ", or <" + spec.Args[0].Name + "> if FIREFLY_TOKEN is right"
+	return hint + ", or <" + spec.Args[0].Name + "> if the access token is right"
 }
 
 func fieldLines(fields map[string][]string) string {

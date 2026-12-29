@@ -13,6 +13,7 @@
 // which [CLICommands] appends to the others. The handler types live in internal/handler; compose only constructs and
 // wires them. [RunCLI] builds the adapters and the domain services eagerly.
 //
-// The flags of the Firefly III commands come from the operations of the service. So RunCLI loads them in a second
-// step, config.LoadOperation, after the service exists.
+// The flags of the Firefly III commands come from the operations of the adapter, which need no settings. So RunCLI
+// parses the command line first, with config.LoadOperation, and then reads a token in the keychain, with
+// config.LoadToken. The adapter is created last and gets a plain token.
 package compose

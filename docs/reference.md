@@ -52,8 +52,8 @@ command fails; it does not wait for input from the terminal.
 
 ### Accepted fields
 
-`ff3 <group> <verb> --print-fields` prints the JSON fields that a command accepts. It needs no connection and no
-arguments:
+`ff3 <group> <verb> --print-fields` prints the JSON fields that a command accepts. It needs no connection, no
+arguments and, unless it is in the [keychain](#keychain), no token:
 
 ```console
 $ ff3 users store --print-fields
@@ -145,10 +145,11 @@ $ echo '{"name": "Savings"}' | ff3 accounts update --dry-run 1
 Commands without JSON input have no `body`; the file of an upload is not opened. In place of the token of `cron get`,
 `[cron token]` is printed.
 
-A dry run needs no address and no token, and [`--read-only`](#read-only-mode) allows it. It refuses every mistake in
-arguments, flags and JSON that a real run refuses before it sends anything. It does not report missing settings, a
-missing `--yes` or a missing upload file, and it does not ask Firefly III, so it does not notice an ID that does not
-exist or what else [Firefly III reports](scripting.md#create-entries).
+A dry run needs no address and no token, unless the token is in the [keychain](#keychain).
+[`--read-only`](#read-only-mode) allows it. It refuses every mistake in arguments, flags and JSON that a real run
+refuses before it sends anything. It does not report missing settings, a missing `--yes` or a missing upload file, and
+it does not ask Firefly III, so it does not notice an ID that does not exist or what else
+[Firefly III reports](scripting.md#create-entries).
 
 The group [`tools`](#tools) is the exception: its dry run reads from Firefly III, so it needs address and token, and
 its output is different.
@@ -312,7 +313,7 @@ other command has this flag.
 | Flag | Environment variable | Name in the config file | Default | Meaning |
 | --- | --- | --- | --- | --- |
 | `--url` | `FIREFLY_URL` | `url` | none | Address of your Firefly III as in the browser, without `/api` |
-| `--token` | `FIREFLY_TOKEN` | `token` | none | Personal access token |
+| `--token` | `FIREFLY_TOKEN` | `token` | none | Personal access token, or `keychain`, see [Keychain](#keychain) |
 | `--timeout` | `FIREFLY_TIMEOUT` | `timeout` | `30s` | See [Timeout](#timeout) |
 | `--read-only` | `FIREFLY_READ_ONLY` | `read-only` | `false` | See [Read-only mode](#read-only-mode) |
 | `--config` | `FIREFLY_CONFIG` | | `~/.config/ff3.yaml` | Path of the [config file](#config-file) |
@@ -333,6 +334,27 @@ address in `url`, because it does not follow redirects.
 
 A token in the config file belongs to no address: with `--url` or `FIREFLY_URL`, it goes to the address given there.
 
+### Keychain
+
+With `token: keychain`, `ff3` reads the token from the keychain of the system: the login keychain of macOS, or on Linux
+a keyring that offers the Secret Service, such as GNOME Keyring. The word `keychain` works in `FIREFLY_TOKEN` too.
+
+- The entry has the service name `ff3` and the address of Firefly III as its account, such as
+  `https://firefly.example.com`. `ff3` looks for the address that it is about to call, so a token never goes to another
+  one. `http` and `https`, another port and another path are other addresses.
+- `ff3` opens the keychain once for every command of Firefly III, as soon as the command line is parsed. That includes a
+  [dry run](#dry-run), `--print-fields` and a change that read-only mode refuses: if the keychain cannot be used or has
+  no token, they too end with exit code 2 and its message. The help and a wrong command, flag or number of arguments do
+  not open it.
+- The system can ask for a permission or for the password of the keychain. `ff3` waits one minute for the answer.
+- Without a desktop session, as in cron jobs, over SSH and in containers, there is often no keychain, or it is locked.
+  Use `FIREFLY_TOKEN` or a token in the config file there.
+
+The keychain keeps the token out of the config file, and so out of backups and shared dotfiles. It does not protect it
+against programs that run as your user, including AI agents: while the keychain is unlocked, each of them can read the
+entry, on macOS without a question. The process list shows the address while `ff3` reads the keychain on macOS, but
+never the token.
+
 ### Timeout
 
 A duration with a unit, such as `30s` or `1m30s`, or `0` for no limit. It applies separately to connecting, to the TLS
@@ -351,7 +373,7 @@ error: usage error: accounts delete: not allowed with --read-only, because it ch
 
 - It prevents mistakes. It is no protection against somebody who has the token: they can leave the setting out, or use
   the API without `ff3`. `--read-only=false` overrides the environment variable and the config file.
-- A [dry run](#dry-run) and `--print-fields` still work.
+- A [dry run](#dry-run) and `--print-fields` are allowed.
 - Some reading commands are allowed although Firefly III writes something when it answers them:
   - Almost every command stores the default of a setting that is missing, such as the page size.
     `chart get-account-overview` also stores the accounts of the front page, and `configuration get` settings of the
@@ -395,7 +417,9 @@ Only the messages that need an explanation:
 | Message | What to check |
 | --- | --- |
 | `transport: ...` | No answer: wrong host or port, server down, or [timeout](#timeout) too short |
-| `unauthorized: Unauthenticated.; check FIREFLY_TOKEN` | `FIREFLY_TOKEN` is wrong or has expired. If the message also names an argument, such as `<id>`, that can be wrong instead: a [webhook ID that does not exist](known-limits.md#misleading-checks), or the token of `cron get`, which does not depend on `FIREFLY_TOKEN` |
+| `unauthorized: Unauthenticated.; check the access token` | The token is wrong or has expired: the one in `FIREFLY_TOKEN`, in the config file or in the [keychain](#keychain). If the message also names an argument, such as `<id>`, that can be wrong instead: a [webhook ID that does not exist](known-limits.md#misleading-checks), or the token of `cron get`, which does not depend on `FIREFLY_TOKEN` |
+| `the keychain has no token for ...` | There is no entry for exactly this address, see [Keychain](#keychain) |
+| `cannot use the keychain: ...` | There is no keychain, it is locked, or nobody answered its question within a minute. See [Keychain](#keychain) |
 | `unauthorized: This action is unauthorized.` or `forbidden` | The token is valid, but your user may not do this |
 | `not found: Resource not found` | The ID does not exist. If it happens with every command, the address has a path too many, such as `/api` |
 | `invalid request: ...: --accounts: the ID 9 does not exist`, or `... has the type ...` | A report would ignore this ID, see [IDs in reports](#ids-in-reports). If it says that every ID does not exist, the address has a path too many, such as `/api` |
@@ -423,7 +447,7 @@ To see each request with its route, status and duration, use `ff3 --log-level de
 | Code | Meaning |
 | --- | --- |
 | 0 | Success. With `--batch`: every line is `ok`, or `planned` in a dry run, and has no `error` |
-| 1 | Firefly III refused a request or did not answer, a [report](#ids-in-reports) would ignore an ID, a command of `tools` found a reason not to make the change, something else answered in its place, an answer cannot be shown, a file cannot be read, a batch line is neither `ok` nor `planned`, or a batch was interrupted |
+| 1 | Firefly III refused a request or did not answer, a [report](#ids-in-reports) would ignore an ID, a command of `tools` found a reason not to make the change, something else answered in its place, an answer cannot be shown, a file cannot be read, a batch line is neither `ok` nor `planned`, or a batch or the wait for the keychain was interrupted |
 | 2 | Wrong command, flag, input or setting. Nothing was sent |
 
 After code 1, earlier requests of the same call may have been carried out, and the failed request too:
@@ -569,7 +593,7 @@ echo '{"name": "Books"}' \
 ```
 
 The container does not see your files, so use stdin instead of file names. `localhost` in `FIREFLY_URL` means
-the container itself, not your computer.
+the container itself, not your computer. There is no keychain in the container.
 
 ### Build from source
 

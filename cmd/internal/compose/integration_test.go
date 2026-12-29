@@ -94,7 +94,7 @@ func (s *WireSuite) run(ctx context.Context, stdin io.Reader, args ...string) (s
 // runRaw runs the CLI without settings of its own and returns standard output and standard error.
 func (*WireSuite) runRaw(ctx context.Context, stdin io.Reader, args ...string) (string, string, error) {
 	var stdout, stderr bytes.Buffer
-	err := compose.RunCLI(ctx, compose.CLIProcess{
+	err := compose.RunCLI(ctx, &compose.CLIProcess{
 		Args:      args,
 		LookupEnv: func(string) (string, bool) { return "", false },
 		ReadFile:  os.ReadFile,

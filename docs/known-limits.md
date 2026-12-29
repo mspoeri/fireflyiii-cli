@@ -119,7 +119,7 @@ send `null` in all three.
 
 - `rules validate-action-expression` answers `{"valid":true}` to invalid expressions too.
 - A webhook ID that does not exist and a wrong token of `cron get` give `unauthorized: Unauthenticated.`, the same
-  answer as a wrong `FIREFLY_TOKEN`. Without `--batch`, the message therefore names both.
+  answer as a wrong access token. Without `--batch`, the message therefore names both.
 
 ### Unexpected values
 

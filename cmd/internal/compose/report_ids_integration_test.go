@@ -90,7 +90,7 @@ func (s *ReportIDSuite) run(stdin string, args ...string) (string, error) {
 	s.T().Helper()
 	s.got, s.query = nil, nil
 	var stdout, stderr bytes.Buffer
-	err := compose.RunCLI(s.T().Context(), compose.CLIProcess{
+	err := compose.RunCLI(s.T().Context(), &compose.CLIProcess{
 		Args:      append([]string{"--url", s.server.URL, "--token", "t0k3n"}, args...),
 		LookupEnv: func(string) (string, bool) { return "", false },
 		ReadFile:  os.ReadFile,
@@ -289,7 +289,7 @@ func (s *ReportIDSuite) TestFailedLookup() {
 			stdout, err := s.report(command[0], command[1], "--accounts", refusedID)
 
 			s.Require().ErrorIs(err, port.ErrUnauthorized)
-			s.Require().EqualError(err, "firefly api: unauthorized: Unauthenticated.; check FIREFLY_TOKEN")
+			s.Require().EqualError(err, "firefly api: unauthorized: Unauthenticated.; check the access token")
 			s.Equal(1, exitcode.Of(err))
 			s.Empty(stdout)
 			s.Equal([]string{lookup("accounts", refusedID)}, s.got)

@@ -36,7 +36,7 @@ An error goes back the same way to `cmd/ff3`, which turns it into the exit code.
 ## Layers
 
 `ff3` has a hexagonal layout. The core (`internal/domain`) uses interfaces (`internal/port`). Handlers call it from the
-command line, and adapters connect it to Firefly III.
+command line, and adapters connect it to Firefly III and to the keychain.
 
 | Package | Task | Does not know |
 | --- | --- | --- |
@@ -45,8 +45,9 @@ command line, and adapters connect it to Firefly III.
 | `internal/cli` | Selects the command, prints the help, opens inputs; holds commands without a domain service, such as `version` | Firefly III |
 | `internal/handler` | Names the commands, runs them, checks the text of JSON input, writes output and error texts | HTTP, the generated types |
 | `internal/domain` | Refuses changes in read-only mode, combines calls for the group `tools`, passes calls to the port | Command line, HTTP |
-| `internal/port` | Defines the interface `FireflyAPI`, the kinds of results and of errors | Status codes, content types, headers |
+| `internal/port` | Defines the interfaces `FireflyAPI` and `Keychain`, the kinds of results and of errors | Status codes, content types, headers |
 | `internal/adapter/firefly` | Checks values and bodies against the API, sends requests, joins the pages of a list, turns answers into results or errors | Command names, exit codes, flags, environment variables |
+| `internal/adapter/keychain` | Reads one token per address from the keychain of the system, with a time limit | Where the address comes from |
 | `internal/adapter/firefly/client` | Generated code only: client, models and table of operations | |
 
 - The business logic is in Firefly III. `internal/domain` adds the [read-only mode](reference.md#read-only-mode) and the
@@ -86,7 +87,9 @@ not import, with the reason. The idea behind them:
 ## Compose and settings
 
 This structure comes from the Go template that this repository is derived from. Its principle: every setting is declared
-once, in `config/internal`, and resolved once, at the start. Components get plain structs.
+once, in `config/internal`, and resolved once, at the start. Components get plain structs. A setting can name the place
+of a value: with the word `keychain`, the token is in the keychain. Compose fetches it through `port.Keychain` before it
+creates the components.
 
 `cmd/internal/compose` is the only package that creates components and connects them. Every other package receives what
 it needs as a parameter.
@@ -98,6 +101,7 @@ it needs as a parameter.
 | `config/internal/` | The declaration of every setting: `const.go` the default, `env.go` the environment variable, `flags.go` the flag and its help text, `file.go` the key in the config file |
 | `config/model.go` | `CLIConfig`, the configuration that the factories receive |
 | `config/effective.go` | `LoadCLI`: finds the value of each setting |
+| `config/token.go` | `LoadToken`: gets a token that is in the keychain |
 | `config/operation.go` | `LoadOperation`: parses the verb, flags and arguments of a Firefly III command |
 | `config/parse.go` | The flags at the start of a list of arguments, for `LoadCLI` and `LoadOperation` |
 | `config/usage.go` | The flags and verbs in the help |
@@ -106,10 +110,11 @@ it needs as a parameter.
 
 1. `config.LoadCLI` resolves the settings and splits off the command name. A flag wins over the environment variable,
    the environment variable over the config file, and the file over the default.
-2. The factories create the logger, the adapter and the domain service.
-3. `config.LoadOperation` parses the flags of the operation. This is a second step, because these flags come from the
-   operations of the service.
-4. `CLICommands` creates the commands, and the dispatcher of `internal/cli` runs the selected one.
+2. `RunCLI` takes the list of operations from the adapter, because the flags of the commands depend on it. The list
+   needs no settings, so the command line is parsed before the token is fetched. `config.LoadOperation` parses it.
+3. For a command of Firefly III, `config.LoadToken` fetches a token that is in the keychain.
+4. The factories create the logger, the adapters and the domain service. None of them opens anything.
+5. `CLICommands` creates the commands, and the dispatcher of `internal/cli` runs the selected one.
 
 Because settings are resolved only here, one place decides which source wins, and a component cannot depend on a flag or
 a variable that its constructor does not show. Tests pass a struct instead of changing the environment.
@@ -299,7 +304,7 @@ The handler turns that into output, and `cmd/internal/exitcode` into the exit co
 - If the answer of the server is cut off or is not valid JSON, `ff3` prints nothing and reports an error, instead of
   passing broken output to the next program. For this, the handler holds a JSON answer in memory, up to 64 MiB, before
   it prints it. Binary answers are copied to the output as they arrive.
-- "check FIREFLY_TOKEN" appears only if the message of a 401 is exactly `Unauthenticated.`. Other messages with that
+- "check the access token" appears only if the message of a 401 is exactly `Unauthenticated.`. Other messages with that
   status are about rights. If the command has an argument, the hint names it too, because Firefly III gives the same
   answer to a webhook ID that does not exist and to a wrong cron token.
 - Exit code 2 belongs to `apperror.ErrUsage` and the errors below it. Only the main asks for exit codes.

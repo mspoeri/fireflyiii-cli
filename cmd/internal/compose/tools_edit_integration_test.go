@@ -123,7 +123,7 @@ func (s *ToolsEditWireSuite) runTo(stdout io.Writer, args ...string) error {
 	s.T().Helper()
 	s.stderr.Reset()
 
-	return compose.RunCLI(s.T().Context(), compose.CLIProcess{
+	return compose.RunCLI(s.T().Context(), &compose.CLIProcess{
 		Args:      append([]string{"--url", s.server.URL, "--token", "t0k3n"}, args...),
 		LookupEnv: func(string) (string, bool) { return "", false },
 		ReadFile:  os.ReadFile,

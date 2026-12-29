@@ -17,11 +17,17 @@ type Logging struct {
 	Format string
 }
 
+// keychainToken is the value of the setting token that stands for the token in the keychain of the system.
+const keychainToken = "keychain"
+
 // Firefly holds the settings of the connection to Firefly III and of its use. An empty URL or Token is not an error
 // here, because not every command needs them.
 type Firefly struct {
-	URL     string
-	Token   string
+	URL   string
+	Token string
+	// TokenInKeychain tells that the keychain has the token for URL. Token is then empty until [LoadToken] gets it.
+	TokenInKeychain bool
+
 	Timeout time.Duration
 	// ReadOnly refuses every operation that changes something.
 	ReadOnly bool

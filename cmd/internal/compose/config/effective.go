@@ -64,6 +64,9 @@ func LoadCLI(args []string, src Sources) (CLIConfig, error) {
 	get(l, &cfg.Logging.Format, file.LogFormat, internal.LogFormatCLI())
 	get(l, &cfg.Firefly.URL, file.URL, internal.URL())
 	get(l, &cfg.Firefly.Token, file.Token, internal.Token())
+	if cfg.Firefly.Token == keychainToken {
+		cfg.Firefly.Token, cfg.Firefly.TokenInKeychain = "", true
+	}
 	get(l, &cfg.Firefly.Timeout, file.Timeout, internal.Timeout())
 	get(l, &cfg.Firefly.ReadOnly, file.ReadOnly, internal.ReadOnly())
 	if err := l.err(); err != nil {

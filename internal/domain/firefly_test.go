@@ -63,7 +63,6 @@ func (s *FireflySuite) TestFirefly() {
 		api := &fakeAPI{}
 		svc := domain.NewFirefly(api, domain.FireflyOptions{})
 
-		s.Equal(operations(), svc.Operations())
 		s.Require().ErrorIs(svc.Check(), errCheck)
 		s.Require().ErrorIs(svc.Validate(port.FireflyRequest{OperationID: "a"}), errValidate)
 		result, err := svc.Call(s.T().Context(), port.FireflyRequest{OperationID: "change"})

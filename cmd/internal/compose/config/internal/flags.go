@@ -52,8 +52,8 @@ func URL() Setting[string] {
 // Token is the personal access token for Firefly III.
 func Token() Setting[string] {
 	return Setting[string]{
-		"token", EnvToken, "personal access token; prefer the environment variable or the config file, because flags " +
-			"are visible in the process list", DefaultToken,
+		"token", EnvToken, "personal access token, or \"keychain\" for the one in the keychain of the system; prefer the " +
+			"environment variable or the config file, because flags are visible in the process list", DefaultToken,
 	}
 }
 

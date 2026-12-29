@@ -100,7 +100,7 @@ func (s *ToolsWireSuite) addPages(path, first, second string) {
 func (s *ToolsWireSuite) run(ctx context.Context, args ...string) (string, error) {
 	s.T().Helper()
 	var stdout, stderr bytes.Buffer
-	err := compose.RunCLI(ctx, compose.CLIProcess{
+	err := compose.RunCLI(ctx, &compose.CLIProcess{
 		Args:      append([]string{"--url", s.server.URL, "--token", "t0k3n"}, args...),
 		LookupEnv: func(string) (string, bool) { return "", false },
 		ReadFile:  os.ReadFile,

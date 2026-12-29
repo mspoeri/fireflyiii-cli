@@ -392,7 +392,7 @@ func (s *ToolsEditSuite) TestErrors() {
 		}
 
 		s.Require().EqualError(s.run(fullEdit(true)),
-			"firefly api: tag names: unauthorized: Unauthenticated.; check FIREFLY_TOKEN")
+			"firefly api: tag names: unauthorized: Unauthenticated.; check the access token")
 	})
 
 	s.Run("a name that is there in another case is no usage error", func() {

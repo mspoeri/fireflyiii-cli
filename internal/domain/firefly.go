@@ -19,9 +19,6 @@ type Firefly struct {
 	api *guardedAPI
 }
 
-// Operations returns the available operations, sorted by ID.
-func (f *Firefly) Operations() []port.FireflyOperation { return f.api.Operations() }
-
 // Allow returns [ErrReadOnly] if the settings forbid to call the operation, so that a caller can stop before it reads
 // any input. An operation that is not known to change nothing counts as one that does.
 func (f *Firefly) Allow(operationID string) error { return f.api.allow(operationID) }
