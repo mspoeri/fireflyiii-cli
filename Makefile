@@ -52,11 +52,7 @@ FIREFLY_SCRIPT    := test/e2e/firefly/firefly.sh
 GO_TOOL := go tool -modfile=tools/go.mod
 GOTESTSUM := $(GO_TOOL) gotest.tools/gotestsum --format pkgname
 
-# Extra flags for the file linters; CI sets YAMLLINT_FLAGS="-f github".
-ACTIONLINT       = go tool -modfile=.github/tools/go.mod github.com/rhysd/actionlint/cmd/actionlint
-ACTIONLINT_FLAGS ?=
-YAMLLINT_FLAGS   ?=
-SHELLCHECK_FLAGS ?=
+ACTIONLINT := go tool -modfile=.github/tools/go.mod github.com/rhysd/actionlint/cmd/actionlint
 
 ##@ General
 
@@ -97,12 +93,12 @@ lint-files: lint-actions lint-yaml lint-markdown lint-shell ## Lint workflows, Y
 
 .PHONY: lint-actions
 lint-actions: ## Lint the GitHub Actions workflows with actionlint.
-	$(ACTIONLINT) -config-file .github/configs/actionlint.yaml $(ACTIONLINT_FLAGS)
+	$(ACTIONLINT) -config-file .github/configs/actionlint.yaml
 
 .PHONY: lint-yaml
 lint-yaml: ## Lint tracked YAML files with yamllint (needs yamllint; CI uses the runner image version).
 	@command -v yamllint >/dev/null || { echo "yamllint is not installed"; exit 1; }
-	git ls-files -z '*.yaml' '*.yml' | xargs -0 -r yamllint --strict -c .github/configs/yamllint.yaml $(YAMLLINT_FLAGS)
+	git ls-files -z '*.yaml' '*.yml' | xargs -0 -r yamllint --strict -c .github/configs/yamllint.yaml
 
 .PHONY: lint-markdown
 lint-markdown: ## Lint Markdown files with markdownlint-cli2 (needs npm).
@@ -114,7 +110,7 @@ lint-markdown: ## Lint Markdown files with markdownlint-cli2 (needs npm).
 .PHONY: lint-shell
 lint-shell: ## Lint tracked shell scripts and git hooks with shellcheck (needs shellcheck; CI uses the runner image version).
 	@command -v shellcheck >/dev/null || { echo "shellcheck is not installed"; exit 1; }
-	git ls-files -z '*.sh' '.githooks/*' | xargs -0 -r shellcheck $(SHELLCHECK_FLAGS)
+	git ls-files -z '*.sh' '.githooks/*' | xargs -0 -r shellcheck
 
 .PHONY: vuln
 vuln: ## Check dependencies for known vulnerabilities.

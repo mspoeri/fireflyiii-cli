@@ -34,7 +34,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Lint YAML Files
-        run: make lint-yaml YAMLLINT_FLAGS="-f github"
+        run: make lint-yaml
 
   markdownlint:
     name: Markdownlint
