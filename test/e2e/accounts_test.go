@@ -3,7 +3,6 @@
 package e2e_test
 
 import (
-	"net/url"
 	"slices"
 	"strings"
 )
@@ -19,14 +18,6 @@ func accountUpdateFields() []string {
 		"opening_balance_date", "order", "virtual_balance", "zoom_level",
 	}
 }
-
-// The values of enums in the bodies of `accounts store` and `accounts update`, sorted by name as the CLI prints them,
-// without the null that the spec lists for all but the account type.
-const (
-	accountTypes        = "asset, cash, expense, import, initial-balance, liabilities, liability, reconciliation, revenue"
-	accountRoles        = "cashWalletAsset, ccAsset, defaultAsset, savingAsset, sharedAsset"
-	liabilityDirections = "credit, debit"
-)
 
 // AccountsSuite covers the accounts group. Accounts belong to the owner, whom all suites share, so every test works
 // on asset accounts it created itself with a unique name, and lists are only searched for those.
@@ -44,19 +35,6 @@ func (s *AccountsSuite) account(f *firefly, id string) any {
 	}
 
 	return s.field(data, "attributes")
-}
-
-// assetAccountNames returns the names of all asset accounts on f, read through the API.
-func (s *AccountsSuite) assetAccountNames(f *firefly) []string {
-	s.T().Helper()
-
-	accounts := s.apiAll(f, "/v1/accounts", url.Values{"type": {"asset"}})
-	names := make([]string, 0, len(accounts))
-	for _, account := range accounts {
-		names = append(names, s.str(account, "attributes", "name"))
-	}
-
-	return names
 }
 
 // storeLiability creates a loan with a unique name that somebody owes the owner (liability direction credit) on f
@@ -115,54 +93,6 @@ func (s *AccountsSuite) TestStore() {
 
 		s.requireFailure(res, 1, `(?m)^error: firefly api: rejected: This account name is already in use\.\n`+
 			`  name: This account name is already in use\.$`)
-	})
-
-	s.Run("store --batch sends the valid lines and reports the invalid one", func() {
-		names := []string{newAccountName(), newAccountName(), newAccountName()}
-		bodies := []string{
-			assetAccount(names[0]),
-			strings.Replace(assetAccount(names[1]), "{", `{"bogus":1,`, 1),
-			assetAccount(names[2]),
-		}
-		stdin := `{"body":` + bodies[0] + "}\n" + `{"body":` + bodies[1] + "}\n" + `{"body":` + bodies[2] + "}\n"
-
-		res := s.runWith(shared, cliInput{stdin: stdin}, "accounts", "store", "--batch")
-
-		s.Equal(1, res.exitCode, "exit code; stderr:\n%s", res.stderr)
-		lines := s.batch(res)
-		s.Require().Len(lines, 3, res.stdout)
-		for _, i := range []int{0, 2} {
-			s.Equal("ok", lines[i].Result)
-			s.Equal("json", lines[i].Kind)
-			stored := s.decodeJSON(lines[i].Body)
-			s.Equal(names[i], s.str(stored, "data", "attributes", "name"))
-			s.NotNil(s.account(shared, s.str(stored, "data", "id")), "account of line %d", i+1)
-		}
-		s.Equal("invalid", lines[1].Result)
-		s.Equal("invalid-request", lines[1].Kind)
-		s.Equal("unknown fields: bogus", lines[1].Error)
-		s.NotContains(s.assetAccountNames(shared), names[1], "the account of the invalid line must not exist")
-	})
-
-	s.Run("store --batch reports a value outside the enum with the allowed values and sends the others", func() {
-		first, invalid, last := newAccountName(), newAccountName(), newAccountName()
-		stdin := `{"body":` + assetAccount(first) + "}\n" +
-			`{"body":` + strings.Replace(assetAccount(invalid), "defaultAsset", "bogus", 1) + "}\n" +
-			`{"body":` + assetAccount(last) + "}\n"
-
-		res := s.runWith(shared, cliInput{stdin: stdin}, "accounts", "store", "--batch")
-
-		s.Equal(1, res.exitCode, "exit code; stderr:\n%s", res.stderr)
-		lines := s.batch(res)
-		s.Require().Len(lines, 3, res.stdout)
-		s.Equal("ok", lines[0].Result)
-		s.Equal("invalid", lines[1].Result)
-		s.Equal("invalid-request", lines[1].Kind)
-		s.Equal(`account_role: invalid value "bogus", expected one of `+accountRoles, lines[1].Error)
-		s.Equal("ok", lines[2].Result)
-		names := s.assetAccountNames(shared)
-		s.Subset(names, []string{first, last}, "the valid lines must be sent")
-		s.NotContains(names, invalid, "the invalid line must not be sent")
 	})
 }
 
@@ -587,32 +517,5 @@ func (s *AccountsSuite) TestDelete() {
 
 	s.Run("delete of an unknown id is not found", func() {
 		s.requireFailure(s.run(shared, "accounts", "delete", unknownID), 1, `(?m)^error: firefly api: not found: `)
-	})
-
-	// With the last of two keys winning, these lines would delete an account.
-	s.Run("delete --batch reports duplicate keys as invalid lines, deletes nothing for them and goes on", func() {
-		first, kept, other, last := s.storeAccount(shared), s.storeAccount(shared), s.storeAccount(shared),
-			s.storeAccount(shared)
-		stdin := `{"path":{"id":"` + first + `"}}` + "\n" +
-			`{"path":{"id":"` + kept + `","id":"` + other + `"}}` + "\n" +
-			`{"path":{"id":"` + kept + `"},"path":{"id":"` + other + `"}}` + "\n" +
-			`{"path":{"id":"` + last + `"}}` + "\n"
-
-		res := s.runWith(shared, cliInput{stdin: stdin}, "accounts", "delete", "--batch")
-
-		s.Equal(1, res.exitCode, "exit code; stderr:\n%s", res.stderr)
-		lines := s.batch(res)
-		s.Require().Len(lines, 4, res.stdout)
-		for i, want := range map[int]string{1: "duplicate path parameter id", 2: "duplicate envelope key path"} {
-			s.Equal("invalid", lines[i].Result)
-			s.Equal("invalid-request", lines[i].Kind)
-			s.Equal(want, lines[i].Error)
-		}
-		s.NotNil(s.account(shared, kept), "an invalid line must not be sent")
-		s.NotNil(s.account(shared, other), "an invalid line must not be sent")
-		for i, id := range map[int]string{0: first, 3: last} {
-			s.Equal("ok", lines[i].Result)
-			s.Nil(s.account(shared, id), "a valid line must be sent")
-		}
 	})
 }

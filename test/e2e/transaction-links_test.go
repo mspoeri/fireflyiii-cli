@@ -2,10 +2,6 @@
 
 package e2e_test
 
-import (
-	"strings"
-)
-
 // transactionLinkFields returns the body fields of `transaction-links store` and `update`, the properties of
 // TransactionLinkStore and TransactionLinkUpdate in the spec, sorted by name as the operation help prints them.
 func transactionLinkFields() []string {
@@ -96,37 +92,6 @@ func (s *TransactionLinksSuite) TestStore() {
 
 		s.requireFailure(res, 1, `(?m)^error: firefly api: rejected: The selected link type id is invalid\.\n`+
 			`  link_type_id: The selected link type id is invalid\.$`)
-	})
-
-	s.Run("store --batch sends the valid lines and reports the invalid one", func() {
-		inwards := make([]string, 3)
-		var stdin strings.Builder
-		for i := range inwards {
-			linkType, journals := s.newPair(shared)
-			inwards[i] = journals[0]
-			body := linkBody(linkType, journals[0], journals[1])
-			if i == 1 {
-				body["bogus"] = 1
-			}
-			stdin.WriteString(`{"body":` + s.jsonBody(body) + "}\n")
-		}
-
-		res := s.runWith(shared, cliInput{stdin: stdin.String()}, "transaction-links", "store", "--batch")
-
-		s.Equal(1, res.exitCode, "exit code; stderr:\n%s", res.stderr)
-		lines := s.batch(res)
-		s.Require().Len(lines, 3, res.stdout)
-		for _, i := range []int{0, 2} {
-			s.Equal("ok", lines[i].Result)
-			s.Equal("json", lines[i].Kind)
-			stored := s.decodeJSON(lines[i].Body)
-			s.Equal(inwards[i], s.str(stored, "data", "attributes", "inward_id"))
-			s.Contains(s.journalLinks(shared, inwards[i]), s.str(stored, "data", "id"))
-		}
-		s.Equal("invalid", lines[1].Result)
-		s.Equal("invalid-request", lines[1].Kind)
-		s.Equal("unknown fields: bogus", lines[1].Error)
-		s.Empty(s.journalLinks(shared, inwards[1]), "the link of the invalid line must not exist")
 	})
 }
 

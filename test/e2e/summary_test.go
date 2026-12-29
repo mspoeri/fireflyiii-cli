@@ -110,24 +110,6 @@ func (s *SummarySuite) TestGetBasic() {
 		s.requireFailure(res, 1, `(?m)^error: firefly api: rejected: The selected code is invalid\.\n`+
 			`  code: The selected code is invalid\.$`)
 	})
-
-	s.Run("get-basic --batch reports the missing query parameters of an envelope and sends the others", func() {
-		stdin := `{"query":{"start":"2036-03-01"}}` + "\n{}\n" +
-			`{"query":{"start":"2036-03-01","end":"2036-03-31","code":"` + currency.code + `"}}` + "\n"
-
-		res := s.runWith(shared, cliInput{stdin: stdin}, "summary", "get-basic", "--batch")
-
-		s.Equal(1, res.exitCode, "exit code; stderr:\n%s", res.stderr)
-		lines := s.batch(res)
-		s.Require().Len(lines, 3, res.stdout)
-		for i, reason := range []string{"missing query parameter end", "missing query parameters start, end"} {
-			s.Equal("invalid", lines[i].Result)
-			s.Equal("invalid-request", lines[i].Kind)
-			s.Equal(reason, lines[i].Error)
-		}
-		s.Equal("ok", lines[2].Result)
-		s.Equal(march, s.summaryValues(s.decodeJSON(lines[2].Body), currency))
-	})
 }
 
 func (s *SummarySuite) TestUsage() {

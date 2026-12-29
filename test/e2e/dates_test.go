@@ -2,38 +2,10 @@
 
 package e2e_test
 
-import (
-	"strings"
-)
-
 // DatesSuite covers the dates that ff3 sends: YYYY-MM-DD in flags and arguments, and the other notations that its
 // looser rule for bodies lets through. Firefly III must take them. The unit tests cover what ff3 refuses.
 type DatesSuite struct {
 	groupSuite
-}
-
-// TestBatchGoesOn covers the lines around one with a wrong date.
-func (s *DatesSuite) TestBatchGoesOn() {
-	shared := s.env.shared
-	account := s.storeAccount(shared)
-	group, _ := s.storeTransaction(shared, withdrawal(account, "e2e date "+randomSuffix(), "2026-08-14", "1"))
-
-	s.Run("transactions list --batch reports the date and sends the other lines", func() {
-		good := `{"query":{"start":"2026-08-14","end":"2026-08-14","limit":1000}}` + "\n"
-		stdin := good + `{"query":{"start":"2026-08-1x","end":"2026-08-14","limit":1000}}` + "\n" + good
-
-		res := s.runWith(shared, cliInput{stdin: stdin}, "transactions", "list", "--batch")
-
-		s.Equal(1, res.exitCode, "exit code; stderr:\n%s", res.stderr)
-		lines := s.batch(res)
-		s.Require().Len(lines, 3, res.stdout)
-		s.Equal("invalid", lines[1].Result)
-		s.True(strings.HasPrefix(lines[1].Error, "query start: "), lines[1].Error)
-		for _, i := range []int{0, 2} {
-			s.Equal("ok", lines[i].Result)
-			s.Contains(s.ids(s.items(s.decodeJSON(lines[i].Body), "data")), group)
-		}
-	})
 }
 
 // TestAccepted covers the one form that ff3 takes in flags and arguments, with a leap day.

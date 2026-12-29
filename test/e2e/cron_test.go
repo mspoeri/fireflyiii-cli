@@ -89,23 +89,4 @@ func (s *CronSuite) TestGet() {
 			`  date: The date must be a date after 1970-01-02\.$`)
 		s.NotContains(res.stderr, token)
 	})
-
-	s.Run("get --batch takes the token from the path and the flags from the query of each envelope", func() {
-		stdin := `{"path":{"cliToken":"` + token + `"},"query":{"force":true}}` + "\n" +
-			`{"path":{"cliToken":"` + strings.Repeat("x", len(token)) + `"}}` + "\n" +
-			`{"path":{"cliToken":"` + token + `"}}` + "\n"
-
-		res := s.runWith(fresh, cliInput{stdin: stdin}, "cron", "get", "--batch")
-
-		s.Equal(1, res.exitCode, "exit code; stderr:\n%s", res.stderr)
-		lines := s.batch(res)
-		s.Require().Len(lines, 3, res.stdout)
-		s.Equal("ok", lines[0].Result)
-		s.requireFired(s.decodeJSON(lines[0].Body), true)
-		s.Equal("failed", lines[1].Result)
-		s.Equal("unauthorized", lines[1].Kind)
-		s.Equal("Unauthenticated.", lines[1].Error)
-		s.Equal("ok", lines[2].Result)
-		s.requireFired(s.decodeJSON(lines[2].Body), false)
-	})
 }

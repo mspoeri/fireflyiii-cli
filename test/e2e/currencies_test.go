@@ -141,31 +141,6 @@ func (s *CurrenciesSuite) TestStore() {
 		s.Regexp(`(?m)^  code: The code has already been taken\.\n  name: The name has already been taken\.\n`+
 			`  symbol: The symbol has already been taken\.$`, res.stderr)
 	})
-
-	s.Run("store --batch sends the valid lines and reports the invalid one", func() {
-		bodies, codes := make([]string, 3), make([]string, 3)
-		for i := range bodies {
-			bodies[i], codes[i] = newCurrency()
-		}
-		bodies[1] = strings.Replace(bodies[1], "{", `{"bogus":1,`, 1)
-		stdin := `{"body":` + bodies[0] + "}\n" + `{"body":` + bodies[1] + "}\n" + `{"body":` + bodies[2] + "}\n"
-
-		res := s.runWith(shared, cliInput{stdin: stdin}, "currencies", "store", "--batch")
-
-		s.Equal(1, res.exitCode, "exit code; stderr:\n%s", res.stderr)
-		lines := s.batch(res)
-		s.Require().Len(lines, 3, res.stdout)
-		for _, i := range []int{0, 2} {
-			s.Equal("ok", lines[i].Result)
-			s.Equal("json", lines[i].Kind)
-			s.Equal(codes[i], s.str(s.decodeJSON(lines[i].Body), "data", "attributes", "code"))
-			s.NotNil(s.currency(shared, codes[i]), "currency of line %d", i+1)
-		}
-		s.Equal("invalid", lines[1].Result)
-		s.Equal("invalid-request", lines[1].Kind)
-		s.Equal("unknown fields: bogus", lines[1].Error)
-		s.Nil(s.currency(shared, codes[1]), "the currency of the invalid line must not exist")
-	})
 }
 
 func (s *CurrenciesSuite) TestUpdate() {

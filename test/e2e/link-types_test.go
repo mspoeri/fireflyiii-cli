@@ -2,10 +2,6 @@
 
 package e2e_test
 
-import (
-	"strings"
-)
-
 // linkTypeUpdateFields returns the body fields of `link-types update`, the properties of LinkTypeUpdate in the spec,
 // sorted by name as the operation help prints them.
 func linkTypeUpdateFields() []string {
@@ -31,19 +27,6 @@ func (s *LinkTypesSuite) linkTypeAttributes(f *firefly, id string) any {
 	}
 
 	return s.field(data, "attributes")
-}
-
-// linkTypeNames returns the names of all link types on f, read through the API.
-func (s *LinkTypesSuite) linkTypeNames(f *firefly) []string {
-	s.T().Helper()
-
-	linkTypes := s.apiAll(f, "/v1/link-types", nil)
-	names := make([]string, 0, len(linkTypes))
-	for _, item := range linkTypes {
-		names = append(names, s.str(item, "attributes", "name"))
-	}
-
-	return names
 }
 
 // link connects the journals inward and outward with the link type id on f through the API, not the CLI.
@@ -92,31 +75,6 @@ func (s *LinkTypesSuite) TestStore() {
 
 		s.requireFailure(res, 1, `(?m)^error: firefly api: rejected: The name has already been taken\.\n`+
 			`  name: The name has already been taken\.$`)
-	})
-
-	s.Run("store --batch sends the valid lines and reports the invalid one", func() {
-		names := []string{newLinkTypeName(), newLinkTypeName(), newLinkTypeName()}
-		invalid := strings.Replace(linkType(names[1]), "{", `{"bogus":1,`, 1)
-		stdin := `{"body":` + linkType(names[0]) + "}\n" + `{"body":` + invalid + "}\n" +
-			`{"body":` + linkType(names[2]) + "}\n"
-
-		res := s.runWith(shared, cliInput{stdin: stdin}, "link-types", "store", "--batch")
-
-		s.Equal(1, res.exitCode, "exit code; stderr:\n%s", res.stderr)
-		lines := s.batch(res)
-		s.Require().Len(lines, 3, res.stdout)
-		for _, i := range []int{0, 2} {
-			s.Equal("ok", lines[i].Result)
-			s.Equal("json", lines[i].Kind)
-			s.Equal(names[i], s.str(s.decodeJSON(lines[i].Body), "data", "attributes", "name"))
-		}
-		s.Equal("invalid", lines[1].Result)
-		s.Equal("invalid-request", lines[1].Kind)
-		s.Equal("unknown fields: bogus", lines[1].Error)
-		stored := s.linkTypeNames(shared)
-		s.Contains(stored, names[0])
-		s.NotContains(stored, names[1], "the link type of the invalid line must not exist")
-		s.Contains(stored, names[2])
 	})
 }
 

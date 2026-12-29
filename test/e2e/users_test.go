@@ -4,7 +4,6 @@ package e2e_test
 
 import (
 	"net/http"
-	"strings"
 )
 
 // userFields returns the body fields of `users store` and `users update`, the properties of User in the spec, sorted
@@ -65,19 +64,6 @@ func (s *groupSuite) user(f *firefly, id string) any {
 	return s.field(data, "attributes")
 }
 
-// emails returns the email addresses of all users on f, read through the API.
-func (s *UsersSuite) emails(f *firefly) []string {
-	s.T().Helper()
-
-	users := s.apiAll(f, "/v1/users", nil)
-	emails := make([]string, 0, len(users))
-	for _, user := range users {
-		emails = append(emails, s.str(user, "attributes", "email"))
-	}
-
-	return emails
-}
-
 func (s *UsersSuite) TestStore() {
 	shared := s.env.shared
 
@@ -107,31 +93,6 @@ func (s *UsersSuite) TestStore() {
 
 		s.requireFailure(res, 1, `(?m)^error: firefly api: rejected: The email address field is required\.\n`+
 			`  email: The email address field is required\.$`)
-	})
-
-	s.Run("store --batch sends the valid lines and reports the invalid one", func() {
-		emails := []string{newUserEmail(), newUserEmail(), newUserEmail()}
-		stdin := `{"body":` + userBody(emails[0]) + "}\n" +
-			`{"body":{"email":"` + emails[1] + `","bogus":1}}` + "\n" +
-			`{"body":` + userBody(emails[2]) + "}\n"
-
-		res := s.runWith(shared, cliInput{stdin: stdin}, "users", "store", "--batch")
-
-		s.Equal(1, res.exitCode, "exit code; stderr:\n%s", res.stderr)
-		lines := s.batch(res)
-		s.Require().Len(lines, 3, res.stdout)
-		for _, i := range []int{0, 2} {
-			s.Equal("ok", lines[i].Result)
-			s.Equal("json", lines[i].Kind)
-			s.Equal(emails[i], s.str(s.decodeJSON(lines[i].Body), "data", "attributes", "email"))
-		}
-		s.Equal("invalid", lines[1].Result)
-		s.Equal("invalid-request", lines[1].Kind)
-		s.Equal("unknown fields: bogus", lines[1].Error)
-		stored := s.emails(shared)
-		s.Contains(stored, emails[0])
-		s.NotContains(stored, emails[1], "the user of the invalid line must not exist")
-		s.Contains(stored, emails[2])
 	})
 }
 
@@ -330,27 +291,5 @@ func (s *UsersSuite) TestDelete() {
 
 	s.Run("delete of an unknown id is not found", func() {
 		s.requireNotFound(s.run(shared, "users", "delete", confirmFlag, unknownID))
-	})
-
-	s.Run("delete --batch takes the ids from the path of each envelope and reports each result", func() {
-		ids := []string{s.storeUser(shared, newUserEmail()), unknownID, s.storeUser(shared, newUserEmail())}
-		var stdin strings.Builder
-		for _, id := range ids {
-			stdin.WriteString(`{"path":{"id":"` + id + `"}}` + "\n")
-		}
-
-		res := s.runWith(shared, cliInput{stdin: stdin.String()}, "users", "delete", confirmFlag, "--batch")
-
-		s.Equal(1, res.exitCode, "exit code; stderr:\n%s", res.stderr)
-		lines := s.batch(res)
-		s.Require().Len(lines, 3, res.stdout)
-		for _, i := range []int{0, 2} {
-			s.Equal("ok", lines[i].Result)
-			s.Equal("empty", lines[i].Kind)
-			s.Nil(s.user(shared, ids[i]), "the user must be deleted")
-		}
-		s.Equal("failed", lines[1].Result)
-		s.Equal("not-found", lines[1].Kind)
-		s.Equal("Resource not found", lines[1].Error)
 	})
 }

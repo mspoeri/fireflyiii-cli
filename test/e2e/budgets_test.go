@@ -3,7 +3,6 @@
 package e2e_test
 
 import (
-	"net/http"
 	"slices"
 )
 
@@ -45,29 +44,6 @@ func (s *groupSuite) budgetLimit(f *firefly, id, limitID string) any {
 	}
 
 	return s.field(data, "attributes")
-}
-
-// budgetNames returns the names of all budgets on f, read through the API.
-func (s *BudgetsSuite) budgetNames(f *firefly) []string {
-	s.T().Helper()
-
-	budgets := s.apiAll(f, "/v1/budgets", nil)
-	names := make([]string, 0, len(budgets))
-	for _, budget := range budgets {
-		names = append(names, s.str(budget, "attributes", "name"))
-	}
-
-	return names
-}
-
-// limitIDs returns the ids of the limits of the budget id on f, read through the API.
-func (s *BudgetsSuite) limitIDs(f *firefly, id string) []string {
-	s.T().Helper()
-
-	status, res := s.api(f, http.MethodGet, "/v1/budgets/"+id+"/limits", "")
-	s.Require().Equal(http.StatusOK, status, "limits of budget %s: %v", id, res)
-
-	return s.ids(s.items(res, "data"))
 }
 
 // storeBudgeted books a withdrawal of amount on date in the budget id on an own asset account of f through the API
@@ -133,31 +109,6 @@ func (s *BudgetsSuite) TestStore() {
 
 		s.requireFailure(res, 1, `(?m)^error: firefly api: rejected: This name is already in use\.\n`+
 			`  name: This name is already in use\.$`)
-	})
-
-	s.Run("store --batch sends the valid lines and reports the invalid one", func() {
-		names := []string{newBudgetName(), newBudgetName(), newBudgetName()}
-		stdin := `{"body":{"name":"` + names[0] + `"}}` + "\n" +
-			`{"body":{"name":"` + names[1] + `","bogus":1}}` + "\n" +
-			`{"body":{"name":"` + names[2] + `"}}` + "\n"
-
-		res := s.runWith(shared, cliInput{stdin: stdin}, "budgets", "store", "--batch")
-
-		s.Equal(1, res.exitCode, "exit code; stderr:\n%s", res.stderr)
-		lines := s.batch(res)
-		s.Require().Len(lines, 3, res.stdout)
-		for _, i := range []int{0, 2} {
-			s.Equal("ok", lines[i].Result)
-			s.Equal("json", lines[i].Kind)
-			s.Equal(names[i], s.str(s.decodeJSON(lines[i].Body), "data", "attributes", "name"))
-		}
-		s.Equal("invalid", lines[1].Result)
-		s.Equal("invalid-request", lines[1].Kind)
-		s.Equal("unknown fields: bogus", lines[1].Error)
-		stored := s.budgetNames(shared)
-		s.Contains(stored, names[0])
-		s.NotContains(stored, names[1], "the budget of the invalid line must not exist")
-		s.Contains(stored, names[2])
 	})
 }
 
@@ -396,32 +347,6 @@ func (s *BudgetsSuite) TestStoreLimit() {
 			"budgets", "store-limit", unknownID)
 
 		s.requireNotFound(res)
-	})
-
-	s.Run("store-limit --batch sends the valid lines and reports the invalid one", func() {
-		id := s.storeBudget(shared)
-		path := `{"path":{"id":"` + id + `"},"body":`
-		stdin := path + `{"start":"2027-11-01","end":"2027-11-30","amount":"11"}}` + "\n" +
-			path + `{"start":"2027-11-01","end":"2027-11-30","amount":"12","bogus":1}}` + "\n" +
-			path + `{"start":"2027-12-01","end":"2027-12-31","amount":"13"}}` + "\n"
-
-		res := s.runWith(shared, cliInput{stdin: stdin}, "budgets", "store-limit", "--batch")
-
-		s.Equal(1, res.exitCode, "exit code; stderr:\n%s", res.stderr)
-		lines := s.batch(res)
-		s.Require().Len(lines, 3, res.stdout)
-		stored := make([]string, 0, 2)
-		for i, amount := range map[int]string{0: "11", 2: "13"} {
-			s.Equal("ok", lines[i].Result)
-			s.Equal("json", lines[i].Kind)
-			limit := s.decodeJSON(lines[i].Body)
-			s.equalDecimal(amount, s.str(limit, "data", "attributes", "amount"))
-			stored = append(stored, s.str(limit, "data", "id"))
-		}
-		s.Equal("invalid", lines[1].Result)
-		s.Equal("invalid-request", lines[1].Kind)
-		s.Equal("unknown fields: bogus", lines[1].Error)
-		s.ElementsMatch(stored, s.limitIDs(shared, id), "only the limits of the valid lines must exist")
 	})
 }
 

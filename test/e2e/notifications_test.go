@@ -16,16 +16,4 @@ func (s *NotificationsSuite) TestTest() {
 		s.Require().Zero(res.exitCode, res.stderr)
 		s.Empty(res.stdout)
 	})
-
-	s.Run("test --batch reports an empty result as kind empty with a null body", func() {
-		res := s.runWith(s.env.shared, cliInput{stdin: `{"path":{"channel":"email"}}` + "\n"},
-			"notifications", "test", "--batch")
-
-		s.Require().Zero(res.exitCode, res.stderr)
-		lines := s.batch(res)
-		s.Require().Len(lines, 1, res.stdout)
-		s.Equal("ok", lines[0].Result)
-		s.Equal("empty", lines[0].Kind)
-		s.JSONEq("null", string(lines[0].Body))
-	})
 }

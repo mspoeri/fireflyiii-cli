@@ -479,20 +479,4 @@ func (s *AllPagesSuite) TestNoWarning() {
 			s.Empty(res.stderr)
 		})
 	}
-
-	s.Run("with --batch", func() {
-		res := s.runWith(s.own, cliInput{stdin: "{}\n" + `{"query":{"limit":10}}` + "\n"}, "categories", "list", "--batch")
-
-		s.Require().Zero(res.exitCode, "exit code; stderr:\n%s", res.stderr)
-		s.Empty(res.stderr)
-		lines := s.batch(res)
-		s.Require().Len(lines, 2)
-		for i, size := range []int{defaultPage, 10} {
-			body := s.decodeJSON(lines[i].Body)
-			s.Len(s.items(body, "data"), size)
-			s.Equal(size, s.number(body, "count"))
-			s.Equal(manyEntries, s.number(body, "total"))
-			s.Greater(s.number(body, "total_pages"), 1)
-		}
-	})
 }

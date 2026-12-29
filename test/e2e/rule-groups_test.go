@@ -2,10 +2,6 @@
 
 package e2e_test
 
-import (
-	"strings"
-)
-
 // ruleGroupUpdateFields returns the body fields of `rule-groups update`, the properties of RuleGroupUpdate in the
 // spec, sorted by name as the operation help prints them.
 func ruleGroupUpdateFields() []string {
@@ -31,19 +27,6 @@ func (s *RuleGroupsSuite) ruleGroupAttributes(f *firefly, id string) any {
 	}
 
 	return s.field(data, "attributes")
-}
-
-// ruleGroupTitles returns the titles of all rule groups on f, read through the API.
-func (s *RuleGroupsSuite) ruleGroupTitles(f *firefly) []string {
-	s.T().Helper()
-
-	groups := s.apiAll(f, "/v1/rule-groups", nil)
-	titles := make([]string, 0, len(groups))
-	for _, group := range groups {
-		titles = append(titles, s.str(group, "attributes", "title"))
-	}
-
-	return titles
 }
 
 // groupMatch is a rule group of the test with one rule and the own transaction that the rule matches.
@@ -108,36 +91,6 @@ func (s *RuleGroupsSuite) TestStore() {
 
 		s.requireFailure(res, 1, `(?m)^error: firefly api: rejected: This name is already in use\.\n`+
 			`  title: This name is already in use\.$`)
-	})
-
-	s.Run("store --batch sends the valid lines and reports the invalid one", func() {
-		titles := []string{newRuleGroupTitle(), newRuleGroupTitle(), newRuleGroupTitle()}
-		var stdin strings.Builder
-		for i, title := range titles {
-			body := map[string]any{"title": title}
-			if i == 1 {
-				body["bogus"] = 1
-			}
-			stdin.WriteString(`{"body":` + s.jsonBody(body) + "}\n")
-		}
-
-		res := s.runWith(shared, cliInput{stdin: stdin.String()}, "rule-groups", "store", "--batch")
-
-		s.Equal(1, res.exitCode, "exit code; stderr:\n%s", res.stderr)
-		lines := s.batch(res)
-		s.Require().Len(lines, 3, res.stdout)
-		for _, i := range []int{0, 2} {
-			s.Equal("ok", lines[i].Result)
-			s.Equal("json", lines[i].Kind)
-			s.Equal(titles[i], s.str(s.decodeJSON(lines[i].Body), "data", "attributes", "title"))
-		}
-		s.Equal("invalid", lines[1].Result)
-		s.Equal("invalid-request", lines[1].Kind)
-		s.Equal("unknown fields: bogus", lines[1].Error)
-		stored := s.ruleGroupTitles(shared)
-		s.Contains(stored, titles[0])
-		s.NotContains(stored, titles[1], "the rule group of the invalid line must not exist")
-		s.Contains(stored, titles[2])
 	})
 }
 

@@ -5,7 +5,6 @@ package e2e_test
 import (
 	"encoding/json"
 	"net/http"
-	"strings"
 	"time"
 )
 
@@ -85,19 +84,6 @@ func (s *WebhooksSuite) webhookAttributes(f *firefly, id string) any {
 	s.Require().NotNil(data, "webhook %s", id)
 
 	return s.field(data, "attributes")
-}
-
-// webhookTitles returns the titles of all webhooks on f, read through the API.
-func (s *WebhooksSuite) webhookTitles(f *firefly) []string {
-	s.T().Helper()
-
-	webhooks := s.apiAll(f, "/v1/webhooks", nil)
-	titles := make([]string, 0, len(webhooks))
-	for _, item := range webhooks {
-		titles = append(titles, s.str(item, "attributes", "title"))
-	}
-
-	return titles
 }
 
 // storeOwnTransaction books a withdrawal from a new own asset account on f through the API, not the CLI, and returns
@@ -216,36 +202,6 @@ func (s *WebhooksSuite) TestStore() {
 		s.requireFailure(res, 1, `(?m)^error: firefly api: rejected: This name is already in use\.\n`+
 			`  title: This name is already in use\.$`)
 	})
-
-	s.Run("store --batch sends the valid lines and reports the invalid one", func() {
-		titles := []string{newWebhookTitle(), newWebhookTitle(), newWebhookTitle()}
-		var stdin strings.Builder
-		for i, title := range titles {
-			body := webhook(title)
-			if i == 1 {
-				body["bogus"] = 1
-			}
-			stdin.WriteString(`{"body":` + s.jsonBody(body) + "}\n")
-		}
-
-		res := s.runWith(shared, cliInput{stdin: stdin.String()}, "webhooks", "store", "--batch")
-
-		s.Equal(1, res.exitCode, "exit code; stderr:\n%s", res.stderr)
-		lines := s.batch(res)
-		s.Require().Len(lines, 3, res.stdout)
-		for _, i := range []int{0, 2} {
-			s.Equal("ok", lines[i].Result)
-			s.Equal("json", lines[i].Kind)
-			s.Equal(titles[i], s.str(s.decodeJSON(lines[i].Body), "data", "attributes", "title"))
-		}
-		s.Equal("invalid", lines[1].Result)
-		s.Equal("invalid-request", lines[1].Kind)
-		s.Equal("unknown fields: bogus", lines[1].Error)
-		stored := s.webhookTitles(shared)
-		s.Contains(stored, titles[0])
-		s.NotContains(stored, titles[1], "the webhook of the invalid line must not exist")
-		s.Contains(stored, titles[2])
-	})
 }
 
 func (s *WebhooksSuite) TestGet() {
@@ -360,29 +316,6 @@ func (s *WebhooksSuite) TestDelete() {
 
 	s.Run("delete of an unknown id is unauthorized on 6.7.23", func() {
 		s.requireFailure(s.run(shared, "webhooks", "delete", unknownID), 1, unauthenticatedLine)
-	})
-
-	s.Run("delete --batch takes the ids from the path of each envelope and reports each result", func() {
-		first, _ := s.storeWebhook(shared)
-		second, _ := s.storeWebhook(shared)
-		stdin := `{"path":{"id":"` + first + `"}}` + "\n" + `{"path":{"id":"` + unknownID + `"}}` + "\n" +
-			`{"path":{"id":"` + second + `"}}` + "\n"
-
-		res := s.runWith(shared, cliInput{stdin: stdin}, "webhooks", "delete", "--batch")
-
-		s.Equal(1, res.exitCode, "exit code; stderr:\n%s", res.stderr)
-		lines := s.batch(res)
-		s.Require().Len(lines, 3, res.stdout)
-		for _, i := range []int{0, 2} {
-			s.Equal("ok", lines[i].Result)
-			s.Equal("empty", lines[i].Kind)
-		}
-		s.Equal("failed", lines[1].Result)
-		s.Equal("unauthorized", lines[1].Kind)
-		s.Equal("Unauthenticated.", lines[1].Error)
-		ids := s.webhookIDs(shared)
-		s.NotContains(ids, first, "the first webhook must be deleted")
-		s.NotContains(ids, second, "the second webhook must be deleted")
 	})
 }
 

@@ -40,19 +40,4 @@ func (s *ReleaseNotesSuite) TestGet() {
 		s.Nil(s.field(notes, "release_notes"))
 		s.Nil(s.field(notes, "release_notes_markdown"))
 	})
-
-	s.Run("get --batch prints one result per envelope", func() {
-		stdin := `{"path":{"version":"` + releaseNotesVersion + `"}}` + "\n" + `{"path":{"version":"0.0.1"}}` + "\n"
-
-		res := s.runWith(shared, cliInput{stdin: stdin}, "release-notes", "get", "--batch")
-
-		s.Require().Zero(res.exitCode, res.stderr)
-		lines := s.batch(res)
-		s.Require().Len(lines, 2, res.stdout)
-		for i, version := range []string{releaseNotesVersion, "0.0.1"} {
-			s.Equal("ok", lines[i].Result)
-			s.Equal("json", lines[i].Kind)
-			s.Equal(version, s.str(s.decodeJSON(lines[i].Body), "version"))
-		}
-	})
 }

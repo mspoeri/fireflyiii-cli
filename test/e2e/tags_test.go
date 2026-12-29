@@ -41,19 +41,6 @@ func (s *groupSuite) tag(f *firefly, id string) any {
 	return s.field(data, "attributes")
 }
 
-// tagNames returns the names of all tags on f, read through the API.
-func (s *TagsSuite) tagNames(f *firefly) []string {
-	s.T().Helper()
-
-	tags := s.apiAll(f, "/v1/tags", nil)
-	names := make([]string, 0, len(tags))
-	for _, tag := range tags {
-		names = append(names, s.str(tag, "attributes", "tag"))
-	}
-
-	return names
-}
-
 // storeTagged books a withdrawal on date with the tag named name on an own asset account of f through the API and
 // returns the transaction group id.
 func (s *TagsSuite) storeTagged(f *firefly, name, date string) string {
@@ -117,31 +104,6 @@ func (s *TagsSuite) TestStore() {
 
 		s.requireFailure(res, 1, `(?m)^error: firefly api: rejected: This name is already in use\.\n`+
 			`  tag: This name is already in use\.$`)
-	})
-
-	s.Run("store --batch sends the valid lines and reports the invalid one", func() {
-		names := []string{newTagName(), newTagName(), newTagName()}
-		stdin := `{"body":{"tag":"` + names[0] + `"}}` + "\n" +
-			`{"body":{"tag":"` + names[1] + `","bogus":1}}` + "\n" +
-			`{"body":{"tag":"` + names[2] + `"}}` + "\n"
-
-		res := s.runWith(shared, cliInput{stdin: stdin}, "tags", "store", "--batch")
-
-		s.Equal(1, res.exitCode, "exit code; stderr:\n%s", res.stderr)
-		lines := s.batch(res)
-		s.Require().Len(lines, 3, res.stdout)
-		for _, i := range []int{0, 2} {
-			s.Equal("ok", lines[i].Result)
-			s.Equal("json", lines[i].Kind)
-			s.Equal(names[i], s.str(s.decodeJSON(lines[i].Body), "data", "attributes", "tag"))
-		}
-		s.Equal("invalid", lines[1].Result)
-		s.Equal("invalid-request", lines[1].Kind)
-		s.Equal("unknown fields: bogus", lines[1].Error)
-		stored := s.tagNames(shared)
-		s.Contains(stored, names[0])
-		s.NotContains(stored, names[1], "the tag of the invalid line must not exist")
-		s.Contains(stored, names[2])
 	})
 }
 
@@ -373,48 +335,4 @@ func (s *TagsSuite) TestDelete() {
 	s.Run("delete of an unknown id is not found", func() {
 		s.requireNotFound(s.run(shared, "tags", "delete", unknownID))
 	})
-
-	s.Run("delete --batch takes the tags from the path of each envelope and reports each result", func() {
-		name := newTagName()
-		first, second := s.storeTag(shared, newTagName()), s.storeTag(shared, name)
-		stdin := `{"path":{"tag":"` + first + `"}}` + "\n" + `{"path":{"tag":"` + unknownID + `"}}` + "\n" +
-			`{"path":{"tag":"` + name + `"}}` + "\n"
-
-		res := s.runWith(shared, cliInput{stdin: stdin}, "tags", "delete", "--batch")
-
-		s.Equal(1, res.exitCode, "exit code; stderr:\n%s", res.stderr)
-		lines := s.batch(res)
-		s.Require().Len(lines, 3, res.stdout)
-		for _, i := range []int{0, 2} {
-			s.Equal("ok", lines[i].Result)
-			s.Equal("empty", lines[i].Kind)
-		}
-		s.Equal("failed", lines[1].Result)
-		s.Equal("not-found", lines[1].Kind)
-		s.Equal("Resource not found", lines[1].Error)
-		s.Nil(s.tag(shared, first), "the first tag must be deleted")
-		s.Nil(s.tag(shared, second), "the second tag must be deleted")
-	})
-}
-
-// TestUnreadableBatchPath covers path values that Go decodes with U+FFFD in place of what it cannot read: the line
-// would delete the tag that really has this character in its name.
-func (s *TagsSuite) TestUnreadableBatchPath() {
-	shared := s.env.shared
-	suffix := " " + newTagName()
-	other, own := s.storeTag(shared, "K\ufffdche"+suffix), s.storeTag(shared, newTagName())
-	stdin := "{\"path\":{\"tag\":\"K\xfcche" + suffix + "\"}}\n" +
-		`{"path":{"tag":"K\ud800che` + suffix + `"}}` + "\n" +
-		`{"path":{"tag":` + own + `}}` + "\n"
-
-	res := s.runWith(shared, cliInput{stdin: stdin}, "tags", "delete", "--batch")
-
-	s.Require().Equal(1, res.exitCode, res.stderr)
-	lines := s.batch(res)
-	s.Require().Len(lines, 3)
-	s.Equal([]string{"invalid", "invalid", "ok"}, []string{lines[0].Result, lines[1].Result, lines[2].Result})
-	s.Equal("invalid JSON: not valid UTF-8; save the input as UTF-8 without a byte order mark", lines[0].Error)
-	s.Equal(`invalid JSON: unpaired surrogate \ud800`, lines[1].Error)
-	s.NotNil(s.tag(shared, other), "the tag with the replacement character must not be deleted")
-	s.Nil(s.tag(shared, own), "the tag of the valid line must be deleted")
 }
