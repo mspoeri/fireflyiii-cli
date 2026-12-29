@@ -63,11 +63,6 @@ func (s *TransactionJournalsSuite) TestGetTransaction() {
 		}
 		s.Equal(description, journals[journal])
 	})
-
-	s.Run("get-transaction of an unknown journal is not found", func() {
-		s.requireFailure(s.run(shared, "transaction-journals", "get-transaction", unknownID), 1,
-			`(?m)^error: firefly api: not found: `)
-	})
 }
 
 func (s *TransactionJournalsSuite) TestListLinks() {
@@ -129,11 +124,6 @@ func (s *TransactionJournalsSuite) TestListLinks() {
 		}
 		s.ElementsMatch(links, listed)
 	})
-
-	s.Run("list-links of an unknown journal is not found", func() {
-		s.requireFailure(s.run(shared, "transaction-journals", "list-links", unknownID), 1,
-			`(?m)^error: firefly api: not found: `)
-	})
 }
 
 func (s *TransactionJournalsSuite) TestDelete() {
@@ -155,10 +145,5 @@ func (s *TransactionJournalsSuite) TestDelete() {
 		s.Empty(res.stdout)
 		s.Nil(s.apiData(shared, "/v1/transaction-journals/"+journals[removed]), "the journal must be deleted")
 		s.Equal(map[string]string{kept: journals[kept]}, s.journalIDs(shared, group), "the other split must remain")
-	})
-
-	s.Run("delete of an unknown journal is not found", func() {
-		s.requireFailure(s.run(shared, "transaction-journals", "delete", unknownID), 1,
-			`(?m)^error: firefly api: not found: `)
 	})
 }

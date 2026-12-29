@@ -104,10 +104,6 @@ func (s *CategoriesSuite) TestGet() {
 		s.Require().Contains(sums, seededPrimaryCurrency, "spent: %v", sums)
 		s.equalDecimal("-7.5", sums[seededPrimaryCurrency])
 	})
-
-	s.Run("get of an unknown id is not found", func() {
-		s.requireFailure(s.run(shared, "categories", "get", unknownID), 1, `(?m)^error: firefly api: not found: `)
-	})
 }
 
 func (s *CategoriesSuite) TestList() {
@@ -138,11 +134,6 @@ func (s *CategoriesSuite) TestListAttachment() {
 
 		s.Contains(s.ids(s.allPages(shared, "categories", "list-attachment", id)), attachment)
 	})
-
-	s.Run("list-attachment of an unknown id is not found", func() {
-		s.requireFailure(s.run(shared, "categories", "list-attachment", unknownID), 1,
-			`(?m)^error: firefly api: not found: `)
-	})
 }
 
 func (s *CategoriesSuite) TestListTransaction() {
@@ -164,11 +155,6 @@ func (s *CategoriesSuite) TestListTransaction() {
 
 		deposits := s.allPages(shared, "categories", "list-transaction", "--type", "deposit", id)
 		s.NotContains(s.ids(deposits), group)
-	})
-
-	s.Run("list-transaction of an unknown id is not found", func() {
-		s.requireFailure(s.run(shared, "categories", "list-transaction", unknownID), 1,
-			`(?m)^error: firefly api: not found: `)
 	})
 }
 
@@ -208,13 +194,6 @@ func (s *CategoriesSuite) TestUpdate() {
 		s.Equal(attributes["name"], s.str(s.requireJSON(res), "data", "attributes", "name"))
 		s.Equal(attributes["name"], s.str(s.category(shared, id), "name"))
 	})
-
-	s.Run("update of an unknown id is not found", func() {
-		res := s.runWith(shared, cliInput{stdin: `{"name":"` + newCategoryName() + `"}`}, "categories", "update",
-			unknownID)
-
-		s.requireFailure(res, 1, `(?m)^error: firefly api: not found: `)
-	})
 }
 
 // TestUnreadableJSON covers the limits of a check of ff3: it refuses JSON that Go accepts and the JSON decoder of PHP
@@ -248,9 +227,5 @@ func (s *CategoriesSuite) TestDelete() {
 		s.Require().Zero(res.exitCode, res.stderr)
 		s.Empty(res.stdout)
 		s.Nil(s.category(shared, id), "the category must be deleted")
-	})
-
-	s.Run("delete of an unknown id is not found", func() {
-		s.requireFailure(s.run(shared, "categories", "delete", unknownID), 1, `(?m)^error: firefly api: not found: `)
 	})
 }

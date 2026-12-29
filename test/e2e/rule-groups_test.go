@@ -106,10 +106,6 @@ func (s *RuleGroupsSuite) TestGet() {
 		s.Equal(id, s.str(got, "data", "id"))
 		s.Equal(s.str(s.ruleGroupAttributes(shared, id), "title"), s.str(got, "data", "attributes", "title"))
 	})
-
-	s.Run("get of an unknown id is not found", func() {
-		s.requireNotFound(s.run(shared, "rule-groups", "get", unknownID))
-	})
 }
 
 func (s *RuleGroupsSuite) TestList() {
@@ -157,10 +153,6 @@ func (s *RuleGroupsSuite) TestListRule() {
 			return s.requireJSON(s.run(shared, "rule-groups", "list-rule", "--page", page, "--limit", "1", group))
 		})
 	})
-
-	s.Run("list-rule of an unknown id is not found", func() {
-		s.requireNotFound(s.run(shared, "rule-groups", "list-rule", unknownID))
-	})
 }
 
 func (s *RuleGroupsSuite) TestUpdate() {
@@ -198,13 +190,6 @@ func (s *RuleGroupsSuite) TestUpdate() {
 		s.Equal(attributes["title"], s.str(s.requireJSON(res), "data", "attributes", "title"))
 		s.Equal(attributes["title"], s.str(s.ruleGroupAttributes(shared, id), "title"))
 	})
-
-	s.Run("update of an unknown id is not found", func() {
-		res := s.runWith(shared, cliInput{stdin: `{"title":"` + newRuleGroupTitle() + `"}`}, "rule-groups", "update",
-			unknownID)
-
-		s.requireNotFound(res)
-	})
 }
 
 func (s *RuleGroupsSuite) TestDelete() {
@@ -220,10 +205,6 @@ func (s *RuleGroupsSuite) TestDelete() {
 		s.Empty(res.stdout)
 		s.Nil(s.ruleGroupAttributes(shared, id), "the rule group must be deleted")
 		s.Nil(s.apiData(shared, "/v1/rules/"+rule), "the rule of the group must be deleted")
-	})
-
-	s.Run("delete of an unknown id is not found", func() {
-		s.requireNotFound(s.run(shared, "rule-groups", "delete", unknownID))
 	})
 }
 
@@ -254,11 +235,6 @@ func (s *RuleGroupsSuite) TestTest() {
 
 		s.NotContains(s.ids(s.items(list, "data")), match.transaction)
 	})
-
-	s.Run("test of an unknown id is not found", func() {
-		s.requireNotFound(s.run(shared, "rule-groups", "test", "--start", "2026-07-01", "--end", "2026-07-31",
-			unknownID))
-	})
 }
 
 // TestFire uses a fresh instance, because firing the rules of a group changes journals (docs/development.md, "Writing
@@ -283,9 +259,5 @@ func (s *RuleGroupsSuite) TestFire() {
 
 		s.Require().Zero(res.exitCode, res.stderr)
 		s.Nil(s.splitNotes(fresh, out.transaction), "a transaction outside the range must not change")
-	})
-
-	s.Run("fire of an unknown id is not found", func() {
-		s.requireNotFound(s.run(fresh, "rule-groups", "fire", unknownID))
 	})
 }

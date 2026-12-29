@@ -172,10 +172,6 @@ func (s *PiggyBanksSuite) TestGet() {
 		s.Equal(id, s.str(got, "data", "id"))
 		s.Equal(s.str(s.piggy(shared, id), "name"), s.str(got, "data", "attributes", "name"))
 	})
-
-	s.Run("get of an unknown id is not found", func() {
-		s.requireNotFound(s.run(shared, "piggy-banks", "get", unknownID))
-	})
 }
 
 func (s *PiggyBanksSuite) TestList() {
@@ -207,10 +203,6 @@ func (s *PiggyBanksSuite) TestListAccount() {
 		s.Equal([]string{account}, s.ids(accounts))
 		s.Equal("accounts", s.str(accounts[0], "type"))
 	})
-
-	s.Run("list-account of an unknown id is not found", func() {
-		s.requireNotFound(s.run(shared, "piggy-banks", "list-account", unknownID))
-	})
 }
 
 func (s *PiggyBanksSuite) TestListAttachment() {
@@ -221,10 +213,6 @@ func (s *PiggyBanksSuite) TestListAttachment() {
 		attachment := s.storeAttachment(shared, "PiggyBank", id)
 
 		s.Contains(s.ids(s.allPages(shared, "piggy-banks", "list-attachment", id)), attachment)
-	})
-
-	s.Run("list-attachment of an unknown id is not found", func() {
-		s.requireNotFound(s.run(shared, "piggy-banks", "list-attachment", unknownID))
 	})
 }
 
@@ -250,10 +238,6 @@ func (s *PiggyBanksSuite) TestListEvent() {
 		id := s.storePiggyBank(shared, s.storeAccount(shared))
 
 		s.Empty(s.allPages(shared, "piggy-banks", "list-event", id))
-	})
-
-	s.Run("list-event of an unknown id is not found", func() {
-		s.requireNotFound(s.run(shared, "piggy-banks", "list-event", unknownID))
 	})
 }
 
@@ -339,13 +323,6 @@ func (s *PiggyBanksSuite) TestUpdate() {
 		s.Equal(attributes["name"], s.str(s.requireJSON(res), "data", "attributes", "name"))
 		s.Equal(attributes["name"], s.str(s.piggy(shared, id), "name"))
 	})
-
-	s.Run("update of an unknown id is not found", func() {
-		res := s.runWith(shared, cliInput{stdin: `{"name":"` + newPiggyBankName() + `"}`}, "piggy-banks", "update",
-			unknownID)
-
-		s.requireNotFound(res)
-	})
 }
 
 // storeGroupedPiggyBank creates a piggy bank on the account accountID in a new object group on f through the API, not
@@ -412,9 +389,5 @@ func (s *PiggyBanksSuite) TestDelete() {
 		s.Empty(res.stdout)
 		s.Nil(s.piggy(shared, id), "the piggy bank must be deleted")
 		s.NotNil(s.apiData(shared, "/v1/accounts/"+account), "the account must still exist")
-	})
-
-	s.Run("delete of an unknown id is not found", func() {
-		s.requireNotFound(s.run(shared, "piggy-banks", "delete", unknownID))
 	})
 }

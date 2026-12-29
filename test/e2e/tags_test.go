@@ -136,10 +136,6 @@ func (s *TagsSuite) TestGet() {
 		s.Equal(id, s.str(got, "data", "attributes", "tag"))
 	})
 
-	s.Run("get of an unknown id is not found", func() {
-		s.requireNotFound(s.run(shared, "tags", "get", unknownID))
-	})
-
 	s.Run("get of an unknown name is not found", func() {
 		s.requireNotFound(s.run(shared, "tags", "get", newTagName()))
 	})
@@ -182,10 +178,6 @@ func (s *TagsSuite) TestListAttachment() {
 			return s.requireJSON(s.run(shared, "tags", "list-attachment", "--limit", "1", "--page", page, id))
 		})
 	})
-
-	s.Run("list-attachment of an unknown id is not found", func() {
-		s.requireNotFound(s.run(shared, "tags", "list-attachment", unknownID))
-	})
 }
 
 func (s *TagsSuite) TestListTransaction() {
@@ -219,10 +211,6 @@ func (s *TagsSuite) TestListTransaction() {
 
 		deposits := s.allPages(shared, "tags", "list-transaction", "--type", "deposit", id)
 		s.NotContains(s.ids(deposits), groups[0])
-	})
-
-	s.Run("list-transaction of an unknown id is not found", func() {
-		s.requireNotFound(s.run(shared, "tags", "list-transaction", unknownID))
 	})
 }
 
@@ -283,12 +271,6 @@ func (s *TagsSuite) TestUpdate() {
 			`  date: The date is not a valid date\.\n`+
 			`  date: The date must be a date after 1970-01-02\.$`)
 	})
-
-	s.Run("update of an unknown id is not found", func() {
-		res := s.runWith(shared, cliInput{stdin: `{"tag":"` + newTagName() + `"}`}, "tags", "update", unknownID)
-
-		s.requireNotFound(res)
-	})
 }
 
 func (s *TagsSuite) TestDelete() {
@@ -313,9 +295,5 @@ func (s *TagsSuite) TestDelete() {
 		s.Require().Zero(res.exitCode, res.stderr)
 		s.Empty(res.stdout)
 		s.Nil(s.tag(shared, id), "the tag must be deleted")
-	})
-
-	s.Run("delete of an unknown id is not found", func() {
-		s.requireNotFound(s.run(shared, "tags", "delete", unknownID))
 	})
 }

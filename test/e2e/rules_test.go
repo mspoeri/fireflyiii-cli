@@ -185,10 +185,6 @@ func (s *RulesSuite) TestGet() {
 		s.Equal(group, s.str(got, "data", "attributes", "rule_group_id"))
 		s.Equal("update-journal", s.str(got, "data", "attributes", "trigger"))
 	})
-
-	s.Run("get of an unknown id is not found", func() {
-		s.requireNotFound(s.run(shared, "rules", "get", unknownID))
-	})
 }
 
 func (s *RulesSuite) TestList() {
@@ -272,12 +268,6 @@ func (s *RulesSuite) TestUpdate() {
 		s.Equal(attributes["title"], s.str(s.requireJSON(res), "data", "attributes", "title"))
 		s.Equal(attributes["title"], s.str(s.ruleAttributes(shared, id), "title"))
 	})
-
-	s.Run("update of an unknown id is not found", func() {
-		res := s.runWith(shared, cliInput{stdin: `{"title":"` + newRuleTitle() + `"}`}, "rules", "update", unknownID)
-
-		s.requireNotFound(res)
-	})
 }
 
 // TestInvalidIDs covers the limits of a check of ff3: it refuses a rule group ID that is no whole number, but leading
@@ -308,10 +298,6 @@ func (s *RulesSuite) TestDelete() {
 		s.Empty(res.stdout)
 		s.Nil(s.ruleAttributes(shared, id), "the rule must be deleted")
 	})
-
-	s.Run("delete of an unknown id is not found", func() {
-		s.requireNotFound(s.run(shared, "rules", "delete", unknownID))
-	})
 }
 
 // TestTest only reads: `rules test` lists the journals a rule would change, without changing them.
@@ -340,10 +326,6 @@ func (s *RulesSuite) TestTest() {
 
 		s.NotContains(s.ids(s.items(list, "data")), match.transaction)
 	})
-
-	s.Run("test of an unknown id is not found", func() {
-		s.requireNotFound(s.run(shared, "rules", "test", "--start", "2026-07-01", "--end", "2026-07-31", unknownID))
-	})
 }
 
 // TestFire uses a fresh instance, because firing a rule changes journals (docs/development.md, "Writing contract
@@ -365,10 +347,6 @@ func (s *RulesSuite) TestFire() {
 		fire("2026-07-01", "2026-07-31")
 		s.Equal(match.notes, s.splitNotes(fresh, match.transaction), "the rule must set the notes")
 		s.Nil(s.splitNotes(fresh, match.elsewhere), "a transaction of another account must not change")
-	})
-
-	s.Run("fire of an unknown id is not found", func() {
-		s.requireNotFound(s.run(fresh, "rules", "fire", unknownID))
 	})
 }
 

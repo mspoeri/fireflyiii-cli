@@ -135,10 +135,6 @@ func (s *BudgetsSuite) TestGet() {
 		s.Require().Contains(sums, seededPrimaryCurrency, "spent: %v", sums)
 		s.equalDecimal("-7.5", sums[seededPrimaryCurrency])
 	})
-
-	s.Run("get of an unknown id is not found", func() {
-		s.requireNotFound(s.run(shared, "budgets", "get", unknownID))
-	})
 }
 
 func (s *BudgetsSuite) TestList() {
@@ -185,10 +181,6 @@ func (s *BudgetsSuite) TestListAttachment() {
 
 		s.Contains(s.ids(s.allPages(shared, "budgets", "list-attachment", id)), attachment)
 	})
-
-	s.Run("list-attachment of an unknown id is not found", func() {
-		s.requireNotFound(s.run(shared, "budgets", "list-attachment", unknownID))
-	})
 }
 
 func (s *BudgetsSuite) TestListTransaction() {
@@ -210,10 +202,6 @@ func (s *BudgetsSuite) TestListTransaction() {
 
 		deposits := s.allPages(shared, "budgets", "list-transaction", "--type", "deposit", id)
 		s.NotContains(s.ids(deposits), group)
-	})
-
-	s.Run("list-transaction of an unknown id is not found", func() {
-		s.requireNotFound(s.run(shared, "budgets", "list-transaction", unknownID))
 	})
 }
 
@@ -286,12 +274,6 @@ func (s *BudgetsSuite) TestUpdate() {
 		s.requireFailure(res, 1, `(?m)^error: firefly api: rejected: This name is already in use\.\n`+
 			`  name: This name is already in use\.$`)
 	})
-
-	s.Run("update of an unknown id is not found", func() {
-		res := s.runWith(shared, cliInput{stdin: `{"name":"` + newBudgetName() + `"}`}, "budgets", "update", unknownID)
-
-		s.requireNotFound(res)
-	})
 }
 
 func (s *BudgetsSuite) TestDelete() {
@@ -305,10 +287,6 @@ func (s *BudgetsSuite) TestDelete() {
 		s.Require().Zero(res.exitCode, res.stderr)
 		s.Empty(res.stdout)
 		s.Nil(s.budget(shared, id), "the budget must be deleted")
-	})
-
-	s.Run("delete of an unknown id is not found", func() {
-		s.requireNotFound(s.run(shared, "budgets", "delete", unknownID))
 	})
 }
 
@@ -340,13 +318,6 @@ func (s *BudgetsSuite) TestStoreLimit() {
 
 		s.requireFailure(res, 1, `(?m)^error: firefly api: rejected: The amount field is required\.\n`+
 			`  amount: The amount field is required\.$`)
-	})
-
-	s.Run("store-limit on an unknown budget is not found", func() {
-		res := s.runWith(shared, cliInput{stdin: `{"start":"2027-04-01","end":"2027-04-30","amount":"1"}`},
-			"budgets", "store-limit", unknownID)
-
-		s.requireNotFound(res)
 	})
 }
 
@@ -408,10 +379,6 @@ func (s *BudgetsSuite) TestListLimit() {
 
 		out := s.requireJSON(s.run(shared, "budgets", "list-limit", "--start", "2027-07-01", "--end", "2027-07-31", id))
 		s.NotContains(s.ids(s.items(out, "data")), limit)
-	})
-
-	s.Run("list-limit of an unknown budget is not found", func() {
-		s.requireNotFound(s.run(shared, "budgets", "list-limit", unknownID))
 	})
 }
 

@@ -214,6 +214,10 @@ end-to-end tests too.
 What `ff3` decides on its own needs no server: the lines of `--batch`, several inputs in one run and the refusal of a
 wrong value have unit and integration tests, once for all commands. A contract test of a group does not repeat them.
 
+A command whose only argument is the ID of an object gets a line in `not-found_test.go`, which shows that the server
+answers an unknown ID with 404. The commands of `webhooks` are the exception, because the server answers 401: their
+cases are in `webhooks_test.go`.
+
 Suites share an instance and its user, so a test must not notice what the others left:
 
 - Give every object a unique name (`randomSuffix()`), and check only objects that the test has created. Do not check the

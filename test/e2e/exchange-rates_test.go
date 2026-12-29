@@ -136,10 +136,6 @@ func (s *ExchangeRatesSuite) TestGet() {
 		s.Equal(id, s.str(rate, "data", "id"))
 		s.equalDecimal("1.25", s.str(rate, "data", "attributes", "rate"))
 	})
-
-	s.Run("get of an unknown id is not found", func() {
-		s.requireFailure(s.run(shared, "exchange-rates", "get", unknownID), 1, `(?m)^error: firefly api: not found: `)
-	})
 }
 
 func (s *ExchangeRatesSuite) TestList() {
@@ -192,12 +188,6 @@ func (s *ExchangeRatesSuite) TestUpdate() {
 			`updated_at$`)
 		s.equalDecimal("1.5", s.str(s.rate(shared, id), "rate"), "the rate must be unchanged")
 	})
-
-	s.Run("update of an unknown id is not found", func() {
-		res := s.runWith(shared, cliInput{stdin: `{"rate":"1"}`}, "exchange-rates", "update", unknownID)
-
-		s.requireFailure(res, 1, `(?m)^error: firefly api: not found: `)
-	})
 }
 
 func (s *ExchangeRatesSuite) TestDelete() {
@@ -212,11 +202,6 @@ func (s *ExchangeRatesSuite) TestDelete() {
 		s.Require().Zero(res.exitCode, res.stderr)
 		s.Empty(res.stdout)
 		s.Nil(s.rate(shared, id), "the rate must be deleted")
-	})
-
-	s.Run("delete of an unknown id is not found", func() {
-		s.requireFailure(s.run(shared, "exchange-rates", "delete", unknownID), 1,
-			`(?m)^error: firefly api: not found: `)
 	})
 }
 

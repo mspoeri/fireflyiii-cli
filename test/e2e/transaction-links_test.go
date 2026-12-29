@@ -126,10 +126,6 @@ func (s *TransactionLinksSuite) TestGet() {
 		s.Equal(journals[0], s.str(got, "data", "attributes", "inward_id"))
 		s.Equal(journals[1], s.str(got, "data", "attributes", "outward_id"))
 	})
-
-	s.Run("get of an unknown id is not found", func() {
-		s.requireNotFound(s.run(shared, "transaction-links", "get", unknownID))
-	})
 }
 
 func (s *TransactionLinksSuite) TestList() {
@@ -182,12 +178,6 @@ func (s *TransactionLinksSuite) TestUpdate() {
 		s.Equal(attributes["notes"], s.str(s.requireJSON(res), "data", "attributes", "notes"))
 		s.Equal(attributes["notes"], s.str(s.linkAttributes(shared, id), "notes"))
 	})
-
-	s.Run("update of an unknown id is not found", func() {
-		res := s.runWith(shared, cliInput{stdin: `{"notes":"x"}`}, "transaction-links", "update", unknownID)
-
-		s.requireNotFound(res)
-	})
 }
 
 func (s *TransactionLinksSuite) TestDelete() {
@@ -202,9 +192,5 @@ func (s *TransactionLinksSuite) TestDelete() {
 		s.Empty(res.stdout)
 		s.Nil(s.linkAttributes(shared, id), "the link must be deleted")
 		s.NotContains(s.journalLinks(shared, journals[0]), id)
-	})
-
-	s.Run("delete of an unknown id is not found", func() {
-		s.requireNotFound(s.run(shared, "transaction-links", "delete", unknownID))
 	})
 }
