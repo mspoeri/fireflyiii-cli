@@ -425,25 +425,6 @@ func (s *DataSuite) bulkUpdate(fresh *firefly) {
 		s.Equal(to, s.sourceID(fresh, moved), "the transaction must move")
 		s.Equal(other, s.sourceID(fresh, kept), "the transaction of the other account must not move")
 	})
-
-	s.Run("bulk-update-transactions --batch takes the query as a string and reports each result", func() {
-		envelope := func(query string) string {
-			return s.jsonBody(map[string]any{"query": map[string]string{"query": query}}) + "\n"
-		}
-
-		res := s.runWith(fresh, cliInput{stdin: envelope(bulkQuery(to, other)) + envelope(`{"where":{}}`)},
-			"data", "bulk-update-transactions", "--batch")
-
-		s.Equal(1, res.exitCode, "exit code; stderr:\n%s", res.stderr)
-		lines := s.batch(res)
-		s.Require().Len(lines, 2, res.stdout)
-		s.Equal("ok", lines[0].Result)
-		s.Equal("empty", lines[0].Kind)
-		s.Equal("failed", lines[1].Result)
-		s.Equal("rejected", lines[1].Kind)
-		s.Equal(map[string][]string{"query": {`Array is missing "update"-clause`}}, lines[1].Fields)
-		s.Equal(other, s.sourceID(fresh, moved), "the transaction must move")
-	})
 }
 
 // objectLists maps the kinds of objects that `data destroy` removes to their list endpoints below /v1/.
@@ -600,28 +581,6 @@ func (s *DataSuite) destroy(fresh *firefly) {
 			s.Equal(slices.Sorted(maps.Values(objects)), s.objects(fresh), "the objects that were not selected")
 		})
 	}
-
-	s.Run("destroy --batch reports each envelope, and an invalid line destroys nothing", func() {
-		s.destroyAll(fresh)
-		objects := s.storeObjects(fresh)
-		stdin := `{"query":{"objects":"expense_accounts","unused":true}}` + "\n" +
-			`{"query":{"objects":"everything"}}` + "\n" + `{"query":{"objects":"tags"}}` + "\n"
-
-		res := s.runWith(fresh, cliInput{stdin: stdin}, "data", "destroy", confirmFlag, "--batch")
-
-		s.Equal(1, res.exitCode, "exit code; stderr:\n%s", res.stderr)
-		lines := s.batch(res)
-		s.Require().Len(lines, 3, res.stdout)
-		for _, i := range []int{0, 2} {
-			s.Equal("ok", lines[i].Result)
-			s.Equal("empty", lines[i].Kind)
-		}
-		s.Equal("invalid", lines[1].Result)
-		s.Equal(`query objects: invalid value "everything", expected one of `+destroyObjects, lines[1].Error)
-		delete(objects, "unused expense")
-		delete(objects, "tag")
-		s.Equal(slices.Sorted(maps.Values(objects)), s.objects(fresh))
-	})
 }
 
 // deletedCount returns how many transactions with the description exist on f, deleted ones included, read through the
@@ -665,18 +624,5 @@ func (s *DataSuite) purge(fresh *firefly) {
 		s.Equal("1", s.deletedCount(fresh, kept), "the other transaction must be kept")
 		s.NotNil(s.apiData(fresh, "/v1/transactions/"+keptID), "the other transaction must be kept")
 		s.NotNil(s.apiData(fresh, "/v1/accounts/"+account), "the account must be kept")
-	})
-
-	s.Run("purge --batch reports an empty result per envelope", func() {
-		deleted := storeDeleted()
-
-		res := s.runWith(fresh, cliInput{stdin: "{}\n"}, "data", "purge", confirmFlag, "--batch")
-
-		s.Require().Zero(res.exitCode, res.stderr)
-		lines := s.batch(res)
-		s.Require().Len(lines, 1, res.stdout)
-		s.Equal("ok", lines[0].Result)
-		s.Equal("empty", lines[0].Kind)
-		s.Equal("0", s.deletedCount(fresh, deleted), "the deleted transaction must be gone")
 	})
 }

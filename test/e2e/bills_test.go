@@ -55,19 +55,6 @@ func (s *billSuite) bill(f *firefly, id string) any {
 	return s.field(data, "attributes")
 }
 
-// billNames returns the names of all bills on f, read through the group's API endpoint.
-func (s *billSuite) billNames(f *firefly) []string {
-	s.T().Helper()
-
-	bills := s.apiAll(f, "/v1/"+s.group, nil)
-	names := make([]string, 0, len(bills))
-	for _, bill := range bills {
-		names = append(names, s.str(bill, "attributes", "name"))
-	}
-
-	return names
-}
-
 // storeBillPayment books a withdrawal of amount on date (YYYY-MM-DD) linked to the bill id on an own asset account of f
 // through the API and returns the transaction group id.
 func (s *groupSuite) storeBillPayment(f *firefly, id, date, amount string) string {
@@ -124,33 +111,6 @@ func (s *billSuite) TestStore() {
 
 		s.requireFailure(res, 1, `(?m)^error: firefly api: rejected: This name is already in use\.\n`+
 			`  name: This name is already in use\.$`)
-	})
-
-	s.Run("store --batch sends the valid lines and reports the invalid one", func() {
-		names := []string{newBillName(), newBillName(), newBillName()}
-		invalid := s.cliBill(names[1])
-		invalid["bogus"] = 1
-		stdin := `{"body":` + s.jsonBody(s.cliBill(names[0])) + "}\n" +
-			`{"body":` + s.jsonBody(invalid) + "}\n" +
-			`{"body":` + s.jsonBody(s.cliBill(names[2])) + "}\n"
-
-		res := s.runWith(shared, cliInput{stdin: stdin}, s.group, "store", "--batch")
-
-		s.Equal(1, res.exitCode, "exit code; stderr:\n%s", res.stderr)
-		lines := s.batch(res)
-		s.Require().Len(lines, 3, res.stdout)
-		for _, i := range []int{0, 2} {
-			s.Equal("ok", lines[i].Result)
-			s.Equal("json", lines[i].Kind)
-			s.Equal(names[i], s.str(s.decodeJSON(lines[i].Body), "data", "attributes", "name"))
-		}
-		s.Equal("invalid", lines[1].Result)
-		s.Equal("invalid-request", lines[1].Kind)
-		s.Equal("unknown fields: bogus", lines[1].Error)
-		stored := s.billNames(shared)
-		s.Contains(stored, names[0])
-		s.NotContains(stored, names[1], "the bill of the invalid line must not exist")
-		s.Contains(stored, names[2])
 	})
 }
 

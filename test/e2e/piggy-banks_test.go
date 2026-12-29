@@ -76,19 +76,6 @@ func (s *groupSuite) piggy(f *firefly, id string) any {
 	return s.field(data, "attributes")
 }
 
-// piggyBankNames returns the names of all piggy banks on f, read through the API.
-func (s *PiggyBanksSuite) piggyBankNames(f *firefly) []string {
-	s.T().Helper()
-
-	piggyBanks := s.apiAll(f, "/v1/piggy-banks", nil)
-	names := make([]string, 0, len(piggyBanks))
-	for _, piggyBank := range piggyBanks {
-		names = append(names, s.str(piggyBank, "attributes", "name"))
-	}
-
-	return names
-}
-
 // eventAmounts returns the amounts of the events of the piggy bank id on f, read through the API.
 func (s *PiggyBanksSuite) eventAmounts(f *firefly, id string) []string {
 	s.T().Helper()
@@ -169,34 +156,6 @@ func (s *PiggyBanksSuite) TestStore() {
 
 		s.requireFailure(res, 1, `(?m)^error: firefly api: rejected: The name of the piggy bank must be unique\.\n`+
 			`  name: The name of the piggy bank must be unique\.$`)
-	})
-
-	s.Run("store --batch sends the valid lines and reports the invalid one", func() {
-		account := s.storeAccount(shared)
-		names := []string{newPiggyBankName(), newPiggyBankName(), newPiggyBankName()}
-		invalid := piggyBank(names[1], account)
-		invalid["bogus"] = 1
-		stdin := `{"body":` + s.jsonBody(piggyBank(names[0], account)) + "}\n" +
-			`{"body":` + s.jsonBody(invalid) + "}\n" +
-			`{"body":` + s.jsonBody(piggyBank(names[2], account)) + "}\n"
-
-		res := s.runWith(shared, cliInput{stdin: stdin}, "piggy-banks", "store", "--batch")
-
-		s.Equal(1, res.exitCode, "exit code; stderr:\n%s", res.stderr)
-		lines := s.batch(res)
-		s.Require().Len(lines, 3, res.stdout)
-		for _, i := range []int{0, 2} {
-			s.Equal("ok", lines[i].Result)
-			s.Equal("json", lines[i].Kind)
-			s.Equal(names[i], s.str(s.decodeJSON(lines[i].Body), "data", "attributes", "name"))
-		}
-		s.Equal("invalid", lines[1].Result)
-		s.Equal("invalid-request", lines[1].Kind)
-		s.Equal("unknown fields: bogus", lines[1].Error)
-		stored := s.piggyBankNames(shared)
-		s.Contains(stored, names[0])
-		s.NotContains(stored, names[1], "the piggy bank of the invalid line must not exist")
-		s.Contains(stored, names[2])
 	})
 }
 

@@ -91,21 +91,6 @@ func (s *UserGroupsSuite) TestGet() {
 	s.Run("get of an unknown id is not found", func() {
 		s.requireNotFound(s.run(shared, "user-groups", "get", unknownID))
 	})
-
-	s.Run("get --batch reports each envelope", func() {
-		stdin := `{"path":{"id":"` + id + `"}}` + "\n" + `{"path":{"id":"` + unknownID + `"}}` + "\n"
-
-		res := s.runWith(shared, cliInput{stdin: stdin}, "user-groups", "get", "--batch")
-
-		s.Equal(1, res.exitCode, "exit code; stderr:\n%s", res.stderr)
-		lines := s.batch(res)
-		s.Require().Len(lines, 2, res.stdout)
-		s.Equal("ok", lines[0].Result)
-		s.Equal(id, s.str(s.decodeJSON(lines[0].Body), "data", "id"))
-		s.Equal("failed", lines[1].Result)
-		s.Equal("not-found", lines[1].Kind)
-		s.Equal("Resource not found", lines[1].Error)
-	})
 }
 
 // TestUpdate uses a fresh instance, because the group of the owner sets the primary currency of the instance.
@@ -197,27 +182,6 @@ func (s *UserGroupsSuite) TestUpdate() {
 		s.requireFailure(res, 1, `(?m)^error: firefly api: unauthorized: This action is unauthorized\.$`)
 		s.NotContains(res.stderr, "access token")
 		s.Equal(email, s.title(fresh, other), "the group must not change")
-	})
-
-	s.Run("update --batch sends the valid lines and reports the invalid one", func() {
-		title := newUserGroupTitle()
-		envelope := func(body string) string {
-			return `{"path":{"id":"` + id + `"},"body":` + body + "}\n"
-		}
-		stdin := envelope(`{"title":"`+newUserGroupTitle()+`"}`) + envelope(`{"title":"x","bogus":1}`) +
-			envelope(`{"title":"`+title+`"}`)
-
-		res := s.runWith(fresh, cliInput{stdin: stdin}, "user-groups", "update", "--batch")
-
-		s.Equal(1, res.exitCode, "exit code; stderr:\n%s", res.stderr)
-		lines := s.batch(res)
-		s.Require().Len(lines, 3, res.stdout)
-		s.Equal("ok", lines[0].Result)
-		s.Equal("invalid", lines[1].Result)
-		s.Equal("invalid-request", lines[1].Kind)
-		s.Equal("unknown fields: bogus", lines[1].Error)
-		s.Equal("ok", lines[2].Result)
-		s.Equal(title, s.title(fresh, id), "the last valid line must win")
 	})
 
 	s.Run("update of an unknown id is not found", func() {

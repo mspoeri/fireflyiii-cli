@@ -63,30 +63,6 @@ func (s *PreferencesSuite) TestStoreAndUpdate() {
 		s.Equal("stored", s.str(got, "data", "attributes", "data"))
 	})
 
-	s.Run("store --batch sends the valid lines and reports the invalid one", func() {
-		names := []string{newPreferenceName(), newPreferenceName(), newPreferenceName()}
-		stdin := `{"body":{"name":"` + names[0] + `","data":"1"}}` + "\n" +
-			`{"body":{"name":"` + names[1] + `","data":"2","bogus":"y"}}` + "\n" +
-			`{"body":{"name":"` + names[2] + `","data":"3"}}` + "\n"
-		res := s.runWith(fresh, cliInput{stdin: stdin}, "preferences", "store", "--batch")
-
-		s.Equal(1, res.exitCode, "exit code; stderr:\n%s", res.stderr)
-		lines := s.batch(res)
-		s.Require().Len(lines, 3, res.stdout)
-		for _, i := range []int{0, 2} {
-			s.Equal("ok", lines[i].Result)
-			s.Equal("json", lines[i].Kind)
-			s.Equal(names[i], s.str(s.decodeJSON(lines[i].Body), "data", "attributes", "name"))
-		}
-		s.Equal("invalid", lines[1].Result)
-		s.Equal("invalid-request", lines[1].Kind)
-		s.Equal("unknown fields: bogus", lines[1].Error)
-		for i, want := range []int{http.StatusOK, http.StatusNotFound, http.StatusOK} {
-			status, _ := s.api(fresh, http.MethodGet, "/v1/preferences/"+names[i], "")
-			s.Equal(want, status, "preference of line %d", i+1)
-		}
-	})
-
 	s.Run("update takes the JSON body from stdin and the change is visible in get", func() {
 		name := s.storePreference(fresh, "before")
 

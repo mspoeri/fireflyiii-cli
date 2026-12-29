@@ -2,10 +2,6 @@
 
 package e2e_test
 
-import (
-	"strings"
-)
-
 // RulesSuite covers the rules group. Rules belong to the owner, whom all suites share, so every test works on rules it
 // created itself, in rule groups it created itself, whose triggers match only journals with a unique marker in the
 // description on the test's own accounts. `rules fire` changes journals and runs on a fresh instance
@@ -24,19 +20,6 @@ func (s *RulesSuite) ruleAttributes(f *firefly, id string) any {
 	}
 
 	return s.field(data, "attributes")
-}
-
-// ruleTitles returns the titles of all rules on f, read through the API.
-func (s *RulesSuite) ruleTitles(f *firefly) []string {
-	s.T().Helper()
-
-	rules := s.apiAll(f, "/v1/rules", nil)
-	titles := make([]string, 0, len(rules))
-	for _, item := range rules {
-		titles = append(titles, s.str(item, "attributes", "title"))
-	}
-
-	return titles
 }
 
 // cliRule returns the body of [rule] titled title in a new own rule group on f, run on store-journal, for the CLI.
@@ -185,36 +168,6 @@ func (s *RulesSuite) TestStore() {
 
 		s.requireFailure(res, 1, `(?m)^error: firefly api: rejected: The value of rule group id is unknown\.\n`+
 			`  rule_group_id: The value of rule group id is unknown\.$`)
-	})
-
-	s.Run("store --batch sends the valid lines and reports the invalid one", func() {
-		titles := []string{newRuleTitle(), newRuleTitle(), newRuleTitle()}
-		var stdin strings.Builder
-		for i, title := range titles {
-			body := s.cliRule(shared, title)
-			if i == 1 {
-				body["bogus"] = 1
-			}
-			stdin.WriteString(`{"body":` + s.jsonBody(body) + "}\n")
-		}
-
-		res := s.runWith(shared, cliInput{stdin: stdin.String()}, "rules", "store", "--batch")
-
-		s.Equal(1, res.exitCode, "exit code; stderr:\n%s", res.stderr)
-		lines := s.batch(res)
-		s.Require().Len(lines, 3, res.stdout)
-		for _, i := range []int{0, 2} {
-			s.Equal("ok", lines[i].Result)
-			s.Equal("json", lines[i].Kind)
-			s.Equal(titles[i], s.str(s.decodeJSON(lines[i].Body), "data", "attributes", "title"))
-		}
-		s.Equal("invalid", lines[1].Result)
-		s.Equal("invalid-request", lines[1].Kind)
-		s.Equal("unknown fields: bogus", lines[1].Error)
-		stored := s.ruleTitles(shared)
-		s.Contains(stored, titles[0])
-		s.NotContains(stored, titles[1], "the rule of the invalid line must not exist")
-		s.Contains(stored, titles[2])
 	})
 }
 

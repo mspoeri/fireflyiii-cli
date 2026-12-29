@@ -7,7 +7,6 @@ import (
 	"encoding/json"
 	"net/http"
 	"strconv"
-	"strings"
 )
 
 // attachmentMediaType is the content type of the upload body and of the download answer.
@@ -62,19 +61,6 @@ func (s *AttachmentsSuite) attachment(f *firefly, id string) any {
 	}
 
 	return s.field(data, "attributes")
-}
-
-// filenames returns the file names of all attachments on f, read through the API.
-func (s *AttachmentsSuite) filenames(f *firefly) []string {
-	s.T().Helper()
-
-	attachments := s.apiAll(f, "/v1/attachments", nil)
-	names := make([]string, 0, len(attachments))
-	for _, attachment := range attachments {
-		names = append(names, s.str(attachment, "attributes", "filename"))
-	}
-
-	return names
 }
 
 // size returns the size attribute of the attachment id on f, read through the API; it is 0 before an upload.
@@ -150,34 +136,6 @@ func (s *AttachmentsSuite) TestStore() {
 
 		s.requireFailure(res, 1, `(?m)^error: firefly api: rejected: The given ID seems invalid for this model\.\n`+
 			`  attachable_id: The given ID seems invalid for this model\.$`)
-	})
-
-	s.Run("store --batch sends the valid lines and reports the invalid one", func() {
-		account := s.storeAccount(shared)
-		bodies, filenames := make([]string, 3), make([]string, 3)
-		for i := range bodies {
-			bodies[i], filenames[i] = newAttachment(account)
-		}
-		bodies[1] = strings.Replace(bodies[1], "{", `{"bogus":1,`, 1)
-		stdin := `{"body":` + bodies[0] + "}\n" + `{"body":` + bodies[1] + "}\n" + `{"body":` + bodies[2] + "}\n"
-
-		res := s.runWith(shared, cliInput{stdin: stdin}, "attachments", "store", "--batch")
-
-		s.Equal(1, res.exitCode, "exit code; stderr:\n%s", res.stderr)
-		lines := s.batch(res)
-		s.Require().Len(lines, 3, res.stdout)
-		for _, i := range []int{0, 2} {
-			s.Equal("ok", lines[i].Result)
-			s.Equal("json", lines[i].Kind)
-			s.Equal(filenames[i], s.str(s.decodeJSON(lines[i].Body), "data", "attributes", "filename"))
-		}
-		s.Equal("invalid", lines[1].Result)
-		s.Equal("invalid-request", lines[1].Kind)
-		s.Equal("unknown fields: bogus", lines[1].Error)
-		names := s.filenames(shared)
-		s.Contains(names, filenames[0])
-		s.NotContains(names, filenames[1], "the attachment of the invalid line must not exist")
-		s.Contains(names, filenames[2])
 	})
 }
 

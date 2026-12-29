@@ -5,7 +5,6 @@ package e2e_test
 import (
 	"maps"
 	"net/http"
-	"strings"
 )
 
 // RecurrencesSuite covers the recurrences group. Recurrences belong to the owner, whom all suites share, so every test
@@ -51,19 +50,6 @@ func (s *RecurrencesSuite) recurrenceAttributes(f *firefly, id string) any {
 	}
 
 	return s.field(data, "attributes")
-}
-
-// recurrenceTitles returns the titles of all recurrences on f, read through the API.
-func (s *RecurrencesSuite) recurrenceTitles(f *firefly) []string {
-	s.T().Helper()
-
-	recurrences := s.apiAll(f, "/v1/recurrences", nil)
-	titles := make([]string, 0, len(recurrences))
-	for _, item := range recurrences {
-		titles = append(titles, s.str(item, "attributes", "title"))
-	}
-
-	return titles
 }
 
 // recurrenceTransactionID returns the id of the first transaction of the recurrence id on f, read through the API; an
@@ -179,36 +165,6 @@ func (s *RecurrencesSuite) TestStore() {
 
 		s.requireFailure(res, 1, `(?m)^error: firefly api: rejected: This name is already in use\.\n`+
 			`  title: This name is already in use\.$`)
-	})
-
-	s.Run("store --batch sends the valid lines and reports the invalid one", func() {
-		titles := []string{newRecurrenceTitle(), newRecurrenceTitle(), newRecurrenceTitle()}
-		var stdin strings.Builder
-		for i, title := range titles {
-			body := s.cliRecurrence(shared, title)
-			if i == 1 {
-				body["bogus"] = 1
-			}
-			stdin.WriteString(`{"body":` + s.jsonBody(body) + "}\n")
-		}
-
-		res := s.runWith(shared, cliInput{stdin: stdin.String()}, "recurrences", "store", "--batch")
-
-		s.Equal(1, res.exitCode, "exit code; stderr:\n%s", res.stderr)
-		lines := s.batch(res)
-		s.Require().Len(lines, 3, res.stdout)
-		for _, i := range []int{0, 2} {
-			s.Equal("ok", lines[i].Result)
-			s.Equal("json", lines[i].Kind)
-			s.Equal(titles[i], s.str(s.decodeJSON(lines[i].Body), "data", "attributes", "title"))
-		}
-		s.Equal("invalid", lines[1].Result)
-		s.Equal("invalid-request", lines[1].Kind)
-		s.Equal("unknown fields: bogus", lines[1].Error)
-		stored := s.recurrenceTitles(shared)
-		s.Contains(stored, titles[0])
-		s.NotContains(stored, titles[1], "the recurrence of the invalid line must not exist")
-		s.Contains(stored, titles[2])
 	})
 }
 

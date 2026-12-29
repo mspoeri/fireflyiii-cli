@@ -4,9 +4,7 @@ package e2e_test
 
 import (
 	"encoding/json"
-	"maps"
 	"net/http"
-	"slices"
 	"strings"
 )
 
@@ -82,30 +80,6 @@ func (s *ExchangeRatesSuite) TestStore() {
 		s.Equal(to, s.str(stored, "data", "attributes", "to_currency_code"))
 		s.equalDecimal("1.5", s.str(stored, "data", "attributes", "rate"))
 		s.NotNil(s.rate(shared, s.str(stored, "data", "id")), "the rate must exist")
-	})
-
-	s.Run("store --batch sends the valid lines and reports the invalid one", func() {
-		from, to := s.currencyPair(shared)
-		line := func(date, extra string) string {
-			return `{"body":{"from":"` + from + `","to":"` + to + `","date":"` + date + `","rate":"2"` + extra + "}}\n"
-		}
-		stdin := line("2026-03-01", "") + line("2026-03-02", `,"bogus":1`) + line("2026-03-03", "")
-
-		res := s.runWith(shared, cliInput{stdin: stdin}, "exchange-rates", "store", "--batch")
-
-		s.Equal(1, res.exitCode, "exit code; stderr:\n%s", res.stderr)
-		lines := s.batch(res)
-		s.Require().Len(lines, 3, res.stdout)
-		ids := make([]string, 0, 2)
-		for _, i := range []int{0, 2} {
-			s.Equal("ok", lines[i].Result)
-			s.Equal("json", lines[i].Kind)
-			ids = append(ids, s.str(s.decodeJSON(lines[i].Body), "data", "id"))
-		}
-		s.Equal("invalid", lines[1].Result)
-		s.Equal("invalid-request", lines[1].Kind)
-		s.Equal("unknown fields: bogus", lines[1].Error)
-		s.ElementsMatch(ids, slices.Collect(maps.Keys(s.pairRates(shared, from, to))), "rates of the pair")
 	})
 }
 

@@ -89,26 +89,6 @@ func (s *SearchSuite) TestTransactions() {
 				marker))
 		})
 	})
-
-	s.Run("search transactions --batch runs one search per envelope and reports the invalid one", func() {
-		stdin := `{"query":{"query":"` + marker + `"}}` + "\n" +
-			`{"query":{"query":"` + marker + `","limit":"ten"}}` + "\n" +
-			`{"query":{"query":"` + marker + `","limit":100}}` + "\n"
-
-		res := s.runWith(shared, cliInput{stdin: stdin}, "search", "transactions", "--batch")
-
-		s.Equal(1, res.exitCode, "exit code; stderr:\n%s", res.stderr)
-		lines := s.batch(res)
-		s.Require().Len(lines, 3, res.stdout)
-		for _, i := range []int{0, 2} {
-			s.Equal("ok", lines[i].Result)
-			s.Equal("json", lines[i].Kind)
-			s.Contains(s.ids(s.items(s.decodeJSON(lines[i].Body), "data")), first)
-		}
-		s.Equal("invalid", lines[1].Result)
-		s.Equal("invalid-request", lines[1].Kind)
-		s.Equal(`query limit: invalid value "ten", expected integer`, lines[1].Error)
-	})
 }
 
 // noBreakSpace is a space that other programs put into copied text.

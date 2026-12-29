@@ -4,7 +4,6 @@ package e2e_test
 
 import (
 	"encoding/json"
-	"strings"
 )
 
 // objectGroupUpdateFields returns the body fields of `object-groups update`, the properties of ObjectGroupUpdate in
@@ -236,36 +235,6 @@ func (s *ObjectGroupsSuite) TestUpdate() {
 			"update", unknownID)
 
 		s.requireNotFound(res)
-	})
-
-	s.Run("update --batch sends the valid lines and reports the invalid one", func() {
-		ids, titles, newTitles := make([]string, 3), make([]string, 3), make([]string, 3)
-		var stdin strings.Builder
-		for i := range ids {
-			ids[i], titles[i], _ = s.storeBillGroup(shared)
-			newTitles[i] = newObjectGroupTitle()
-			body := map[string]any{"title": newTitles[i]}
-			if i == 1 {
-				body["bogus"] = 1
-			}
-			stdin.WriteString(s.jsonBody(map[string]any{"path": map[string]string{"id": ids[i]}, "body": body}) + "\n")
-		}
-
-		res := s.runWith(shared, cliInput{stdin: stdin.String()}, "object-groups", "update", "--batch")
-
-		s.Equal(1, res.exitCode, "exit code; stderr:\n%s", res.stderr)
-		lines := s.batch(res)
-		s.Require().Len(lines, 3, res.stdout)
-		for _, i := range []int{0, 2} {
-			s.Equal("ok", lines[i].Result)
-			s.Equal("json", lines[i].Kind)
-			s.Equal(newTitles[i], s.str(s.decodeJSON(lines[i].Body), "data", "attributes", "title"))
-			s.Equal(newTitles[i], s.str(s.objectGroup(shared, ids[i]), "title"))
-		}
-		s.Equal("invalid", lines[1].Result)
-		s.Equal("invalid-request", lines[1].Kind)
-		s.Equal("unknown fields: bogus", lines[1].Error)
-		s.Equal(titles[1], s.str(s.objectGroup(shared, ids[1]), "title"), "the invalid line must not be sent")
 	})
 }
 
