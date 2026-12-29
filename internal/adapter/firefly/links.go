@@ -1,7 +1,6 @@
 package firefly
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -95,7 +94,7 @@ func (a *API) StoreLink(ctx context.Context, link port.Link) (string, error) {
 		return "", fmt.Errorf("encode link: %w", err)
 	}
 	result, err := a.Call(ctx, port.FireflyRequest{
-		OperationID: port.OperationStoreTransactionLink, Body: bytes.NewReader(body),
+		OperationID: port.OperationStoreTransactionLink, JSON: body,
 	})
 	if err != nil {
 		return "", err

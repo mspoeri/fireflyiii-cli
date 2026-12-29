@@ -38,8 +38,8 @@ func (r *fireflyRun) single(ctx context.Context) error {
 	}
 }
 
-func (r *fireflyRun) request(body io.Reader) port.FireflyRequest {
-	return port.FireflyRequest{OperationID: r.spec.OperationID, Args: r.inv.Args, Query: r.inv.Query, Body: body}
+func (r *fireflyRun) request(body []byte) port.FireflyRequest {
+	return port.FireflyRequest{OperationID: r.spec.OperationID, Args: r.inv.Args, Query: r.inv.Query, JSON: body}
 }
 
 func (r *fireflyRun) singleJSON(ctx context.Context) error {
@@ -68,7 +68,7 @@ func (r *fireflyRun) singleJSON(ctx context.Context) error {
 		if err := checkJSONValue(doc.data); err != nil {
 			return requestError(r.spec, doc.input, err)
 		}
-		if err := r.svc.Validate(r.request(bytes.NewReader(doc.data))); err != nil {
+		if err := r.svc.Validate(r.request(doc.data)); err != nil {
 			return requestError(r.spec, doc.input, err)
 		}
 	}
@@ -96,7 +96,9 @@ func (r *fireflyRun) singleBinary(ctx context.Context) error {
 		if _, err := data.Peek(1); err != nil && !errors.Is(err, io.EOF) {
 			return fmt.Errorf("read input: %w", err)
 		}
-		callErr = r.call(ctx, data) // not an error of the input
+		req := r.request(nil)
+		req.Upload = data
+		callErr = r.call(ctx, req) // not an error of the input
 
 		return nil
 	})
@@ -106,23 +108,20 @@ func (r *fireflyRun) singleBinary(ctx context.Context) error {
 
 // send sends one checked request with the given JSON body, nil without one, or only prints it in a dry run.
 func (r *fireflyRun) send(ctx context.Context, body []byte) error {
-	switch {
-	case r.inv.DryRun:
+	if r.inv.DryRun {
 		return r.plan(body)
-	case body == nil:
-		return r.call(ctx, nil)
-	default:
-		return r.call(ctx, bytes.NewReader(body))
 	}
+
+	return r.call(ctx, r.request(body))
 }
 
 // call sends one request and writes its result to standard output.
-func (r *fireflyRun) call(ctx context.Context, body io.Reader) error {
+func (r *fireflyRun) call(ctx context.Context, req port.FireflyRequest) error {
 	call := r.svc.Call
 	if r.inv.All {
 		call = r.svc.CallAll
 	}
-	result, err := call(ctx, r.request(body))
+	result, err := call(ctx, req)
 	if err != nil {
 		return callError(r.spec, err)
 	}

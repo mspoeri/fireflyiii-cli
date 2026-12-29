@@ -119,11 +119,6 @@ func (s *APISuite) TestEveryOperation() {
 			api.table = table
 
 			s.Require().NoError(api.Validate(req))
-			body := ""
-			if req.Body != nil {
-				body = requiredBody(&b)
-				req.Body = strings.NewReader(body)
-			}
 			result, err := api.Call(s.T().Context(), req)
 
 			s.Require().NoError(err)
@@ -134,7 +129,7 @@ func (s *APISuite) TestEveryOperation() {
 			s.Equal("firefly.test", sent.URL.Host)
 			s.Equal("/base/api"+wantPath, sent.URL.EscapedPath())
 			s.Equal(wantQuery, sent.URL.Query())
-			s.Equal(body, sentBody)
+			s.Equal(string(req.JSON), sentBody)
 			s.Equal("Bearer "+testToken, sent.Header.Get("Authorization"))
 			s.Contains(sent.Header.Get("Accept"), typeJSON)
 			s.Empty(sent.Header.Get("X-Trace-Id"))
@@ -180,21 +175,25 @@ func (s *APISuite) fullRequest(b *binding) (port.FireflyRequest, string, url.Val
 		}
 		query[param.Name] = values
 	}
-	if b.meta().bodyKind() != port.BodyNone {
-		req.Body = strings.NewReader(requiredBody(b))
+	switch b.meta().bodyKind() {
+	case port.BodyJSON:
+		req.JSON = requiredBody(b)
+	case port.BodyBinary:
+		req.Upload = strings.NewReader("")
+	default: // no body
 	}
 
 	return req, path, query
 }
 
 // requiredBody returns the smallest body that the check of b accepts: every required field with null.
-func requiredBody(b *binding) string {
+func requiredBody(b *binding) []byte {
 	fields := make([]string, 0, len(b.Meta.BodyRequired))
 	for _, name := range b.Meta.BodyRequired {
 		fields = append(fields, fmt.Sprintf("%q:null", name))
 	}
 
-	return "{" + strings.Join(fields, ",") + "}"
+	return []byte("{" + strings.Join(fields, ",") + "}")
 }
 
 func (s *APISuite) TestOperations() {
@@ -344,7 +343,11 @@ func (s *APISuite) TestValidate() {
 				`invalid request: query page: invalid value "abc", expected integer`,
 			},
 			"unexpected body": {
-				port.FireflyRequest{OperationID: "listAccount", Body: http.NoBody},
+				port.FireflyRequest{OperationID: "listAccount", JSON: []byte{}},
+				"invalid request: the operation takes no body",
+			},
+			"unexpected upload": {
+				port.FireflyRequest{OperationID: "listAccount", Upload: strings.NewReader("")},
 				"invalid request: the operation takes no body",
 			},
 			"missing body": {
@@ -363,17 +366,9 @@ func (s *APISuite) TestValidate() {
 		}
 	})
 
-	s.Run("reports a body that cannot be read", func() {
-		err := s.api(s.noTransport()).Validate(port.FireflyRequest{
-			OperationID: "storeTransaction", Body: io.MultiReader(strings.NewReader("{"), failingReader{}),
-		})
-
-		s.Require().ErrorIs(err, errRead)
-	})
-
 	s.Run("does not read an upload", func() {
 		s.Require().NoError(s.api(s.noTransport()).Validate(port.FireflyRequest{
-			OperationID: "uploadAttachment", Args: []string{"1"}, Body: failingReader{},
+			OperationID: "uploadAttachment", Args: []string{"1"}, Upload: failingReader{},
 		}))
 	})
 }
@@ -402,7 +397,7 @@ func (s *APISuite) TestMissingFields() {
 			api.table = table
 
 			_, err := api.Call(s.T().Context(), port.FireflyRequest{
-				OperationID: in.id, Args: in.args, Body: strings.NewReader(in.body),
+				OperationID: in.id, Args: in.args, JSON: []byte(in.body),
 			})
 
 			s.Require().ErrorIs(err, port.ErrInvalidRequest)
@@ -447,7 +442,7 @@ func (s *APISuite) TestUpload() {
 		api.opts.URL = server.URL + "/"
 
 		_, err := api.Call(s.T().Context(), port.FireflyRequest{
-			OperationID: "uploadAttachment", Args: []string{"1"}, Body: body,
+			OperationID: "uploadAttachment", Args: []string{"1"}, Upload: body,
 		})
 
 		s.Require().NoError(err)
