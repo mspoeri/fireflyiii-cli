@@ -132,10 +132,6 @@ func (s *AttachmentsSuite) TestGet() {
 		s.Equal(id, s.str(got, "data", "id"))
 		s.Equal(s.str(s.attachment(shared, id), "filename"), s.str(got, "data", "attributes", "filename"))
 	})
-
-	s.Run("get of an unknown id is not found", func() {
-		s.requireFailure(s.run(shared, "attachments", "get", unknownID), 1, `(?m)^error: firefly api: not found: `)
-	})
 }
 
 func (s *AttachmentsSuite) TestList() {
@@ -185,12 +181,6 @@ func (s *AttachmentsSuite) TestUpdate() {
 			s.unknownFields(attributes, attachmentUpdateFields()))
 		s.Equal(filename, s.str(s.attachment(shared, id), "filename"), "the attachment must be unchanged")
 	})
-
-	s.Run("update of an unknown id is not found", func() {
-		res := s.runWith(shared, cliInput{stdin: `{"title":"e2e"}`}, "attachments", "update", unknownID)
-
-		s.requireFailure(res, 1, `(?m)^error: firefly api: not found: `)
-	})
 }
 
 func (s *AttachmentsSuite) TestUpload() {
@@ -204,12 +194,6 @@ func (s *AttachmentsSuite) TestUpload() {
 
 		s.requireFailure(res, 1, `(?m)^error: firefly api: rejected; the server gives no reason, `+
 			`for example an empty file or a file type it does not accept$`)
-	})
-
-	s.Run("upload to an unknown id is not found", func() {
-		res := s.runWith(shared, cliInput{stdin: "content"}, "attachments", "upload", unknownID)
-
-		s.requireFailure(res, 1, `(?m)^error: firefly api: not found: `)
 	})
 }
 
@@ -226,11 +210,6 @@ func (s *AttachmentsSuite) TestDownload() {
 		s.Require().Zero(res.exitCode, res.stderr)
 		s.Require().Len(res.stdout, len(payload), "length of the download")
 		s.True(bytes.Equal(payload, []byte(res.stdout)), "the download must be byte-exact")
-	})
-
-	s.Run("download of an unknown id is not found", func() {
-		s.requireFailure(s.run(shared, "attachments", "download", unknownID), 1,
-			`(?m)^error: firefly api: not found: Resource not found$`)
 	})
 }
 
@@ -294,9 +273,5 @@ func (s *AttachmentsSuite) TestDelete() {
 		s.Require().Zero(res.exitCode, res.stderr)
 		s.Empty(res.stdout)
 		s.Nil(s.attachment(shared, id), "the attachment must be deleted")
-	})
-
-	s.Run("delete of an unknown id is not found", func() {
-		s.requireFailure(s.run(shared, "attachments", "delete", unknownID), 1, `(?m)^error: firefly api: not found: `)
 	})
 }

@@ -90,10 +90,6 @@ func (s *LinkTypesSuite) TestGet() {
 		s.Equal(id, s.str(got, "data", "id"))
 		s.Equal(s.str(s.linkTypeAttributes(shared, id), "name"), s.str(got, "data", "attributes", "name"))
 	})
-
-	s.Run("get of an unknown id is not found", func() {
-		s.requireNotFound(s.run(shared, "link-types", "get", unknownID))
-	})
 }
 
 func (s *LinkTypesSuite) TestList() {
@@ -145,10 +141,6 @@ func (s *LinkTypesSuite) TestListTransaction() {
 		deposits := s.allPages(shared, "link-types", "list-transaction", "--type", "deposit", id)
 		s.NotContains(s.ids(deposits), groups[0])
 	})
-
-	s.Run("list-transaction of an unknown id is not found", func() {
-		s.requireNotFound(s.run(shared, "link-types", "list-transaction", unknownID))
-	})
 }
 
 func (s *LinkTypesSuite) TestUpdate() {
@@ -195,13 +187,6 @@ func (s *LinkTypesSuite) TestUpdate() {
 		s.requireFailure(res, 1, `(?m)^error: firefly api: rejected: The name has already been taken\.\n`+
 			`  name: The name has already been taken\.$`)
 	})
-
-	s.Run("update of an unknown id is not found", func() {
-		res := s.runWith(shared, cliInput{stdin: `{"name":"` + newLinkTypeName() + `"}`}, "link-types", "update",
-			unknownID)
-
-		s.requireNotFound(res)
-	})
 }
 
 func (s *LinkTypesSuite) TestDelete() {
@@ -215,9 +200,5 @@ func (s *LinkTypesSuite) TestDelete() {
 		s.Require().Zero(res.exitCode, res.stderr)
 		s.Empty(res.stdout)
 		s.Nil(s.linkTypeAttributes(shared, id), "the link type must be deleted")
-	})
-
-	s.Run("delete of an unknown id is not found", func() {
-		s.requireNotFound(s.run(shared, "link-types", "delete", unknownID))
 	})
 }

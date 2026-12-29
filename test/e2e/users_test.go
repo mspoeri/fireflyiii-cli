@@ -109,10 +109,6 @@ func (s *UsersSuite) TestGet() {
 		s.Equal(email, s.str(got, "data", "attributes", "email"))
 		s.Equal(false, s.field(got, "data", "attributes", "blocked"))
 	})
-
-	s.Run("get of an unknown id is not found", func() {
-		s.requireNotFound(s.run(shared, "users", "get", unknownID))
-	})
 }
 
 func (s *UsersSuite) TestList() {
@@ -268,11 +264,6 @@ func (s *UsersSuite) TestUpdate() {
 			`  email: The email address has already been taken\.$`)
 		s.Equal(email, s.str(s.user(shared, id), "email"), "the user must not change")
 	})
-
-	s.Run("update of an unknown id is not found", func() {
-		s.requireNotFound(s.runWith(shared, cliInput{stdin: s.jsonBody(userUpdate(nil, false))}, "users", "update",
-			unknownID))
-	})
 }
 
 func (s *UsersSuite) TestDelete() {
@@ -287,9 +278,5 @@ func (s *UsersSuite) TestDelete() {
 		s.Empty(res.stdout)
 		s.Nil(s.user(shared, id), "the user must be deleted")
 		s.NotNil(s.user(shared, kept), "the other user must be kept")
-	})
-
-	s.Run("delete of an unknown id is not found", func() {
-		s.requireNotFound(s.run(shared, "users", "delete", confirmFlag, unknownID))
 	})
 }

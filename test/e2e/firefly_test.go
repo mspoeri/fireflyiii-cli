@@ -504,6 +504,10 @@ func TestContract(t *testing.T) {
 	t.Run("dates", func(t *testing.T) {
 		suite.Run(t, &DatesSuite{env: pool.take(t)})
 	})
+	// An unknown ID gets the same answer from every group but webhooks.
+	t.Run("not-found", func(t *testing.T) {
+		suite.Run(t, &NotFoundSuite{env: pool.take(t)})
+	})
 	t.Run("all-pages", func(t *testing.T) {
 		suite.Run(t, &AllPagesSuite{env: pool.take(t)})
 	})

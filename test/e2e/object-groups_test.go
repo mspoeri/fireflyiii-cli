@@ -122,10 +122,6 @@ func (s *ObjectGroupsSuite) TestGet() {
 		s.Equal(id, s.str(got, "data", "id"))
 		s.Equal(title, s.str(got, "data", "attributes", "title"))
 	})
-
-	s.Run("get of an unknown id is not found", func() {
-		s.requireNotFound(s.run(shared, "object-groups", "get", unknownID))
-	})
 }
 
 func (s *ObjectGroupsSuite) TestListBill() {
@@ -151,10 +147,6 @@ func (s *ObjectGroupsSuite) TestListBill() {
 		s.Equal(json.Number("1"), s.field(list, "meta", "pagination", "per_page"))
 		s.Equal(json.Number("2"), s.field(list, "meta", "pagination", "current_page"))
 	})
-
-	s.Run("list-bill of an unknown id is not found", func() {
-		s.requireNotFound(s.run(shared, "object-groups", "list-bill", unknownID))
-	})
 }
 
 func (s *ObjectGroupsSuite) TestListPiggyBank() {
@@ -179,10 +171,6 @@ func (s *ObjectGroupsSuite) TestListPiggyBank() {
 		s.Empty(s.items(list, "data"), "the only object is on page 1")
 		s.Equal(json.Number("1"), s.field(list, "meta", "pagination", "per_page"))
 		s.Equal(json.Number("2"), s.field(list, "meta", "pagination", "current_page"))
-	})
-
-	s.Run("list-piggy-bank of an unknown id is not found", func() {
-		s.requireNotFound(s.run(shared, "object-groups", "list-piggy-bank", unknownID))
 	})
 }
 
@@ -229,13 +217,6 @@ func (s *ObjectGroupsSuite) TestUpdate() {
 		s.requireFailure(res, 1, `(?m)^error: firefly api: rejected: The group name must be unique\n`+
 			`  title: The group name must be unique$`)
 	})
-
-	s.Run("update of an unknown id is not found", func() {
-		res := s.runWith(shared, cliInput{stdin: `{"title":"` + newObjectGroupTitle() + `"}`}, "object-groups",
-			"update", unknownID)
-
-		s.requireNotFound(res)
-	})
 }
 
 func (s *ObjectGroupsSuite) TestDelete() {
@@ -252,9 +233,5 @@ func (s *ObjectGroupsSuite) TestDelete() {
 		remaining := s.apiData(shared, "/v1/bills/"+billID)
 		s.Require().NotNil(remaining, "the bill must remain")
 		s.Nil(s.field(remaining, "attributes", "object_group_id"), "the bill must have no object group")
-	})
-
-	s.Run("delete of an unknown id is not found", func() {
-		s.requireNotFound(s.run(shared, "object-groups", "delete", unknownID))
 	})
 }

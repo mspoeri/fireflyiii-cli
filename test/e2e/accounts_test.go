@@ -107,10 +107,6 @@ func (s *AccountsSuite) TestGet() {
 			s.equalDecimal(want, s.str(account, "data", "attributes", "balance_difference"), "difference from %s", start)
 		}
 	})
-
-	s.Run("get of an unknown id is not found", func() {
-		s.requireFailure(s.run(shared, "accounts", "get", unknownID), 1, `(?m)^error: firefly api: not found: `)
-	})
 }
 
 func (s *AccountsSuite) TestList() {
@@ -204,11 +200,6 @@ func (s *AccountsSuite) TestListTransaction() {
 		s.Equal([]string{deposit},
 			s.ids(s.allPages(shared, "accounts", "list-transaction", "--types", "deposit", id)))
 	})
-
-	s.Run("list-transaction of an unknown account is not found", func() {
-		s.requireFailure(s.run(shared, "accounts", "list-transaction", unknownID), 1,
-			`(?m)^error: firefly api: not found: `)
-	})
 }
 
 func (s *AccountsSuite) TestListPiggyBank() {
@@ -220,11 +211,6 @@ func (s *AccountsSuite) TestListPiggyBank() {
 
 		s.Contains(s.ids(s.allPages(shared, "accounts", "list-piggy-bank", id)), piggy)
 	})
-
-	s.Run("list-piggy-bank of an unknown account is not found", func() {
-		s.requireFailure(s.run(shared, "accounts", "list-piggy-bank", unknownID), 1,
-			`(?m)^error: firefly api: not found: `)
-	})
 }
 
 func (s *AccountsSuite) TestListAttachment() {
@@ -235,11 +221,6 @@ func (s *AccountsSuite) TestListAttachment() {
 		attachment := s.storeAttachment(shared, "Account", id)
 
 		s.Contains(s.ids(s.allPages(shared, "accounts", "list-attachment", id)), attachment)
-	})
-
-	s.Run("list-attachment of an unknown account is not found", func() {
-		s.requireFailure(s.run(shared, "accounts", "list-attachment", unknownID), 1,
-			`(?m)^error: firefly api: not found: `)
 	})
 }
 
@@ -281,12 +262,6 @@ func (s *AccountsSuite) TestUpdate() {
 
 		s.Equal("debit", s.str(updated, "data", "attributes", "liability_direction"))
 		s.Equal("debit", s.str(s.account(shared, id), "liability_direction"))
-	})
-
-	s.Run("update of an unknown id is not found", func() {
-		res := s.runWith(shared, cliInput{stdin: `{"name":"` + newAccountName() + `"}`}, "accounts", "update", unknownID)
-
-		s.requireFailure(res, 1, `(?m)^error: firefly api: not found: `)
 	})
 
 	s.Run("update to a taken name is rejected with the field message", func() {
@@ -484,9 +459,5 @@ func (s *AccountsSuite) TestDelete() {
 		s.Require().Zero(res.exitCode, res.stderr)
 		s.Empty(res.stdout)
 		s.Nil(s.account(shared, id), "the account must be deleted")
-	})
-
-	s.Run("delete of an unknown id is not found", func() {
-		s.requireFailure(s.run(shared, "accounts", "delete", unknownID), 1, `(?m)^error: firefly api: not found: `)
 	})
 }

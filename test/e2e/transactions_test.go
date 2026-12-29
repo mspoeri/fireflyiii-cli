@@ -115,10 +115,6 @@ func (s *TransactionsSuite) TestGet() {
 		s.Equal(description, s.str(split, "description"))
 		s.equalDecimal("4.5", s.str(split, "amount"))
 	})
-
-	s.Run("get of an unknown id is not found", func() {
-		s.requireFailure(s.run(shared, "transactions", "get", unknownID), 1, `(?m)^error: firefly api: not found: `)
-	})
 }
 
 func (s *TransactionsSuite) TestList() {
@@ -184,11 +180,6 @@ func (s *TransactionsSuite) TestListAttachment() {
 
 		s.Contains(s.ids(s.allPages(shared, "transactions", "list-attachment", group)), attachment)
 	})
-
-	s.Run("list-attachment of an unknown id is not found", func() {
-		s.requireFailure(s.run(shared, "transactions", "list-attachment", unknownID), 1,
-			`(?m)^error: firefly api: not found: `)
-	})
 }
 
 func (s *TransactionsSuite) TestListEvent() {
@@ -215,11 +206,6 @@ func (s *TransactionsSuite) TestListEvent() {
 			journals = append(journals, s.str(event, "attributes", "transaction_journal_id"))
 		}
 		s.Contains(journals, journal)
-	})
-
-	s.Run("list-event of an unknown id is not found", func() {
-		s.requireFailure(s.run(shared, "transactions", "list-event", unknownID), 1,
-			`(?m)^error: firefly api: not found: `)
 	})
 }
 
@@ -256,13 +242,6 @@ func (s *TransactionsSuite) TestUpdate() {
 				res.stderr)
 		}
 		s.Nil(s.field(s.transaction(shared, group), "group_title"), "the transaction must be unchanged")
-	})
-
-	s.Run("update of an unknown id is not found", func() {
-		body := `{"transactions":[{"description":"e2e ` + randomSuffix() + `"}]}`
-
-		s.requireFailure(s.runWith(shared, cliInput{stdin: body}, "transactions", "update", unknownID), 1,
-			`(?m)^error: firefly api: not found: `)
 	})
 }
 
@@ -557,9 +536,5 @@ func (s *TransactionsSuite) TestDelete() {
 		s.Require().Zero(res.exitCode, res.stderr)
 		s.Empty(res.stdout)
 		s.Nil(s.transaction(shared, group), "the transaction must be deleted")
-	})
-
-	s.Run("delete of an unknown id is not found", func() {
-		s.requireFailure(s.run(shared, "transactions", "delete", unknownID), 1, `(?m)^error: firefly api: not found: `)
 	})
 }

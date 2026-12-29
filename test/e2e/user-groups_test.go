@@ -87,10 +87,6 @@ func (s *UserGroupsSuite) TestGet() {
 		s.Equal(s.str(group, "attributes", "title"), s.str(got, "data", "attributes", "title"))
 		s.Equal(seededPrimaryCurrency, s.str(got, "data", "attributes", "primary_currency_code"))
 	})
-
-	s.Run("get of an unknown id is not found", func() {
-		s.requireNotFound(s.run(shared, "user-groups", "get", unknownID))
-	})
 }
 
 // TestUpdate uses a fresh instance, because the group of the owner sets the primary currency of the instance.
@@ -182,9 +178,5 @@ func (s *UserGroupsSuite) TestUpdate() {
 		s.requireFailure(res, 1, `(?m)^error: firefly api: unauthorized: This action is unauthorized\.$`)
 		s.NotContains(res.stderr, "access token")
 		s.Equal(email, s.title(fresh, other), "the group must not change")
-	})
-
-	s.Run("update of an unknown id is not found", func() {
-		s.requireNotFound(s.runWith(fresh, cliInput{stdin: `{"title":"x"}`}, "user-groups", "update", unknownID))
 	})
 }

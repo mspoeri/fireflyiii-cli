@@ -183,10 +183,6 @@ func (s *RecurrencesSuite) TestGet() {
 		s.Require().NotEmpty(repetitions)
 		s.Equal("monthly", s.str(repetitions[0], "type"))
 	})
-
-	s.Run("get of an unknown id is not found", func() {
-		s.requireNotFound(s.run(shared, "recurrences", "get", unknownID))
-	})
 }
 
 func (s *RecurrencesSuite) TestList() {
@@ -237,10 +233,6 @@ func (s *RecurrencesSuite) TestListTransaction() {
 		withdrawals := s.allPages(shared, "recurrences", "list-transaction", "--type", "withdrawal", id)
 		s.ElementsMatch(created, s.ids(withdrawals))
 	})
-
-	s.Run("list-transaction of an unknown id is not found", func() {
-		s.requireNotFound(s.run(shared, "recurrences", "list-transaction", unknownID))
-	})
 }
 
 func (s *RecurrencesSuite) TestTrigger() {
@@ -270,10 +262,6 @@ func (s *RecurrencesSuite) TestTrigger() {
 
 		s.requireFailure(res, 1, `(?m)^error: firefly api: rejected: The date must be a date after 1970-01-02\.\n`+
 			`  date: The date must be a date after 1970-01-02\.$`)
-	})
-
-	s.Run("trigger of an unknown id is not found", func() {
-		s.requireNotFound(s.run(shared, "recurrences", "trigger", "--date", "2030-02-01", unknownID))
 	})
 }
 
@@ -330,13 +318,6 @@ func (s *RecurrencesSuite) TestUpdate() {
 
 		s.Equal(attributes["title"], s.str(s.requireJSON(res), "data", "attributes", "title"))
 		s.Equal(attributes["title"], s.str(s.recurrenceAttributes(shared, id), "title"))
-	})
-
-	s.Run("update of an unknown id is not found", func() {
-		res := s.runWith(shared, cliInput{stdin: `{"title":"` + newRecurrenceTitle() + `"}`}, "recurrences", "update",
-			unknownID)
-
-		s.requireNotFound(res)
 	})
 }
 
@@ -518,9 +499,5 @@ func (s *RecurrencesSuite) TestDelete() {
 		s.Require().Zero(res.exitCode, res.stderr)
 		s.Empty(res.stdout)
 		s.Nil(s.recurrenceAttributes(shared, id), "the recurrence must be deleted")
-	})
-
-	s.Run("delete of an unknown id is not found", func() {
-		s.requireNotFound(s.run(shared, "recurrences", "delete", unknownID))
 	})
 }

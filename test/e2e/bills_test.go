@@ -142,10 +142,6 @@ func (s *billSuite) TestGet() {
 			s.Equal(group, s.str(paid[0], "transaction_group_id"))
 		})
 	}
-
-	s.Run("get of an unknown id is not found", func() {
-		s.requireNotFound(s.run(shared, s.group, "get", unknownID))
-	})
 }
 
 func (s *billSuite) TestList() {
@@ -197,10 +193,6 @@ func (s *billSuite) TestListAttachment() {
 
 		s.Contains(s.ids(s.allPages(shared, s.group, "list-attachment", id)), attachment)
 	})
-
-	s.Run("list-attachment of an unknown id is not found", func() {
-		s.requireNotFound(s.run(shared, s.group, "list-attachment", unknownID))
-	})
 }
 
 func (s *billSuite) TestListRule() {
@@ -222,10 +214,6 @@ func (s *billSuite) TestListRule() {
 		s.requirePaged(rules, func(page string) any {
 			return s.requireJSON(s.run(shared, s.group, "list-rule", "--page", page, "--limit", "1", id))
 		})
-	})
-
-	s.Run("list-rule of an unknown id is not found", func() {
-		s.requireNotFound(s.run(shared, s.group, "list-rule", unknownID))
 	})
 }
 
@@ -252,10 +240,6 @@ func (s *billSuite) TestListTransaction() {
 	s.Run("list-transaction --types lists only the transactions of the type", func() {
 		s.Equal([]string{group}, s.ids(s.allPages(shared, s.group, "list-transaction", "--types", "withdrawal", id)))
 		s.Empty(s.allPages(shared, s.group, "list-transaction", "--types", "deposit", id))
-	})
-
-	s.Run("list-transaction of an unknown id is not found", func() {
-		s.requireNotFound(s.run(shared, s.group, "list-transaction", unknownID))
 	})
 }
 
@@ -303,12 +287,6 @@ func (s *billSuite) TestUpdate() {
 
 		s.requireFailure(res, 1, `(?m)^error: firefly api: rejected: This name is already in use\.\n`+
 			`  name: This name is already in use\.$`)
-	})
-
-	s.Run("update of an unknown id is not found", func() {
-		res := s.runWith(shared, cliInput{stdin: `{"name":"` + newBillName() + `"}`}, s.group, "update", unknownID)
-
-		s.requireNotFound(res)
 	})
 }
 
@@ -379,10 +357,6 @@ func (s *billSuite) TestDelete() {
 		s.Require().Zero(res.exitCode, res.stderr)
 		s.Empty(res.stdout)
 		s.Nil(s.bill(shared, id), "the bill must be deleted")
-	})
-
-	s.Run("delete of an unknown id is not found", func() {
-		s.requireNotFound(s.run(shared, s.group, "delete", unknownID))
 	})
 }
 

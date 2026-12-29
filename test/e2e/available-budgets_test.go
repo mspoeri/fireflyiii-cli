@@ -48,8 +48,4 @@ func (s *AvailableBudgetsSuite) TestGet() {
 		s.Equal(id, s.str(got, "data", "id"))
 		s.Regexp(`^2032-04-01T`, s.str(got, "data", "attributes", "start"))
 	})
-
-	s.Run("get of an unknown id is not found", func() {
-		s.requireNotFound(s.run(shared, "available-budgets", "get", unknownID))
-	})
 }
