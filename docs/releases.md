@@ -28,8 +28,9 @@ The release contains exactly the files that the pull request run has built and t
 only publishes them. The steps are:
 
 1. The pull request run builds the binaries with the version in them and puts the linux binaries into an image for
-   amd64 and arm64. It pushes the image with the tag `tree-<tree-sha>-<version>`, and the end-to-end tests then pull it
-   by its digest. They run on amd64; the arm64 variant is built but not run.
+   amd64 and arm64. It pushes the image with the tag `tree-<tree-sha>-<version>`. The contract tests run the linux
+   binary, and the end-to-end tests pull the image by its digest. Both use amd64; the arm64 and macOS files are built
+   but not run.
 2. After the merge, the release workflow looks for the newest run of the pull request. It continues only if the run is
    green, the tree on main equals the tree that was built, and the version is still free.
 3. It creates the tag and the GitHub release with the binaries, their checksums and generated notes, and gives the
