@@ -14,7 +14,7 @@ func userFields() []string {
 }
 
 // UsersSuite covers the users group. Users are global, but a test touches only users it created itself; the owner,
-// whose token is the only login, is never updated or deleted (docs/development.md, "Writing end-to-end tests"). That
+// whose token is the only login, is never updated or deleted (docs/development.md, "Writing contract tests"). That
 // matters most for `users update`: 6.7.23 removes the role of the user when the body has none, and unblocks the user
 // without blocked. ff3 refuses such a body, and only a null still removes the role.
 type UsersSuite struct {

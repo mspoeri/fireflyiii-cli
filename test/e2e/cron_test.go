@@ -5,7 +5,7 @@ package e2e_test
 import "strings"
 
 // CronSuite covers the cron group. `cron get` runs the jobs of every user, books recurring transactions and records
-// when it ran, so it runs only on a fresh instance (docs/development.md, "Writing end-to-end tests").
+// when it ran, so it runs only on a fresh instance (docs/development.md, "Writing contract tests").
 type CronSuite struct {
 	groupSuite
 }

@@ -3,7 +3,7 @@
 package e2e_test
 
 // BudgetLimitsSuite covers the budget-limits group. There is no store of its own: the limits come from
-// `budgets store-limit` on a budget the test created itself (docs/development.md, "Writing end-to-end tests"), here
+// `budgets store-limit` on a budget the test created itself (docs/development.md, "Writing contract tests"), here
 // through the API, in months of 2031 that no other test of the run uses. The list is always restricted to the test's
 // own month; the overlay adds its paging flags (docs/firefly-iii-api.md, "Query parameters").
 type BudgetLimitsSuite struct {

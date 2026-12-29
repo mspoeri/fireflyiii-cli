@@ -3,7 +3,7 @@
 package e2e_test
 
 // BatchSuite covers the batch group. `batch finish` processes every uncompleted journal of the owner, so every test of
-// the group runs on a fresh instance (docs/development.md, "Writing end-to-end tests").
+// the group runs on a fresh instance (docs/development.md, "Writing contract tests").
 //
 // A journal is uncompleted when its transaction was stored with batch_submission, a field that the server reads but
 // the spec's TransactionStore lacks; the fixture therefore stores it through the API, not the CLI. Until the batch is

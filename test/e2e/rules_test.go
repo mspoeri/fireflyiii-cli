@@ -9,7 +9,7 @@ import (
 // RulesSuite covers the rules group. Rules belong to the owner, whom all suites share, so every test works on rules it
 // created itself, in rule groups it created itself, whose triggers match only journals with a unique marker in the
 // description on the test's own accounts. `rules fire` changes journals and runs on a fresh instance
-// (docs/development.md, "Writing end-to-end tests").
+// (docs/development.md, "Writing contract tests").
 type RulesSuite struct {
 	groupSuite
 }
@@ -393,7 +393,7 @@ func (s *RulesSuite) TestTest() {
 	})
 }
 
-// TestFire uses a fresh instance, because firing a rule changes journals (docs/development.md, "Writing end-to-end
+// TestFire uses a fresh instance, because firing a rule changes journals (docs/development.md, "Writing contract
 // tests").
 func (s *RulesSuite) TestFire() {
 	fresh := s.env.fresh(s.T())

@@ -15,7 +15,7 @@ func userGroupUpdateFields() []string {
 
 // UserGroupsSuite covers the user-groups group. The server creates one user group per user, there is no `store`, and
 // the group of the owner holds the primary currency of the whole instance. So `user-groups update` runs only on a
-// fresh instance (docs/development.md, "Writing end-to-end tests"); the reads run on the shared one.
+// fresh instance (docs/development.md, "Writing contract tests"); the reads run on the shared one.
 type UserGroupsSuite struct {
 	groupSuite
 }

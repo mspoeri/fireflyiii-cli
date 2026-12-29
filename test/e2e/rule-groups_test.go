@@ -15,7 +15,7 @@ func ruleGroupUpdateFields() []string {
 // RuleGroupsSuite covers the rule-groups group. Rule groups belong to the owner, whom all suites share, so every test
 // works on rule groups it created itself, whose rules match only journals with a unique marker in the description on
 // the test's own accounts. `rule-groups fire` changes journals and runs on a fresh instance (docs/development.md,
-// "Writing end-to-end tests").
+// "Writing contract tests").
 type RuleGroupsSuite struct {
 	groupSuite
 }
@@ -309,7 +309,7 @@ func (s *RuleGroupsSuite) TestTest() {
 }
 
 // TestFire uses a fresh instance, because firing the rules of a group changes journals (docs/development.md, "Writing
-// end-to-end tests").
+// contract tests").
 func (s *RuleGroupsSuite) TestFire() {
 	fresh := s.env.fresh(s.T())
 

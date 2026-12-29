@@ -68,7 +68,7 @@ only the server is new, start at step 3 below.
    If `TestBodyNames` or `TestQueryNames` fails, there is a new field that looks like an ID, or a new flag, see
    [IDs](#ids).
 9. Run the checks for Go changes of [AGENTS.md](../AGENTS.md). [Which check reports what](#which-check-reports-what)
-   helps with a failure. The end-to-end tests expect most known errors of the server, so a fixed one shows up as a
+   helps with a failure. The contract tests expect most known errors of the server, so a fixed one shows up as a
    failed test. If `search-operators` fails, add or remove the names that it reports in `searchOperators` in
    `internal/adapter/firefly/search.go`, and correct their number in `TestKnownOperators` next to it.
    `operatorsWithoutEffect` in the same file lists the operators that the server knows but never applies. The `search`
@@ -90,8 +90,8 @@ only the server is new, start at step 3 below.
 
 | Upstream | Effect | What to do |
 | --- | --- | --- |
-| Adds an operation | It becomes a command without any Go code | Check the name in the diff. If it collides or misleads, set the verb in `FireflyVerbOverrides` (`internal/handler/firefly_names.go`) and in its test `TestOverrides`. If it is a GET request that makes the server act, mark it as changing, see `Changes` in [Layers](architecture.md#layers), and add it to `actingReads` in `cmd/internal/compose/help_integration_test.go`. If one call can delete everything of a kind or of a user, add it to `confirmedOperations` next to `FireflyVerbOverrides`, and to `bulkDeletions` in the same test file. Add an end-to-end test |
-| Adds an operation that the server does not have yet | The command only gives errors, and `spec-routes` and `spec-params` report it | Add the route to `notServed` in `test/e2e/drift_test.go`, with the reason and the server version. Add an end-to-end test that expects the error, and a line in [Known limits](known-limits.md) |
+| Adds an operation | It becomes a command without any Go code | Check the name in the diff. If it collides or misleads, set the verb in `FireflyVerbOverrides` (`internal/handler/firefly_names.go`) and in its test `TestOverrides`. If it is a GET request that makes the server act, mark it as changing, see `Changes` in [Layers](architecture.md#layers), and add it to `actingReads` in `cmd/internal/compose/help_integration_test.go`. If one call can delete everything of a kind or of a user, add it to `confirmedOperations` next to `FireflyVerbOverrides`, and to `bulkDeletions` in the same test file. Add a contract test |
+| Adds an operation that the server does not have yet | The command only gives errors, and `spec-routes` and `spec-params` report it | Add the route to `notServed` in `test/e2e/drift_test.go`, with the reason and the server version. Add a contract test that expects the error, and a line in [Known limits](known-limits.md) |
 | Adds a parameter `page` | If `data` in the answer is an array, the command gets `--all`. Otherwise `TestAllFlag` fails | Check on a server what the command returns. If it is a single entry, remove `page` and `limit` in `overlay.yaml`, as for `/v1/tags/{tag}`. If it is a list, correct the answer there |
 | Renames an operation ID | The verb changes | To keep the old verb, add the new ID to `FireflyVerbOverrides` |
 | Changes a path or a parameter name | The group or a flag changes | The old name cannot be kept |
@@ -142,19 +142,19 @@ An operation that the overlay adds probably gets another ID when upstream adds i
 | `TestStoreRequired` (unit) | A field that the spec newly requires, or no longer requires, in one of the commands it lists, see [Required fields](#required-fields) |
 | `WireSuite` (integration) | A request, a help text, an output of `--print-fields`, or an error for a missing flag or a value outside an enum that does not match the spec with the overlay; an overlay target of a form it does not know |
 | `TestReportIDs` (integration) | A new or removed `insight` command, see step 10 of [Upgrading](#upgrading-to-a-new-version) |
-| `spec-routes` (e2e) | Routes that the server has and the spec with the overlay lacks, and the reverse |
-| `spec-params` (e2e) | Flags that the server does not read. It does not report parameters that the spec lacks |
-| `search-operators` (e2e) | Search operators that the server has and `ff3` does not know, and the reverse |
-| `no-effect` (e2e) | A removed field or flag that the server now reads. Remove its overlay action then |
-| The test of each group (e2e) | Different behaviour: answers, field names, error messages |
+| `spec-routes` (contract) | Routes that the server has and the spec with the overlay lacks, and the reverse |
+| `spec-params` (contract) | Flags that the server does not read. It does not report parameters that the spec lacks |
+| `search-operators` (contract) | Search operators that the server has and `ff3` does not know, and the reverse |
+| `no-effect` (contract) | A removed field or flag that the server now reads. Remove its overlay action then |
+| The test of each group (contract) | Different behaviour: answers, field names, error messages |
 
-After `make docker`, the three comparisons with the server run on their own. For one group, add its name, for example
+After `make build`, the three comparisons with the server run on their own. For one group, add its name, for example
 `|accounts`, to the expression:
 
 ```bash
-export E2E_CLI_IMAGE=fireflyiii-cli/ff3:local
+export E2E_CLI_BINARY="$PWD/build/bin/ff3"
 export E2E_FIREFLY_IMAGE=... E2E_POSTGRES_IMAGE=...   # the values in the Makefile
-go test -tags e2e -count=1 -run '^TestFirefly$/^(spec-routes|spec-params|search-operators)$' ./test/e2e/
+go test -tags e2e -count=1 -run '^TestContract$/^(spec-routes|spec-params|search-operators)$' ./test/e2e/
 ```
 
 ## Rules for the overlay
@@ -187,7 +187,7 @@ oapi-codegen applies the actions in the order of the file:
 
 After a change, run `make generate` and the `-update` run of
 [Upgrading to a new version](#upgrading-to-a-new-version), and look whether the diff of the generated files shows the
-correction and nothing else. `TestOverlay` then checks its effect, `WireSuite` the requests, and an end-to-end test that
+correction and nothing else. `TestOverlay` then checks its effect, `WireSuite` the requests, and a contract test that
 the server uses it.
 
 `spec-routes` and `TestCompleteness` read the overlay to see which operations it adds, and `WireSuite` applies it to the
@@ -366,7 +366,7 @@ yourself among the new fields of an upgrade.
 ## Differences without a correction
 
 The code works around some of them; the reasons are in [Architecture](architecture.md#checks-before-sending). Errors of
-the server are in [Known limits](known-limits.md). Each of them has an end-to-end test that expects it.
+the server are in [Known limits](known-limits.md). Each of them has a contract test that expects it.
 
 A flag that the server ignores is removed with the overlay and listed in `noEffectQueries` in
 `test/e2e/no-effect_test.go`. `knownIgnored` in `test/e2e/drift_test.go` is for a flag that has to stay although the
@@ -392,12 +392,12 @@ defined fields as required, so it leaves these out. A check of the lists can be 
 
 The spec also requires fields that the server needs only in some cases. `sometimesRequired` in
 `internal/adapter/firefly/shape.go` lists them with the reason, and `--print-fields` does not mark them. Each has an
-end-to-end test that leaves it out.
+contract test that leaves it out.
 
 `TestStoreRequired` in `shape_internal_test.go` next to it fails if a new spec requires another field in one of the
 commands it lists; the comparison of `--print-fields` with the spec cannot notice that. Send a request without the field.
 If the server then stores a valid entry, add the field to `sometimesRequired`, to the function of the same name in
-`cmd/internal/compose/help_integration_test.go`, and to the end-to-end tests. Otherwise add it to the list of
+`cmd/internal/compose/help_integration_test.go`, and to the contract tests. Otherwise add it to the list of
 `TestStoreRequired`.
 
 The reverse exists too. These updates need fields that the spec does not require: `transactions` in

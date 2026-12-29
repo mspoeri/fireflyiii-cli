@@ -15,7 +15,7 @@ func objectGroupUpdateFields() []string {
 
 // ObjectGroupsSuite covers the object-groups group. There is no store: an object group comes from the
 // object_group_title of a bill or a piggy bank that the test stores through the API, and is found by its unique
-// title in the list (docs/development.md, "Writing end-to-end tests"). Object groups belong to the owner, whom all
+// title in the list (docs/development.md, "Writing contract tests"). Object groups belong to the owner, whom all
 // suites share, so every test works only on groups it created itself. Its bills are due in 2032, a year no other group
 // uses.
 type ObjectGroupsSuite struct {

@@ -6,16 +6,17 @@ agents and applies to everybody.
 
 ## Set up
 
-You need Git, Make, Docker and the Go version of [go.mod](../go.mod). The end-to-end tests and the mutation tests also
-need `jq`, the file linters `npm`, `yamllint` and `shellcheck`, the [summary of a local run](#test-results) Python 3.9
-or newer.
+You need Git, Make, Docker and the Go version of [go.mod](../go.mod). The contract tests, the end-to-end tests and the
+mutation tests also need `jq`, the file linters `npm`, `yamllint` and `shellcheck`, the
+[summary of a local run](#test-results) Python 3.9 or newer.
 
 ```sh
 make hooks                        # once per clone: activates the pre-commit hook
 make build                        # build/bin/ff3
 make unit-test integration-test   # fast, without Docker
 make lint
-make docker e2e-test              # builds the image and tests it against a real Firefly III, takes several minutes
+make contract-test                # builds the program and tests it against a real Firefly III, takes several minutes
+make docker e2e-test              # builds the image and tests it against a real Firefly III
 ```
 
 `make help` lists all targets.
@@ -45,15 +46,18 @@ your real one. `ff3` opens it whenever the token is the word `keychain`, also fr
 | --- | --- | --- |
 | Unit | Single packages against fakes | Every rule and every error text; the names of the commands; the effect of every overlay action |
 | Integration | The program or `RunCLI` against local servers that the test controls | The request, the help and `--print-fields` of every operation; signals, pipes, exit codes; servers that fail or stall |
-| End-to-end | The container image against a real Firefly III | That the main journeys work, and that the server behaves as `ff3` expects |
+| Contract | The program against a real Firefly III | That the server behaves as `ff3` expects: every command, the errors of the server, its routes, parameters and search operators |
+| End-to-end | The container image against a real Firefly III | That the main journeys work with what is released |
 
 A new test belongs in the lowest of these classes in which it can still fail for its reason:
 
 - Unit: the reason lies in one package. Everything else is a fake.
 - Integration: the reason lies in how the layers work together, or in the process itself: signals, pipes, exit codes.
-- End-to-end: a main journey, or a reason that only the container image or the real server can show. Examples are the
-  text of an error of the server, a filter that it applies, or a field that it ignores. A usage error, a help text or a
-  refused input needs no end-to-end test, because `ff3` ends there without the server.
+- Contract: the reason is an assumption about Firefly III, which only the real server can disprove. Examples are the text
+  of an error of the server, a filter that it applies, or a field that it ignores. A usage error, a help text or a
+  refused input needs no contract test, because `ff3` ends there without the server.
+- End-to-end: a main journey, or a reason that only the container image can show, such as a mounted file or a signal to
+  the first process of a container. These tests stay few: a new command needs a contract test, not a journey.
 
 ### Mutation tests
 
@@ -103,17 +107,22 @@ have. The helpers are `startTerminal` in `cmd/ff3/init_integration_test.go`, for
 - For the texts and branches of the dialogue, a terminal is not needed: `init_test.go` in `internal/handler` and
   `InitWireSuite` in `cmd/internal/compose` pass the answers as lines.
 
-### End-to-end tests
+### Contract tests
 
-`make e2e-test` tests the image that is there, which can be out of date; `make docker` builds a new one. Set
-`E2E_CLI_IMAGE` to test another image. CI sets it to the image that the pull request run has pushed, which is the one
-that is [released](releases.md#from-merge-to-release).
+`make contract-test` builds the program and runs `TestContract` in `test/e2e`. Set `E2E_CLI_BINARY` to test another
+binary for this machine, which the target then takes as it is.
 
-`TestFirefly` starts one Firefly III with its own PostgreSQL for the whole run, and the suites run in it one after
+`TestContract` starts one Firefly III with its own PostgreSQL for the whole run, and the suites run in it one after
 another. `test/e2e/firefly/firefly.sh` starts it, and `make firefly-up` uses the same script. For a failed test, the
 end of the server logs is printed.
 
-If a run was killed, remove what is left. This also hits a test run that is still active:
+`ff3` runs as a process of your machine, without your environment: it gets only the variables that the test sets, so
+your `FIREFLY_*` settings have no effect.
+
+The target also runs the few tests of the helpers in `test/e2e`, which need no server. It runs every test that is not an
+end-to-end test, see `E2E_TESTS` in the [Makefile](../Makefile), so a new test is never left out.
+
+If a run was killed, remove what is left. This also hits a test run that is still active, of either class:
 
 ```sh
 docker rm -f $(docker ps -aq --filter label=e2e=fireflyiii-cli)
@@ -121,8 +130,18 @@ docker network prune -f --filter label=e2e=fireflyiii-cli
 docker volume prune -f --all --filter label=e2e=fireflyiii-cli   # without --all, volumes with a name stay
 ```
 
-If the run needs more time, read the comment at `E2E_TIMEOUT` in the [Makefile](../Makefile): the limit of the job in CI
-has to grow with it.
+If the run needs more time, read the comment at `CONTRACT_TIMEOUT` in the [Makefile](../Makefile): the limit of the job
+in CI has to grow with it.
+
+### End-to-end tests
+
+`make e2e-test` tests the image that is there, which can be out of date; `make docker` builds a new one. Set
+`E2E_CLI_IMAGE` to test another image. CI sets it to the image that the pull request run has pushed, which is the one
+that is [released](releases.md#from-merge-to-release).
+
+`TestFirefly` runs the journeys against a Firefly III of its own. Each is a suite: the main journeys in
+`test/e2e/journey-<name>_test.go`, the default config file in `config-file_test.go` and `ff3 init` in `init_test.go`.
+`TestCLISuite` looks at the image without a server. A run can take place at the same time as `make contract-test`.
 
 ### Keychain
 
@@ -133,6 +152,7 @@ in it after a test run, also after one that was killed.
 | --- | --- |
 | Unit, and `KeychainWireSuite` and `InitWireSuite` in `cmd/internal/compose` | Functions of the test in place of `keyring.Get` and `keyring.Set`, which only `cmd/ff3/main.go` passes on |
 | `ProcessSuite` in `cmd/ff3` | None. The program has the real functions, so a test stops `ff3 init` at the question for the token, and never sets the token to `keychain` |
+| `TestContract` in `test/e2e` | None. The program has the real functions here too, so a contract test never runs `ff3 init` and never sets the token to `keychain` |
 | `InitSuite` in `test/e2e/init_test.go` | A GNOME Keyring in a Debian container, with the program from the image under test. It installs the packages from the Debian mirror, so it needs the internet |
 
 No automatic test covers the keychain of macOS. After an upgrade of `github.com/zalando/go-keyring`, check it by hand on
@@ -163,11 +183,22 @@ So far, only `go-keyring` alone has stored, read and deleted an entry on a real 
   come from the error codes of `security`.
 - Ctrl-C while a dialog is open
 
-### Writing end-to-end tests
+### Writing contract tests
 
-Each command group has a file `test/e2e/<group>_test.go` with a suite, which `TestFirefly` runs as the subtest
-`TestFirefly/<group>`. Select groups with an anchored expression, otherwise `budgets` also matches `budget-limits`:
-`-run '^TestFirefly$/^(Setup|budgets)$'`.
+Each command group has a file `test/e2e/<group>_test.go` with a suite, which `TestContract` runs as the subtest
+`TestContract/<group>`. Select groups with an anchored expression, otherwise `budgets` also matches `budget-limits`:
+
+```sh
+make build
+export E2E_CLI_BINARY="$PWD/build/bin/ff3"
+export E2E_FIREFLY_IMAGE=... E2E_POSTGRES_IMAGE=...   # the values in the Makefile
+go test -tags e2e -count=1 -run '^TestContract$/^(Setup|budgets)$' ./test/e2e/
+```
+
+A contract test calls `ff3`, not only the API, so that a wrong name in the API description fails here. The API is for
+creating objects and for checking the result. Only `Setup`, which checks the test instance, and the tests of
+`no-effect` about fields that `ff3` refuses send their requests without it. The rules of this section apply to
+end-to-end tests too.
 
 All suites share one instance and one user, so a test must not notice the others:
 
