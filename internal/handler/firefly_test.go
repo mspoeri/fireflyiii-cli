@@ -1100,6 +1100,25 @@ func (s *FireflySuite) TestBatch() {
 		s.Equal(2, s.api.closed)
 	})
 
+	s.Run("a line that the server refuses fails the run and does not stop it", func() {
+		s.api.respond = func(n int, _ string) (port.FireflyResult, error) {
+			if n == 1 {
+				return port.FireflyResult{}, &port.ResponseError{Kind: port.ErrNotFound, Message: "Resource not found."}
+			}
+
+			return s.api.result(port.ResultJSON, strings.NewReader(`{"n":2}`)), nil
+		}
+
+		err := s.run(`{"body":{"a":1}}`+"\n"+`{"body":{"b":1}}`, batch("store"))
+
+		s.Require().EqualError(err, errBatch)
+		s.Equal([]string{`validate {"a":1}`, `call {"a":1}`, `validate {"b":1}`, `call {"b":1}`}, s.api.calls)
+		s.Equal([]string{
+			`{"input":"-","line":1,"result":"failed","kind":"not-found","error":"Resource not found."}`,
+			`{"input":"-","line":2,"result":"ok","kind":"json","body":{"n":2}}`,
+		}, s.lines())
+	})
+
 	s.Run("an unreadable line is neither checked nor sent", func() {
 		stdin := `{"body":{"a":"\ud800"}}` + "\n" + `{"query":{"q":"\ud800"},"body":{}}` + "\n" + `{"body":{"b":1}}`
 
