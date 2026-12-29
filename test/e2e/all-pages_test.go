@@ -591,6 +591,20 @@ func (s *AllPagesSuite) TestWarning() {
 		})
 	}
 
+	for name, list := range map[string]pagedList{
+		"categories": {args: []string{"categories", "list"}, total: manyEntries},
+		"splits":     accountList(s.split, manyEntries, manySplits),
+	} {
+		s.Run("a list that is cut off by --limit: "+name, func() {
+			res := s.run(s.own, list.with("--limit", "10")...)
+
+			s.requireCutOff(res, "10", list.total)
+			page := s.run(s.own, list.with("--limit", "10", "--page", "1")...)
+			s.Require().Zero(page.exitCode, page.stderr)
+			s.Equal(page.stdout, res.stdout, "stdout must stay as the server has sent it")
+		})
+	}
+
 	s.Run("the warning follows the log settings and does not change stdout", func() {
 		warned := s.run(s.own, "--log-format", "json", "categories", "list")
 		silent := s.run(s.own, "--log-level", "error", "categories", "list")
@@ -620,10 +634,11 @@ func (s *AllPagesSuite) TestNoWarning() {
 	})
 
 	for name, args := range map[string][]string{
-		"with --limit":                       {"categories", "list", "--limit", "10"},
-		"with --page":                        {"categories", "list", "--page", "1"},
-		"with --page on the last page":       {"categories", "list", "--page", "2"},
-		"with --limit for splits":            {"accounts", "list-transaction", s.split, "--limit", "10"},
+		"with --page":                  {"categories", "list", "--page", "1"},
+		"with --page on the last page": {"categories", "list", "--page", "2"},
+		"with --limit of exactly all splits": {
+			"accounts", "list-transaction", s.small, "--limit", strconv.Itoa(smallSplits),
+		},
 		"a complete list with splits":        {"accounts", "list-transaction", s.small},
 		"a complete search":                  {"search", "transactions", "--query", s.smallMarker},
 		"a complete search that counts tags": {"search", "transactions", "--query", s.smallMarker + " has_any_tag:true"},
@@ -647,6 +662,12 @@ func (s *AllPagesSuite) TestNoWarning() {
 		s.Empty(res.stderr)
 		lines := s.batch(res)
 		s.Require().Len(lines, 2)
-		s.Len(s.items(s.decodeJSON(lines[0].Body), "data"), defaultPage)
+		for i, size := range []int{defaultPage, 10} {
+			body := s.decodeJSON(lines[i].Body)
+			s.Len(s.items(body, "data"), size)
+			s.Equal(size, s.number(body, "count"))
+			s.Equal(manyEntries, s.number(body, "total"))
+			s.Greater(s.number(body, "total_pages"), 1)
+		}
 	})
 }

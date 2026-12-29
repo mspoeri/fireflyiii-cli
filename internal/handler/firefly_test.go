@@ -831,21 +831,23 @@ func (s *FireflySuite) TestCutOff() {
 		s.Empty(s.log.String())
 	})
 
-	all, limit, number := list(), list(), list()
+	all, limit, number, both := list(), list(), list(), list()
 	all.All = true
 	limit.Query = map[string][]string{"limit": {"1"}}
 	number.Query = map[string][]string{"page": {"1"}}
+	both.Query = map[string][]string{"limit": {"1"}, "page": {"1"}}
 	for name, tc := range map[string]*struct {
 		inv    cli.Invocation
 		stdin  string
 		extent port.ListExtent
 	}{
-		"a complete list":             {inv: list(), extent: complete},
-		"--all":                       {inv: all, extent: cut},
-		"--limit":                     {inv: limit, extent: cut},
-		"--page":                      {inv: number, extent: cut},
-		"--batch":                     {inv: batch("list"), stdin: "{}\n", extent: cut},
-		"an operation without a list": {inv: store(), stdin: "{}", extent: cut},
+		"a complete list":              {inv: list(), extent: complete},
+		"--all":                        {inv: all, extent: cut},
+		"a complete list with --limit": {inv: limit, extent: complete},
+		"--page":                       {inv: number, extent: cut},
+		"--limit with --page":          {inv: both, extent: cut},
+		"--batch":                      {inv: batch("list"), stdin: "{}\n", extent: cut},
+		"an operation without a list":  {inv: store(), stdin: "{}", extent: cut},
 	} {
 		s.Run(name+" has no warning", func() {
 			respond(tc.extent)
