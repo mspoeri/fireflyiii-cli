@@ -170,12 +170,11 @@ func (r *fireflyRun) writeJSON(ctx context.Context, body io.Reader) error {
 	return nil
 }
 
-// warnCutOff logs a warning if the printed answer is one page of a longer list and the command line does not show that
-// this is intended.
+// warnCutOff logs a warning if the printed answer is one page of a longer list and the command line does not ask for a
+// certain page. A limit does not silence it, because it can be meant to be above the number of entries.
 func (r *fireflyRun) warnCutOff(ctx context.Context, answer []byte) {
-	_, limited := r.inv.Query["limit"]
 	_, paged := r.inv.Query["page"]
-	if !r.spec.Paged || r.inv.All || limited || paged || !r.logger.Enabled(ctx, slog.LevelWarn) {
+	if !r.spec.Paged || r.inv.All || paged || !r.logger.Enabled(ctx, slog.LevelWarn) {
 		return
 	}
 	if extent := r.svc.ExtentOf(answer); extent.Cut {

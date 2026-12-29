@@ -50,6 +50,16 @@ If the list changes while it is read, the command prints nothing and fails. Run 
 `--all` stops at 64 MiB. For more, read one period after the other, for example a year at a time with `--start` and
 `--end`.
 
+With [`--batch`](#many-changes-at-once) there is neither `--all` nor a warning. This prints the lines whose list is
+incomplete:
+
+```sh
+ff3 accounts list-transaction --batch accounts.ndjson \
+  | jq -c 'select((.body.meta.pagination.total_pages)? > 1) | {input, line}'
+```
+
+Send these lines again with a higher `limit` in `query`.
+
 ## Choose fields, or make a CSV file or a table
 
 Name the fields you need, and `jq` leaves out the rest:
@@ -62,7 +72,7 @@ ff3 accounts list --type asset | jq '[.data[] | {id} + (.attributes | {name, cur
 same ID:
 
 ```sh
-ff3 transactions list --start 2026-07-01 --end 2026-07-31 --limit 10000 \
+ff3 transactions list --start 2026-07-01 --end 2026-07-31 --all \
   | jq -r '["id", "date", "type", "amount", "description", "category"],
       (.data[] | .id as $id | .attributes.transactions[]
         | [$id, .date[:10], .type, .amount, .description, .category_name]) | @csv' > july.csv
@@ -71,7 +81,7 @@ ff3 transactions list --start 2026-07-01 --end 2026-07-31 --limit 10000 \
 For a table in the terminal, use `@tsv` and `column`:
 
 ```sh
-ff3 transactions list --start 2026-07-01 --end 2026-07-31 --limit 10000 \
+ff3 transactions list --start 2026-07-01 --end 2026-07-31 --all \
   | jq -r '.data[].attributes.transactions[]
       | [.date[:10], .amount, .category_name // "-", .description] | @tsv' \
   | column -t -s $'\t'
@@ -91,10 +101,10 @@ ff3 search transactions --query 'has_no_category:true type:withdrawal'
 With several operators, a transaction has to match all of them.
 
 The operators for a missing external URL [do not work](known-limits.md#ignored-filters). This finds the withdrawals
-without one. `--limit` counts all withdrawals, because `jq` filters them afterwards:
+without one. `--all` is needed because `jq` filters the withdrawals only after they are read:
 
 ```sh
-ff3 search transactions --limit 10000 --query 'type:withdrawal' \
+ff3 search transactions --all --query 'type:withdrawal' \
   | jq -c '.data[].attributes.transactions[] | select(.external_url == null)
       | {date, amount, description}'
 ```
@@ -441,7 +451,7 @@ A role cannot be changed this way: whatever `role` you send, the user keeps the 
 #!/usr/bin/env bash
 set -euo pipefail
 
-ff3 rules list --limit 1000 \
+ff3 rules list --all \
   | jq '.data | sort_by(.id | tonumber) | .[]
       | {path: {id}, body: (.attributes
         | del(.created_at, .updated_at, .rule_group_title)

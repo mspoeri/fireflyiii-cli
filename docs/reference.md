@@ -95,15 +95,17 @@ $ ff3 categories list --all | jq -c '.meta.pagination'
   their splits. Some searches count a split several times, for example `has_any_tag:true` once for each tag,
   `has_attachments:true` once for each attachment, and `no_external_url:true`. A search for a tag, such as
   `tag_is:food`, counts transactions.
-- Without `--all`, `--limit` and `--page`, a list that has more entries gives a warning on stderr. The output on stdout
-  is the same:
+- Without `--all` and `--page`, a list that has more entries gives a warning on stderr, also with `--limit`. The output
+  on stdout is the same:
 
   ```text
   level=WARN msg="list is cut off" shown=50 total=312 hint="use --all for the whole list"
   ```
 
-  `shown` and `total` count in the same way. `--log-level error` turns the warning off, and with `--batch` there is
-  none. A search that counts a split several times can give it although all entries are there.
+  `shown` and `total` count in the same way. `--log-level error` turns the warning off. A search that counts a split
+  several times can give it although all entries are there.
+- With `--batch` there is no warning. The scripting guide shows how to
+  [find the incomplete lists](scripting.md#read-all-pages-of-a-list).
 - `--limit` is the size of the pages that are read. `--all` cannot be combined with `--page` or `--batch`.
 - `ff3` needs several times the size of the list in memory, for example 470 MB for a list of 66 MB.
 - If the list changes while it is read, if an error occurs, or if the pages together are over 64 MiB, the command prints
