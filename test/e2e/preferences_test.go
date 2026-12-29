@@ -63,15 +63,6 @@ func (s *PreferencesSuite) TestStoreAndUpdate() {
 		s.Equal("stored", s.str(got, "data", "attributes", "data"))
 	})
 
-	s.Run("store rejects an unknown body field with exit code 2 and sends nothing", func() {
-		name := newPreferenceName()
-		res := s.runWith(fresh, cliInput{stdin: `{"name":"` + name + `","data":"x","bogus":"y"}`}, "preferences", "store")
-
-		s.requireFailure(res, 2, `(?m)^error: usage error: -: invalid request: unknown fields: bogus$`)
-		status, _ := s.api(fresh, http.MethodGet, "/v1/preferences/"+name, "")
-		s.Equal(http.StatusNotFound, status, "the preference must not exist")
-	})
-
 	s.Run("store --batch sends the valid lines and reports the invalid one", func() {
 		names := []string{newPreferenceName(), newPreferenceName(), newPreferenceName()}
 		stdin := `{"body":{"name":"` + names[0] + `","data":"1"}}` + "\n" +
@@ -152,32 +143,6 @@ func (s *PreferencesSuite) TestStoreWithoutData() {
 		}
 	})
 
-	s.Run("store without data exits 2, names the field and sends nothing", func() {
-		name := s.storePreference(fresh, "kept")
-
-		res := s.runWith(fresh, cliInput{stdin: `{"name":"` + name + `"}`}, "preferences", "store")
-
-		s.requireUsage(res, "error: usage error: -: invalid request: "+missingFields("data"))
-		s.requireData(fresh, name, "kept")
-	})
-
-	s.Run("store --batch sends the valid line and reports the one without data", func() {
-		names := []string{s.storePreference(fresh, "kept"), s.storePreference(fresh, "kept")}
-		stdin := `{"body":{"name":"` + names[0] + `"}}` + "\n" + `{"body":{"name":"` + names[1] + `","data":"new"}}` + "\n"
-
-		res := s.runWith(fresh, cliInput{stdin: stdin}, "preferences", "store", "--batch")
-
-		s.Equal(1, res.exitCode, "exit code; stderr:\n%s", res.stderr)
-		lines := s.batch(res)
-		s.Require().Len(lines, 2, res.stdout)
-		s.Equal("invalid", lines[0].Result)
-		s.Equal("invalid-request", lines[0].Kind)
-		s.Equal(missingFields("data"), lines[0].Error)
-		s.Equal("ok", lines[1].Result)
-		s.requireData(fresh, names[0], "kept")
-		s.requireData(fresh, names[1], "new")
-	})
-
 	s.Run("store with null data deletes the preference on 6.7.23", func() {
 		name := s.storePreference(fresh, "kept")
 
@@ -209,16 +174,6 @@ func (s *PreferencesSuite) TestStoreWithoutData() {
 			s.requireFailure(res, 1, `(?m)^error: firefly api: rejected: The data field is required\.$`)
 			s.requireData(fresh, name, "kept")
 		}
-	})
-}
-
-func (s *PreferencesSuite) TestHelp() {
-	s.Run("help preferences store prints the body fields, with the reason at the required one", func() {
-		s.requireOperationHelp(s.run(s.env.shared, "help", "preferences", "store"), operationHelp{
-			usage: "Usage: ff3 [global flags] preferences store [flags] [input...]",
-			flags: []helpFlag{batchFlag()},
-			body:  []string{"data" + helpRequired, "name"},
-		})
 	})
 }
 

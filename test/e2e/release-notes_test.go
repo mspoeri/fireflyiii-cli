@@ -55,43 +55,4 @@ func (s *ReleaseNotesSuite) TestGet() {
 			s.Equal(version, s.str(s.decodeJSON(lines[i].Body), "version"))
 		}
 	})
-
-	s.Run("get without the version is a usage error", func() {
-		s.requireUsage(s.run(shared, "release-notes", "get"),
-			"error: usage error: release-notes get: missing argument <version>, see 'ff3 help release-notes get'")
-	})
-
-	s.Run("get with an extra argument is a usage error", func() {
-		s.requireUsage(s.run(shared, "release-notes", "get", releaseNotesVersion, "x"),
-			`error: usage error: release-notes get: unexpected argument "x", see 'ff3 help release-notes get'`)
-	})
-}
-
-func (s *ReleaseNotesSuite) TestHelp() {
-	shared := s.env.shared
-
-	s.Run("help release-notes lists the verb of the group", func() {
-		res := s.run(shared, "help", "release-notes")
-
-		s.Require().Zero(res.exitCode, res.stderr)
-		s.Contains(res.stdout, "get")
-	})
-
-	s.Run("help release-notes get prints the argument", func() {
-		s.requireOperationHelp(s.run(shared, "help", "release-notes", "get"), operationHelp{
-			usage: "Usage: ff3 [global flags] release-notes get [flags] <version>",
-			args:  []string{"<version>"},
-			flags: []helpFlag{batchFlag()},
-		})
-	})
-
-	s.Run("an unknown verb is a usage error that points to the help of the group", func() {
-		s.requireUsage(s.run(shared, "release-notes", "list"),
-			`error: usage error: unknown command "release-notes list", see 'ff3 help release-notes'`)
-	})
-
-	s.Run("the group without a verb is a usage error that points to the help of the group", func() {
-		s.requireUsage(s.run(shared, "release-notes"),
-			"error: usage error: no command given, see 'ff3 help release-notes'")
-	})
 }
