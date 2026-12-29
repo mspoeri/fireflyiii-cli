@@ -3,7 +3,8 @@ name: Container
 # Packages the linux binaries from the release-dist artifact of the same run into the container image for
 # linux/amd64 and linux/arm64, and optionally pushes it to GHCR as tree-<tree of the built commit>-<version>. Nothing
 # is compiled here, so binaries and images are the same build. The release promotes the image to the version tag
-# without rebuilding it.
+# without rebuilding it. It takes the digest from the artifact "image-digest": another run for the same tree and
+# version can move the tag to its own image.
 # No permissions block on purpose: the workflow-level token permissions of a called workflow cannot be raised,
 # so the calling job grants exactly what it needs (contents: read to build, plus packages: write to push).
 
@@ -88,3 +89,13 @@ jobs:
             exit 1
           fi
           echo "reference=ghcr.io/${GITHUB_REPOSITORY,,}/ff3@${DIGEST}" >> "${GITHUB_OUTPUT}"
+          echo "${DIGEST}" > build/image-digest.txt
+      - name: Upload Image Digest
+        # Default retention, like the release artifact: the release needs both
+        if: ${{ inputs.push }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: image-digest
+          path: build/image-digest.txt
+          if-no-files-found: error
+          overwrite: true   # Re-runs of the pull request run replace the artifact

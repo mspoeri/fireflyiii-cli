@@ -133,10 +133,16 @@ jobs:
               "the commits differently from the tested merge. ${RECOVERY}"
             exit 1
           fi
+          gh run download "${run_id}" --name image-digest --dir release
+          digest=$(cat release/image-digest.txt)
+          if ! [[ "${digest}" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+            echo "::error::Invalid image digest '${digest}' in the pull request build. ${RECOVERY}"
+            exit 1
+          fi
           {
+            echo "digest=${digest}"
             echo "run_id=${run_id}"
             echo "version=${version}"
-            echo "tree=${merged_tree}"
           } >> "${GITHUB_OUTPUT}"
       - name: Verify Version Is Still Free
         if: ${{ steps.pr.outputs.release == 'true' }}
@@ -175,14 +181,13 @@ jobs:
         if: ${{ steps.pr.outputs.release == 'true' }}
         env:
           VERSION: ${{ steps.build.outputs.version }}
-          TREE: ${{ steps.build.outputs.tree }}
+          DIGEST: ${{ steps.build.outputs.digest }}
         run: |
+          # The digest is the image that the end-to-end tests of the pull request run have used; the tree tag can have
+          # moved since.
           # Retagging copies no layers and can be repeated; it runs before the release so that step can be re-run.
-          for app in ff3; do
-            image="ghcr.io/${GH_REPO,,}/${app}"
-            docker buildx imagetools create --tag "${image}:${VERSION}" --tag "${image}:latest" \
-              "${image}:tree-${TREE}-${VERSION}"
-          done
+          image="ghcr.io/${GH_REPO,,}/ff3"
+          docker buildx imagetools create --tag "${image}:${VERSION}" --tag "${image}:latest" "${image}@${DIGEST}"
       - name: Create Release
         if: ${{ steps.pr.outputs.release == 'true' }}
         env:
