@@ -83,8 +83,7 @@ func emptySearchTerms(query string) []string {
 	})
 }
 
-// CheckQuery returns a [*port.QueryError] for a query for transactions that Firefly III does not apply as it is
-// written.
+// CheckQuery is [port.TextRules.CheckQuery].
 func (*API) CheckQuery(query string) error {
 	if ignored := ignoredSearchOperators(query); len(ignored) > 0 {
 		// The same name with a value tells whether the name or the missing value is the reason.

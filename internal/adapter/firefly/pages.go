@@ -34,9 +34,8 @@ const (
 	keyTransactions = "transactions"
 )
 
-// CallAll requests the pages of a list operation one after the other and returns one JSON document in the form of a
-// single answer that holds the entries of all pages. The parts of a transaction whose splits are on several pages
-// become one entry. The query of req may have a limit, which is the size of a page; its page is replaced.
+// CallAll is [port.ListAPI.CallAll]. The parts of a transaction whose splits are on several pages become one entry. The
+// query of req may have a limit, which is the size of a page; its page is replaced.
 //
 // The server counts transactions by split, by transaction or by joined row, depending on the search. The total of the
 // document is the one of the server, and its count is the number of entries.
@@ -54,9 +53,6 @@ const (
 //     move back, a split that fills the whole page.
 //   - A change that is undone before that request.
 //   - A page of transactions with too few entries, if it is not empty. The total does not tell how many there are.
-//
-// An error of a call is returned as it is. The other errors are [port.ErrListChanged], [port.ErrPageIgnored],
-// [port.ErrListTooLarge] and [port.ErrNoList].
 func (a *API) CallAll(ctx context.Context, req port.FireflyRequest) (port.FireflyResult, error) {
 	data, err := a.readPage(ctx, req, 1, maxListBytes, true)
 	if err != nil {
@@ -75,12 +71,9 @@ func (a *API) CallAll(ctx context.Context, req port.FireflyRequest) (port.Firefl
 	return port.FireflyResult{Kind: port.ResultJSON, Body: io.NopCloser(bytes.NewReader(all.document()))}, nil
 }
 
-// ExtentOf returns the extent of the list in answer. It is zero for a whole list, and for an answer that is not
-// a page of a list.
-//
-// It follows from the page numbers alone, because the entries do not show in which unit the server counts. If that is
-// the joined row, a list can have a second page that only repeats a split of the first one; it counts as cut off.
-// The entries are not copied, because an answer can be large.
+// ExtentOf is [port.ListAPI.ExtentOf]. The extent follows from the page numbers alone, because the entries do not show
+// in which unit the server counts. If that is the joined row, a list can have a second page that only repeats a split
+// of the first one; it counts as cut off. The entries are not copied, because an answer can be large.
 func (*API) ExtentOf(answer []byte) port.ListExtent {
 	var document struct {
 		Meta json.RawMessage `json:"meta"`
