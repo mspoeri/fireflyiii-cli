@@ -157,6 +157,35 @@ func (s *RunCLISuite) TestRunCLI() {
 		}
 	})
 
+	s.Run("the value of a flag in place of the command is not shown, also behind --", func() {
+		_, err := s.run([]string{"--", "--token=SECRET"}, nil, nil)
+
+		s.Require().ErrorIs(err, apperror.ErrUsage)
+		s.Require().EqualError(err, `usage error: unknown command "--token=", see 'ff3 help'`)
+	})
+
+	s.Run("licenses prints the notice, the license and the ones of other authors", func() {
+		out, err := s.run([]string{"licenses"}, nil, nil)
+
+		s.Require().NoError(err)
+		for _, text := range []string{
+			"Copyright (c) 2026 mspoeri",
+			"SPDX-License-Identifier: AGPL-3.0-only",
+			"https://github.com/mspoeri/fireflyiii-cli",
+			"https://github.com/firefly-iii/api-docs",
+			"GNU AFFERO GENERAL PUBLIC LICENSE",
+			"Copyright 2009 The Go Authors.",
+			"\nthird_party/github.com/apapsch/go-jsonmerge/v2/LICENSE\n",
+			"\nthird_party/github.com/google/uuid/LICENSE\n",
+			// The generator is no module of the program, so only this test misses its license.
+			"\nthird_party/github.com/oapi-codegen/oapi-codegen/v2/LICENSE\n",
+			"\nthird_party/github.com/oapi-codegen/runtime/LICENSE\n",
+			"\nthird_party/go.yaml.in/yaml/v3/LICENSE\n",
+		} {
+			s.Contains(out, text)
+		}
+	})
+
 	s.Run("invalid log level is a usage error", func() {
 		_, err := s.run([]string{"--log-level", "loud", "version"}, nil, nil)
 
