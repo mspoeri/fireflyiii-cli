@@ -82,9 +82,9 @@ command line, and `config` checks it.
 
 A port contains only definitions:
 
-- Allowed are interfaces, types, constants, errors made with `errors.New`, and the methods `Error`, `Unwrap` and
-  `Detail` of types named `...Error`. The methods may combine facts, but never give advice. `Detail` returns the message
-  without the kind of error, for output that shows the kind separately.
+- Allowed are interfaces, types, constants, errors made with `errors.New`, and the methods `Error` and
+  `Unwrap` of types named `...Error`. The methods may combine facts in one `return`, but never choose between texts or
+  give advice.
 - Not allowed are all other functions, methods and variables, such as a compiled regular expression.
 
 The domain, handlers and adapters all use the port. Logic there would belong to none of them, and tests could not
@@ -126,7 +126,7 @@ Misplaced code without a forbidden import is only found in review.
 | --- | --- |
 | The domain imports only the standard library, without `net/http` and `database/sql`, and `internal/port`. A library that it needs is added to the list after asking | `depguard`: `domain-allow`, and `domain`, which also covers its tests |
 | The port imports no other layer | `depguard`: `port` |
-| The port holds definitions only | `TestNoLogic` in `internal/port` checks the declarations and method names; a reviewer checks the method bodies |
+| The port holds definitions only | `TestNoLogic` in `internal/port` checks the declarations and the method bodies; a reviewer checks the texts for advice |
 | Handlers and adapters do not import each other, and an adapter does not import the domain | `depguard`: `handler`, `adapter` |
 | `internal/cli` does not import handlers; they plug into it | `depguard`: `infrastructure` |
 | No layer below the top-level `internal` imports `flag` or reads the config file as settings. Only adapters may parse YAML there, because an external system may use it. `configwriter` gets the function that knows the keys, `config.EditConnection`, from compose | `depguard`: `central-config`, `central-config-yaml`; a reviewer checks what an adapter reads |
