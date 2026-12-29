@@ -6,9 +6,11 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/json"
+	"flag"
 	"io"
 	"net/http"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -142,20 +144,74 @@ type fireflyEnv struct {
 }
 
 // newFireflyEnv creates the test network and starts the shared instance on it; both are removed when t ends. The suites
-// run ff3 as prog. It fails before the start if there is no ff3 to test.
+// run ff3 as prog.
 func newFireflyEnv(t *testing.T, prog program) *fireflyEnv {
 	t.Helper()
 
+	env := &fireflyEnv{network: newNetwork(t, prog), program: prog}
+	env.shared = env.start(t, t)
+
+	return env
+}
+
+// newNetwork creates a test network, which is removed when t ends, and returns its name. It fails first if there is no
+// ff3 to test as prog.
+func newNetwork(t *testing.T, prog program) string {
+	t.Helper()
+
 	prog.requireThere(t)
-	env := &fireflyEnv{network: "fireflyiii-cli-e2e-" + randomSuffix(), program: prog}
-	mustDocker(t, "network", "create", "--label", e2eLabel, env.network)
+	name := "fireflyiii-cli-e2e-" + randomSuffix()
+	mustDocker(t, "network", "create", "--label", e2eLabel, name)
 	t.Cleanup(func() {
-		res, err := docker(context.WithoutCancel(t.Context()), "network", "rm", env.network)
+		res, err := docker(context.WithoutCancel(t.Context()), "network", "rm", name)
 		if err != nil || res.exitCode != 0 {
-			t.Errorf("remove network %s: %v %s", env.network, err, res.stderr)
+			t.Errorf("remove network %s: %v %s", name, err, res.stderr)
 		}
 	})
-	env.shared = env.start(t)
+
+	return name
+}
+
+// contractInstances is the highest number of Firefly III instances among which TestContract divides its suites.
+const contractInstances = 4
+
+// fireflyPool lends each of its environments, with the shared instance in it, to one suite at a time. So suites run in
+// parallel, but no suite sees the changes that another one makes at the same time.
+type fireflyPool struct {
+	// owner is the test that the instances live as long as.
+	owner *testing.T
+	free  chan *fireflyEnv
+}
+
+// newFireflyPool creates the test network and the pool with contractInstances environments, or fewer if -test.parallel
+// lets fewer suites run at the same time. The suites run ff3 as prog.
+func newFireflyPool(t *testing.T, prog program) *fireflyPool {
+	t.Helper()
+
+	parallel, err := strconv.Atoi(flag.Lookup("test.parallel").Value.String())
+	require.NoError(t, err)
+	size := min(contractInstances, parallel)
+	pool := &fireflyPool{owner: t, free: make(chan *fireflyEnv, size)}
+	network := newNetwork(t, prog)
+	for range size {
+		pool.free <- &fireflyEnv{network: network, program: prog}
+	}
+
+	return pool
+}
+
+// take lets t run in parallel, waits for a free environment and lends it to t until t ends. The first suite that gets
+// an environment starts its instance. The log of t names the instance, to find the suites that shared it.
+func (p *fireflyPool) take(t *testing.T) *fireflyEnv {
+	t.Helper()
+
+	t.Parallel()
+	env := <-p.free
+	t.Cleanup(func() { p.free <- env })
+	if env.shared == nil {
+		env.shared = env.start(t, p.owner)
+	}
+	t.Logf("runs on Firefly III %s", env.shared.name)
 
 	return env
 }
@@ -165,26 +221,27 @@ func newFireflyEnv(t *testing.T, prog program) *fireflyEnv {
 func (e *fireflyEnv) fresh(t *testing.T) *firefly {
 	t.Helper()
 
-	return e.start(t)
+	return e.start(t, t)
 }
 
 // start starts and bootstraps an instance with its PostgreSQL container on the test network through fireflyScript.
-// When t ends, the end of both container logs is printed if t failed, and both containers are removed.
-func (e *fireflyEnv) start(t *testing.T) *firefly {
+// When owner ends, which is t or a parent of it, the end of both container logs is printed if owner failed, and both
+// containers are removed.
+func (e *fireflyEnv) start(t, owner *testing.T) *firefly {
 	t.Helper()
 
 	name := e.network + "-" + randomSuffix()
-	t.Cleanup(func() {
-		ctx := context.WithoutCancel(t.Context())
-		if t.Failed() {
+	owner.Cleanup(func() {
+		ctx := context.WithoutCancel(owner.Context())
+		if owner.Failed() {
 			for _, container := range []string{name, name + fireflyDBSuffix} {
 				logs, err := docker(ctx, "logs", "--tail", fireflyLogLines, container)
-				t.Logf("container %s log (%v):\n%s%s", container, err, logs.stdout, logs.stderr)
+				owner.Logf("container %s log (%v):\n%s%s", container, err, logs.stdout, logs.stderr)
 			}
 		}
 		res, err := execute(ctx, dockerTimeout, "", "bash", fireflyScript, "down", "--name", name)
 		if err != nil || res.exitCode != 0 {
-			t.Errorf("remove Firefly III %s: %v %s", name, err, res.stderr)
+			owner.Errorf("remove Firefly III %s: %v %s", name, err, res.stderr)
 		}
 	})
 
@@ -403,163 +460,164 @@ func TestFirefly(t *testing.T) {
 	})
 }
 
-// TestContract runs the contract tests, with ff3 as a program of this machine. It starts one Firefly III instance for
-// the whole run and runs every suite that needs one against it. A suite that needs Firefly III gets the environment
-// here.
+// TestContract runs the contract tests, with ff3 as a program of this machine. A suite that needs Firefly III gets it
+// here, from a pool: the suites run in parallel, and those that get the same instance one after another.
 func TestContract(t *testing.T) {
-	env := newFireflyEnv(t, binaryProgram{})
+	t.Parallel()
+
+	pool := newFireflyPool(t, binaryProgram{})
 
 	t.Run("Setup", func(t *testing.T) {
-		suite.Run(t, &FireflySuite{env: env})
+		suite.Run(t, &FireflySuite{env: pool.take(t)})
 	})
 	// The checks of the server against the contract are leaves of their own, which a run selects by name
 	// (docs/firefly-iii-api.md, "Which check reports what").
 	t.Run("spec-routes", func(t *testing.T) {
-		drift := &DriftSuite{env: env}
+		drift := &DriftSuite{env: pool.take(t)}
 		drift.SetT(t)
 		drift.specRoutes()
 	})
 	t.Run("spec-params", func(t *testing.T) {
-		drift := &DriftSuite{env: env}
+		drift := &DriftSuite{env: pool.take(t)}
 		drift.SetT(t)
 		drift.specParams()
 	})
 	t.Run("search-operators", func(t *testing.T) {
-		drift := &DriftSuite{env: env}
+		drift := &DriftSuite{env: pool.take(t)}
 		drift.SetT(t)
 		drift.searchOperators()
 	})
 	// The flag belongs to operations of many groups, so it has a subtest of its own.
 	t.Run("print-fields", func(t *testing.T) {
-		suite.Run(t, &PrintFieldsSuite{env: env})
+		suite.Run(t, &PrintFieldsSuite{env: pool.take(t)})
 	})
 	// So do the fields and flags that ff3 leaves out because the server ignores them.
 	t.Run("no-effect", func(t *testing.T) {
-		suite.Run(t, &NoEffectSuite{env: env})
+		suite.Run(t, &NoEffectSuite{env: pool.take(t)})
 	})
 	t.Run("batch-example", func(t *testing.T) {
-		suite.Run(t, &BatchExampleSuite{env: env})
+		suite.Run(t, &BatchExampleSuite{env: pool.take(t)})
 	})
 	// The dates in flags and arguments have one rule for all groups.
 	t.Run("dates", func(t *testing.T) {
-		suite.Run(t, &DatesSuite{env: env})
+		suite.Run(t, &DatesSuite{env: pool.take(t)})
 	})
 	t.Run("all-pages", func(t *testing.T) {
-		suite.Run(t, &AllPagesSuite{env: env})
+		suite.Run(t, &AllPagesSuite{env: pool.take(t)})
 	})
 	// One subtest per command group, named exactly like the group (docs/development.md, "Writing contract tests").
 	t.Run("about", func(t *testing.T) {
-		suite.Run(t, &AboutSuite{env: env})
+		suite.Run(t, &AboutSuite{env: pool.take(t)})
 	})
 	t.Run("configuration", func(t *testing.T) {
-		suite.Run(t, &ConfigurationSuite{env: env})
+		suite.Run(t, &ConfigurationSuite{env: pool.take(t)})
 	})
 	t.Run("preferences", func(t *testing.T) {
-		suite.Run(t, &PreferencesSuite{env: env})
+		suite.Run(t, &PreferencesSuite{env: pool.take(t)})
 	})
 	t.Run("preferences-list", func(t *testing.T) {
-		suite.Run(t, &PreferencesListSuite{env: env})
+		suite.Run(t, &PreferencesListSuite{env: pool.take(t)})
 	})
 	t.Run("notifications", func(t *testing.T) {
-		suite.Run(t, &NotificationsSuite{env: env})
+		suite.Run(t, &NotificationsSuite{env: pool.take(t)})
 	})
 	t.Run("currencies", func(t *testing.T) {
-		suite.Run(t, &CurrenciesSuite{env: env})
+		suite.Run(t, &CurrenciesSuite{env: pool.take(t)})
 	})
 	t.Run("exchange-rates", func(t *testing.T) {
-		suite.Run(t, &ExchangeRatesSuite{env: env})
+		suite.Run(t, &ExchangeRatesSuite{env: pool.take(t)})
 	})
 	t.Run("accounts", func(t *testing.T) {
-		suite.Run(t, &AccountsSuite{env: env})
+		suite.Run(t, &AccountsSuite{env: pool.take(t)})
 	})
 	t.Run("transactions", func(t *testing.T) {
-		suite.Run(t, &TransactionsSuite{env: env})
+		suite.Run(t, &TransactionsSuite{env: pool.take(t)})
 	})
 	t.Run("transaction-journals", func(t *testing.T) {
-		suite.Run(t, &TransactionJournalsSuite{env: env})
+		suite.Run(t, &TransactionJournalsSuite{env: pool.take(t)})
 	})
 	t.Run("batch", func(t *testing.T) {
-		suite.Run(t, &BatchSuite{env: env})
+		suite.Run(t, &BatchSuite{env: pool.take(t)})
 	})
 	t.Run("attachments", func(t *testing.T) {
-		suite.Run(t, &AttachmentsSuite{env: env})
+		suite.Run(t, &AttachmentsSuite{env: pool.take(t)})
 	})
 	t.Run("categories", func(t *testing.T) {
-		suite.Run(t, &CategoriesSuite{env: env})
+		suite.Run(t, &CategoriesSuite{env: pool.take(t)})
 	})
 	t.Run("budgets", func(t *testing.T) {
-		suite.Run(t, &BudgetsSuite{env: env})
+		suite.Run(t, &BudgetsSuite{env: pool.take(t)})
 	})
 	t.Run("budget-limits", func(t *testing.T) {
-		suite.Run(t, &BudgetLimitsSuite{env: env})
+		suite.Run(t, &BudgetLimitsSuite{env: pool.take(t)})
 	})
 	t.Run("available-budgets", func(t *testing.T) {
-		suite.Run(t, &AvailableBudgetsSuite{env: env})
+		suite.Run(t, &AvailableBudgetsSuite{env: pool.take(t)})
 	})
 	t.Run("bills", func(t *testing.T) {
-		suite.Run(t, newBillsSuite(env))
+		suite.Run(t, newBillsSuite(pool.take(t)))
 	})
 	t.Run("subscriptions", func(t *testing.T) {
-		suite.Run(t, newSubscriptionsSuite(env))
+		suite.Run(t, newSubscriptionsSuite(pool.take(t)))
 	})
 	t.Run("piggy-banks", func(t *testing.T) {
-		suite.Run(t, &PiggyBanksSuite{env: env})
+		suite.Run(t, &PiggyBanksSuite{env: pool.take(t)})
 	})
 	t.Run("object-groups", func(t *testing.T) {
-		suite.Run(t, &ObjectGroupsSuite{env: env})
+		suite.Run(t, &ObjectGroupsSuite{env: pool.take(t)})
 	})
 	t.Run("recurrences", func(t *testing.T) {
-		suite.Run(t, &RecurrencesSuite{env: env})
+		suite.Run(t, &RecurrencesSuite{env: pool.take(t)})
 	})
 	t.Run("rules", func(t *testing.T) {
-		suite.Run(t, &RulesSuite{env: env})
+		suite.Run(t, &RulesSuite{env: pool.take(t)})
 	})
 	t.Run("rule-groups", func(t *testing.T) {
-		suite.Run(t, &RuleGroupsSuite{env: env})
+		suite.Run(t, &RuleGroupsSuite{env: pool.take(t)})
 	})
 	t.Run("link-types", func(t *testing.T) {
-		suite.Run(t, &LinkTypesSuite{env: env})
+		suite.Run(t, &LinkTypesSuite{env: pool.take(t)})
 	})
 	t.Run("transaction-links", func(t *testing.T) {
-		suite.Run(t, &TransactionLinksSuite{env: env})
+		suite.Run(t, &TransactionLinksSuite{env: pool.take(t)})
 	})
 	t.Run("tools", func(t *testing.T) {
-		suite.Run(t, &ToolsSuite{env: env})
+		suite.Run(t, &ToolsSuite{env: pool.take(t)})
 	})
 	t.Run("search", func(t *testing.T) {
-		suite.Run(t, &SearchSuite{env: env})
+		suite.Run(t, &SearchSuite{env: pool.take(t)})
 	})
 	t.Run("autocomplete", func(t *testing.T) {
-		suite.Run(t, &AutocompleteSuite{env: env})
+		suite.Run(t, &AutocompleteSuite{env: pool.take(t)})
 	})
 	t.Run("webhooks", func(t *testing.T) {
-		suite.Run(t, &WebhooksSuite{env: env})
+		suite.Run(t, &WebhooksSuite{env: pool.take(t)})
 	})
 	t.Run("tags", func(t *testing.T) {
-		suite.Run(t, &TagsSuite{env: env})
+		suite.Run(t, &TagsSuite{env: pool.take(t)})
 	})
 	t.Run("chart", func(t *testing.T) {
-		suite.Run(t, &ChartSuite{env: env})
+		suite.Run(t, &ChartSuite{env: pool.take(t)})
 	})
 	t.Run("insight", func(t *testing.T) {
-		suite.Run(t, &InsightSuite{env: env})
+		suite.Run(t, &InsightSuite{env: pool.take(t)})
 	})
 	t.Run("summary", func(t *testing.T) {
-		suite.Run(t, &SummarySuite{env: env})
+		suite.Run(t, &SummarySuite{env: pool.take(t)})
 	})
 	t.Run("user-groups", func(t *testing.T) {
-		suite.Run(t, &UserGroupsSuite{env: env})
+		suite.Run(t, &UserGroupsSuite{env: pool.take(t)})
 	})
 	t.Run("users", func(t *testing.T) {
-		suite.Run(t, &UsersSuite{env: env})
+		suite.Run(t, &UsersSuite{env: pool.take(t)})
 	})
 	t.Run("cron", func(t *testing.T) {
-		suite.Run(t, &CronSuite{env: env})
+		suite.Run(t, &CronSuite{env: pool.take(t)})
 	})
 	t.Run("release-notes", func(t *testing.T) {
-		suite.Run(t, &ReleaseNotesSuite{env: env})
+		suite.Run(t, &ReleaseNotesSuite{env: pool.take(t)})
 	})
 	t.Run("data", func(t *testing.T) {
-		suite.Run(t, &DataSuite{env: env})
+		suite.Run(t, &DataSuite{env: pool.take(t)})
 	})
 }

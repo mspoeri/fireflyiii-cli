@@ -431,8 +431,8 @@ func (s *NoEffectSuite) TestServerIgnoresBatchSubmissionOfUpdate() {
 	s.Equal("e2e notes "+marker, s.splitNotes(shared, group), "the rule must run")
 }
 
-// TestServerIgnoresFireWebhooksOfBudgets counts the messages of an own active webhook. The suites run one after
-// another, so it sees only the budget of this test, and the test deletes it at its end.
+// TestServerIgnoresFireWebhooksOfBudgets counts the messages of an own active webhook. No other suite uses
+// the instance meanwhile, so it sees only the budget of this test, and the test deletes it at its end.
 func (s *NoEffectSuite) TestServerIgnoresFireWebhooksOfBudgets() {
 	shared := s.env.shared
 	hook := webhook(newWebhookTitle())
