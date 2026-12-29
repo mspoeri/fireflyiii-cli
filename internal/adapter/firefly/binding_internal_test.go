@@ -20,9 +20,12 @@ type BindingSuite struct {
 
 func (s *BindingSuite) sample(id string) *binding {
 	s.T().Helper()
-	create, ok := sampleBindings()[id]
+	create, ok := client.Bindings()[id]
 	s.Require().True(ok, id)
 	b := binding(create())
+	for i, param := range b.Meta.Query { // shorter errors
+		b.Meta.Query[i].Enum = param.Enum[:min(3, len(param.Enum))]
+	}
 
 	return &b
 }
