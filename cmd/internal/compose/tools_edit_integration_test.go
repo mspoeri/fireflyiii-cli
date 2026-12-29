@@ -18,6 +18,7 @@ import (
 	"github.com/stretchr/testify/suite"
 
 	"github.com/mspoeri/fireflyiii-cli/cmd/internal/compose"
+	"github.com/mspoeri/fireflyiii-cli/cmd/internal/exitcode"
 	"github.com/mspoeri/fireflyiii-cli/internal/apperror"
 	"github.com/mspoeri/fireflyiii-cli/internal/domain"
 	"github.com/mspoeri/fireflyiii-cli/internal/port"
@@ -56,6 +57,8 @@ type ToolsEditWireSuite struct {
 	answers map[string]string
 	got     []string
 	bodies  []string
+	// stderr has the log of the last run.
+	stderr bytes.Buffer
 }
 
 func TestToolsEditWire(t *testing.T) {
@@ -118,6 +121,7 @@ func (s *ToolsEditWireSuite) TearDownSubTest() { s.server.Close() }
 
 func (s *ToolsEditWireSuite) runTo(stdout io.Writer, args ...string) error {
 	s.T().Helper()
+	s.stderr.Reset()
 
 	return compose.RunCLI(s.T().Context(), compose.CLIProcess{
 		Args:      append([]string{"--url", s.server.URL, "--token", "t0k3n"}, args...),
@@ -125,7 +129,7 @@ func (s *ToolsEditWireSuite) runTo(stdout io.Writer, args ...string) error {
 		ReadFile:  os.ReadFile,
 		Stdin:     strings.NewReader(""),
 		Stdout:    stdout,
-		Stderr:    io.Discard,
+		Stderr:    &s.stderr,
 	})
 }
 
@@ -321,6 +325,118 @@ func (s *ToolsEditWireSuite) TestStops() {
 	})
 }
 
+// TestExpect covers `--expect`, the number of splits that the search must find.
+func (s *ToolsEditWireSuite) TestExpect() {
+	s.Run("the number of splits on all pages changes them as without the flag", func() {
+		stdout, err := s.run(append(setFood(), "--expect", "2")...)
+
+		s.Require().NoError(err)
+		s.Equal(editLine("ok", "1", "12")+editLine("ok", "2", "21"), stdout)
+		s.Equal(append(editLists(), getFirst, putFirst, getSecond, putSecond), s.got)
+	})
+
+	s.Run("another number changes nothing and reads no transaction, also in a dry run", func() {
+		for _, expected := range []string{"0", "1", "3"} {
+			for _, dryRun := range []string{"--dry-run", "--dry-run=false"} {
+				s.got = nil
+
+				stdout, err := s.run(append(setFood(), "--expect", expected, dryRun)...)
+
+				s.requireOtherNumber(err, "2", expected)
+				s.Empty(stdout)
+				s.Equal(editLists(), s.got)
+			}
+		}
+	})
+
+	s.Run("splits are counted, not transactions", func() {
+		s.answers["GET /api/v1/search/transactions"] = strings.Replace(s.answers["GET /api/v1/search/transactions"],
+			editSplit("12", "null"), editSplit("11", "null")+","+editSplit("12", "null"), 1)
+		s.answers[putFirst] = editAnswer("1", `"title"`, editSplit("11", `"Food"`), editSplit("12", `"Food"`))
+
+		_, err := s.run(append(setFood(), "--expect", "2")...)
+
+		s.requireOtherNumber(err, "3", "2")
+		s.Equal(editLists(), s.got)
+
+		stdout, err := s.run(append(setFood(), "--expect", "3")...)
+
+		s.Require().NoError(err)
+		s.Equal(editLine("ok", "1", "11")+editLine("ok", "1", "12")+editLine("ok", "2", "21"), stdout)
+	})
+
+	s.Run("0 is right for a search that finds nothing", func() {
+		s.findNothing()
+
+		stdout, err := s.run(append(setFood(), "--expect", "0")...)
+
+		s.Require().NoError(err)
+		s.Empty(stdout)
+
+		_, err = s.run(append(setFood(), "--expect", "1")...)
+
+		s.requireOtherNumber(err, "0", "1")
+	})
+}
+
+// requireOtherNumber requires the error for a search that found another number of splits than expected.
+func (s *ToolsEditWireSuite) requireOtherNumber(err error, found, expected string) {
+	s.T().Helper()
+
+	s.Require().ErrorContains(err, "found "+found+", expected "+expected)
+	s.Require().Equal(1, exitcode.Of(err))
+}
+
+// findNothing makes the search answer with an empty list.
+func (s *ToolsEditWireSuite) findNothing() {
+	s.answers["GET /api/v1/search/transactions"] = s.answers["GET /api/v1/categories"]
+}
+
+// TestFoundCount covers the log line of a dry run, whose number is meant for `--expect`.
+func (s *ToolsEditWireSuite) TestFoundCount() {
+	const found = `^time=\S+ level=INFO msg="splits found" count=%d\n$`
+
+	s.Run("a dry run logs the number of splits that the search found", func() {
+		stdout, err := s.run(append(setFood(), "--dry-run")...)
+
+		s.Require().NoError(err)
+		s.Equal(editLine("planned", "1", "12")+editLine("planned", "2", "21"), stdout)
+		s.Regexp(fmt.Sprintf(found, 2), s.stderr.String())
+	})
+
+	s.Run("a split that has the wanted values counts, although it gets no line", func() {
+		s.answers[getFirst] = editAnswer("1", `"title"`, editSplit("11", "null"), editSplit("12", `"Food"`))
+
+		stdout, err := s.run(append(setFood(), "--dry-run")...)
+
+		s.Require().NoError(err)
+		s.Equal(editLine("planned", "2", "21"), stdout)
+		s.Regexp(fmt.Sprintf(found, 2), s.stderr.String())
+
+		stdout, err = s.run(append(setFood(), "--expect", "2")...)
+
+		s.Require().NoError(err)
+		s.Equal(editLine("ok", "2", "21"), stdout)
+	})
+
+	s.Run("a dry run logs 0 for a search that finds nothing", func() {
+		s.findNothing()
+
+		stdout, err := s.run(append(setFood(), "--dry-run")...)
+
+		s.Require().NoError(err)
+		s.Empty(stdout)
+		s.Regexp(fmt.Sprintf(found, 0), s.stderr.String())
+	})
+
+	s.Run("a real run logs nothing", func() {
+		_, err := s.run(setFood()...)
+
+		s.Require().NoError(err)
+		s.Empty(s.stderr.String())
+	})
+}
+
 // TestNothingIsSent covers the runs that must not even read.
 func (s *ToolsEditWireSuite) TestNothingIsSent() {
 	command := []string{"tools", "edit-transactions"}
@@ -355,7 +471,27 @@ func (s *ToolsEditWireSuite) TestNothingIsSent() {
 		"a flag for the note": {
 			append(slices.Clone(query), "--append-note", "--dry-run"), "flag needs an argument: -append-note",
 		},
-		"--batch": {append(slices.Clone(command), "--batch"), "--batch not supported"},
+		"--expect in the query": {
+			append(slices.Clone(command), "--query", "text --expect 5", "--category", "x"),
+			"the flag --expect is part of the value of --query",
+		},
+		"--expect in the note": {
+			append(slices.Clone(query), "--append-note", "checked --expect 5"),
+			"the flag --expect is part of the value of --append-note",
+		},
+		"--expect in the category": {
+			append(slices.Clone(query), "--category", "Food --expect 5"),
+			"the flag --expect is part of the value of --category",
+		},
+		"--expect as the category": {
+			append(slices.Clone(query), "--category", "--expect=5"),
+			"the flag --expect is part of the value of --category",
+		},
+		"--batch":           {append(slices.Clone(command), "--batch"), "--batch not supported"},
+		"a negative number": {append(setFood(), "--expect", "-1"), "--expect: "},
+		"a fraction":        {append(setFood(), "--expect", "1.5"), "--expect: "},
+		"a word as number":  {append(setFood(), "--expect", "two"), "--expect: "},
+		"an empty number":   {append(setFood(), "--expect", ""), "--expect: "},
 	} {
 		s.Run(name, func() {
 			stdout, err := s.run(tc.args...)
