@@ -328,25 +328,24 @@ func (s *RulesSuite) TestTest() {
 	})
 }
 
-// TestFire uses a fresh instance, because firing a rule changes journals (docs/development.md, "Writing contract
-// tests").
+// TestFire changes transactions. The rule matches only those of the test, see [groupSuite.storeRuleMatch].
 func (s *RulesSuite) TestFire() {
-	fresh := s.env.fresh(s.T())
+	shared := s.env.shared
 
 	s.Run("fire applies the rule to the transaction of the account in the range only, printing nothing", func() {
-		match := s.storeRuleMatch(fresh, "2026-07-15")
+		match := s.storeRuleMatch(shared, "2026-07-15")
 		fire := func(start, end string) {
-			res := s.run(fresh, "rules", "fire", "--start", start, "--end", end, "--accounts", match.account, match.rule)
+			res := s.run(shared, "rules", "fire", "--start", start, "--end", end, "--accounts", match.account, match.rule)
 			s.Require().Zero(res.exitCode, res.stderr)
 			s.Empty(res.stdout)
 		}
 
 		fire("2026-08-01", "2026-08-31")
-		s.Nil(s.splitNotes(fresh, match.transaction), "a transaction outside the range must not change")
+		s.Nil(s.splitNotes(shared, match.transaction), "a transaction outside the range must not change")
 
 		fire("2026-07-01", "2026-07-31")
-		s.Equal(match.notes, s.splitNotes(fresh, match.transaction), "the rule must set the notes")
-		s.Nil(s.splitNotes(fresh, match.elsewhere), "a transaction of another account must not change")
+		s.Equal(match.notes, s.splitNotes(shared, match.transaction), "the rule must set the notes")
+		s.Nil(s.splitNotes(shared, match.elsewhere), "a transaction of another account must not change")
 	})
 }
 

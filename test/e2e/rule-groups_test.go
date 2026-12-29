@@ -237,27 +237,26 @@ func (s *RuleGroupsSuite) TestTest() {
 	})
 }
 
-// TestFire uses a fresh instance, because firing the rules of a group changes journals (docs/development.md, "Writing
-// contract tests").
+// TestFire changes transactions. The rules match only those of the test, see [RuleGroupsSuite.matched].
 func (s *RuleGroupsSuite) TestFire() {
-	fresh := s.env.fresh(s.T())
+	shared := s.env.shared
 
 	s.Run("fire applies the group's rule to the transaction of the account in the range only, printing nothing", func() {
-		match := s.matched(fresh, "2026-07-21")
-		out := s.matched(fresh, "2026-07-21")
+		match := s.matched(shared, "2026-07-21")
+		out := s.matched(shared, "2026-07-21")
 
-		res := s.run(fresh, "rule-groups", "fire", "--start", "2026-07-01", "--end", "2026-07-31", "--accounts",
+		res := s.run(shared, "rule-groups", "fire", "--start", "2026-07-01", "--end", "2026-07-31", "--accounts",
 			match.account, match.group)
 
 		s.Require().Zero(res.exitCode, res.stderr)
 		s.Empty(res.stdout)
-		s.Equal(match.notes, s.splitNotes(fresh, match.transaction), "the rule must set the notes")
-		s.Nil(s.splitNotes(fresh, match.elsewhere), "a transaction of another account must not change")
+		s.Equal(match.notes, s.splitNotes(shared, match.transaction), "the rule must set the notes")
+		s.Nil(s.splitNotes(shared, match.elsewhere), "a transaction of another account must not change")
 
-		res = s.run(fresh, "rule-groups", "fire", "--start", "2026-08-01", "--end", "2026-08-31", "--accounts",
+		res = s.run(shared, "rule-groups", "fire", "--start", "2026-08-01", "--end", "2026-08-31", "--accounts",
 			out.account, out.group)
 
 		s.Require().Zero(res.exitCode, res.stderr)
-		s.Nil(s.splitNotes(fresh, out.transaction), "a transaction outside the range must not change")
+		s.Nil(s.splitNotes(shared, out.transaction), "a transaction outside the range must not change")
 	})
 }

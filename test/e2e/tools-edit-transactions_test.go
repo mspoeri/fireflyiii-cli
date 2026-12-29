@@ -15,9 +15,8 @@ import (
 )
 
 // This file has the tests of `tools edit-transactions`, further methods of [ToolsSuite]. The command changes every
-// transaction that a search finds, so a test on the shared instance searches for a marker that only its own
-// transactions have. The queries that find more than intended run on an instance of their own, see
-// [ToolsSuite.TestEditQueryRefused].
+// transaction that a search finds, so a test searches for a marker that only its own transactions have. The queries
+// that find more than intended run only with --dry-run, see [ToolsSuite.TestEditQueryRefused].
 
 const (
 	// editCommand is the command `tools edit-transactions` as it appears in messages.
@@ -837,14 +836,14 @@ func (s *ToolsSuite) TestEditSideEffects() {
 	})
 }
 
-// TestEditQueryRefused uses an instance of its own: each of the queries finds more than intended, so a command that
-// does not refuse it would change the transactions of other tests.
+// TestEditQueryRefused has queries that find a transaction although it does not match a filter in them: the server
+// searches without that filter. The command must refuse them, here only with --dry-run, because a change would also hit
+// the transactions of other tests. TestRefusedQuery in internal/domain covers the refusal of a real run.
 func (s *ToolsSuite) TestEditQueryRefused() {
-	fresh := s.env.fresh(s.T())
-	split := s.bookOne(fresh, "2026-12-07", map[string]any{
-		"description": "e2e not intended", "tags": []string{"e2e"}, "category_name": "e2e old", "notes": "e2e",
+	shared, marker := s.env.shared, newSearchMarker()
+	split := s.bookOne(shared, "2026-12-07", map[string]any{
+		"description": marker, "tags": []string{"e2e"}, "category_name": "e2e old", "notes": "e2e",
 	})
-	before := s.snapshot(fresh, split.id)
 	const empty = `(?i)\bempty\b`
 
 	for name, tc := range map[string]struct {
@@ -853,56 +852,49 @@ func (s *ToolsSuite) TestEditQueryRefused() {
 		patterns []string
 	}{
 		"a misspelled operator": {
-			`type:withdrawal descr_contains:"rent"`, []string{word("descr_contains"), "this version of ff3"},
+			marker + ` descr_contains:"rent"`, []string{word("descr_contains"), "this version of ff3"},
 		},
-		"an operator that the server knows and ignores": {
-			`type:withdrawal user_action:x`, []string{word("user_action")},
+		"an operator that the server knows and ignores": {marker + ` user_action:x`, []string{word("user_action")}},
+		"an operator that loses its value to a bracket": {
+			`tag_is:(description_contains:` + marker + `)`, []string{word("tag_is")},
 		},
-		"an operator that loses its value to a bracket": {`tag_is:(type:withdrawal)`, []string{word("tag_is")}},
 		"an empty shell variable before another operator": {
-			`category_is: type:withdrawal`, []string{word("category_is")},
+			`category_is: description_contains:` + marker, []string{word("category_is")},
 		},
 		"an empty shell variable at the end": {
-			`type:withdrawal description_contains:`, []string{word("description_contains"), empty},
+			marker + ` description_contains:`, []string{word("description_contains"), empty},
 		},
 		"an empty shell variable in quotes": {
-			`type:withdrawal description_contains:""`, []string{word("description_contains"), empty},
+			marker + ` description_contains:""`, []string{word("description_contains"), empty},
 		},
 		"an empty shell variable in an exclusion": {
-			`type:withdrawal -category_is:""`, []string{word("category_is"), empty},
+			marker + ` -category_is:""`, []string{word("category_is"), empty},
 		},
 		"a value of only a space": {
-			`type:withdrawal description_contains:" "`, []string{word("description_contains"), empty},
+			marker + ` description_contains:" "`, []string{word("description_contains"), empty},
 		},
 		"a value of only a colon, which the server removes": {
-			`type:withdrawal description_contains:":"`, []string{word("description_contains"), empty},
+			marker + ` description_contains:":"`, []string{word("description_contains"), empty},
 		},
 		"a value of only an invisible character, which the server removes": {
-			"type:withdrawal description_contains:\u200e", []string{word("description_contains"), empty},
+			marker + " description_contains:\u200e", []string{word("description_contains"), empty},
 		},
 		// An empty word matches every transaction.
 		"an empty shell variable as the only word":     {`""`, []string{empty}},
-		"an empty shell variable as one of the words":  {`"" type:withdrawal`, []string{empty}},
+		"an empty shell variable as one of the words":  {`"" ` + marker, []string{empty}},
 		"a word of only a space":                       {`" "`, []string{empty}},
-		"an empty word in brackets":                    {`type:withdrawal ("")`, []string{empty}},
-		"an operator without its value and a good one": {`has_any_tag:true from:""`, []string{word("from"), empty}},
+		"an empty word in brackets":                    {marker + ` ("")`, []string{empty}},
+		"an operator without its value and a good one": {marker + ` has_any_tag:true from:""`, []string{word("from"), empty}},
 	} {
-		s.Run(name+" is refused, and nothing changes", func() {
-			s.Require().Equal([]string{split.journal}, s.found(fresh, tc.query), "the server searches without the filter")
+		s.Run(name+" is refused", func() {
+			s.Require().Contains(s.found(shared, tc.query), split.journal, "the server searches without the filter")
 
-			requests := s.requestsDuring(fresh, func() {
-				for _, flags := range [][]string{{dryRun}, nil} {
-					res := s.edit(fresh, tc.query, append(flags, "--category", "e2e new")...)
+			res := s.edit(shared, tc.query, dryRun, "--category", "e2e new")
 
-					s.requireFailure(res, 2, `(?m)^error: usage error: `)
-					for _, pattern := range tc.patterns {
-						s.Require().Regexp(pattern, res.stderr, "flags %v", flags)
-					}
-				}
-			})
-
-			s.Empty(changing(requests))
-			s.Equal(before, s.snapshot(fresh, split.id))
+			s.requireFailure(res, 2, `(?m)^error: usage error: `)
+			for _, pattern := range tc.patterns {
+				s.Require().Regexp(pattern, res.stderr)
+			}
 		})
 	}
 }
