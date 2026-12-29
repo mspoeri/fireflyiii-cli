@@ -7,7 +7,8 @@ agents and applies to everybody.
 ## Set up
 
 You need Git, Make, Docker and the Go version of [go.mod](../go.mod). The end-to-end tests and the mutation tests also
-need `jq`, the file linters `npm`, `yamllint` and `shellcheck`.
+need `jq`, the file linters `npm`, `yamllint` and `shellcheck`, the [summary of a local run](#test-results) Python 3.9
+or newer.
 
 ```sh
 make hooks                        # once per clone: activates the pre-commit hook
@@ -186,7 +187,7 @@ also annotations of the run.
   without one. "Report incomplete" means that the report cannot be trusted, so it has no totals.
 - "Job failed, tests passed" for the end-to-end tests means that the job failed outside the tests, or that the report is
   from an earlier attempt of the run.
-- Subtests have no link. A class or method has none if `.github/scripts/test-summary.sh` does not find it without doubt.
+- Subtests have no link. A class or method has none if `.github/scripts/test-summary.py` does not find it without doubt.
   It finds suites that `suite.Run(t, …)` starts directly in the test function or in a `t.Run("<group>", …)` of it, and
   their methods, also those of embedded structs of the same package.
 - Long output is cut. The artifacts `*-test-reports` of the run have all of it, and the coverage of every function in
@@ -195,7 +196,7 @@ also annotations of the run.
 To see the list of a local run:
 
 ```sh
-GITHUB_REPOSITORY=mspoeri/fireflyiii-cli .github/scripts/test-summary.sh list unit > build/unit-tests.md
+GITHUB_REPOSITORY=mspoeri/fireflyiii-cli .github/scripts/test-summary.py list unit > build/unit-tests.md
 ```
 
 ### Drafts
