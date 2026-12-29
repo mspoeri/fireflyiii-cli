@@ -385,6 +385,8 @@ environment variable counts as not set.
 
 ### Token
 
+Create a personal access token in the user menu of Firefly III, under "Remote access and tokens".
+
 Prefer the config file or `FIREFLY_TOKEN` to `--token`: other users of the computer can see flags in the process list,
 your shell keeps them in its history, and a token in the wrong place on the command line can appear in the error message.
 
