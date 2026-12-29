@@ -16,9 +16,9 @@
   changes as done without committing.
 - Go changes (including `go.mod` and `test/e2e`) are done when the hook passes, `make generate fmt integration-test vuln
   build` passes, `make generate` changes no file, and `make contract-test docker e2e-test` passes; `Dockerfile` changes
-  need only `make docker e2e-test`. CI runs e2e only on pull requests that are ready for review, not on drafts, and
-  turns the pull request back into a draft when they fail. The contract and e2e tests need Docker; without Docker, say
-  that they did not run instead of reporting done.
+  need only `make docker e2e-test`. The contract and e2e tests need Docker; without Docker, say that they did not run
+  instead of reporting done. CI runs both only on pull requests that are ready for review, not on drafts, and turns
+  the pull request back into a draft when one of them fails.
 - Changes to workflows, YAML, Markdown or shell scripts also need `make lint-files`, the CI file linters (needs
   `npm`, `yamllint` and `shellcheck`). It lints only tracked YAML and shell files, so `git add` new ones first; new
   Markdown files are linted untracked.
@@ -87,8 +87,8 @@
 - `make lint` compiles the `unit`, `integration` and `e2e` tags together: test files with different tags in one
   package must not declare the same identifier. An untagged test file runs in every test target.
 - The app name `ff3` also lives in `Makefile` (`APP`, `E2E_CLI_IMAGE`), `Dockerfile`,
-  `.github/workflows/_container.yaml` and `_release.yaml`, `test/e2e`, and the `forbidigo` exclusion in
-  `.golangci.yaml`.
+  `.github/workflows/_container.yaml`, `_verify-contract.yaml` and `_release.yaml`, `test/e2e`, and the `forbidigo`
+  exclusion in `.golangci.yaml`.
 - The Homebrew tap depends on the release file names `ff3_<os>_<arch>` and repeats `make dist` to compare the bytes: a
   change of that target, its variables or its output directory can break it (docs/releases.md).
 

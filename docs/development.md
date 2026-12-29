@@ -110,7 +110,8 @@ have. The helpers are `startTerminal` in `cmd/ff3/init_integration_test.go`, for
 ### Contract tests
 
 `make contract-test` builds the program and runs `TestContract` in `test/e2e`. Set `E2E_CLI_BINARY` to test another
-binary for this machine, which the target then takes as it is.
+binary for this machine, which the target then takes as it is. CI sets it to the linux binary that is
+[released](releases.md#from-merge-to-release).
 
 `TestContract` divides the suites among several instances of Firefly III (`contractInstances`), each with its own
 PostgreSQL. The suites on different instances run in parallel, those on the same one after another. Which suites share
@@ -294,10 +295,10 @@ the output; they are open too, unless more than ten tests of the suite have fail
 also annotations of the run.
 
 - A test with subtests is not counted itself, as in the badge of the README.
-- "Did not run" means that the job was skipped, as the end-to-end tests are on a draft. "No report" means that it ended
-  without one. "Report incomplete" means that the report cannot be trusted, so it has no totals.
-- "Job failed, tests passed" for the end-to-end tests means that the job failed outside the tests, or that the report is
-  from an earlier attempt of the run.
+- "Did not run" means that the job was skipped, as the contract and end-to-end tests are on a draft. "No report" means
+  that it ended without one. "Report incomplete" means that the report cannot be trusted, so it has no totals.
+- "Job failed, tests passed" for the contract or end-to-end tests means that the job failed outside the tests, or that
+  the report is from an earlier attempt of the run.
 - Subtests have no link. A class or method has none if `.github/scripts/test-summary.py` does not find it without doubt.
   It finds suites that `suite.Run(t, …)` starts directly in the test function or in a `t.Run("<group>", …)` of it, and
   their methods, also those of embedded structs of the same package.
@@ -312,13 +313,13 @@ GITHUB_REPOSITORY=mspoeri/fireflyiii-cli .github/scripts/test-summary.py list un
 
 ### Drafts
 
-The end-to-end tests are slow, so they run only when the pull request is ready for review. Until then "PR Passed" is
-red, even if every other check is green, so that a build without end-to-end tests is never released. "Ready for review"
-starts a complete new run. Running an old draft run again does not help, because it still counts as a draft.
+The contract and end-to-end tests are slow, so they run only when the pull request is ready for review. Until then
+"PR Passed" is red, even if every other check is green, so that a build without these tests is never released. "Ready
+for review" starts a complete new run. Running an old draft run again does not help, because it still counts as a draft.
 
-If the end-to-end tests fail, the pull request becomes a draft again. Push the fix, if one is needed, mark the pull
-request ready again and wait for the new run. Do not use "Re-run" on failed jobs or on an older run instead. Only one
-run of a pull request is active at a time, so a re-run cancels a newer run, which is the one that counts.
+If the contract or end-to-end tests fail, the pull request becomes a draft again. Push the fix, if one is needed, mark
+the pull request ready again and wait for the new run. Do not use "Re-run" on failed jobs or on an older run instead.
+Only one run of a pull request is active at a time, so a re-run cancels a newer run, which is the one that counts.
 
 ### Updating a branch
 
