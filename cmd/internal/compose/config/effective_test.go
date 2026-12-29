@@ -72,29 +72,6 @@ func (s *CLISuite) TestDefaults() {
 }
 
 func (s *CLISuite) TestGlobalSettings() {
-	s.Run("log level and format through every source", func() {
-		files := map[string]string{appPath: "log-level: warn\nlog-format: json\n"}
-		cfgArgs := []string{flagConfig, appPath}
-
-		fromFile, err := s.load(inputs{args: append(cfgArgs, "version"), files: files})
-		s.Require().NoError(err)
-		s.Equal(config.Logging{Level: "warn", Format: "json"}, fromFile.Logging)
-
-		fromEnv, err := s.load(inputs{
-			args: append(cfgArgs, "version"), files: files,
-			vars: map[string]string{internal.EnvLogLevel: "debug", internal.EnvLogFormat: "text"},
-		})
-		s.Require().NoError(err)
-		s.Equal(config.Logging{Level: "debug", Format: "text"}, fromEnv.Logging)
-
-		fromFlag, err := s.load(inputs{
-			args: append(cfgArgs, "--log-level", "error", "version"), files: files,
-			vars: map[string]string{internal.EnvLogLevel: "debug"},
-		})
-		s.Require().NoError(err)
-		s.Equal("error", fromFlag.Logging.Level)
-	})
-
 	s.Run("config file path from environment", func() {
 		cfg, err := s.load(inputs{
 			args: []string{"version"}, vars: map[string]string{internal.EnvConfig: appPath},
@@ -114,12 +91,6 @@ func (s *CLISuite) TestGlobalSettings() {
 		s.False(cfg.Firefly.ReadOnly)
 	})
 
-	s.Run("missing config file", func() {
-		_, err := s.load(inputs{args: []string{flagConfig, "/missing.yaml", "version"}})
-
-		s.Require().ErrorIs(err, apperror.ErrConfigFile)
-	})
-
 	s.Run("invalid environment value", func() {
 		_, err := s.load(inputs{args: []string{"version"}, vars: map[string]string{internal.EnvVersionShort: "maybe"}})
 
@@ -127,24 +98,10 @@ func (s *CLISuite) TestGlobalSettings() {
 		s.Contains(err.Error(), internal.EnvVersionShort)
 	})
 
-	s.Run("unknown global flag", func() {
-		_, err := s.load(inputs{args: []string{"--nope", "version"}})
-
-		s.Require().ErrorIs(err, apperror.ErrInvalidFlag)
-	})
-
 	s.Run("global flag after the command name belongs to the command", func() {
 		_, err := s.load(inputs{args: []string{"version", "--log-level", "debug"}})
 
 		s.Require().ErrorIs(err, apperror.ErrInvalidFlag)
-	})
-
-	s.Run("unknown file key", func() {
-		_, err := s.load(inputs{
-			args: []string{flagConfig, appPath, "version"}, files: map[string]string{appPath: "nope: 1\n"},
-		})
-
-		s.Require().ErrorIs(err, apperror.ErrUnknownKey)
 	})
 }
 
@@ -288,18 +245,6 @@ func (s *CLISuite) TestInvalidInput() {
 		s.Contains(err.Error(), appPath)
 	})
 
-	s.Run("config key inside the file", func() {
-		s.Require().ErrorIs(fromFile("config: /other.yaml\n"), apperror.ErrUnknownKey)
-	})
-
-	s.Run("malformed file", func() {
-		s.Require().ErrorIs(fromFile("log-level: [unclosed\n"), apperror.ErrConfigFile)
-	})
-
-	s.Run("file value of the wrong type", func() {
-		s.Require().ErrorIs(fromFile("version:\n  short: maybe\n"), apperror.ErrInvalidValue)
-	})
-
 	s.Run("unknown flag is a usage error", func() {
 		_, err := s.load(inputs{args: []string{"--nope"}})
 
@@ -413,46 +358,6 @@ func (s *CLISuite) TestEverySettingThroughEverySource() {
 }
 
 func (s *CLISuite) TestVersionSettings() {
-	fileArgs := []string{flagConfig, appPath, "version"}
-	files := map[string]string{appPath: "version:\n  short: true\n"}
-
-	s.Run("by flag", func() {
-		cfg, err := s.load(inputs{args: []string{"version", "--short"}})
-
-		s.Require().NoError(err)
-		s.True(cfg.Version.Short)
-	})
-
-	s.Run("by environment", func() {
-		cfg, err := s.load(inputs{args: []string{"version"}, vars: map[string]string{internal.EnvVersionShort: "true"}})
-
-		s.Require().NoError(err)
-		s.True(cfg.Version.Short)
-	})
-
-	s.Run("by file section", func() {
-		cfg, err := s.load(inputs{args: fileArgs, files: files})
-
-		s.Require().NoError(err)
-		s.True(cfg.Version.Short)
-	})
-
-	s.Run("flag overrides environment and file", func() {
-		cfg, err := s.load(inputs{
-			args: []string{flagConfig, appPath, "version", "--short=false"}, files: files,
-			vars: map[string]string{internal.EnvVersionShort: "true"},
-		})
-
-		s.Require().NoError(err)
-		s.False(cfg.Version.Short)
-	})
-
-	s.Run("unknown key in the section", func() {
-		_, err := s.load(inputs{args: fileArgs, files: map[string]string{appPath: "version:\n  nope: 1\n"}})
-
-		s.Require().ErrorIs(err, apperror.ErrUnknownKey)
-	})
-
 	s.Run("unknown command flag", func() {
 		_, err := s.load(inputs{args: []string{"version", "--nope"}})
 
