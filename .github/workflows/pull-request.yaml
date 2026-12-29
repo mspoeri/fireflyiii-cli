@@ -97,9 +97,9 @@ jobs:
     needs: [dist, container]
     if: ${{ github.event.pull_request.state == 'open' && !github.event.pull_request.draft }}
     runs-on: ubuntu-26.04
-    # E2E_TIMEOUT (30m, see the Makefile) plus about one minute to set up Go and to pull or package the image, with
-    # headroom: the test binary must time out first, a cancelled job does not upload the reports.
-    timeout-minutes: 35
+    # E2E_TIMEOUT (10m, see the Makefile) plus a few minutes to set up Go, to compile the tests and to pull or package
+    # the image: the test binary must time out first, a cancelled job does not upload the reports.
+    timeout-minutes: 15
     permissions:
       contents: read
       packages: read   # Required to pull the image
