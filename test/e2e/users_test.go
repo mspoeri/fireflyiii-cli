@@ -92,22 +92,6 @@ func (s *UsersSuite) TestStore() {
 		s.Equal(email, s.str(s.user(shared, s.str(stored, "data", "id")), "email"), "the user must exist")
 	})
 
-	s.Run("store takes the JSON body from a file, with every writable field", func() {
-		email := newUserEmail()
-		files := map[string]string{
-			"user.json": `{"email":"` + email + `","blocked":true,"blocked_code":"email_changed","role":"demo"}`,
-		}
-
-		stored := s.requireJSON(s.runWith(shared, cliInput{files: files}, "users", "store", s.inputPath("user.json")))
-
-		attributes := s.user(shared, s.str(stored, "data", "id"))
-		s.Require().NotNil(attributes, "the user must exist")
-		s.Equal(email, s.str(attributes, "email"))
-		s.Equal(true, s.field(attributes, "blocked"))
-		s.Equal("email_changed", s.str(attributes, "blocked_code"))
-		s.Equal("demo", s.str(attributes, "role"))
-	})
-
 	s.Run("a taken email address is rejected with the field message", func() {
 		email := newUserEmail()
 		s.storeUser(shared, email)

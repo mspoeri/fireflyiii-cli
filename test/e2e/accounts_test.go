@@ -372,27 +372,6 @@ func (s *AccountsSuite) TestUpdate() {
 		s.Equal(name, s.str(s.account(shared, id), "name"), "the account must be unchanged")
 	})
 
-	// Required by the strict body decision: `accounts get 42 | jq '.data.attributes | {name, iban, notes, active} |
-	// del(..|nulls)' | accounts update 42` exits 0, and the change is visible in a following get.
-	s.Run("update of the attributes stripped to name, iban, notes and active without nulls succeeds", func() {
-		id := s.storeAccount(shared)
-		attributes := s.field(s.requireJSON(s.run(shared, "accounts", "get", id)), "data", "attributes")
-		name := newAccountName()
-		stripped := withoutNullValues(map[string]any{
-			"name":   name,
-			"iban":   s.field(attributes, "iban"),
-			"notes":  s.field(attributes, "notes"),
-			"active": s.field(attributes, "active"),
-		})
-
-		updated := s.requireJSON(s.runWith(shared, cliInput{stdin: s.jsonBody(stripped)}, "accounts", "update", id))
-
-		s.Equal(name, s.str(updated, "data", "attributes", "name"))
-		got := s.requireJSON(s.run(shared, "accounts", "get", id))
-		s.Equal(name, s.str(got, "data", "attributes", "name"), "the change must be visible in a following get")
-		s.Equal(true, s.field(got, "data", "attributes", "active"))
-	})
-
 	s.Run("update changes the liability direction of the own liability", func() {
 		id := s.storeLiability(shared)
 

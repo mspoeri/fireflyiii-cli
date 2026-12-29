@@ -290,21 +290,6 @@ func (s *RecurrencesSuite) TestListTransaction() {
 func (s *RecurrencesSuite) TestTrigger() {
 	shared := s.env.shared
 
-	s.Run("trigger --date creates the transaction of the occurrence on that date", func() {
-		id, title := s.storeRecurrence(shared)
-
-		created := s.items(s.requireJSON(s.run(shared, "recurrences", "trigger", "--date", "2030-03-01", id)), "data")
-
-		s.Require().NotEmpty(created, "trigger must create the transaction of the occurrence")
-		for _, group := range created {
-			s.Equal("transactions", s.str(group, "type"))
-			splits := s.items(group, "attributes", "transactions")
-			s.Require().NotEmpty(splits)
-			s.Equal(title+" transaction", s.str(splits[0], "description"))
-		}
-		s.NotNil(s.apiData(shared, "/v1/transactions/"+s.str(created[0], "id")), "the transaction must exist")
-	})
-
 	s.Run("a second trigger of the same occurrence creates nothing", func() {
 		id, _ := s.storeRecurrence(shared)
 		s.trigger(shared, id, "2030-04-01")

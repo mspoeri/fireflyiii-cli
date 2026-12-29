@@ -82,14 +82,6 @@ func (s *SearchSuite) TestTransactions() {
 	account := s.storeAccount(shared)
 	first, _ := s.storeMarkedTransaction(shared, account, marker, nil)
 	second, _ := s.storeMarkedTransaction(shared, account, marker, nil)
-	other, _ := s.storeMarkedTransaction(shared, account, newSearchMarker(), nil)
-
-	s.Run("search transactions finds the own transactions by the marker in their descriptions", func() {
-		found := s.ids(s.allPages(shared, "search", "transactions", "--query", marker))
-
-		s.Subset(found, []string{first, second})
-		s.NotContains(found, other, "a transaction without the marker must not be found")
-	})
 
 	s.Run("search transactions pages by the paging flags", func() {
 		s.requirePaged([]string{first, second}, func(page string) any {

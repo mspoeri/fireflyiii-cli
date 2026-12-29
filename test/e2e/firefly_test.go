@@ -277,21 +277,6 @@ func (s *FireflySuite) TestAbout() {
 	})
 }
 
-func (s *FireflySuite) TestNetwork() {
-	s.Run("a container on the test network reaches the instance with the CLI environment and piped input", func() {
-		// The Firefly III image brings curl; it reads the Accept header from standard input.
-		res := runContainer(s.T(), image(s.T(), envFireflyImage), containerOptions{
-			network:    s.env.network,
-			env:        s.env.shared.cliEnv(s.env.shared.networkURL),
-			stdin:      "Accept: " + fireflyMediaType + "\n",
-			entrypoint: "sh",
-		}, "-c", `curl -fsS -H @- -H "Authorization: Bearer ${FIREFLY_TOKEN}" "${FIREFLY_URL}/api/v1/about/user"`)
-
-		s.Require().Equal(0, res.exitCode, res.stderr)
-		s.Contains(res.stdout, `"email":"e2e@example.com"`)
-	})
-}
-
 func (s *FireflySuite) TestRoutes() {
 	s.Run("the shared instance lists its API routes, at least the spec operations", func() {
 		routes := s.env.shared.routes(s.T())
@@ -385,6 +370,37 @@ func (s *FireflySuite) TestFresh() {
 func TestFirefly(t *testing.T) {
 	env := newFireflyEnv(t, imageProgram{})
 
+	// The main journeys, each in a file of its own.
+	t.Run("image", func(t *testing.T) {
+		suite.Run(t, &ImageSuite{env: env})
+	})
+	t.Run("bookings", func(t *testing.T) {
+		suite.Run(t, &BookingsSuite{env: env})
+	})
+	t.Run("entries", func(t *testing.T) {
+		suite.Run(t, &EntriesSuite{env: env})
+	})
+	t.Run("planning", func(t *testing.T) {
+		suite.Run(t, &PlanningSuite{env: env})
+	})
+	t.Run("lists", func(t *testing.T) {
+		suite.Run(t, &ListsSuite{env: env})
+	})
+	t.Run("reports", func(t *testing.T) {
+		suite.Run(t, &ReportsSuite{env: env})
+	})
+	t.Run("automation", func(t *testing.T) {
+		suite.Run(t, &AutomationSuite{env: env})
+	})
+	t.Run("journey-tools", func(t *testing.T) {
+		suite.Run(t, &ToolsJourneySuite{env: env})
+	})
+	t.Run("config-file", func(t *testing.T) {
+		suite.Run(t, &ConfigFileSuite{env: env})
+	})
+	t.Run("init", func(t *testing.T) {
+		suite.Run(t, &InitSuite{env: env})
+	})
 	t.Run("Setup", func(t *testing.T) {
 		suite.Run(t, &FireflySuite{env: env})
 	})
@@ -412,17 +428,6 @@ func TestFirefly(t *testing.T) {
 	// So do the fields and flags that ff3 leaves out because the server ignores them.
 	t.Run("no-effect", func(t *testing.T) {
 		suite.Run(t, &NoEffectSuite{env: env})
-	})
-	// The same is true for the switch against unwanted changes.
-	t.Run("read-only", func(t *testing.T) {
-		suite.Run(t, &ReadOnlySuite{env: env})
-	})
-	// The connection settings are the same for every group.
-	t.Run("config-file", func(t *testing.T) {
-		suite.Run(t, &ConfigFileSuite{env: env})
-	})
-	t.Run("init", func(t *testing.T) {
-		suite.Run(t, &InitSuite{env: env})
 	})
 	t.Run("batch-example", func(t *testing.T) {
 		suite.Run(t, &BatchExampleSuite{env: env})

@@ -25,6 +25,8 @@ const (
 	// the transactions of [allPagesBase.storeSingle] after the first defaultPage are on nextDay.
 	pageDay = "2026-03-01"
 	nextDay = "2026-03-02"
+	// splitList is the name of the list of [allPagesBase.longLists] whose transactions have several splits.
+	splitList = "transactions with splits"
 )
 
 // AllPagesSuite covers `--all`, which reads all pages of a list. It uses an instance of its own, because it checks
@@ -200,7 +202,7 @@ func (s *allPagesBase) longLists() map[string]pagedList {
 	return map[string]pagedList{
 		"categories":                  {args: []string{"categories", "list"}, entries: manyEntries, total: manyEntries},
 		"transactions without splits": accountList(s.single, manyEntries, manyEntries),
-		"transactions with splits":    accountList(s.split, manyEntries, manySplits),
+		splitList:                     accountList(s.split, manyEntries, manySplits),
 		"transactions of a period": {
 			args:    []string{"transactions", "list", "--start", pageDay, "--end", pageDay},
 			entries: defaultPage + manyEntries + 3, splits: defaultPage + manySplits + 5, total: defaultPage + manySplits + 5,
@@ -277,9 +279,12 @@ func (s *allPagesBase) requireWhole(res dockerResult, list pagedList) {
 	s.NotContains(res.stdout, "page=2", "there is no link to another page")
 }
 
-// TestLists first checks that the server cuts the list off, so that a run without `--all` could not pass.
+// TestLists first checks that the server cuts the list off, so that a run without `--all` could not pass. The list
+// splitList is left out, because [ListsSuite.TestAll] reads it.
 func (s *AllPagesSuite) TestLists() {
-	for name, list := range s.longLists() {
+	lists := s.longLists()
+	delete(lists, splitList)
+	for name, list := range lists {
 		s.Run(name, func() {
 			first := s.page(list, 1)
 			s.Require().Equal(defaultPage, s.number(first, "per_page"))

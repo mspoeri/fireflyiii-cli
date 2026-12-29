@@ -11,13 +11,6 @@ type AboutSuite struct {
 func (s *AboutSuite) TestGet() {
 	shared := s.env.shared
 
-	s.Run("get prints the system information of the instance", func() {
-		about := s.requireJSON(s.run(shared, "about", "get"))
-
-		s.Equal("pgsql", s.str(about, "data", "driver"))
-		s.NotEmpty(s.str(about, "data", "version"))
-	})
-
 	s.Run("a wrong token is unauthorized and hints at the token", func() {
 		res := s.runWith(shared, cliInput{env: map[string]string{"FIREFLY_TOKEN": "wrong"}}, "about", "get")
 
@@ -47,17 +40,6 @@ func (s *AboutSuite) TestGet() {
 		s.NotContains(lines[1].Error, "invalid request")
 		s.NotRegexp(`^-: `, lines[1].Error)
 		s.Empty(lines[1].Body)
-	})
-
-	s.Run("batch interrupted while it waits for input keeps the printed line and exits 1", func() {
-		opts := containerOptions{network: s.env.network, env: shared.cliEnv(shared.networkURL), stdin: "{}\n"}
-		res := interruptContainer(s.T(), image(s.T(), envCLIImage), opts, "about", "get", "--batch")
-
-		s.Equal(1, res.exitCode, "exit code; stderr:\n%s", res.stderr)
-		lines := s.batch(res)
-		s.Require().Len(lines, 1, res.stdout)
-		s.Equal("ok", lines[0].Result)
-		s.Regexp(`(?m)^error: batch interrupted: the remaining input was not read$`, res.stderr)
 	})
 }
 

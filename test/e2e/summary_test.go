@@ -79,12 +79,6 @@ func (s *SummarySuite) TestGetBasic() {
 		"net-worth-in-" + currency.code:     "87",
 	}
 
-	s.Run("get-basic has every sum of the own currency in the date range", func() {
-		summary := s.requireJSON(s.run(shared, "summary", "get-basic", "--start", "2036-03-01", "--end", "2036-03-31"))
-
-		s.Equal(march, s.summaryValues(summary, currency))
-	})
-
 	s.Run("get-basic sums up to --end", func() {
 		summary := s.requireJSON(s.run(shared, "summary", "get-basic", "--start", "2036-03-01", "--end", "2036-03-11"))
 

@@ -294,18 +294,6 @@ func (s *TagsSuite) TestUpdate() {
 		s.Equal(name, s.str(s.tag(shared, id), "tag"))
 	})
 
-	s.Run("update by name takes the JSON body from a file and keeps the name", func() {
-		name := newTagName()
-		id := s.storeTag(shared, name)
-		in := cliInput{files: map[string]string{"tag.json": `{"description":"e2e changed"}`}}
-
-		updated := s.requireJSON(s.runWith(shared, in, "tags", "update", name, s.inputPath("tag.json")))
-
-		s.Equal(id, s.str(updated, "data", "id"))
-		s.Equal("e2e changed", s.str(s.tag(shared, id), "description"))
-		s.Equal(name, s.str(s.tag(shared, id), "tag"))
-	})
-
 	s.Run("update of a get response needs stripping to the update schema", func() {
 		name := newTagName()
 		id := s.storeTag(shared, name)
