@@ -3,6 +3,7 @@
 package handler_test
 
 import (
+	"cmp"
 	"encoding/json"
 	"testing"
 
@@ -30,7 +31,7 @@ func (s *FieldsSuite) shape(fields ...port.FireflyField) string {
 
 func (s *FieldsSuite) TestShape() {
 	enum := []string{"a", "b"}
-	item := []port.FireflyField{{Name: "x", Required: true}, {Name: "y", Kind: port.ValueInteger}}
+	item := []port.FireflyField{{Name: "x", Kind: port.ValueString, Required: true}, {Name: "y", Kind: port.ValueInteger}}
 	for name, in := range map[string]struct {
 		field port.FireflyField
 		want  string
@@ -56,6 +57,7 @@ func (s *FieldsSuite) TestShape() {
 	} {
 		s.Run(name, func() {
 			in.field.Name = "f"
+			in.field.Kind = cmp.Or(in.field.Kind, port.ValueString)
 			want := `{"f":` + in.want + `}`
 
 			s.Equal(want, s.shape(in.field))
@@ -66,8 +68,11 @@ func (s *FieldsSuite) TestShape() {
 		fields []port.FireflyField
 		want   string
 	}{
-		"the fields keep their order": {[]port.FireflyField{{Name: "b"}, {Name: "a"}}, `{"b":"string","a":"string"}`},
-		"a body with free keys":       {nil, `"any"`},
+		"the fields keep their order": {
+			[]port.FireflyField{{Name: "b", Kind: port.ValueString}, {Name: "a", Kind: port.ValueString}},
+			`{"b":"string","a":"string"}`,
+		},
+		"a body with free keys": {nil, `"any"`},
 	} {
 		s.Run(name, func() {
 			s.Equal(in.want, s.shape(in.fields...))

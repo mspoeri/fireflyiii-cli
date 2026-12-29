@@ -53,7 +53,7 @@ func fieldShape(field *port.FireflyField) string {
 // valueText returns the JSON text for a value without fields of its own, for example
 // "string, required, one of: a, b". The items of a list are not required, whatever holds for the list.
 func valueText(field *port.FireflyField) string {
-	text := typeWord(field.Kind)
+	text := string(field.Kind)
 	if field.Required && !field.List {
 		text += ", required"
 	}

@@ -217,19 +217,19 @@ const (
 	BodyBinary
 )
 
-// ValueKind is the type of a value.
-type ValueKind int
+// ValueKind is the type of a value, as the word for it in the output of the CLI.
+type ValueKind string
 
 // The value kinds.
 const (
-	ValueString ValueKind = iota
-	ValueInteger
-	ValueNumber
-	ValueBoolean
+	ValueString  ValueKind = "string"
+	ValueInteger ValueKind = "integer"
+	ValueNumber  ValueKind = "number"
+	ValueBoolean ValueKind = "boolean"
 	// ValueObject is a JSON object with known fields. Only a [FireflyField] has it.
-	ValueObject
+	ValueObject ValueKind = "object"
 	// ValueAny is a value that is not described further, such as an object with free keys. Only a [FireflyField] has it.
-	ValueAny
+	ValueAny ValueKind = "any"
 )
 
 // FireflyOperation describes one operation of the API.

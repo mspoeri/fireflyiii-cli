@@ -102,10 +102,12 @@ func (s *NamesSuite) TestSpecs() {
 				{Name: "accounts[]", Kind: port.ValueInteger, List: true, Usage: "Some.", Example: "7"},
 				{Name: "apply_rules", Kind: port.ValueBoolean},
 				{Name: "rate", Kind: port.ValueNumber, Required: true},
-				{Name: "type", Enum: []string{"a", "b"}},
+				{Name: "type", Kind: port.ValueString, Enum: []string{"a", "b"}},
 			},
 			Body: port.BodyJSON, BodyRequired: []string{"role"},
-			BodyFields:  []port.FireflyField{{Name: "name"}, {Name: "role", Required: true}},
+			BodyFields: []port.FireflyField{
+				{Name: "name", Kind: port.ValueString}, {Name: "role", Kind: port.ValueString, Required: true},
+			},
 			BodyExample: `{"name":"x"}`,
 			Results:     []port.ResultKind{port.ResultJSON, port.ResultBinary, port.ResultEmpty},
 		}, {ID: "uploadAccount", Resource: "accounts", Body: port.BodyBinary}, {

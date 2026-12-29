@@ -36,7 +36,7 @@ var datePattern = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}`)
 // argExample returns a value for a path argument. If the operation changes something, it is a placeholder that names no
 // object, because a copied example would change a real one.
 func argExample(arg client.ArgMeta, kind port.ValueKind, changes bool) string {
-	field := client.FieldMeta{Name: arg.Name, Type: kindWord(kind), Format: arg.Format, Sample: arg.Sample}
+	field := client.FieldMeta{Name: arg.Name, Type: string(kind), Format: arg.Format, Sample: arg.Sample}
 	if changes {
 		return placeholder(arg.Name)
 	}
@@ -57,7 +57,7 @@ func placeholder(name string) string {
 // an ID or a date is one that its check refuses: with any other, a copied example would book a transaction on that day,
 // or run a rule on that account.
 func paramExample(param client.QueryMeta, kind port.ValueKind, changes bool) string {
-	field := client.FieldMeta{Name: param.Name, Type: kindWord(kind), Format: param.Format, Sample: param.Sample}
+	field := client.FieldMeta{Name: param.Name, Type: string(kind), Format: param.Format, Sample: param.Sample}
 	switch {
 	case changes && isDate(field):
 		return noDay
@@ -117,9 +117,9 @@ func isID(name string) bool { return isPathID(name) || isQueryID(name) || isBody
 
 func exampleOfType(word string) string {
 	switch word {
-	case wordInteger, wordNumber:
+	case string(port.ValueInteger), string(port.ValueNumber):
 		return "1"
-	case wordBoolean:
+	case string(port.ValueBoolean):
 		return "false"
 	default:
 		return "text"
@@ -177,11 +177,11 @@ func exampleBody(meta *client.OperationMeta) client.FieldMeta {
 func exampleValue(field client.FieldMeta, blank bool) any {
 	var value any
 	switch {
-	case field.Type == wordObject:
+	case field.Type == string(port.ValueObject):
 		value = exampleObject(field, blank)
 	case blank && !isDate(field) && !isID(field.Name):
 		value = placeholder(field.Name)
-	case field.Type == wordString:
+	case field.Type == string(port.ValueString):
 		value = fieldText(field)
 	default:
 		value = json.RawMessage(fieldText(field))
@@ -241,7 +241,8 @@ func optionalField(fields []client.FieldMeta) client.FieldMeta {
 			return fields[i]
 		}
 	}
-	if i := slices.IndexFunc(fields, func(f client.FieldMeta) bool { return f.Type == wordString && !f.List }); i >= 0 {
+	isText := func(f client.FieldMeta) bool { return f.Type == string(port.ValueString) && !f.List }
+	if i := slices.IndexFunc(fields, isText); i >= 0 {
 		return fields[i]
 	}
 
