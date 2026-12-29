@@ -45,10 +45,11 @@ func ParseFile(data []byte) (File, error) {
 	if err := yaml.Unmarshal(data, &raw); err != nil {
 		return File{}, fmt.Errorf("%w: %w", apperror.ErrConfigFile, err)
 	}
-	if unknown := unknownKeys(raw, reflect.TypeFor[File](), ""); len(unknown) > 0 {
+	unknown, empty := invalidKeys(raw, reflect.TypeFor[File](), "")
+	if len(unknown) > 0 {
 		return File{}, fmt.Errorf("%w: %s", apperror.ErrUnknownKey, strings.Join(unknown, ", "))
 	}
-	if empty := emptyKeys(raw, reflect.TypeFor[File](), ""); len(empty) > 0 {
+	if len(empty) > 0 {
 		return File{}, fmt.Errorf("%w: no value for %s; give a value or remove the line", apperror.ErrInvalidValue,
 			strings.Join(empty, ", "))
 	}
@@ -91,40 +92,26 @@ func checkSingleDocument(data []byte) error {
 	return nil
 }
 
-// emptyKeys lists the settings of raw without a value, as dotted paths in sorted order. The keys must be known. A
-// section without settings is no mistake.
-func emptyKeys(raw map[string]any, t reflect.Type, prefix string) []string {
-	var empty []string
+// invalidKeys lists the keys of raw that t has no yaml tag for and the settings without a value, as dotted paths in
+// sorted order. A section without settings is no mistake.
+func invalidKeys(raw map[string]any, t reflect.Type, prefix string) ([]string, []string) {
+	var unknown, empty []string
 	for _, key := range slices.Sorted(maps.Keys(raw)) {
-		field, _ := fieldByTag(t, key)
-		isSection := field.Type.Kind() == reflect.Struct
-		if raw[key] == nil && !isSection {
-			empty = append(empty, prefix+key)
-		}
-		if nested, isMap := raw[key].(map[string]any); isMap && isSection {
-			empty = append(empty, emptyKeys(nested, field.Type, prefix+key+".")...)
-		}
-	}
-
-	return empty
-}
-
-// unknownKeys lists the keys of raw that t has no yaml tag for, as dotted paths in sorted order.
-func unknownKeys(raw map[string]any, t reflect.Type, prefix string) []string {
-	var unknown []string
-	for _, key := range slices.Sorted(maps.Keys(raw)) {
-		field, ok := fieldByTag(t, key)
-		if !ok {
+		field, known := fieldByTag(t, key)
+		nested, isMap := raw[key].(map[string]any)
+		switch {
+		case !known:
 			unknown = append(unknown, prefix+key)
-
-			continue
-		}
-		if nested, isMap := raw[key].(map[string]any); isMap && field.Type.Kind() == reflect.Struct {
-			unknown = append(unknown, unknownKeys(nested, field.Type, prefix+key+".")...)
+		case field.Type.Kind() == reflect.Struct && isMap:
+			inUnknown, inEmpty := invalidKeys(nested, field.Type, prefix+key+".")
+			unknown, empty = append(unknown, inUnknown...), append(empty, inEmpty...)
+		case field.Type.Kind() != reflect.Struct && raw[key] == nil:
+			empty = append(empty, prefix+key)
+		default: // a value, which is checked when it is decoded
 		}
 	}
 
-	return unknown
+	return unknown, empty
 }
 
 func fieldByTag(t reflect.Type, key string) (reflect.StructField, bool) {
