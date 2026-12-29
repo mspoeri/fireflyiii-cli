@@ -58,7 +58,7 @@ func texts(values ...string) []any {
 // bookGroup books a transaction on date in December 2026 on f through the API, not the CLI, with one withdrawal for
 // each of splits, whose fields are added to the ones that the server needs. They share a new asset account. It returns
 // the splits in the order given; each split must have a description of its own.
-func (s *ToolsSuite) bookGroup(f *firefly, date string, splits ...map[string]any) []ownTransaction {
+func (s *toolsBase) bookGroup(f *firefly, date string, splits ...map[string]any) []ownTransaction {
 	s.T().Helper()
 
 	account, body := s.storeAccount(f), make([]any, 0, len(splits))
@@ -90,15 +90,15 @@ func (s *ToolsSuite) bookGroup(f *firefly, date string, splits ...map[string]any
 	return booked
 }
 
-// bookOne books a transaction of one split, see [ToolsSuite.bookGroup].
-func (s *ToolsSuite) bookOne(f *firefly, date string, fields map[string]any) ownTransaction {
+// bookOne books a transaction of one split, see [toolsBase.bookGroup].
+func (s *toolsBase) bookOne(f *firefly, date string, fields map[string]any) ownTransaction {
 	s.T().Helper()
 
 	return s.bookGroup(f, date, fields)[0]
 }
 
 // edit runs `ff3 tools edit-transactions --query query flags...` against f.
-func (s *ToolsSuite) edit(f *firefly, query string, flags ...string) dockerResult {
+func (s *toolsBase) edit(f *firefly, query string, flags ...string) dockerResult {
 	s.T().Helper()
 
 	return s.run(f, append([]string{"tools", "edit-transactions", "--query", query}, flags...)...)
@@ -106,7 +106,7 @@ func (s *ToolsSuite) edit(f *firefly, query string, flags ...string) dockerResul
 
 // found returns the journal ids of the splits that the query finds on f, in the order of the search, read through the
 // API.
-func (s *ToolsSuite) found(f *firefly, query string) []string {
+func (s *toolsBase) found(f *firefly, query string) []string {
 	s.T().Helper()
 
 	var journals []string
@@ -122,7 +122,7 @@ func (s *ToolsSuite) found(f *firefly, query string) []string {
 // snapshot returns all that the API of f tells about the transaction id: its attributes with all splits in their order,
 // its attachments, its piggy bank events and the links of its splits. Tags are sorted by name and the other lists by
 // ID, because the server does not keep their order.
-func (s *ToolsSuite) snapshot(f *firefly, id string) map[string]any {
+func (s *toolsBase) snapshot(f *firefly, id string) map[string]any {
 	s.T().Helper()
 
 	path := "/v1/transactions/" + id
@@ -143,7 +143,7 @@ func (s *ToolsSuite) snapshot(f *firefly, id string) map[string]any {
 }
 
 // allByID returns the entries of the list path on f, sorted by ID.
-func (s *ToolsSuite) allByID(f *firefly, path string) []any {
+func (s *toolsBase) allByID(f *firefly, path string) []any {
 	s.T().Helper()
 
 	items := s.apiAll(f, path, nil)
@@ -159,9 +159,9 @@ func sortTexts(list []any) {
 	})
 }
 
-// requireEdited requires that the transaction id on f is as in before, a [ToolsSuite.snapshot], except for its time of
+// requireEdited requires that the transaction id on f is as in before, a [toolsBase.snapshot], except for its time of
 // change and for want, the changes by journal id. want must start from the values in before.
-func (s *ToolsSuite) requireEdited(f *firefly, id string, before map[string]any, want map[string]edits) {
+func (s *toolsBase) requireEdited(f *firefly, id string, before map[string]any, want map[string]edits) {
 	s.T().Helper()
 
 	after := s.snapshot(f, id)
@@ -203,7 +203,7 @@ func sortedValue(value any) any {
 }
 
 // editLine returns the output line of the command for the result, the split and its changes.
-func (s *ToolsSuite) editLine(result string, split ownTransaction, changes edits) string {
+func (s *toolsBase) editLine(result string, split ownTransaction, changes edits) string {
 	s.T().Helper()
 
 	return s.jsonBody(map[string]any{
@@ -214,7 +214,7 @@ func (s *ToolsSuite) editLine(result string, split ownTransaction, changes edits
 
 // editLines returns the decoded lines of text, the output of the command. The tags in them are sorted, because their
 // order has no meaning.
-func (s *ToolsSuite) editLines(text string) []map[string]any {
+func (s *toolsBase) editLines(text string) []map[string]any {
 	s.T().Helper()
 
 	s.Require().True(text == "" || strings.HasSuffix(text, "\n"), "end of the output: %q", text)
@@ -236,7 +236,7 @@ func (s *ToolsSuite) editLines(text string) []map[string]any {
 
 // requireEditLines requires exit code 0 and exactly the lines want on stdout, in their order. Without want, stdout must
 // be empty.
-func (s *ToolsSuite) requireEditLines(res dockerResult, want ...string) {
+func (s *toolsBase) requireEditLines(res dockerResult, want ...string) {
 	s.T().Helper()
 
 	s.Require().Zero(res.exitCode, "exit code; stderr:\n%s", res.stderr)
@@ -252,7 +252,7 @@ var apiRequest = regexp.MustCompile(`"([A-Z]+ /api/v1/\S*) HTTP/`)
 
 // requestsDuring returns the requests to the API that f got while run was running, for example
 // `PUT /api/v1/transactions/12`, from the access log of its web server.
-func (s *ToolsSuite) requestsDuring(f *firefly, run func()) []string {
+func (s *toolsBase) requestsDuring(f *firefly, run func()) []string {
 	s.T().Helper()
 
 	first := s.markLog(f)
@@ -280,7 +280,7 @@ func (s *ToolsSuite) requestsDuring(f *firefly, run func()) []string {
 }
 
 // markLog sends a request to f that only leaves a unique text in its access log, and returns the text.
-func (s *ToolsSuite) markLog(f *firefly) string {
+func (s *toolsBase) markLog(f *firefly) string {
 	s.T().Helper()
 
 	mark := "e2e-mark-" + randomSuffix()
@@ -299,7 +299,7 @@ func changing(requests []string) []string {
 
 // requireSilent requires that the command with flags finds nothing to change on f: it prints nothing, ends with exit
 // code 0 and sends no change, with and without `--dry-run`.
-func (s *ToolsSuite) requireSilent(f *firefly, query string, flags ...string) {
+func (s *toolsBase) requireSilent(f *firefly, query string, flags ...string) {
 	s.T().Helper()
 
 	requests := s.requestsDuring(f, func() {
@@ -428,7 +428,7 @@ func (s *ToolsSuite) TestEditKeepsTheRest() {
 // bookFullSplits books a transaction of three splits on f that have a value in every field a user can set, with an
 // attachment and a link each. Only the second one has marker in its description, and it is reconciled. All have the
 // tags marker-1 and marker-2. The other transaction that it returns is the one the links lead to.
-func (s *ToolsSuite) bookFullSplits(f *firefly, marker string) ([]ownTransaction, ownTransaction) {
+func (s *toolsBase) bookFullSplits(f *firefly, marker string) ([]ownTransaction, ownTransaction) {
 	s.T().Helper()
 
 	budget := s.storeBudget(f)
@@ -521,7 +521,7 @@ func (s *ToolsSuite) TestEditNames() {
 
 // requireNameRefused requires that the command with flags fails on f with an error that shows existing, the spelling of
 // a name that is there, and leaves split, which the query finds, as it is, with and without `--dry-run`.
-func (s *ToolsSuite) requireNameRefused(f *firefly, split ownTransaction, query, existing string, flags ...string) {
+func (s *toolsBase) requireNameRefused(f *firefly, split ownTransaction, query, existing string, flags ...string) {
 	s.T().Helper()
 
 	s.Require().Equal([]string{split.journal}, s.found(f, query))
@@ -707,7 +707,7 @@ func (s *ToolsSuite) TestEditExpect() {
 }
 
 // inSearchOrder returns splits in the order in which the query finds them on f. The query must find exactly these.
-func (s *ToolsSuite) inSearchOrder(f *firefly, query string, splits ...ownTransaction) []ownTransaction {
+func (s *toolsBase) inSearchOrder(f *firefly, query string, splits ...ownTransaction) []ownTransaction {
 	s.T().Helper()
 
 	byJournal := map[string]ownTransaction{}
@@ -725,7 +725,7 @@ func (s *ToolsSuite) inSearchOrder(f *firefly, query string, splits ...ownTransa
 }
 
 // categories returns the names of all categories on f, read through the API.
-func (s *ToolsSuite) categories(f *firefly) []string {
+func (s *toolsBase) categories(f *firefly) []string {
 	s.T().Helper()
 
 	items := s.apiAll(f, "/v1/categories", nil)
@@ -878,7 +878,7 @@ func (s *ToolsSuite) TestEditOldData() {
 }
 
 // sql runs a statement in the database of f, for data that the API refuses. It must change one row.
-func (s *ToolsSuite) sql(f *firefly, statement string) {
+func (s *toolsBase) sql(f *firefly, statement string) {
 	s.T().Helper()
 
 	res, err := docker(s.T().Context(), "exec", f.name+fireflyDBSuffix, "psql", "-U", "firefly", "-d", "firefly", "-c",

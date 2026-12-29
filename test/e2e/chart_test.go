@@ -14,7 +14,7 @@ type ChartSuite struct {
 	groupSuite
 }
 
-// chartData is what one test of [ChartSuite] booked, see [ChartSuite.storeChartData].
+// chartData is what one test of [ChartSuite] booked, see [groupSuite.storeChartData].
 type chartData struct {
 	currency ownCurrency
 	// account is the asset account of all bookings, savings the one that a transfer goes to.
@@ -26,9 +26,9 @@ type chartData struct {
 	kept, exceeded, unlimited string
 }
 
-// storeNamed creates an object with a unique name on f through the API endpoint path, not the CLI, and returns its id
-// and name.
-func (s *ChartSuite) storeNamed(f *firefly, path string) (string, string) {
+// storeChartObject creates an object with a unique name on f through the API endpoint path, not the CLI, and returns
+// its id and name.
+func (s *groupSuite) storeChartObject(f *firefly, path string) (string, string) {
 	s.T().Helper()
 
 	name := "e2e chart " + randomSuffix()
@@ -40,17 +40,17 @@ func (s *ChartSuite) storeNamed(f *firefly, path string) (string, string) {
 // 5th, spends 10 on the 10th (budget kept, category), 3 on the 12th, 60 on the 14th (budget exceeded, category) and 8
 // on the 16th (budget unlimited), and moves 5 to savings on the 20th. Both limits are 50 for March. A withdrawal of
 // 1000 in April, with budget and category, must not be in any chart of March.
-func (s *ChartSuite) storeChartData(f *firefly) chartData {
+func (s *groupSuite) storeChartData(f *firefly) chartData {
 	s.T().Helper()
 
 	d := chartData{currency: s.storeOwnCurrency(f)}
 	d.account, d.accountName = s.storeCurrencyAccount(f, d.currency)
 	d.savings, d.savingsName = s.storeCurrencyAccount(f, d.currency)
-	categoryID, category := s.storeNamed(f, "/v1/categories")
+	categoryID, category := s.storeChartObject(f, "/v1/categories")
 	d.category = category
-	keptID, kept := s.storeNamed(f, "/v1/budgets")
-	exceededID, exceeded := s.storeNamed(f, "/v1/budgets")
-	unlimitedID, unlimited := s.storeNamed(f, "/v1/budgets")
+	keptID, kept := s.storeChartObject(f, "/v1/budgets")
+	exceededID, exceeded := s.storeChartObject(f, "/v1/budgets")
+	unlimitedID, unlimited := s.storeChartObject(f, "/v1/budgets")
 	d.kept, d.exceeded, d.unlimited = kept, exceeded, unlimited
 	for _, budget := range []string{keptID, exceededID} {
 		s.storeCurrencyLimit(f, budget, "2035-03-01", "2035-03-31", "50", d.currency)
@@ -79,7 +79,7 @@ func (s *ChartSuite) storeChartData(f *firefly) chartData {
 
 // chart runs `ff3 chart verb` for March 2035 with the further flags on f and returns the entries of the data sets
 // in the currency by their labels, with normalised amounts.
-func (s *ChartSuite) chart(f *firefly, currency ownCurrency, verb string,
+func (s *groupSuite) chart(f *firefly, currency ownCurrency, verb string,
 	flags ...string,
 ) map[string]map[string]string {
 	s.T().Helper()

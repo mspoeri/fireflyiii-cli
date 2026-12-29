@@ -36,7 +36,7 @@ func (s *BudgetsSuite) budget(f *firefly, id string) any {
 
 // budgetLimit returns the attributes of the limit limitID of the budget id on f, read through the API, or nil if it
 // does not exist.
-func (s *BudgetsSuite) budgetLimit(f *firefly, id, limitID string) any {
+func (s *groupSuite) budgetLimit(f *firefly, id, limitID string) any {
 	s.T().Helper()
 
 	data := s.apiData(f, "/v1/budgets/"+id+"/limits/"+limitID)

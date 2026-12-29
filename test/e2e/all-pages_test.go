@@ -14,15 +14,15 @@ const (
 	defaultPage = 50
 	// manyEntries is the number of entries of the long lists of [AllPagesSuite]: more than one page of [defaultPage].
 	manyEntries = 55
-	// manySplits is the number of splits of the manyEntries transactions of [AllPagesSuite.storeSplit], whose sizes
+	// manySplits is the number of splits of the manyEntries transactions of [allPagesBase.storeSplit], whose sizes
 	// repeat 1, 2 and 3.
 	manySplits = 18*(1+2+3) + 1
-	// singleTags is the number of tags of every transaction of [AllPagesSuite.storeSingle].
+	// singleTags is the number of tags of every transaction of [allPagesBase.storeSingle].
 	singleTags = 3
 	// smallSplits is the number of splits of the account small. Each has smallTags tags and smallAttachments attachments.
 	smallSplits, smallTags, smallAttachments = 5, 2, 3
 	// pageDay is the date of most transactions of the suite, so that their order does not follow from the date. Only
-	// the transactions of [AllPagesSuite.storeSingle] after the first defaultPage are on nextDay.
+	// the transactions of [allPagesBase.storeSingle] after the first defaultPage are on nextDay.
 	pageDay = "2026-03-01"
 	nextDay = "2026-03-02"
 )
@@ -30,9 +30,14 @@ const (
 // AllPagesSuite covers `--all`, which reads all pages of a list. It uses an instance of its own, because it checks
 // totals and lists of more than one page. [AllPagesSuite.SetupSuite] creates all objects; the tests only read them.
 type AllPagesSuite struct {
+	allPagesBase
+}
+
+// allPagesBase has the lists of more than one page, the functions that create their objects, and the checks.
+type allPagesBase struct {
 	groupSuite
 
-	// own is the instance of the suite.
+	// own is the instance that has the lists.
 	own *firefly
 	// single is the account of manyEntries transactions of one split with singleTags tags each, split the account of
 	// manyEntries transactions with manySplits splits, small the account of three transactions, the first with three
@@ -43,12 +48,17 @@ type AllPagesSuite struct {
 	marker, singleMarker, splitMarker, smallMarker, splitTag string
 }
 
-func (s *AllPagesSuite) SetupSuite() {
-	s.groupSuite.SetupSuite()
-	s.own = s.env.fresh(s.T())
+// prepare sets the instance f that gets the lists, and the unique texts in their entries.
+func (s *allPagesBase) prepare(f *firefly) {
+	s.own = f
 	s.marker = "e2eall" + randomSuffix()
 	s.singleMarker, s.splitMarker, s.smallMarker = "single"+s.marker, "split"+s.marker, "small"+s.marker
 	s.splitTag = "tag" + s.splitMarker
+}
+
+func (s *AllPagesSuite) SetupSuite() {
+	s.groupSuite.SetupSuite()
+	s.prepare(s.env.fresh(s.T()))
 
 	categories := make([]any, 0, manyEntries)
 	for range manyEntries {
@@ -59,16 +69,16 @@ func (s *AllPagesSuite) SetupSuite() {
 	s.storeSingle()
 	s.storeSplit()
 	s.storeBatch("transactions", []any{
-		s.transaction(s.small, s.smallMarker, pageDay, 3, "a"+s.marker, "b"+s.marker),
-		s.transaction(s.small, s.smallMarker, pageDay, 1, "a"+s.marker, "b"+s.marker),
-		s.transaction(s.small, s.smallMarker, pageDay, 1, "a"+s.marker, "b"+s.marker),
+		s.withdrawals(s.small, s.smallMarker, pageDay, 3, "a"+s.marker, "b"+s.marker),
+		s.withdrawals(s.small, s.smallMarker, pageDay, 1, "a"+s.marker, "b"+s.marker),
+		s.withdrawals(s.small, s.smallMarker, pageDay, 1, "a"+s.marker, "b"+s.marker),
 	})
 	s.storeAttachments()
 }
 
 // storeBatch creates bodies with one run of `ff3 group store --batch`, which is much faster than one run or request for
 // each, and requires that every line is ok.
-func (s *AllPagesSuite) storeBatch(group string, bodies []any) {
+func (s *allPagesBase) storeBatch(group string, bodies []any) {
 	s.T().Helper()
 
 	var stdin strings.Builder
@@ -81,14 +91,14 @@ func (s *AllPagesSuite) storeBatch(group string, bodies []any) {
 }
 
 // storeNamed creates an asset account with name in its name and returns its id.
-func (s *AllPagesSuite) storeNamed(name string) string {
+func (s *allPagesBase) storeNamed(name string) string {
 	s.T().Helper()
 
 	return s.str(s.apiStore(s.own, "/v1/accounts", assetAccount("e2e "+name)), "id")
 }
 
 // storeSingle creates the transactions of the account single: the first defaultPage on pageDay, the others on nextDay.
-func (s *AllPagesSuite) storeSingle() {
+func (s *allPagesBase) storeSingle() {
 	s.T().Helper()
 
 	tags := make([]string, 0, singleTags)
@@ -101,24 +111,24 @@ func (s *AllPagesSuite) storeSingle() {
 		if i >= defaultPage {
 			date = nextDay
 		}
-		bodies = append(bodies, s.transaction(s.single, s.singleMarker, date, 1, tags...))
+		bodies = append(bodies, s.withdrawals(s.single, s.singleMarker, date, 1, tags...))
 	}
 	s.storeBatch("transactions", bodies)
 }
 
 // storeSplit creates the transactions of the account split with 1, 2, 3, 1, ... splits.
-func (s *AllPagesSuite) storeSplit() {
+func (s *allPagesBase) storeSplit() {
 	s.T().Helper()
 
 	bodies := make([]any, 0, manyEntries)
 	for i := range manyEntries {
-		bodies = append(bodies, s.transaction(s.split, s.splitMarker, pageDay, 1+i%3, s.splitTag))
+		bodies = append(bodies, s.withdrawals(s.split, s.splitMarker, pageDay, 1+i%3, s.splitTag))
 	}
 	s.storeBatch("transactions", bodies)
 }
 
 // storeAttachments creates smallAttachments attachments without content for every split of the account small.
-func (s *AllPagesSuite) storeAttachments() {
+func (s *allPagesBase) storeAttachments() {
 	s.T().Helper()
 
 	splits := s.splitIDs(s.items(s.requireJSON(s.run(s.own, "accounts", "list-transaction", s.small)), "data"))
@@ -134,9 +144,9 @@ func (s *AllPagesSuite) storeAttachments() {
 	s.storeBatch("attachments", bodies)
 }
 
-// transaction returns the body of a transaction of splits withdrawals of 1 on date from the account source, whose
+// withdrawals returns the body of a transaction of splits withdrawals of 1 on date from the account source, whose
 // descriptions contain marker, each with tags.
-func (s *AllPagesSuite) transaction(source, marker, date string, splits int, tags ...string) map[string]any {
+func (s *allPagesBase) withdrawals(source, marker, date string, splits int, tags ...string) map[string]any {
 	s.T().Helper()
 
 	list := make([]any, 0, splits)
@@ -186,7 +196,7 @@ func searchList(query string, entries, splits, total int) pagedList {
 //   - A search with an operator such as tag_is counts and divides whole transactions.
 //   - A search with has_any_tag counts every tag of a split, so the same split can be on two pages. has_attachments
 //     counts the attachments in the same way, see [AllPagesSuite.TestRows].
-func (s *AllPagesSuite) longLists() map[string]pagedList {
+func (s *allPagesBase) longLists() map[string]pagedList {
 	return map[string]pagedList{
 		"categories":                  {args: []string{"categories", "list"}, entries: manyEntries, total: manyEntries},
 		"transactions without splits": accountList(s.single, manyEntries, manyEntries),
@@ -204,14 +214,14 @@ func (s *AllPagesSuite) longLists() map[string]pagedList {
 }
 
 // page returns page number of list in the default size, read with `--page`.
-func (s *AllPagesSuite) page(list pagedList, number int) any {
+func (s *allPagesBase) page(list pagedList, number int) any {
 	s.T().Helper()
 
 	return s.requireJSON(s.run(s.own, list.with("--page", strconv.Itoa(number))...))
 }
 
 // number returns the number name of meta.pagination in doc.
-func (s *AllPagesSuite) number(doc any, name string) int {
+func (s *allPagesBase) number(doc any, name string) int {
 	s.T().Helper()
 
 	value, ok := s.field(doc, "meta", "pagination", name).(json.Number)
@@ -223,7 +233,7 @@ func (s *AllPagesSuite) number(doc any, name string) int {
 }
 
 // splitIDs returns the journal ids of the splits of the transactions items.
-func (s *AllPagesSuite) splitIDs(items []any) []string {
+func (s *allPagesBase) splitIDs(items []any) []string {
 	s.T().Helper()
 
 	var ids []string
@@ -237,7 +247,7 @@ func (s *AllPagesSuite) splitIDs(items []any) []string {
 }
 
 // requireUnique requires that ids has count elements, each once.
-func (s *AllPagesSuite) requireUnique(ids []string, count int) {
+func (s *allPagesBase) requireUnique(ids []string, count int) {
 	s.T().Helper()
 
 	s.Require().Len(slices.Compact(slices.Sorted(slices.Values(ids))), len(ids), "an id is there twice: %v", ids)
@@ -246,7 +256,7 @@ func (s *AllPagesSuite) requireUnique(ids []string, count int) {
 
 // requireWhole requires that the run printed the whole list and nothing on stderr. The document must be the one that
 // the server gives for a page that is large enough for the list, apart from per_page and the links.
-func (s *AllPagesSuite) requireWhole(res dockerResult, list pagedList) {
+func (s *allPagesBase) requireWhole(res dockerResult, list pagedList) {
 	s.T().Helper()
 
 	doc := s.requireJSON(res)
@@ -390,7 +400,7 @@ const cutOff = "list is cut off"
 
 // requireCutOff requires that res has one warning about a cut-off list on stderr and nothing else there. shown is a
 // regular expression.
-func (s *AllPagesSuite) requireCutOff(res dockerResult, shown string, total int) {
+func (s *allPagesBase) requireCutOff(res dockerResult, shown string, total int) {
 	s.T().Helper()
 
 	s.Require().Zero(res.exitCode, "exit code; stderr:\n%s", res.stderr)

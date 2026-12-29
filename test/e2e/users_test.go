@@ -53,8 +53,8 @@ func userUpdate(role any, blocked bool) map[string]any {
 	return map[string]any{"email": newUserEmail(), "role": role, "blocked": blocked}
 }
 
-// attributes returns the attributes of the user id on f, read through the API, or nil if it does not exist.
-func (s *UsersSuite) attributes(f *firefly, id string) any {
+// user returns the attributes of the user id on f, read through the API, or nil if it does not exist.
+func (s *groupSuite) user(f *firefly, id string) any {
 	s.T().Helper()
 
 	data := s.apiData(f, "/v1/users/"+id)
@@ -89,7 +89,7 @@ func (s *UsersSuite) TestStore() {
 		s.Equal("users", s.str(stored, "data", "type"))
 		s.Equal(email, s.str(stored, "data", "attributes", "email"))
 		s.Equal(false, s.field(stored, "data", "attributes", "blocked"))
-		s.Equal(email, s.str(s.attributes(shared, s.str(stored, "data", "id")), "email"), "the user must exist")
+		s.Equal(email, s.str(s.user(shared, s.str(stored, "data", "id")), "email"), "the user must exist")
 	})
 
 	s.Run("store takes the JSON body from a file, with every writable field", func() {
@@ -100,7 +100,7 @@ func (s *UsersSuite) TestStore() {
 
 		stored := s.requireJSON(s.runWith(shared, cliInput{files: files}, "users", "store", s.inputPath("user.json")))
 
-		attributes := s.attributes(shared, s.str(stored, "data", "id"))
+		attributes := s.user(shared, s.str(stored, "data", "id"))
 		s.Require().NotNil(attributes, "the user must exist")
 		s.Equal(email, s.str(attributes, "email"))
 		s.Equal(true, s.field(attributes, "blocked"))
@@ -201,8 +201,8 @@ func (s *UsersSuite) TestUpdate() {
 
 		s.Equal(id, s.str(updated, "data", "id"))
 		s.Equal(email, s.str(updated, "data", "attributes", "email"))
-		s.Equal(email, s.str(s.attributes(shared, id), "email"))
-		s.Equal(other, s.str(s.attributes(shared, otherID), "email"), "the other user must not change")
+		s.Equal(email, s.str(s.user(shared, id), "email"))
+		s.Equal(other, s.str(s.user(shared, otherID), "email"), "the other user must not change")
 	})
 
 	s.Run("update takes the JSON body from a file and blocks the user", func() {
@@ -212,7 +212,7 @@ func (s *UsersSuite) TestUpdate() {
 
 		s.requireJSON(s.runWith(shared, cliInput{files: files}, "users", "update", id, s.inputPath("user.json")))
 
-		attributes := s.attributes(shared, id)
+		attributes := s.user(shared, id)
 		s.Equal(true, s.field(attributes, "blocked"))
 		s.Equal("email_changed", s.str(attributes, "blocked_code"))
 		s.Equal(email, s.str(attributes, "email"), "the email address must not change")
@@ -222,14 +222,14 @@ func (s *UsersSuite) TestUpdate() {
 	s.Run("update with a role keeps the current role", func() {
 		email := newUserEmail()
 		id := s.str(s.apiStore(shared, "/v1/users", `{"email":"`+email+`","role":"demo"}`), "id")
-		s.Require().Equal("demo", s.str(s.attributes(shared, id), "role"))
+		s.Require().Equal("demo", s.str(s.user(shared, id), "role"))
 
 		for _, role := range []string{"demo", "owner"} {
 			body := `{"email":"` + email + `","role":"` + role + `","blocked":false}`
 			updated := s.requireJSON(s.runWith(shared, cliInput{stdin: body}, "users", "update", id))
 
 			s.Equal("demo", s.field(updated, "data", "attributes", "role"), "role after %s", body)
-			s.Equal("demo", s.field(s.attributes(shared, id), "role"), "role after %s", body)
+			s.Equal("demo", s.field(s.user(shared, id), "role"), "role after %s", body)
 		}
 	})
 
@@ -237,7 +237,7 @@ func (s *UsersSuite) TestUpdate() {
 	// the API. A role sent later does not bring the old one back. That is why no test updates the owner.
 	s.Run("the API removes the role and unblocks the user without role and blocked on 6.7.23", func() {
 		id := s.storeBlockedDemoUser(shared)
-		before := s.attributes(shared, id)
+		before := s.user(shared, id)
 		s.Require().Equal("demo", s.str(before, "role"))
 		s.Require().Equal(true, s.field(before, "blocked"))
 		email := s.str(before, "email")
@@ -246,8 +246,8 @@ func (s *UsersSuite) TestUpdate() {
 			status, updated := s.api(shared, http.MethodPut, "/v1/users/"+id, body)
 
 			s.Require().Equal(http.StatusOK, status, "answer to %s: %v", body, updated)
-			s.Nil(s.field(s.attributes(shared, id), "role"), "role after %s", body)
-			s.Equal(false, s.field(s.attributes(shared, id), "blocked"), "blocked after %s", body)
+			s.Nil(s.field(s.user(shared, id), "role"), "role after %s", body)
+			s.Equal(false, s.field(s.user(shared, id), "blocked"), "blocked after %s", body)
 		}
 	})
 
@@ -257,30 +257,30 @@ func (s *UsersSuite) TestUpdate() {
 		status, updated := s.api(shared, http.MethodPut, "/v1/users/"+id, `{"role":"demo"}`)
 
 		s.Require().Equal(http.StatusOK, status, "answer: %v", updated)
-		attributes := s.attributes(shared, id)
+		attributes := s.user(shared, id)
 		s.Equal("demo", s.field(attributes, "role"))
 		s.Equal(false, s.field(attributes, "blocked"))
 	})
 
 	s.Run("update with null for blocked is rejected by the server and changes nothing", func() {
 		id := s.storeBlockedDemoUser(shared)
-		before, body := s.attributes(shared, id), userUpdate("demo", true)
+		before, body := s.user(shared, id), userUpdate("demo", true)
 		body["blocked"] = nil
 
 		res := s.runWith(shared, cliInput{stdin: s.jsonBody(body)}, "users", "update", id)
 
 		s.requireFailure(res, 1, `(?m)^error: firefly api: rejected: The blocked field must be true or false\.$`)
-		s.Equal(before, s.attributes(shared, id), "the user must not change")
+		s.Equal(before, s.user(shared, id), "the user must not change")
 	})
 
 	// Null is what get returns for a user without a role, so the recipe for users sends it.
 	s.Run("update with a null role changes a user without a role", func() {
 		id, body := s.storeUser(shared, newUserEmail()), userUpdate(nil, false)
-		s.Require().Nil(s.field(s.attributes(shared, id), "role"))
+		s.Require().Nil(s.field(s.user(shared, id), "role"))
 
 		s.requireJSON(s.runWith(shared, cliInput{stdin: s.jsonBody(body)}, "users", "update", id))
 
-		attributes := s.attributes(shared, id)
+		attributes := s.user(shared, id)
 		s.Equal(body["email"], s.field(attributes, "email"))
 		s.Nil(s.field(attributes, "role"))
 	})
@@ -290,7 +290,7 @@ func (s *UsersSuite) TestUpdate() {
 
 		s.requireJSON(s.runWith(shared, cliInput{stdin: s.jsonBody(userUpdate(nil, true))}, "users", "update", id))
 
-		attributes := s.attributes(shared, id)
+		attributes := s.user(shared, id)
 		s.Nil(s.field(attributes, "role"))
 		s.Equal(true, s.field(attributes, "blocked"))
 	})
@@ -303,7 +303,7 @@ func (s *UsersSuite) TestUpdate() {
 
 		s.requireJSON(s.runWith(shared, cliInput{stdin: s.jsonBody(body)}, "users", "update", id))
 
-		attributes := s.attributes(shared, id)
+		attributes := s.user(shared, id)
 		s.Equal(email, s.str(attributes, "email"))
 		s.Equal("demo", s.field(attributes, "role"))
 		s.Equal(true, s.field(attributes, "blocked"))
@@ -321,7 +321,7 @@ func (s *UsersSuite) TestUpdate() {
 
 		s.requireFailure(res, 1, `(?m)^error: firefly api: rejected: The email address has already been taken\.\n`+
 			`  email: The email address has already been taken\.$`)
-		s.Equal(email, s.str(s.attributes(shared, id), "email"), "the user must not change")
+		s.Equal(email, s.str(s.user(shared, id), "email"), "the user must not change")
 	})
 
 	s.Run("update of an unknown id is not found", func() {
@@ -340,8 +340,8 @@ func (s *UsersSuite) TestDelete() {
 
 		s.Require().Zero(res.exitCode, res.stderr)
 		s.Empty(res.stdout)
-		s.Nil(s.attributes(shared, id), "the user must be deleted")
-		s.NotNil(s.attributes(shared, kept), "the other user must be kept")
+		s.Nil(s.user(shared, id), "the user must be deleted")
+		s.NotNil(s.user(shared, kept), "the other user must be kept")
 	})
 
 	s.Run("delete of an unknown id is not found", func() {
@@ -363,7 +363,7 @@ func (s *UsersSuite) TestDelete() {
 		for _, i := range []int{0, 2} {
 			s.Equal("ok", lines[i].Result)
 			s.Equal("empty", lines[i].Kind)
-			s.Nil(s.attributes(shared, ids[i]), "the user must be deleted")
+			s.Nil(s.user(shared, ids[i]), "the user must be deleted")
 		}
 		s.Equal("failed", lines[1].Result)
 		s.Equal("not-found", lines[1].Kind)

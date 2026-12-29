@@ -26,7 +26,7 @@ func (s *CategoriesSuite) category(f *firefly, id string) any {
 }
 
 // categoryNames returns the names of all categories on f, read through the API.
-func (s *CategoriesSuite) categoryNames(f *firefly) []string {
+func (s *groupSuite) categoryNames(f *firefly) []string {
 	s.T().Helper()
 
 	categories := s.apiAll(f, "/v1/categories", nil)

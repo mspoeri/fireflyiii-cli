@@ -49,7 +49,7 @@ type export struct {
 }
 
 // exports returns the exports without filters except export-piggies, which 6.7.23 cannot answer (see TestMutations).
-func (s *DataSuite) exports() []export {
+func (s *groupSuite) exports() []export {
 	exportBill := func(group string) func(f *firefly) (string, map[string]string) {
 		return func(f *firefly) (string, map[string]string) {
 			id, name := s.storeBill(f, group, "2027-01-05")
@@ -150,7 +150,7 @@ func (s *DataSuite) exports() []export {
 
 // requireCSV requires exit code 0, nothing on stderr and a CSV file with the header line on stdout, and returns its
 // rows without the header.
-func (s *DataSuite) requireCSV(res dockerResult, header string) [][]string {
+func (s *groupSuite) requireCSV(res dockerResult, header string) [][]string {
 	s.T().Helper()
 
 	s.Require().Zero(res.exitCode, "exit code; stderr:\n%s", res.stderr)
@@ -168,7 +168,7 @@ func (s *DataSuite) requireCSV(res dockerResult, header string) [][]string {
 
 // requireSameBytes requires exit code 0 and that the output of an export is byte for byte the answer of
 // GET /api/v1/data/export/+path on f, read through the API.
-func (s *DataSuite) requireSameBytes(f *firefly, path string, res dockerResult) {
+func (s *groupSuite) requireSameBytes(f *firefly, path string, res dockerResult) {
 	s.T().Helper()
 
 	s.Require().Zero(res.exitCode, "exit code; stderr:\n%s", res.stderr)
@@ -178,7 +178,7 @@ func (s *DataSuite) requireSameBytes(f *firefly, path string, res dockerResult) 
 }
 
 // column returns the value of the first column name of header in row.
-func (s *DataSuite) column(header string, row []string, name string) string {
+func (s *groupSuite) column(header string, row []string, name string) string {
 	s.T().Helper()
 
 	i := slices.Index(strings.Split(header, ","), name)

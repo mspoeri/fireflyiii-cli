@@ -50,7 +50,7 @@ func piggyBank(name, accountID string) map[string]any {
 
 // fundedAccount creates an asset account with a unique name and an opening balance of 500 on f through the API, not
 // the CLI, and returns its id. Money can be put into a piggy bank only from a balance.
-func (s *PiggyBanksSuite) fundedAccount(f *firefly) string {
+func (s *groupSuite) fundedAccount(f *firefly) string {
 	s.T().Helper()
 
 	body := s.jsonBody(map[string]string{
@@ -65,7 +65,7 @@ func (s *PiggyBanksSuite) fundedAccount(f *firefly) string {
 }
 
 // piggy returns the attributes of the piggy bank id on f, read through the API, or nil if it does not exist.
-func (s *PiggyBanksSuite) piggy(f *firefly, id string) any {
+func (s *groupSuite) piggy(f *firefly, id string) any {
 	s.T().Helper()
 
 	data := s.apiData(f, "/v1/piggy-banks/"+id)
@@ -389,9 +389,9 @@ func (s *PiggyBanksSuite) TestUpdate() {
 	})
 }
 
-// storeGrouped creates a piggy bank on the account accountID in a new object group on f through the API, not the CLI,
-// and returns the id of the piggy bank and the id of the object group.
-func (s *PiggyBanksSuite) storeGrouped(f *firefly, accountID string) (string, string) {
+// storeGroupedPiggyBank creates a piggy bank on the account accountID in a new object group on f through the API, not
+// the CLI, and returns the id of the piggy bank and the id of the object group.
+func (s *groupSuite) storeGroupedPiggyBank(f *firefly, accountID string) (string, string) {
 	s.T().Helper()
 
 	body := piggyBank(newPiggyBankName(), accountID)
@@ -407,7 +407,7 @@ func (s *PiggyBanksSuite) TestIDs() {
 	for _, value := range []any{"", nil} {
 		test := removal{"object_group_title", value}
 		s.Run("update removes the object group: "+test.name(), func() {
-			id, _ := s.storeGrouped(shared, s.storeAccount(shared))
+			id, _ := s.storeGroupedPiggyBank(shared, s.storeAccount(shared))
 
 			s.requireJSON(s.runWith(shared, cliInput{stdin: s.jsonBody(map[string]any{test.field: value})}, "piggy-banks",
 				"update", id))
@@ -416,7 +416,7 @@ func (s *PiggyBanksSuite) TestIDs() {
 		})
 
 		s.Run("update leaves an empty ID to the server, which refuses it: "+removal{"object_group_id", value}.name(), func() {
-			id, group := s.storeGrouped(shared, s.storeAccount(shared))
+			id, group := s.storeGroupedPiggyBank(shared, s.storeAccount(shared))
 
 			res := s.runWith(shared, cliInput{stdin: s.jsonBody(map[string]any{"object_group_id": value})}, "piggy-banks",
 				"update", id)
@@ -432,7 +432,7 @@ func (s *PiggyBanksSuite) TestIDs() {
 		body["object_group_id"] = "0"
 		stored := s.requireJSON(s.runWith(shared, cliInput{stdin: s.jsonBody(body)}, "piggy-banks", "store"))
 		s.Nil(s.field(s.piggy(shared, s.str(stored, "data", "id")), "object_group_id"))
-		id, group := s.storeGrouped(shared, s.storeAccount(shared))
+		id, group := s.storeGroupedPiggyBank(shared, s.storeAccount(shared))
 
 		s.requireJSON(s.runWith(shared, cliInput{stdin: `{"object_group_id":"0"}`}, "piggy-banks", "update", id))
 
@@ -441,7 +441,7 @@ func (s *PiggyBanksSuite) TestIDs() {
 
 	// The flow of docs/scripting.md, get | jq | update.
 	s.Run("update takes the IDs of a get response", func() {
-		id, group := s.storeGrouped(shared, s.fundedAccount(shared))
+		id, group := s.storeGroupedPiggyBank(shared, s.fundedAccount(shared))
 		got := s.field(s.requireJSON(s.run(shared, "piggy-banks", "get", id)), "data", "attributes")
 		account := s.items(got, "accounts")[0]
 		body := s.jsonBody(map[string]any{

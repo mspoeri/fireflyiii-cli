@@ -62,7 +62,7 @@ func webhook(title string) map[string]any {
 
 // storeWebhook creates the webhook of [webhook] with a unique title on f through the API, not the CLI, and returns
 // its id and title.
-func (s *WebhooksSuite) storeWebhook(f *firefly) (string, string) {
+func (s *groupSuite) storeWebhook(f *firefly) (string, string) {
 	s.T().Helper()
 
 	title := newWebhookTitle()
@@ -102,7 +102,7 @@ func (s *WebhooksSuite) webhookTitles(f *firefly) []string {
 
 // storeOwnTransaction books a withdrawal from a new own asset account on f through the API, not the CLI, and returns
 // the id of its transaction group, the transactionId of `webhooks trigger-transaction`.
-func (s *WebhooksSuite) storeOwnTransaction(f *firefly) string {
+func (s *groupSuite) storeOwnTransaction(f *firefly) string {
 	s.T().Helper()
 
 	group, _ := s.storeTransaction(f, withdrawal(s.storeAccount(f), "e2e webhook "+randomSuffix(), "2026-12-03", "1"))
@@ -131,7 +131,7 @@ func (s *WebhooksSuite) triggered(f *firefly) string {
 }
 
 // messageIDs returns the ids of the messages of the webhook id on f, read through the API.
-func (s *WebhooksSuite) messageIDs(f *firefly, id string) []string {
+func (s *groupSuite) messageIDs(f *firefly, id string) []string {
 	s.T().Helper()
 
 	return s.ids(s.apiAll(f, "/v1/webhooks/"+id+"/messages", nil))
