@@ -57,7 +57,7 @@ ff3 transactions store lunch.json
 The [scripting guide](docs/scripting.md) starts with cases like these and goes on to CSV imports and bulk changes.
 
 > [!WARNING]
-> `ff3` never asks for confirmation. A `delete` is carried out at once. Only `data destroy`, `data purge` and
+> `ff3` never asks before it changes data. A `delete` is carried out at once. Only `data destroy`, `data purge` and
 > `users delete`, which delete in bulk, need `--yes`. `--dry-run` shows what a command would change, and changes nothing.
 
 ## Install
@@ -83,7 +83,15 @@ image](docs/reference.md#container) and how to [build from source](docs/referenc
 
 ## Connect
 
-Create a personal access token in Firefly III (user menu, "Remote access and tokens"), then:
+```sh
+ff3 init
+```
+
+It asks for the address of your Firefly III and for a personal access token, tests them, and saves the token in the
+keychain of your system. The [reference](docs/reference.md#set-up) has the details.
+
+In scripts and containers, set environment variables instead. Create the token in the user menu of Firefly III, under
+"Remote access and tokens":
 
 ```sh
 export FIREFLY_URL=https://firefly.example.com    # without /api
@@ -91,7 +99,7 @@ export FIREFLY_TOKEN=...
 ff3 about get
 ```
 
-A [config file](docs/reference.md#config-file) works too. [Known limits](docs/known-limits.md#known-limits) names the
+[Known limits](docs/known-limits.md#known-limits) names the
 Firefly III version that `ff3` is tested with.
 
 ## Help

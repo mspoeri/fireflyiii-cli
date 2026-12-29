@@ -9,6 +9,9 @@
 // in firefly_plan.go, the texts of the errors in firefly_errors.go. The commands of the group tools combine several
 // operations: tools.go lists them, and each one has a file: tools_edit.go and tools_link.go.
 //
+// The command init has a component of its own, [domain.Setup]: [NewInitCommand] and the dialogue are in init.go, the
+// address that the user types in init_address.go, and saving with the texts of its errors in init_save.go.
+//
 // It may import internal/domain, internal/port and internal/cli (for the Command type), and it must not import
 // internal/adapter. Options arrive as plain structs that a factory in cmd/internal/compose fills from the effective
 // configuration; a handler never reads flags, environment variables or the config file.

@@ -32,10 +32,12 @@ func LoadToken(ctx context.Context, cfg *CLIConfig, keychain port.Keychain) erro
 // keychainHint returns the way out of an error of the keychain.
 func keychainHint(err error) string {
 	switch {
-	case errors.Is(err, port.ErrURLEmpty), errors.Is(err, port.ErrURLInvalid):
+	case errors.Is(err, port.ErrURLEmpty):
+		return "run 'ff3 init', or set " + internal.EnvURL + " or --url"
+	case errors.Is(err, port.ErrURLInvalid):
 		return "set " + internal.EnvURL + " or --url"
 	case errors.Is(err, port.ErrTokenNotStored):
-		return "set " + internal.EnvToken
+		return "run 'ff3 init', or set " + internal.EnvToken
 	default:
 		return "set " + internal.EnvToken + ", or put the token into the config file"
 	}

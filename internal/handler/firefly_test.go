@@ -305,9 +305,9 @@ func (s *FireflySuite) TestSettings() {
 
 	s.Run("the message says how to set the setting, if that helps", func() {
 		for want, finding := range map[string]error{
-			"token is empty; set FIREFLY_TOKEN or --token":                            port.ErrTokenEmpty,
+			"token is empty; run 'ff3 init', or set FIREFLY_TOKEN or --token":         port.ErrTokenEmpty,
 			"token contains a line break or another invalid character":                port.ErrTokenInvalid,
-			"url is empty; set FIREFLY_URL or --url":                                  port.ErrURLEmpty,
+			"url is empty; run 'ff3 init', or set FIREFLY_URL or --url":               port.ErrURLEmpty,
 			"url is not an http or https URL; set FIREFLY_URL or --url":               port.ErrURLInvalid,
 			"url contains a query or a fragment; set FIREFLY_URL or --url without it": port.ErrURLQuery,
 			"timeout is negative; set FIREFLY_TIMEOUT or --timeout (0 for no limit)":  port.ErrTimeoutNegative,

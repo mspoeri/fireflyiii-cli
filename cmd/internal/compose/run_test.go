@@ -105,6 +105,7 @@ func (s *RunCLISuite) TestRunCLI() {
 
 		s.Require().NoError(err)
 		s.Contains(out, "version")
+		s.Contains(out, "\n  init ")
 		s.Contains(out, "Global flags:")
 		s.Contains(out, "[env FIREFLY_LOG_LEVEL]")
 	})
@@ -119,6 +120,18 @@ func (s *RunCLISuite) TestRunCLI() {
 
 			s.Equal(plain, viaFlag, args)
 		}
+	})
+
+	s.Run("init needs a terminal, and its help names the dry run", func() {
+		_, err := s.run([]string{"init"}, nil, nil)
+		s.Require().ErrorIs(err, apperror.ErrUsage)
+		s.Require().ErrorContains(err, "init: needs a terminal")
+
+		out, err := s.run([]string{"help", "init"}, nil, nil)
+
+		s.Require().NoError(err)
+		s.Contains(out, "Usage: ff3 [global flags] init [flags]\n")
+		s.Contains(out, "\nFlags:\n  --dry-run\n")
 	})
 
 	s.Run("command -h shows the command help with its environment variable", func() {
@@ -299,8 +312,10 @@ func (s *RunCLISuite) TestUnusableSettings() {
 		vars map[string]string
 		want string
 	}{
-		"nothing set": {nil, "token is empty; set FIREFLY_TOKEN or --token"},
-		"no address":  {map[string]string{"FIREFLY_TOKEN": token}, "url is empty; set FIREFLY_URL or --url"},
+		"nothing set": {nil, "token is empty; run 'ff3 init', or set FIREFLY_TOKEN or --token"},
+		"no address": {
+			map[string]string{"FIREFLY_TOKEN": token}, "url is empty; run 'ff3 init', or set FIREFLY_URL or --url",
+		},
 		"line break in the token": {
 			map[string]string{"FIREFLY_URL": address, "FIREFLY_TOKEN": token + "\n"},
 			"token contains a line break or another invalid character",

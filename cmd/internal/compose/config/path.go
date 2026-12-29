@@ -20,17 +20,24 @@ const (
 // Lstat has the signature of [os.Lstat].
 type Lstat func(path string) (fs.FileInfo, error)
 
-// filePath returns the path of the config file: byFlag, the value of --config, or else that of FIREFLY_CONFIG, or else
-// the default place. It returns an empty path if nothing is named and the default place has no file.
+// namedPath returns the path that the user has given: byFlag, the value of --config, or else that of FIREFLY_CONFIG.
+func namedPath(byFlag string, lookupEnv LookupEnv) string {
+	if byFlag != "" {
+		return byFlag
+	}
+	path, _ := lookupEnv(internal.EnvConfig)
+
+	return path
+}
+
+// filePath returns the path of the config file: [namedPath], or else the default place. It returns an empty path if
+// nothing is named and the default place has no file.
 //
 // A file in the default place that ff3 cannot know of is left out, because calls without a config file must work for
 // users without a usable home directory. Any other problem with it is an error: the file may turn on the read-only
 // mode, so it must not be ignored silently. A link that leads nowhere counts as a file, and reading it fails.
 func filePath(byFlag string, src Sources) (string, error) {
-	if byFlag != "" {
-		return byFlag, nil
-	}
-	if path, _ := src.LookupEnv(internal.EnvConfig); path != "" {
+	if path := namedPath(byFlag, src.LookupEnv); path != "" {
 		return path, nil
 	}
 	path := defaultPath(src.LookupEnv)

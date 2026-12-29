@@ -111,6 +111,7 @@ func (s *KeychainWireSuite) TestWhenOpened() {
 		"version":           {args: []string{"version"}},
 		"licenses":          {args: []string{"licenses"}},
 		"help":              {args: []string{"help"}},
+		"init":              {args: []string{"init"}, code: 2}, // it needs a terminal
 		"help of a command": {args: []string{"help", "about", "get"}},
 		"--help":            {args: []string{"about", "get", "--help"}},
 		"--help of a group": {args: []string{"about", "--help"}},
@@ -235,7 +236,7 @@ func (s *KeychainWireSuite) TestOtherAddress() {
 	got := s.run(vars, "", "--url", s.server.URL, "about", "get")
 
 	s.Require().EqualError(got.err, "invalid configuration: the keychain has no token for "+
-		s.server.URL+"; set FIREFLY_TOKEN")
+		s.server.URL+"; run 'ff3 init', or set FIREFLY_TOKEN")
 	s.Equal(1, s.opened)
 	s.Empty(s.sent)
 }

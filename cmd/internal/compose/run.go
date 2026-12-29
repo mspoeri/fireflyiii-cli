@@ -29,6 +29,9 @@ type CLIProcess struct {
 	StatFile        func(name string) (fs.FileInfo, error)
 	Stdin           io.Reader
 	StdinIsTerminal bool
+	// HideInput belongs to the terminal behind Stdin, and StderrIsTerminal reports that questions on Stderr can be seen.
+	HideInput        cli.RawMode
+	StderrIsTerminal bool
 	// GetSecret reads an entry of the keychain, and SetSecret writes one. RuntimeDir is the directory in which the session
 	// bus of the user can be, through which both reach the keychain; it is empty on a system whose keychain needs no bus.
 	GetSecret  func(service, account string) (string, error)
@@ -72,7 +75,11 @@ func RunCLI(ctx context.Context, p *CLIProcess) error {
 	streams := cli.IO{
 		In: p.Stdin, Out: p.Stdout, Err: p.Stderr, InIsTerminal: p.StdinIsTerminal, Open: p.OpenFile, Stat: p.StatFile,
 	}
-	commands := CLICommands(streams, &cfg, FireflyCommands(streams, logger, svc, specs, inv))
+	setup := SetupDomain(keychain, ConfigWriterAdapter(cfg.Init.Path), TesterAdapter(logger, cfg.Firefly))
+	prompt := cli.NewPrompt(p.Stdin, p.Stderr, p.HideInput)
+	commands := CLICommands(streams, &cfg, append(
+		[]cli.Command{InitCommand(streams, prompt, p.StdinIsTerminal && p.StderrIsTerminal, setup, &cfg)},
+		FireflyCommands(streams, logger, svc, specs, inv)...))
 
 	return cli.New(p.Stdout, config.CLIUsage(specs), commands...).Run(ctx, cfg.Command, cfg.Args)
 }

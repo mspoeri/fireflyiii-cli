@@ -4,10 +4,12 @@ package compose_test
 
 import (
 	"bytes"
+	"context"
 	"io"
 	"log/slog"
 	"strings"
 	"testing"
+	"testing/iotest"
 
 	"github.com/stretchr/testify/suite"
 
@@ -93,6 +95,59 @@ func (s *FactorySuite) TestCLICommands() {
 
 		s.Equal([]string{"version", "licenses", "about"}, names)
 	})
+}
+
+// setupPorts stands for the keychain, the config file and Firefly III. Everything works at once.
+type setupPorts struct{ port.ConnectionTester }
+
+func (setupPorts) Token(context.Context, string) (string, error) { return "t", nil }
+
+func (setupPorts) Store(context.Context, string, string) error { return nil }
+
+func (setupPorts) Find() (port.ConfigFileInfo, error) { return port.ConfigFileInfo{Path: "f"}, nil }
+
+func (setupPorts) Save(string, string, func() error) error { return nil }
+
+func (setupPorts) Check(string, string) error { return nil }
+
+func (setupPorts) Probe(context.Context, string) error { return nil }
+
+func (setupPorts) Version(context.Context, string, string) (string, error) { return "1", nil }
+
+func (s *FactorySuite) TestInit() {
+	logger := slog.New(slog.DiscardHandler)
+
+	s.Run("the timeout reaches the test of the connection", func() {
+		s.Require().ErrorIs(compose.TesterAdapter(logger, config.Firefly{Timeout: -1}).Check("https://f.test", "t"),
+			port.ErrTimeoutNegative)
+		s.Require().NoError(compose.TesterAdapter(logger, config.Firefly{Timeout: 1}).Check("https://f.test", "t"))
+	})
+
+	// Only a user with a current token can type "keep", so the token in the settings or in the keychain must be known.
+	for name, settings := range map[string]config.Firefly{
+		"the settings reach the command":               {URL: "https://f.test", Token: "t"},
+		"a token in the keychain is a current one too": {URL: "https://f.test", TokenInKeychain: true},
+	} {
+		s.Run(name, func() {
+			var out bytes.Buffer
+			in := iotest.OneByteReader(strings.NewReader("\n\x1b[200~keep\x1b[201~\r"))
+			prompt := cli.NewPrompt(in, &out, func() (func() error, error) {
+				return func() error { return nil }, nil
+			})
+			cfg := &config.CLIConfig{
+				Init:    config.Init{Path: "mine", NamedByFlag: true, Overrides: []string{"FIREFLY_URL"}},
+				Firefly: settings,
+			}
+			ports := setupPorts{}
+
+			command := compose.InitCommand(cli.IO{Err: &out}, prompt, true, compose.SetupDomain(ports, ports, ports), cfg)
+			s.Require().NoError(command.Run(s.T().Context(), nil))
+
+			s.Contains(out.String(), "keep for the current one")
+			s.Contains(out.String(), "ff3 uses FIREFLY_URL from your environment")
+			s.Contains(out.String(), "ff3 --config mine about get")
+		})
+	}
 }
 
 func TestFactories(t *testing.T) {

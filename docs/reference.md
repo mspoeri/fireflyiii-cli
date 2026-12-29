@@ -48,7 +48,7 @@ An argument that begins with a dash needs `--` in front, because nothing after `
 the tag `-x`. For a file whose name begins with a dash, write `./-name`.
 
 JSON inputs are checked before anything is sent. An input may be up to 10 MiB. If a required input is missing, the
-command fails; it does not wait for input from the terminal.
+command fails; it does not wait for input from the terminal. Only [`ff3 init`](#set-up) does.
 
 ### Accepted fields
 
@@ -152,7 +152,7 @@ it does not ask Firefly III, so it does not notice an ID that does not exist or 
 [Firefly III reports](scripting.md#create-entries).
 
 The group [`tools`](#tools) is the exception: its dry run reads from Firefly III, so it needs address and token, and
-its output is different.
+its output is different. The dry run of [`ff3 init`](#set-up) sends its tests too.
 
 ### Tools
 
@@ -305,8 +305,51 @@ the link: `--type Refund 12 7` means "12 (partially) refunds 7". It prints one l
 ### Confirmation
 
 `data destroy`, `data purge` and `users delete` delete data in bulk and run only with `--yes`, also with `--batch`.
-Without it, they fail with exit code 2 and send nothing. A dry run does not need it. No command asks a question, and no
-other command has this flag.
+Without it, they fail with exit code 2 and send nothing. A dry run does not need it. No
+other command has this flag, and only [`ff3 init`](#set-up) asks questions.
+
+## Set up
+
+`ff3 init` asks for the address of your Firefly III and for a token, tests both and saves them. The address goes into
+the [config file](#config-file), the token into the [keychain](#keychain):
+
+```console
+$ ff3 init
+This sets up ff3 for one Firefly III and writes /home/you/.config/ff3.yaml.
+
+Address of Firefly III, as in the browser: firefly.example.com
+
+Firefly III answers at https://firefly.example.com
+Your token will be sent to this address. If it is wrong, stop with Ctrl-C.
+
+Create a personal access token on this page ("Remote access and tokens" in the user menu):
+  https://firefly.example.com/profile/oauth
+Token (not shown):
+
+Connected to Firefly III 6.7.23.
+Waiting for the keychain; your system may ask for permission.
+Saved the token in the keychain, and the address in /home/you/.config/ff3.yaml.
+Try it: ff3 about get
+```
+
+- `ff3` sends the token only after the server has answered a request without a token as Firefly III does. This finds a
+  wrong address, but not a server that imitates Firefly III: read the address before you enter the token.
+- If the server does not answer or reports a server error, you can save without a test. If something else answers, you
+  cannot. For a server that lets only requests with a token through, use the variables or write the file yourself.
+- If the keychain cannot be used, `ff3 init` asks whether to save the token in the config file.
+- In an existing file, only `url` and `token` change. The other settings and the comments stay, blank lines and the
+  indentation do not. If the file is a link, the file behind it changes. The new file can be read only by you.
+- To change the address or the token, run it again. Enter takes the current address, and for the same address `keep`
+  takes the current token. So it also moves a token from the file to the keychain. A backup of the file can still have the old
+  token: delete such a token in Firefly III and create a new one.
+- `ff3 --config <file> init` and `FIREFLY_CONFIG` set up another file, which need not exist yet.
+- `--dry-run` asks and tests in the same way, but saves nothing. It prints one line with the file, the address and the
+  place of the token to stdout. It does not show whether the keychain can be used.
+- `--timeout` applies to the tests. `--read-only` does not prevent `ff3 init`, because it changes nothing in Firefly
+  III.
+- It needs a terminal, for stdin and for stderr, where the questions appear. In scripts and containers, set
+  `FIREFLY_URL` and `FIREFLY_TOKEN`, or write the config file.
+- Ctrl-C ends it. The message says whether the keychain may already have the token.
 
 ## Settings
 
@@ -336,8 +379,9 @@ A token in the config file belongs to no address: with `--url` or `FIREFLY_URL`,
 
 ### Keychain
 
-With `token: keychain`, `ff3` reads the token from the keychain of the system: the login keychain of macOS, or on Linux
-a keyring that offers the Secret Service, such as GNOME Keyring. The word `keychain` works in `FIREFLY_TOKEN` too.
+With `token: keychain`, which [`ff3 init`](#set-up) writes, `ff3` reads the token from the keychain of the system: the
+login keychain of macOS, or on Linux a keyring that offers the Secret Service, such as GNOME Keyring. The word
+`keychain` works in `FIREFLY_TOKEN` too.
 
 - The entry has the service name `ff3` and the address of Firefly III as its account, such as
   `https://firefly.example.com`. `ff3` looks for the address that it is about to call, so a token never goes to another
@@ -345,7 +389,9 @@ a keyring that offers the Secret Service, such as GNOME Keyring. The word `keych
 - `ff3` opens the keychain once for every command of Firefly III, as soon as the command line is parsed. That includes a
   [dry run](#dry-run), `--print-fields` and a change that read-only mode refuses: if the keychain cannot be used or has
   no token, they too end with exit code 2 and its message. The help and a wrong command, flag or number of arguments do
-  not open it.
+  not open it, and [`ff3 init`](#set-up) only when it needs it.
+- To remove an entry, use the tools of the system. On macOS:
+  `security delete-generic-password -s ff3 -a https://firefly.example.com`. `ff3` never deletes one.
 - The system can ask for a permission or for the password of the keychain. `ff3` waits one minute for the answer.
 - Without a desktop session, as in cron jobs, over SSH and in containers, there is often no keychain, or it is locked.
   Use `FIREFLY_TOKEN` or a token in the config file there.
@@ -384,7 +430,8 @@ error: usage error: accounts delete: not allowed with --read-only, because it ch
 
 ## Config file
 
-`ff3` reads its settings from the YAML file `~/.config/ff3.yaml`, if it exists. The names are those of the table above:
+`ff3` reads its settings from the YAML file `~/.config/ff3.yaml`, if it exists. [`ff3 init`](#set-up) creates it, or you
+write it yourself. The names are those of the table above:
 
 ```yaml
 ---
@@ -393,7 +440,7 @@ token: paste the token here
 timeout: 1m
 ```
 
-The file contains your token, so make it readable only for you:
+If the file contains your token, make it readable only for you:
 
 ```sh
 chmod 600 ~/.config/ff3.yaml
@@ -404,7 +451,7 @@ If `XDG_CONFIG_HOME` is set to an absolute path, the file is `ff3.yaml` in that 
 has an effect.
 
 A file that cannot be read is an error. So is a name that `ff3` does not know, a name without a value, and anything
-after a second `---`. A file that `--config` or `FIREFLY_CONFIG` names must exist.
+after a second `---`. A file that `--config` or `FIREFLY_CONFIG` names must exist, except for `ff3 init`.
 
 `ff3` skips the file in the default place without a message if it cannot reach the directory, for example because a
 service may not read home directories. A `read-only: true` in it then has no effect. For such a call, set
@@ -447,8 +494,8 @@ To see each request with its route, status and duration, use `ff3 --log-level de
 | Code | Meaning |
 | --- | --- |
 | 0 | Success. With `--batch`: every line is `ok`, or `planned` in a dry run, and has no `error` |
-| 1 | Firefly III refused a request or did not answer, a [report](#ids-in-reports) would ignore an ID, a command of `tools` found a reason not to make the change, something else answered in its place, an answer cannot be shown, a file cannot be read, a batch line is neither `ok` nor `planned`, or a batch or the wait for the keychain was interrupted |
-| 2 | Wrong command, flag, input or setting. Nothing was sent |
+| 1 | Firefly III refused a request or did not answer, a [report](#ids-in-reports) would ignore an ID, a command of `tools` found a reason not to make the change, something else answered in its place, an answer cannot be shown, a file cannot be read, a batch line is neither `ok` nor `planned`, a batch or the wait for the keychain was interrupted, or `ff3 init` was cancelled or could not save |
+| 2 | Wrong command, flag, input or setting, or no terminal for `ff3 init`. Nothing was sent |
 
 After code 1, earlier requests of the same call may have been carried out, and the failed request too:
 
@@ -466,7 +513,8 @@ In a pipe you only see the code of the last command, see
 ## Output
 
 Stdout contains only the answer of Firefly III, the request of a [dry run](#dry-run) or the results of a command of
-[`tools`](#tools). Errors and log lines go to stderr. Commands without an answer, such as `delete`, print nothing.
+[`tools`](#tools). Errors, log lines and the questions of `ff3 init` go to stderr. Commands without an answer, such as
+`delete`, print nothing.
 
 `attachments download` and the `data export-*` commands write the file to stdout, unchanged. If such a command fails,
 `> july.csv` leaves an empty file behind, because the shell creates it before `ff3` starts.

@@ -18,6 +18,7 @@ import (
 
 	"github.com/mspoeri/fireflyiii-cli/cmd/internal/compose"
 	"github.com/mspoeri/fireflyiii-cli/cmd/internal/exitcode"
+	"github.com/mspoeri/fireflyiii-cli/internal/cli"
 )
 
 func main() {
@@ -30,19 +31,21 @@ func main() {
 	// After the first signal, restore default handling so a second one terminates the process.
 	context.AfterFunc(ctx, stop)
 	err := compose.RunCLI(ctx, &compose.CLIProcess{
-		Args:            os.Args[1:],
-		LookupEnv:       os.LookupEnv,
-		ReadFile:        os.ReadFile,
-		Lstat:           os.Lstat,
-		OpenFile:        openFile,
-		StatFile:        statFile,
-		Stdin:           os.Stdin,
-		StdinIsTerminal: stdinIsTerminal(),
-		GetSecret:       keyring.Get,
-		SetSecret:       keyring.Set,
-		RuntimeDir:      runtimeDir(),
-		Stdout:          os.Stdout,
-		Stderr:          os.Stderr,
+		Args:             os.Args[1:],
+		LookupEnv:        os.LookupEnv,
+		ReadFile:         os.ReadFile,
+		Lstat:            os.Lstat,
+		OpenFile:         openFile,
+		StatFile:         statFile,
+		Stdin:            os.Stdin,
+		StdinIsTerminal:  isTerminal(os.Stdin),
+		HideInput:        hideInput,
+		StderrIsTerminal: isTerminal(os.Stderr),
+		GetSecret:        keyring.Get,
+		SetSecret:        keyring.Set,
+		RuntimeDir:       runtimeDir(),
+		Stdout:           os.Stdout,
+		Stderr:           os.Stderr,
 	})
 	stop()
 	if err != nil {
@@ -51,10 +54,13 @@ func main() {
 	}
 }
 
-// stdinIsTerminal reports whether standard input is an interactive terminal: a character device other than
-// /dev/null, which is what containers without -i and cron jobs provide.
-func stdinIsTerminal() bool {
-	info, err := os.Stdin.Stat()
+// hideInput stops the terminal behind standard input from showing what is typed.
+func hideInput() (func() error, error) { return cli.TerminalRawMode(int(os.Stdin.Fd()))() }
+
+// isTerminal reports whether f is an interactive terminal: a character device other than /dev/null, which is what
+// containers without -i and cron jobs provide as standard input.
+func isTerminal(f *os.File) bool {
+	info, err := f.Stat()
 	if err != nil || info.Mode()&os.ModeCharDevice == 0 {
 		return false
 	}
