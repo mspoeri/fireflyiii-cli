@@ -17,7 +17,8 @@ once, without a question. [`--dry-run`](reference.md#dry-run) shows what a comma
 - `recurrences update` replaces the list of transactions: it deletes every transaction that is not in your list with its
   right `id`. An entry with the `id` `"0"`, or with one that does not exist, can count as a new transaction. If it is
   incomplete, the update fails after the others are deleted. If none is left, `recurrences get` and `recurrences list`
-  fail until you delete the recurrence. An entry [without `id`](scripting.md#change-entries) deletes nothing.
+  fail until you delete the recurrence. An entry [without `id`](scripting.md#change-entries) deletes nothing. If your
+  list names all transactions but one, an entry with a wrong `id` changes that one.
 - `users update` with `"role": null` removes the [role](scripting.md#users), and the API cannot give it back.
 - `preferences store` with `null`, an empty text or only spaces as `data` deletes the preference of that name. Firefly
   III can create it again with its default value. `language` and `locale` are not deleted: the command ends with a server

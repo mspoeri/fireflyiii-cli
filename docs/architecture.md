@@ -481,7 +481,7 @@ effect:
 | Refused | Reason |
 | --- | --- |
 | Bytes that are not UTF-8, a byte order mark at the start, an unpaired surrogate such as `\ud800` | PHP cannot parse such a body: the server treats it as empty and may report success |
-| No value, a syntax error, more than one value | A body is exactly one JSON value |
+| No value, a syntax error, more than one value | The same: the server treats such a body as empty |
 | Duplicate fields, at every level | The server applies only the last one |
 
 **Everything that depends on the API** is checked last, by the adapter (`binding.go`, `body.go`):
@@ -489,9 +489,9 @@ effect:
 | Part | Refused | Reason |
 | --- | --- | --- |
 | Path, an ID | Anything but a number from 1 to 2147483646 in digits | The server reads only the leading number, so `accounts delete "1 x"` would delete the account 1. It reads a larger number as 2147483646, except for users |
-| Path, anything else | Empty, `.` and `..` | `tags/..` would be the list of tags |
-| Query names | Unknown; required and missing | In a batch the names come from the user |
-| Query values | Empty or only spaces; the wrong type; not in the enum | The server drops an empty filter and returns everything |
+| Path, anything else | Empty, `.` and `..` | The request would have another path: with an empty tag or `.`, it is `tags/`, the list of tags |
+| Query names | Unknown; required and missing | In a batch the names come from the user, and the server ignores a name that it does not know |
+| Query values | Empty or only spaces; the wrong type; not in the enum | The server drops many empty filters and returns everything |
 | Query values and body fields with [the name of an ID](firefly-iii-api.md#ids) | Anything but digits, and more than 64 bits; in the query also 0 | The server reads `1e1` as 10 and `abc` as no ID: a transaction gets another account, and a filter is dropped |
 | Path and query values with the format `date` | Anything but an existing day `YYYY-MM-DD` | The server reads some values as another day: `exchange-rates delete-on-date` with `2026-01-0x` would delete the rate of 2025-12-31 |
 | Body fields | Unknown; values of a wrong type or not in the enum | The server ignores unknown fields: with `nmae` for `name`, an update would report success and change nothing |
@@ -499,8 +499,8 @@ effect:
 | Body fields | Missing, if the overlay lists them under [`x-ff3-required`](firefly-iii-api.md#required-body-fields) | Their values are lost without an error: an update of a user without `role` removes the role |
 
 - `null` is accepted in every field, but not as the whole body, and an ID in a body can be `""` or 0: these remove a
-  link. The exception is a field called `id`, the ID of the object itself: with `""` or `null`, the server deletes the
-  transaction of a recurrence.
+  link. The exception is a field called `id`, the ID of the object itself: with `""` or `null`, the server can
+  delete the transaction of a recurrence.
 - The bytes of the input are sent unchanged. Re-encoding the parsed value would lose an explicit `null`.
 - `--print-fields` uses the same Go types as the check, so every printed field is accepted.
 
