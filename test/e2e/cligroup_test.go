@@ -39,8 +39,6 @@ const (
 	envReadOnly  = "FIREFLY_READ_ONLY"
 	// unknownID is an object id that no instance of a test run reaches.
 	unknownID = "999999999"
-	// notAnID is the reason to refuse an ID.
-	notAnID = "an ID is a number from 1 to 2147483646, written in digits only"
 )
 
 // cliInput is what one CLI run gets besides its arguments.
@@ -157,210 +155,13 @@ func (s *groupSuite) requireJSONStream(res dockerResult) []any {
 	}
 }
 
-// Section headers of an operation help.
+// The layout of the Flags section of an operation help.
 const (
-	helpArguments  = "Arguments:"
-	helpFlags      = "Flags:"
-	helpBodyFields = "Body fields (JSON from stdin or files):"
-	helpRawBody    = "Body: raw bytes from stdin or one file"
-	helpExamples   = "Examples:"
 	// helpIndent is the indent of an entry line; descriptions and value lists are indented by two of them and more.
 	helpIndent = "  "
 	// helpDetail is the indent of the description line and of the value list of an entry.
 	helpDetail = "        "
-	// helpOneOf starts the value list of an enum flag, after helpDetail.
-	helpOneOf = "one of: "
-	// helpKey starts the line with the batch query key of a flag, after helpDetail.
-	helpKey = "batch query key: "
 )
-
-// helpFlag is one entry of the Flags section of an operation help, without its description text, which tests do not
-// assert.
-type helpFlag struct {
-	// entry is the entry line without its indent: `--<flag>`, then the type word unless the flag is boolean, for
-	// example `--type string` or `--accounts integer (repeatable)`.
-	entry string
-	// oneOf is the value list of an enum flag as printed after `one of: `, in spec order; empty for other flags.
-	oneOf string
-	// required tells whether the description line ends with `(required)`.
-	required bool
-	// key is the name of the parameter in the query of a batch envelope, as printed after `batch query key: `. It is
-	// empty for a flag of the same name, whose entry has no such line.
-	key string
-}
-
-// batchFlag returns the entry of `--batch`, which follows the API flags of every operation that supports batch mode.
-func batchFlag() helpFlag {
-	return helpFlag{entry: "--batch"}
-}
-
-// operationHelp is the layout of `ff3 help <group> <verb>` apart from the summary and the description texts.
-type operationHelp struct {
-	// usage is the whole usage line.
-	usage string
-	// args are the path arguments as `<name>`, in path order.
-	args []string
-	// flags are the entries of the Flags section in order, without `--all` and those that the fields below stand for:
-	// `--print-fields`, `--dry-run` and `--yes`. These follow in this order, and an operation without them must not list
-	// them. An operation with `--page` must list `--all` in front of `--batch`.
-	flags []helpFlag
-	// body are the top-level body fields of a JSON body in spec order; nil for an operation without a JSON body. An
-	// operation with a JSON body must list `--print-fields` and `--dry-run`.
-	body []string
-	// rawBody tells whether the operation takes a binary body. Such an operation must list `--dry-run`.
-	rawBody bool
-	// changes tells that an operation without a body changes something, so it must list `--dry-run`.
-	changes bool
-	// confirm tells whether the operation must list `--yes`.
-	confirm bool
-	// examples tells whether the help ends with two examples: a call with `--dry-run`, then the same call without it.
-	examples bool
-}
-
-// allFlags returns the entries of the whole Flags section: flags with `--all`, then the ones that the other fields
-// stand for.
-func (h *operationHelp) allFlags() []helpFlag {
-	flags := slices.Clone(h.flags)
-	if slices.Contains(flags, helpFlag{entry: "--page integer"}) {
-		if batch := slices.Index(flags, batchFlag()); batch >= 0 {
-			flags = slices.Insert(flags, batch, helpFlag{entry: allFlag})
-		}
-	}
-	if h.body != nil {
-		flags = append(flags, helpFlag{entry: printFields})
-	}
-	if h.body != nil || h.rawBody || h.changes {
-		flags = append(flags, helpFlag{entry: dryRun})
-	}
-	if h.confirm {
-		flags = append(flags, helpFlag{entry: confirmFlag})
-	}
-
-	return flags
-}
-
-// requireOperationHelp requires exit code 0 and an operation help with the layout want on stdout: the usage line, a
-// blank line, a summary, a blank line, then exactly the sections of want, each ended by a blank line or the end.
-func (s *groupSuite) requireOperationHelp(res dockerResult, want operationHelp) {
-	s.T().Helper()
-
-	s.Require().Zero(res.exitCode, "exit code; stderr:\n%s", res.stderr)
-	lines := strings.Split(strings.TrimSuffix(res.stdout, "\n"), "\n")
-	s.Require().GreaterOrEqual(len(lines), 4, "help:\n%s", res.stdout)
-	s.Require().Equal(want.usage, lines[0], "usage line; help:\n%s", res.stdout)
-	s.Require().Empty(lines[1], "line after the usage line; help:\n%s", res.stdout)
-	s.Require().NotEmpty(lines[2], "summary; help:\n%s", res.stdout)
-	s.Require().Empty(lines[3], "line after the summary; help:\n%s", res.stdout)
-
-	want.flags = want.allFlags()
-	headers, sections := s.helpSections(lines[4:])
-	var wantHeaders []string
-	if len(want.args) > 0 {
-		wantHeaders = append(wantHeaders, helpArguments)
-		s.Require().Equal(want.args, s.helpArgs(sections[helpArguments]), "arguments; help:\n%s", res.stdout)
-	}
-	if len(want.flags) > 0 {
-		wantHeaders = append(wantHeaders, helpFlags)
-		s.Require().Equal(want.flags, s.helpFlagEntries(sections[helpFlags]), "flags; help:\n%s", res.stdout)
-	}
-	if want.body != nil {
-		wantHeaders = append(wantHeaders, helpBodyFields)
-		fields := make([]string, 0, len(want.body))
-		for _, field := range want.body {
-			fields = append(fields, helpIndent+field)
-		}
-		s.Require().Equal(fields, sections[helpBodyFields], "body fields; help:\n%s", res.stdout)
-	}
-	if want.rawBody {
-		wantHeaders = append(wantHeaders, helpRawBody)
-		s.Require().Empty(sections[helpRawBody], "lines after %q; help:\n%s", helpRawBody, res.stdout)
-	}
-	if want.examples {
-		wantHeaders = append(wantHeaders, helpExamples)
-		s.Require().Len(sections[helpExamples], 2, "examples; help:\n%s", res.stdout)
-		first, second := sections[helpExamples][0], sections[helpExamples][1]
-		s.Require().Contains(first, " "+dryRun, "first example")
-		s.Require().Equal(strings.Replace(first, " "+dryRun, "", 1), second, "second example")
-	}
-	s.Require().Equal(wantHeaders, headers, "sections; help:\n%s", res.stdout)
-}
-
-// helpSections splits the lines of an operation help after its summary into sections: a header line without indent,
-// then its lines up to a blank line or the end. It returns the headers in order and the lines of each.
-func (s *groupSuite) helpSections(lines []string) ([]string, map[string][]string) {
-	s.T().Helper()
-
-	var headers []string
-	sections := map[string][]string{}
-	for i := 0; i < len(lines); i++ {
-		header := lines[i]
-		s.Require().NotEmpty(header, "blank line %d instead of a section header in %q", i, lines)
-		s.Require().False(strings.HasPrefix(header, " "), "line %q instead of a section header", header)
-		s.Require().NotContains(sections, header, "section %q twice", header)
-		headers = append(headers, header)
-		sections[header] = []string{}
-		for i+1 < len(lines) && lines[i+1] != "" {
-			i++
-			sections[header] = append(sections[header], lines[i])
-		}
-		i++
-	}
-
-	return headers, sections
-}
-
-// helpArgs returns the entries of the Arguments section lines, each followed by exactly one description line.
-func (s *groupSuite) helpArgs(lines []string) []string {
-	s.T().Helper()
-
-	var args []string
-	for i := 0; i < len(lines); i += 2 {
-		s.Require().True(isHelpEntry(lines[i]), "argument entry %q", lines[i])
-		s.Require().Less(i+1, len(lines), "no description after argument %q", lines[i])
-		s.Require().True(strings.HasPrefix(lines[i+1], helpDetail), "description of argument %q: %q", lines[i],
-			lines[i+1])
-		args = append(args, strings.TrimPrefix(lines[i], helpIndent))
-	}
-
-	return args
-}
-
-// helpFlagEntries returns the entries of the Flags section lines: each entry line is followed by its description
-// line, for an enum flag by its `one of:` line, for a flag whose parameter has another name by the `batch query key:`
-// line, and for `--batch` by further lines with its example.
-func (s *groupSuite) helpFlagEntries(lines []string) []helpFlag {
-	s.T().Helper()
-
-	var flags []helpFlag
-	for i := 0; i < len(lines); i++ {
-		s.Require().True(isHelpEntry(lines[i]), "flag entry %q", lines[i])
-		flag := helpFlag{entry: strings.TrimPrefix(lines[i], helpIndent)}
-		s.Require().Less(i+1, len(lines), "no description after flag %q", lines[i])
-		i++
-		s.Require().True(strings.HasPrefix(lines[i], helpDetail), "description of flag %q: %q", flag.entry, lines[i])
-		flag.required = strings.HasSuffix(lines[i], "(required)")
-		if i+1 < len(lines) && strings.HasPrefix(lines[i+1], helpDetail+helpOneOf) {
-			i++
-			flag.oneOf = strings.TrimPrefix(lines[i], helpDetail+helpOneOf)
-		}
-		if i+1 < len(lines) && strings.HasPrefix(lines[i+1], helpDetail+helpKey) {
-			i++
-			flag.key = strings.TrimPrefix(lines[i], helpDetail+helpKey)
-		}
-		// The example line of --batch and its wording belong to [BatchExampleSuite].
-		for flag == batchFlag() && i+1 < len(lines) && strings.HasPrefix(lines[i+1], helpDetail) {
-			i++
-		}
-		flags = append(flags, flag)
-	}
-
-	return flags
-}
-
-// isHelpEntry tells whether line is an entry line of an operation help: indented by exactly [helpIndent].
-func isHelpEntry(line string) bool {
-	return strings.HasPrefix(line, helpIndent) && len(line) > len(helpIndent) && line[len(helpIndent)] != ' '
-}
 
 // decodeJSON requires that data holds exactly one JSON value and returns it, with numbers as [json.Number].
 func (s *groupSuite) decodeJSON(data []byte) any {
@@ -1199,10 +1000,4 @@ func (s *groupSuite) decimals(v any, path ...string) map[string]string {
 	}
 
 	return out
-}
-
-// missingFlagsLine returns the usage error line of the command `group verb` for the missing required flags, such as
-// `flags --start, --end`.
-func missingFlagsLine(command, missing string) string {
-	return "error: usage error: " + command + ": missing " + missing + ", see 'ff3 help " + command + "'"
 }
