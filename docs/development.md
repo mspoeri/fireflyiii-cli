@@ -103,7 +103,7 @@ have. The helpers are `startTerminal` in `cmd/ff3/init_integration_test.go`, for
 - Wait for each question before you answer it. What is typed earlier can be shown, or be lost.
 - Press Enter with `\r`, as a keyboard does.
 - Send a token with the marks that a terminal puts around pasted text, as `paste` in `terminal_test.go` does. Without
-  them, `ff3 init` asks for a [code](architecture.md#reading-from-the-terminal) first.
+  them, `ff3 init` asks for a [code](architecture.md#terminal-input) first.
 - For the texts and branches of the dialogue, a terminal is not needed: `init_test.go` in `internal/handler` and
   `InitWireSuite` in `cmd/internal/compose` pass the answers as lines.
 
