@@ -1,6 +1,6 @@
 ---
-# At most one pull request per update type (patch, minor, major), directory and week. The tools modules have their
-# own directories so that a linter update does not hold back updates of the production dependencies.
+# Updates are grouped by type (patch, minor, major). The tools modules have a block of their own so that a linter update
+# does not hold back updates of the production dependencies. docker and npm have one dependency each, so no groups.
 version: 2
 
 updates:
@@ -10,7 +10,6 @@ updates:
       interval: weekly
     cooldown:
       default-days: 3
-    open-pull-requests-limit: 5
     commit-message:
       prefix: build(deps)
     groups:
@@ -25,12 +24,11 @@ updates:
         update-types: [major]
 
   - package-ecosystem: gomod
-    directory: /tools
+    directories: [/tools, /.github/tools]
     schedule:
       interval: weekly
     cooldown:
       default-days: 3
-    open-pull-requests-limit: 5
     commit-message:
       prefix: chore(deps)
     groups:
@@ -44,33 +42,12 @@ updates:
         patterns: ["*"]
         update-types: [major]
 
-  - package-ecosystem: gomod
-    directory: /.github/tools
-    schedule:
-      interval: weekly
-    cooldown:
-      default-days: 3
-    open-pull-requests-limit: 5
-    commit-message:
-      prefix: chore(deps)
-    groups:
-      go-ci-patch:
-        patterns: ["*"]
-        update-types: [patch]
-      go-ci-minor:
-        patterns: ["*"]
-        update-types: [minor]
-      go-ci-major:
-        patterns: ["*"]
-        update-types: [major]
-
   - package-ecosystem: github-actions
     directories: ["/", "/.github/actions/*"]
     schedule:
       interval: weekly
     cooldown:
       default-days: 3
-    open-pull-requests-limit: 5
     commit-message:
       prefix: ci(deps)
     groups:
@@ -90,19 +67,8 @@ updates:
       interval: weekly
     cooldown:
       default-days: 3
-    open-pull-requests-limit: 5
     commit-message:
       prefix: build(deps)
-    groups:
-      docker-patch:
-        patterns: ["*"]
-        update-types: [patch]
-      docker-minor:
-        patterns: ["*"]
-        update-types: [minor]
-      docker-major:
-        patterns: ["*"]
-        update-types: [major]
 
   - package-ecosystem: npm
     directory: /.github/tools
@@ -110,16 +76,5 @@ updates:
       interval: weekly
     cooldown:
       default-days: 3
-    open-pull-requests-limit: 5
     commit-message:
       prefix: chore(deps)
-    groups:
-      npm-patch:
-        patterns: ["*"]
-        update-types: [patch]
-      npm-minor:
-        patterns: ["*"]
-        update-types: [minor]
-      npm-major:
-        patterns: ["*"]
-        update-types: [major]
