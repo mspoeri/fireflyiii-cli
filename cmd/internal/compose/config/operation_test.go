@@ -642,6 +642,30 @@ func (s *OperationSuite) TestErrors() {
 	})
 }
 
+func (s *OperationSuite) TestGuardInsideValueRefusedOnlyByItsOperation() {
+	specs := []cli.OperationSpec{
+		{Group: "g", Verb: "with", Changes: true, Params: []cli.ParamSpec{
+			{Flag: "note", Name: "note"}, {Flag: "expect", Name: "expect", Guard: true},
+		}},
+		{Group: "g", Verb: "without", Changes: true, Params: []cli.ParamSpec{{Flag: "note", Name: "note"}}},
+	}
+	for _, value := range []string{"a --expect 5", "--expect 5", "--expect=5", "--expect"} {
+		s.Run(value, func() {
+			_, err := config.LoadOperation("g", []string{"with", "--note", value}, specs)
+
+			s.Require().EqualError(err, "usage error: g with: the flag --expect is part of the value of --note; "+
+				"give it separately, or write --note=<value>, see 'ff3 help g with'")
+
+			for _, args := range [][]string{{"with", "--note=" + value}, {"without", "--note", value}} {
+				inv, err := config.LoadOperation("g", args, specs)
+
+				s.Require().NoError(err, args)
+				s.Equal(map[string][]string{"note": {value}}, inv.Query)
+			}
+		})
+	}
+}
+
 func (s *OperationSuite) usage(command, verb string) string {
 	s.T().Helper()
 	var out bytes.Buffer

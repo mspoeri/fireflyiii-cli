@@ -159,15 +159,22 @@ func (p *operationParser) flags() map[string]flagDef {
 }
 
 // note remembers a flag, and the first mistake that is reported only if the rest can be parsed: a flag that is given
-// again without being a list, and a switch or a global flag inside a value, as in --query "{} --dry-run". A reading
-// operation takes any text as a value, such as a search for "pay --yes now". No error repeats a value, which can hold a
-// token. A switch counts as repeated too: with the last value alone, --dry-run --dry-run=false would send the request.
+// again without being a list, and a switch, a global flag or a guard inside a value, as in --query "{} --dry-run". A
+// reading operation takes any text as a value, such as a search for "pay --yes now". No error repeats a value, which
+// can hold a token. A switch counts as repeated too: with the last value alone, --dry-run --dry-run=false would send
+// the request.
 func (p *operationParser) note(given givenFlag, isList bool) {
 	if p.given[given.name] && !isList {
 		p.repeated = cmp.Or(p.repeated, operationError(p.spec, "--"+given.name+" given more than once"))
 	}
 	p.given[given.name] = true
-	if inside := quotedFlag(given.value); inside != "" && given.separate && p.spec.Changes {
+	var guards []string
+	for i := range p.spec.Params {
+		if p.spec.Params[i].Guard {
+			guards = append(guards, p.spec.Params[i].Flag)
+		}
+	}
+	if inside := quotedFlag(given.value, guards...); inside != "" && given.separate && p.spec.Changes {
 		p.quoted = cmp.Or(p.quoted, operationError(p.spec, fmt.Sprintf(
 			"the flag %s is part of the value of --%s; give it separately, or write --%s=<value>",
 			inside, given.name, given.name)))

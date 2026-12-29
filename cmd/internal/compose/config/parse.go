@@ -87,26 +87,27 @@ func setFlag(def flagDef, given givenFlag) error {
 	return def.set(given)
 }
 
-// isReserved tells whether arg is a switch of any operation, a global flag or a request for help. It can have one or
-// two dashes and a value of its own.
-func isReserved(arg string) bool {
+// isReserved tells whether arg is a switch of any operation, a global flag, one of the guards or a request for help. It
+// can have one or two dashes and a value of its own.
+func isReserved(arg string, guards ...string) bool {
 	name, ok := strings.CutPrefix(arg, "-")
 	if !ok {
 		return false
 	}
 	name, _, _ = strings.Cut(strings.TrimPrefix(name, "-"), "=")
 
-	return name == "h" || name == "help" || slices.Contains(GlobalFlags(), name) ||
+	return name == "h" || name == "help" || slices.Contains(GlobalFlags(), name) || slices.Contains(guards, name) ||
 		slices.ContainsFunc(switches(&cli.OperationSpec{}, &cli.Invocation{}), func(s operationSwitch) bool {
 			return s.name == name
 		})
 }
 
-// quotedFlag returns the first switch or global flag among the words of arg, without its value, or an empty string.
+// quotedFlag returns the first switch, global flag or guard among the words of arg, without its value, or an empty
+// string. The guards are the names of the flags that only this operation has, see [cli.ParamSpec].
 // Quotes, or a variable in zsh, make one argument of "1 --batch", and the flag would have no effect.
-func quotedFlag(arg string) string {
+func quotedFlag(arg string, guards ...string) string {
 	for word := range strings.FieldsSeq(arg) {
-		if isReserved(word) {
+		if isReserved(word, guards...) {
 			return strings.TrimSuffix(cli.ShownArg(word), "=")
 		}
 	}

@@ -277,6 +277,53 @@ func (s *TransactionEditSuite) TestRequests() {
 	})
 }
 
+// TestExpect has a search that finds three splits in two transactions.
+func (s *TransactionEditSuite) TestExpect() {
+	for _, dryRun := range []bool{false, true} {
+		var counts []int
+		req := addX()
+		req.DryRun, req.Found = dryRun, func(splits int) {
+			s.Equal([]string{readTags, search}, s.api.got, "before the first transaction is read")
+			counts = append(counts, splits)
+		}
+
+		s.Run("the number of splits is right", func() {
+			expected := 3
+			req.Expect = &expected
+
+			s.Require().NoError(s.edit(req))
+
+			s.Len(s.edits, 3)
+			s.Equal([]int{3}, counts)
+		})
+
+		s.Run("another number ends the run after the search", func() {
+			for expected, text := range map[int]string{
+				0: "found 3, expected 0", 2: "found 3, expected 2", 4: "found 3, expected 4",
+			} {
+				s.api.got, counts = nil, nil
+				req.Expect = &expected
+
+				err := s.edit(req)
+
+				s.Require().ErrorIs(err, domain.ErrOtherCount)
+				s.Require().EqualError(err, "no change was made, the search finds another number of splits: "+text)
+				s.Equal([]string{readTags, search}, s.api.got)
+				s.Empty(s.edits)
+				s.Empty(counts)
+			}
+		})
+	}
+
+	s.Run("0 is right without a hit", func() {
+		s.api.found = nil
+		req, expected := addX(), 0
+		req.Expect = &expected
+
+		s.Require().NoError(s.edit(req))
+	})
+}
+
 // TestDryRun compares a dry run with the run that follows: it has to announce the very same changes.
 func (s *TransactionEditSuite) TestDryRun() {
 	category, note := "Food", "n"
@@ -433,7 +480,7 @@ func (s *TransactionEditSuite) TestPlan() {
 func (s *TransactionEditSuite) TestInvalidRequests() {
 	empty, food := " \n", "Food"
 	long := strings.Repeat("ü", 256)
-	for name, tc := range map[string]struct {
+	for name, tc := range map[string]*struct {
 		req    domain.EditRequest
 		field  domain.EditField
 		reason string

@@ -50,6 +50,9 @@ type ParamSpec struct {
 	// Enum lists the accepted values, if they are limited.
 	Enum     []string
 	Required bool
+	// Guard marks a flag that prevents changes. Inside the value of another flag it is refused, because it would have no
+	// effect there.
+	Guard bool
 }
 
 // OperationSpec describes one verb of a command group.

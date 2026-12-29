@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
+	"strconv"
 	"unicode/utf8"
 
 	"github.com/mspoeri/fireflyiii-cli/internal/apperror"
@@ -27,6 +29,7 @@ const (
 	flagRemoveTag  = "remove-tag"
 	flagCategory   = "category"
 	flagAppendNote = "append-note"
+	flagExpect     = "expect"
 )
 
 var errNoEdit = errors.New("no change given")
@@ -50,6 +53,10 @@ func editTransactionsSpec() cli.OperationSpec {
 			text(flagCategory, "The name of the new category. It is created if it does not exist.", cli.ParamString),
 			text(flagAppendNote, "A text to add to the note as a new paragraph, unless it is the last one already.",
 				cli.ParamString),
+			{
+				Flag: flagExpect, Name: flagExpect, Type: "integer", Guard: true,
+				Usage: "The number of splits that --dry-run found. If the search finds another number, nothing is changed.",
+			},
 		},
 		Changes: true,
 	}
@@ -61,14 +68,27 @@ func (r *fireflyRun) editTransactions(ctx context.Context) error {
 	if err := checkEdit(r.inv.Query); err != nil {
 		return editError(r.spec, err)
 	}
-	err := r.svc.EditTransactions(ctx, &domain.EditRequest{
+	req := domain.EditRequest{
 		Query:      r.inv.Query[flagQuery][0],
 		AddTags:    r.inv.Query[flagAddTag],
 		RemoveTags: r.inv.Query[flagRemoveTag],
 		Category:   optional(r.inv.Query[flagCategory]),
 		AppendNote: optional(r.inv.Query[flagAppendNote]),
 		DryRun:     r.inv.DryRun,
-	}, func(edit *domain.SplitEdit) error { return r.writeLine(editLine(r.spec, edit)) })
+	}
+	if values := r.inv.Query[flagExpect]; len(values) > 0 {
+		count, err := strconv.Atoi(values[0])
+		if err != nil || count < 0 {
+			return editError(r.spec, &port.InvalidRequestError{Param: flagExpect, Reason: "not a whole number from 0"})
+		}
+		req.Expect = &count
+	}
+	if req.DryRun {
+		req.Found = func(splits int) { r.logger.InfoContext(ctx, "splits found", slog.Int("count", splits)) }
+	}
+	err := r.svc.EditTransactions(ctx, &req, func(edit *domain.SplitEdit) error {
+		return r.writeLine(editLine(r.spec, edit))
+	})
 	if err != nil {
 		return editError(r.spec, err)
 	}

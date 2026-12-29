@@ -163,12 +163,23 @@ longer than 32768 characters or more than 255 tags.
 | `--category <name>` | Sets the category, and creates it if it does not exist |
 | `--append-note <text>` | Adds the text to the note as a new paragraph, unless it is the last one already |
 
+`--expect <number>` protects against a search that finds more or less than in the dry run. A dry run writes the number
+of splits that the search finds to stderr, unless `--log-level` is `warn` or `error`:
+
+```text
+level=INFO msg="splits found" count=3
+```
+
+With `--expect 3`, the real run changes nothing if the search finds another number. Take the number from this line and
+do not count the printed lines: it can be higher, because splits that have the wanted values already get no line.
+`--expect` compares only the number. It does not notice if one split leaves the result and another one enters it.
+
 `--query` takes the same text as [`search transactions`](scripting.md#search-transactions). At least one change is
 needed.
 
-A text cannot contain a flag of `ff3`, because it is probably a mistake in the quotes: `--query "pay --yes now"` is
-refused. If the text is meant like that, write `--query="pay --yes now"`. The same goes for `--append-note` and the
-other flags in the table.
+A text cannot contain `--expect`, a global flag or a switch such as `--dry-run` or `--yes`, because it is probably a
+mistake in the quotes: `--query "pay --yes now"` is refused. If the text is meant like that, write
+`--query="pay --yes now"`. The same goes for `--append-note` and the other flags in the table.
 
 The command prints one line for each split that changes, here in several:
 
@@ -190,7 +201,7 @@ The command prints one line for each split that changes, here in several:
 
 `date` and `amount` are as Firefly III writes them. `changes` contains only what changes: `tags`, `category` or
 `notes`. Splits that have the wanted values already get no line. If there is nothing to change, the command prints
-nothing and ends with exit code 0, also when it is repeated.
+nothing and ends with exit code 0, also when it is repeated without `--expect`.
 
 | `result` | Meaning |
 | --- | --- |
@@ -211,6 +222,8 @@ When it changes nothing:
   is empty. Such a query can find all transactions.
 - Exit code 1: a tag or a category of the name exists only in another case, such as `Food` for `--category food`. Some
   databases of Firefly III take both for the same name, others do not. Use the spelling in the message.
+- Exit code 1: the search finds another number of splits than `--expect` says, also in a dry run. The message has both
+  numbers.
 - Exit code 1: the search or the list of names cannot be read completely. Both are read as with [`--all`](#whole-lists).
 
 When it stops:
@@ -232,7 +245,8 @@ When it stops:
     the webhooks, changed it at the same time.
 
 After a failure, look at the lines, correct the cause and run the command again. It changes only what is still missing.
-If another value was stored, use its spelling, or the command stops at the same place.
+If another value was stored, use its spelling, or the command stops at the same place. With `--expect`, take the number
+from a new dry run first, because the search can find fewer splits after the changes.
 
 #### tools link-transactions
 

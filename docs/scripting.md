@@ -514,7 +514,9 @@ changes transactions:
   lists can leave out splits. If it has several, send its `group_title` and all splits with
   their `transaction_journal_id`. Splits you leave out are deleted.
 - Tags, categories and notes of several transactions: `ff3 tools edit-transactions`. Run it
-  with `--dry-run` first and show me the result.
+  with `--dry-run` first and show me the result. Only after I agree, run it with
+  `--expect <count>`, the `count` of `splits found` on stderr. It can be higher than the
+  number of printed lines.
 - Totals: `ff3 insight expense-category --start 2026-07-01 --end 2026-07-31`.
   Uncategorized expenses are only in `insight expense-no-category`.
 - Never use `users`, `data destroy` or `data purge` without asking me.
