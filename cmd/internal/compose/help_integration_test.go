@@ -10,6 +10,8 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+
+	"github.com/mspoeri/fireflyiii-cli/internal/apperror"
 )
 
 // actingReads returns the GET requests that make the server act, so that they have --dry-run. The spec does not tell.
@@ -253,4 +255,83 @@ func valueShape(schema object) string {
 	}
 
 	return word
+}
+
+// TestRequiredFlags leaves out the required flags of every operation, all of them and each alone. The other flags have
+// an empty value, which is refused too, but only after the missing flags.
+func (s *WireSuite) TestRequiredFlags() {
+	d := s.readSpec()
+	tested := 0
+	for operation, r := range s.operations(d) {
+		var required, others []string
+		for _, parameter := range r.parameters {
+			switch flag := "--" + flagOf(text(parameter["name"])); {
+			case parameter["in"] == "path":
+			case isTrue(parameter["required"]):
+				required = append(required, flag)
+			default:
+				others = append(others, flag+"=")
+			}
+		}
+		if len(required) == 0 {
+			continue
+		}
+		tested++
+		c := s.call(d, operation, r)
+		in := input{command: c.args[:2], args: slices.Concat(others, c.args[len(c.args)-len(operation.Args):])}
+		if operation.Confirm {
+			in.args = append(in.args, "--yes")
+		}
+		see := ", see 'ff3 help " + strings.Join(in.command, " ") + "'"
+		word := "missing flag "
+		if len(required) > 1 {
+			word = "missing flags "
+		}
+		s.refused(in, strings.Join(in.command, " ")+": "+word+strings.Join(required, ", ")+see)
+
+		for i, missing := range required {
+			rest := in
+			for _, flag := range slices.Delete(slices.Clone(required), i, i+1) {
+				rest.args = append([]string{flag + "="}, rest.args...)
+			}
+			s.refused(rest, ": missing flag "+missing+see)
+			rest.args = append([]string{missing + "="}, rest.args...)
+			s.refused(rest, ": empty value")
+		}
+	}
+	s.Positive(tested)
+}
+
+// TestInvalidEnumValue gives every flag with an enum a value that is not in it. The error lists the values as the help
+// does.
+func (s *WireSuite) TestInvalidEnumValue() {
+	d := s.readSpec()
+	tested := 0
+	for operation, r := range s.operations(d) {
+		for _, parameter := range r.parameters {
+			schema := d.resolve(mapping(parameter["schema"]))
+			if schema["type"] == "array" {
+				schema = d.resolve(mapping(schema["items"]))
+			}
+			values := enumOf(schema)
+			if parameter["in"] != "query" || len(values) == 0 {
+				continue
+			}
+			tested++
+			flag := "--" + flagOf(text(parameter["name"]))
+			args := slices.DeleteFunc(confirmed(operation, s.call(d, operation, r).args), func(arg string) bool {
+				return strings.HasPrefix(arg, flag+"=")
+			})
+			args = slices.Insert(args, 2, flag+"=bogus")
+
+			stdout, err := s.run(s.T().Context(), nil, args...)
+
+			s.Require().ErrorIs(err, apperror.ErrUsage, args)
+			s.Require().EqualError(err, "usage error: "+operation.Group+" "+operation.Verb+": "+flag+
+				`: invalid value "bogus", expected one of `+strings.Join(values, ", "))
+			s.Empty(stdout, args)
+			s.Require().Empty(s.got, args)
+		}
+	}
+	s.Positive(tested)
 }
