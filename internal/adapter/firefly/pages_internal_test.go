@@ -358,7 +358,7 @@ func (s *PagesSuite) TestErrors() {
 	})
 	s.Run("the error names a list that changed", func() {
 		_, err := s.callAll(answers(first, pageOf(2, 2, 4)))
-		s.Require().EqualError(err, "the list changed while its pages were read, repeat the call")
+		s.Require().EqualError(err, "the list changed while its pages were read")
 	})
 }
 

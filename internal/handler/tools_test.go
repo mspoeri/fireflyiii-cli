@@ -217,6 +217,13 @@ func (s *ToolsSuite) TestErrors() {
 			"firefly api: transaction 12: unauthorized: Unauthenticated.; check the access token")
 	})
 
+	s.Run("a list that changed", func() {
+		s.api.errs["LinkTypes"] = port.ErrListChanged
+
+		s.Require().EqualError(s.run(link("12", "7", true)),
+			"link types: the list changed while its pages were read, repeat the call")
+	})
+
 	s.Run("a list that is not divided into pages gets no hint at flags that the command does not have", func() {
 		s.api.errs["LinkTypes"] = port.ErrPageIgnored
 

@@ -95,6 +95,9 @@ func requestError(spec *cli.OperationSpec, input string, err error) error {
 // callError describes a failed call of a single run. The hints at --all and --limit and at single pages are only for an
 // operation with pages: a tool reads whole lists without these flags.
 func callError(spec *cli.OperationSpec, err error) error {
+	if errors.Is(err, port.ErrListChanged) {
+		return fmt.Errorf("%w, repeat the call", err)
+	}
 	if spec.Paged && errors.Is(err, port.ErrPageIgnored) {
 		return fmt.Errorf("%w: leave out --all and use a larger --limit", err)
 	}
