@@ -37,12 +37,13 @@
 ## Decisions
 
 - Dependencies: the standard library, `go.yaml.in/yaml/v3`, `testify`, `github.com/oapi-codegen/runtime` (for
-  `internal/adapter/firefly` only; it brings `google/uuid` and `apapsch/go-jsonmerge/v2` as indirect modules) and
+  `internal/adapter/firefly` only; it brings `google/uuid` and `apapsch/go-jsonmerge/v2` as indirect modules),
   `github.com/zalando/go-keyring` (for `cmd/ff3` and `internal/adapter/keychain` only; it brings `godbus/dbus/v5`,
-  `danieljoos/wincred` and `golang.org/x/sys`). Ask before adding a module to the main `go.mod`. Only the main passes
-  the functions of `go-keyring` on: no test may open the real keychain. There are no mocks yet; the mock setup in
-  docs/architecture.md "Adding a mock" is approved. A module that is compiled into `ff3` also needs its license files in
-  `internal/licenses/third_party`; docs/development.md "License texts" has the steps.
+  `danieljoos/wincred` and `golang.org/x/sys`) and `golang.org/x/term` (for hidden input in `internal/cli` only). Ask
+  before adding a module to the main `go.mod`. Only the main passes the functions of `go-keyring` on: no test may open
+  the real keychain. There are no mocks yet; the mock setup in docs/architecture.md "Adding a mock" is approved. A
+  module that is compiled into `ff3` also needs its license files in `internal/licenses/third_party`;
+  docs/development.md "License texts" has the steps.
 - Domain imports are limited by the depguard rules `domain-allow` (production code: standard library and
   `internal/port` only) and `domain` (also denies `net/http`, `database/sql` and the other layers, in tests too);
   docs/architecture.md "Layer rules" explains them. A library the domain needs goes into the `allow` list of
