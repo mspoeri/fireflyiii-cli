@@ -209,12 +209,25 @@ func editError(spec *cli.OperationSpec, err error) error {
 			err, flagAddTag, flagRemoveTag, flagCategory, flagAppendNote)
 	case errors.Is(err, port.ErrInvalidRequest):
 		return requestError(spec, "", err)
-	case errors.Is(err, port.ErrListTooLarge):
-		return fmt.Errorf("%w, make the query narrower", err)
-	case errors.Is(err, domain.ErrEditFailed):
-		return fmt.Errorf("%w, see the output", err)
+	case editAdvice(err) != "":
+		return fmt.Errorf("%w, %s", err, editAdvice(err))
 	default:
 		return callError(spec, err)
+	}
+}
+
+// editAdvice returns what the user can do about an error that only this command has or words in its own way, or nothing
+// for any other error.
+func editAdvice(err error) string {
+	switch {
+	case errors.Is(err, port.ErrListTooLarge):
+		return "make the query narrower"
+	case errors.Is(err, domain.ErrOtherCase):
+		return "use this spelling"
+	case errors.Is(err, domain.ErrEditFailed):
+		return "see the output"
+	default:
+		return ""
 	}
 }
 

@@ -144,7 +144,7 @@ func (f *Firefly) checkCase(ctx context.Context, kind string, field port.TextFie
 		}
 		for _, other := range slices.Backward(existing) {
 			if strings.EqualFold(other, name) {
-				return fmt.Errorf("%w: the %s %q is there as %q, use this spelling", ErrOtherCase, kind, name, other)
+				return fmt.Errorf("%w: the %s %q is there as %q", ErrOtherCase, kind, name, other)
 			}
 		}
 	}

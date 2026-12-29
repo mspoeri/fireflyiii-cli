@@ -572,7 +572,7 @@ func (s *TransactionEditSuite) TestNames() {
 			err := s.edit(req)
 
 			s.Require().ErrorIs(err, domain.ErrOtherCase)
-			s.Require().EqualError(err, `exists in another case: the tag "other" is there as "Other", use this spelling`)
+			s.Require().EqualError(err, `exists in another case: the tag "other" is there as "Other"`)
 			s.Equal([]string{readTags}, s.api.got)
 		}
 	})
@@ -583,7 +583,7 @@ func (s *TransactionEditSuite) TestNames() {
 			s.api.got = nil
 
 			s.Require().EqualError(s.edit(domain.EditRequest{Query: "q", Category: &name, DryRun: dryRun}),
-				`exists in another case: the category "FOOD" is there as "Food", use this spelling`)
+				`exists in another case: the category "FOOD" is there as "Food"`)
 			s.Equal([]string{readCategories}, s.api.got)
 		}
 	})
