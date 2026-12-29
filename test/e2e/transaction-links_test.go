@@ -71,6 +71,27 @@ func (s *TransactionLinksSuite) TestStore() {
 			`  outward_id: Already have a link between inward and outward\.$`)
 	})
 
+	// This is why `tools link-transactions` refuses a pair that has any link; `transaction-links store` leaves it to the
+	// server.
+	s.Run("a second link of another type or in the opposite direction is rejected too", func() {
+		linkType, journals := s.newPair(shared)
+		s.apiStore(shared, "/v1/transaction-links", s.jsonBody(linkBody(linkType, journals[0], journals[1])))
+		links := s.journalLinks(shared, journals[0])
+		otherType := s.storeLinkType(shared)
+
+		for name, body := range map[string]map[string]any{
+			"another type":                         linkBody(otherType, journals[0], journals[1]),
+			"the opposite direction":               linkBody(linkType, journals[1], journals[0]),
+			"another type, the opposite direction": linkBody(otherType, journals[1], journals[0]),
+		} {
+			res := s.runWith(shared, cliInput{stdin: s.jsonBody(body)}, "transaction-links", "store")
+
+			s.Equal(1, res.exitCode, name)
+			s.Contains(res.stderr, "Already have a link between inward and outward.", name)
+		}
+		s.Equal(links, s.journalLinks(shared, journals[0]), "the first link must be the only one")
+	})
+
 	// The server sends two messages on outward_id; the CLI prints both in the server's order.
 	s.Run("a link to an unknown transaction is rejected with both messages of the field in server order", func() {
 		linkType, journals := s.newPair(shared)
