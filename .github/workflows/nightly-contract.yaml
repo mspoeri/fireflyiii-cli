@@ -1,0 +1,119 @@
+---
+name: Nightly Contract
+# Runs the contract tests of main against the newest Firefly III, to learn soon that a release of the server breaks an
+# assumption of ff3. Nothing waits for this workflow: pull requests and releases use the version in the Makefile.
+# GitHub mails a failure of the schedule to the person who last changed the cron line, one of a manual run to the person
+# who started it.
+
+on:
+  schedule:
+    - cron: "37 3 * * *"   # In UTC. Not at the full hour, when GitHub delays or drops scheduled runs
+  workflow_dispatch:
+    inputs:
+      image:
+        description: Image of Firefly III, for example fireflyiii/core:develop
+        required: false
+        default: fireflyiii/core:latest
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  image:
+    name: Find Version
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    outputs:
+      image: ${{ steps.find.outputs.image }}
+      test: ${{ steps.find.outputs.test }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The tag can move at any time, so the tests get the image with its digest. The version is only for the reader.
+      - name: Find Version
+        id: find
+        env:
+          IMAGE: ${{ inputs.image || 'fireflyiii/core:latest' }}   # A scheduled run has no inputs
+        run: |
+          if ! [[ "${IMAGE}" =~ ^[A-Za-z0-9][A-Za-z0-9._:/@-]*$ ]]; then
+            echo "::error::The input is not the name of an image"
+            exit 1
+          fi
+          digest=$(docker buildx imagetools inspect "${IMAGE}" --format '{{.Manifest.Digest}}' || true)
+          if ! [[ "${digest}" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+            echo "::error::The registry named no digest for ${IMAGE}, see the log"
+            exit 1
+          fi
+          image="${IMAGE%@*}@${digest}"
+          # One configuration, or one per platform. Without a version, the tests run all the same.
+          version=$(docker buildx imagetools inspect "${image}" --format '{{json .Image}}' |
+            jq -r '[.. | objects | .["org.opencontainers.image.version"]? // empty] | first // empty' || true)
+          if ! [[ "${version}" =~ ^[A-Za-z0-9._-]+$ ]]; then
+            version="of unknown version"
+          fi
+          pinned=$(sed -nE 's/^E2E_FIREFLY_IMAGE \?= *([^ ]+)$/\1/p' Makefile)
+          # Every pull request has already tested the version in the Makefile. A manual run always tests.
+          test=true
+          if [[ "${GITHUB_EVENT_NAME}" == "schedule" && "${pinned}" == *"@${digest}" ]]; then
+            test=false
+          fi
+          {
+            echo "image=${image}"
+            echo "test=${test}"
+          } >> "${GITHUB_OUTPUT}"
+          {
+            echo "# Firefly III ${version}"
+            echo
+            if [[ "${test}" == "true" ]]; then
+              echo "The pull requests use \`${pinned}\`. To run the same tests locally:"
+              echo
+              echo '```sh'
+              echo "make contract-test E2E_FIREFLY_IMAGE=${image}"
+              echo '```'
+            else
+              echo "Not tested: \`${image}\` is the image in the Makefile, which every pull request tests."
+            fi
+          } | tee -a "${GITHUB_STEP_SUMMARY}"
+
+  tests:
+    name: Contract Tests
+    needs: [image]
+    if: ${{ needs.image.outputs.test == 'true' }}
+    runs-on: ubuntu-26.04
+    # As in _verify-contract.yaml: CONTRACT_TIMEOUT (30m, see the Makefile) plus a few minutes for Go and the build
+    timeout-minutes: 35
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Setup Go
+        uses: ./.github/actions/setup-go
+        with:
+          cache: test
+      - name: Run Contract Tests
+        id: tests
+        env:
+          E2E_FIREFLY_IMAGE: ${{ needs.image.outputs.image }}
+        run: make contract-test
+      - name: Upload Contract Test Reports
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: contract-test-reports
+          path: build/reports/
+          if-no-files-found: ignore
+          retention-days: 14
+      # Only informs, as in "PR Passed"
+      - name: Summarize Contract Tests
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        timeout-minutes: 1
+        env:
+          CONTRACT_RESULT: ${{ steps.tests.outcome }}
+        run: |
+          python3 .github/scripts/test-summary.py list contract >> "${GITHUB_STEP_SUMMARY}"
+          python3 .github/scripts/test-summary.py errors contract
