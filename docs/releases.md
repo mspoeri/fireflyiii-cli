@@ -27,12 +27,14 @@ greater than every existing version tag. In commits and descriptions by bots, fo
 The release contains exactly the files that the pull request run has built and tested. The merge
 only publishes them. The steps are:
 
-1. The pull request run builds the binaries with the version in them, puts the linux binaries into images, and tests
-   both. The images already are in the registry, with a tag `tree-<tree-sha>-<version>`.
+1. The pull request run builds the binaries with the version in them and puts the linux binaries into an image for
+   amd64 and arm64. It pushes the image with the tag `tree-<tree-sha>-<version>`, and the end-to-end tests then pull it
+   by its digest. They run on amd64; the arm64 variant is built but not run.
 2. After the merge, the release workflow looks for the newest run of the pull request. It continues only if the run is
    green, the tree on main equals the tree that was built, and the version is still free.
 3. It creates the tag and the GitHub release with the binaries, their checksums and generated notes, and gives the
-   images the tags `<version>` and `latest`.
+   image with the digest from that run the tags `<version>` and `latest`. The tag of step 1 does not decide, because
+   another run for the same tree and version can move it, for example a re-run of an older one.
 
 This is why a branch must be up to date with main before the merge: otherwise the tree on main is one that nobody has
 tested. Commits pushed directly to main release nothing.
