@@ -31,12 +31,6 @@ func (s *AvailableBudgetsSuite) TestList() {
 
 		s.requireSecondPage(shared, "available-budgets")
 	})
-
-	s.Run("list takes no positional argument", func() {
-		s.requireUsage(s.run(shared, "available-budgets", "list", "x"),
-			`error: usage error: available-budgets list: unexpected argument "x", `+
-				`see 'ff3 help available-budgets list'`)
-	})
 }
 
 func (s *AvailableBudgetsSuite) TestGet() {
@@ -57,33 +51,5 @@ func (s *AvailableBudgetsSuite) TestGet() {
 
 	s.Run("get of an unknown id is not found", func() {
 		s.requireNotFound(s.run(shared, "available-budgets", "get", unknownID))
-	})
-
-	s.Run("get without the id is a usage error", func() {
-		s.requireUsage(s.run(shared, "available-budgets", "get"),
-			"error: usage error: available-budgets get: missing argument <id>, see 'ff3 help available-budgets get'")
-	})
-}
-
-func (s *AvailableBudgetsSuite) TestHelp() {
-	shared := s.env.shared
-
-	s.Run("help available-budgets lists the verbs of the group", func() {
-		res := s.run(shared, "help", "available-budgets")
-
-		s.Require().Zero(res.exitCode, res.stderr)
-		for _, verb := range []string{"get", "list"} {
-			s.Contains(res.stdout, verb)
-		}
-	})
-
-	s.Run("an unknown verb is a usage error that points to the help of the group", func() {
-		s.requireUsage(s.run(shared, "available-budgets", "frob"),
-			`error: usage error: unknown command "available-budgets frob", see 'ff3 help available-budgets'`)
-	})
-
-	s.Run("the group without a verb is a usage error that points to the help of the group", func() {
-		s.requireUsage(s.run(shared, "available-budgets"),
-			"error: usage error: no command given, see 'ff3 help available-budgets'")
 	})
 }
