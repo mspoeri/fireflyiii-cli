@@ -141,6 +141,8 @@ type fireflyEnv struct {
 	network string
 	shared  *firefly
 	program program
+	// answered collects the commands that the server has answered; nil if nobody asks for them.
+	answered *answeredCommands
 }
 
 // newFireflyEnv creates the test network and starts the shared instance on it; both are removed when t ends. The suites
@@ -184,8 +186,8 @@ type fireflyPool struct {
 }
 
 // newFireflyPool creates the test network and the pool with contractInstances environments, or fewer if -test.parallel
-// lets fewer suites run at the same time. The suites run ff3 as prog.
-func newFireflyPool(t *testing.T, prog program) *fireflyPool {
+// lets fewer suites run at the same time. The suites run ff3 as prog, and the commands go into answered.
+func newFireflyPool(t *testing.T, prog program, answered *answeredCommands) *fireflyPool {
 	t.Helper()
 
 	parallel, err := strconv.Atoi(flag.Lookup("test.parallel").Value.String())
@@ -194,7 +196,7 @@ func newFireflyPool(t *testing.T, prog program) *fireflyPool {
 	pool := &fireflyPool{owner: t, free: make(chan *fireflyEnv, size)}
 	network := newNetwork(t, prog)
 	for range size {
-		pool.free <- &fireflyEnv{network: network, program: prog}
+		pool.free <- &fireflyEnv{network: network, program: prog, answered: answered}
 	}
 
 	return pool
@@ -465,7 +467,7 @@ func TestFirefly(t *testing.T) {
 func TestContract(t *testing.T) {
 	t.Parallel()
 
-	pool := newFireflyPool(t, binaryProgram{})
+	pool := newFireflyPool(t, binaryProgram{}, everyCommand(t))
 
 	t.Run("Setup", func(t *testing.T) {
 		suite.Run(t, &FireflySuite{env: pool.take(t)})

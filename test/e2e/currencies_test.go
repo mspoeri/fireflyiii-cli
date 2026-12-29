@@ -215,6 +215,24 @@ func (s *CurrenciesSuite) TestUpdate() {
 	})
 }
 
+func (s *CurrenciesSuite) TestSwitch() {
+	shared := s.env.shared
+	code := s.storeCurrency(shared)
+
+	// The order matters: a new currency is enabled.
+	for _, tc := range []struct {
+		verb    string
+		enabled bool
+	}{{"disable", false}, {"enable", true}} {
+		s.Run(tc.verb+" switches the own currency", func() {
+			switched := s.requireJSON(s.run(shared, "currencies", tc.verb, code))
+
+			s.Equal(tc.enabled, s.field(switched, "data", "attributes", "enabled"))
+			s.Equal(tc.enabled, s.field(s.currency(shared, code), "enabled"))
+		})
+	}
+}
+
 func (s *CurrenciesSuite) TestDelete() {
 	shared := s.env.shared
 

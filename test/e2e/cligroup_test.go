@@ -89,7 +89,10 @@ func (s *groupSuite) runWith(f *firefly, in cliInput, args ...string) dockerResu
 	maps.Copy(env, in.env)
 	in.env = env
 
-	return s.env.program.run(s.T(), s.env.network, in, args...)
+	res := s.env.program.run(s.T(), s.env.network, in, args...)
+	s.env.answered.add(args, res)
+
+	return res
 }
 
 // inputPath returns the path under which ff3 reads the file name of [cliInput.files].
