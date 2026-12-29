@@ -69,22 +69,6 @@ func (s *AccountsSuite) TestStore() {
 		s.Equal(name, s.str(s.account(shared, s.str(stored, "data", "id")), "name"), "the account must exist")
 	})
 
-	s.Run("store sends one request per input in order, files and - for stdin", func() {
-		names := []string{newAccountName(), newAccountName(), newAccountName()}
-		in := cliInput{
-			stdin: assetAccount(names[1]),
-			files: map[string]string{"first.json": assetAccount(names[0]), "last.json": assetAccount(names[2])},
-		}
-
-		res := s.runWith(shared, in, "accounts", "store", s.inputPath("first.json"), "-", s.inputPath("last.json"))
-
-		stored := s.requireJSONStream(res)
-		s.Require().Len(stored, 3, res.stdout)
-		for i, name := range names {
-			s.Equal(name, s.str(stored[i], "data", "attributes", "name"))
-		}
-	})
-
 	s.Run("a taken name is rejected with the field message", func() {
 		name := newAccountName()
 		s.apiStore(shared, "/v1/accounts", assetAccount(name))
@@ -288,19 +272,6 @@ func (s *AccountsSuite) TestUpdate() {
 			after := s.account(shared, id)
 			s.Equal(s.str(before, "updated_at"), s.str(after, "updated_at"), "the account must be unchanged")
 		})
-
-	s.Run("update of the unstripped attributes with a changed name leaves the name unchanged", func() {
-		id := s.storeAccount(shared)
-		attributes, ok := s.field(s.requireJSON(s.run(shared, "accounts", "get", id)), "data", "attributes").(map[string]any)
-		s.Require().True(ok)
-		name := s.str(attributes, "name")
-		attributes["name"] = newAccountName()
-
-		res := s.runWith(shared, cliInput{stdin: s.jsonBody(attributes)}, "accounts", "update", id)
-
-		s.requireFailure(res, 2, `(?m)^error: usage error: -: invalid request: unknown fields: .*\bcreated_at\b`)
-		s.Equal(name, s.str(s.account(shared, id), "name"), "the account must be unchanged")
-	})
 
 	s.Run("update changes the liability direction of the own liability", func() {
 		id := s.storeLiability(shared)

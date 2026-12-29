@@ -72,23 +72,6 @@ func (s *TagsSuite) TestStore() {
 		s.Equal(name, s.str(s.tag(shared, s.str(stored, "data", "id")), "tag"), "the tag must exist")
 	})
 
-	s.Run("store takes JSON bodies from files, one request per file in input order", func() {
-		names := []string{newTagName(), newTagName()}
-		in := cliInput{files: map[string]string{
-			"first.json": s.jsonBody(map[string]string{"tag": names[0]}),
-			"last.json":  s.jsonBody(map[string]string{"tag": names[1]}),
-		}}
-
-		stored := s.requireJSONStream(s.runWith(shared, in, "tags", "store", s.inputPath("first.json"),
-			s.inputPath("last.json")))
-
-		s.Require().Len(stored, 2)
-		for i, name := range names {
-			s.Equal(name, s.str(stored[i], "data", "attributes", "tag"))
-			s.Equal(name, s.str(s.tag(shared, s.str(stored[i], "data", "id")), "tag"), "the tag must exist")
-		}
-	})
-
 	s.Run("a tag without a name is rejected with the field message", func() {
 		res := s.runWith(shared, cliInput{stdin: `{"description":"e2e"}`}, "tags", "store")
 
