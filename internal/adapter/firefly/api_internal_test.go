@@ -18,6 +18,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/stretchr/testify/suite"
@@ -616,64 +617,74 @@ func (s *APISuite) TestStreaming() {
 		s.Require().ErrorIs(sent.Context().Err(), context.Canceled)
 	})
 
-	// stall answers with the first bytes at once and the rest after release.
-	stall := func(first string) (*API, func()) {
-		release := make(chan struct{})
-		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-			w.Header().Set("Content-Type", typeBinary)
-			_, err := io.WriteString(w, first)
-			s.NoError(err)
-			s.NoError(http.NewResponseController(w).Flush())
-			<-release
-		}))
-		api := New(slog.New(slog.DiscardHandler), Options{URL: server.URL, Token: testToken, Timeout: 50 * time.Millisecond})
-		api.table = client.Bindings()
-
-		return api, func() {
-			close(release)
-			server.Close()
-		}
-	}
 	download := port.FireflyRequest{OperationID: "downloadAttachment", Args: []string{"1"}}
+	// call runs test with the answer to a download. The headers and first come at once, the rest an hour later. The
+	// clock is a fake one, and the transport has no limits of its own, so only the limit of a pause can end the call.
+	call := func(name, first string, timeout time.Duration, test func(context.CancelFunc, port.FireflyResult, error)) {
+		s.Run(name, func() {
+			outer := s.T()
+			// Test returns after all goroutines of the bubble have ended, so nothing uses its t any more.
+			defer s.SetT(outer)
+			synctest.Test(outer, func(t *testing.T) {
+				s.SetT(t)
+				// The handler runs in a goroutine of the server, so it reports to t: the suite belongs to the test.
+				server := httptest.NewTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+					w.Header().Set("Content-Type", typeBinary)
+					_, err := io.WriteString(w, first)
+					err = errors.Join(err, http.NewResponseController(w).Flush())
+					if err != nil {
+						t.Errorf("write the start of the answer: %v", err)
+					}
+					select {
+					case <-r.Context().Done():
+						// A normal return would end the answer, and the client could still read that end.
+						panic(http.ErrAbortHandler)
+					case <-time.After(time.Hour):
+						if _, err = io.WriteString(w, "rest"); err != nil {
+							t.Errorf("write the rest of the answer: %v", err)
+						}
+					}
+				}))
+				api := s.api(server.Client().Transport)
+				api.opts.Timeout = timeout
+				ctx, cancel := context.WithCancel(t.Context())
+				defer cancel()
 
-	s.Run("a stalled answer fails after the timeout", func() {
-		api, done := stall("first")
-		defer done()
-		result, err := api.Call(s.T().Context(), download)
-		s.Require().NoError(err)
+				result, err := api.Call(ctx, download)
 
-		data, err := io.ReadAll(result.Body)
+				test(cancel, result, err)
+			})
+		})
+	}
 
-		s.Equal("first", string(data))
-		s.Require().ErrorIs(err, port.ErrTransport)
-		s.Require().EqualError(err, "transport: get /v1/attachments/{id}/download: no data within the timeout")
-		s.Require().NoError(result.Body.Close())
-	})
+	call("a stalled answer fails after the timeout", "first", time.Minute,
+		func(_ context.CancelFunc, result port.FireflyResult, err error) {
+			s.Require().NoError(err)
 
-	s.Run("an answer that stalls before its first byte fails the call", func() {
-		api, done := stall("")
-		defer done()
+			data, err := io.ReadAll(result.Body)
 
-		_, err := api.Call(s.T().Context(), download)
+			s.Equal("first", string(data))
+			s.Require().ErrorIs(err, port.ErrTransport)
+			s.Require().EqualError(err, "transport: get /v1/attachments/{id}/download: no data within the timeout")
+			s.Require().NoError(result.Body.Close())
+		})
 
-		s.Require().ErrorIs(err, errIdle)
-	})
+	call("an answer that stalls before its first byte fails the call", "", time.Minute,
+		func(_ context.CancelFunc, _ port.FireflyResult, err error) {
+			s.Require().ErrorIs(err, errIdle)
+		})
 
-	s.Run("a cancelled context is reported as such", func() {
-		api, done := stall("first")
-		defer done()
-		api.opts.Timeout = 0
-		ctx, cancel := context.WithCancel(s.T().Context())
-		result, err := api.Call(ctx, download)
-		s.Require().NoError(err)
-		cancel()
+	call("a cancelled context is reported as such", "first", 0,
+		func(cancel context.CancelFunc, result port.FireflyResult, err error) {
+			s.Require().NoError(err)
+			cancel()
 
-		_, err = io.ReadAll(result.Body)
+			_, err = io.ReadAll(result.Body)
 
-		s.Require().ErrorIs(err, port.ErrTransport)
-		s.Require().ErrorIs(err, context.Canceled)
-		s.Require().NoError(result.Body.Close())
-	})
+			s.Require().ErrorIs(err, port.ErrTransport)
+			s.Require().ErrorIs(err, context.Canceled)
+			s.Require().NoError(result.Body.Close())
+		})
 }
 
 // TestTimeLimits checks the limits of a connection. Those of an answer are part of TestStreaming.
