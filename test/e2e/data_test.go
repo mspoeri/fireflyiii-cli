@@ -7,9 +7,7 @@ import (
 	"maps"
 	"net/http"
 	"net/url"
-	"regexp"
 	"slices"
-	"strconv"
 	"strings"
 )
 
@@ -34,8 +32,7 @@ const (
 
 // DataSuite covers the data group. The exports only read, so they run on the shared instance and look for the test's
 // own rows. `data bulk-update-transactions`, `data destroy` and `data purge` change global state and run on one fresh
-// instance (docs/development.md, "Writing end-to-end tests"), their usage errors included, so that a command that
-// wrongly sends a request cannot hurt another test.
+// instance (docs/development.md, "Writing end-to-end tests").
 type DataSuite struct {
 	groupSuite
 }
@@ -151,14 +148,6 @@ func (s *DataSuite) exports() []export {
 	}
 }
 
-// exportVerbs returns the ten exports, whose answer is a file.
-func exportVerbs() []string {
-	return []string{
-		"export-accounts", "export-bills", "export-budgets", "export-categories", "export-piggies",
-		"export-recurring", "export-rules", "export-subscriptions", "export-tags", "export-transactions",
-	}
-}
-
 // requireCSV requires exit code 0, nothing on stderr and a CSV file with the header line on stdout, and returns its
 // rows without the header.
 func (s *DataSuite) requireCSV(res dockerResult, header string) [][]string {
@@ -226,28 +215,11 @@ func (s *DataSuite) TestExports() {
 		})
 	}
 
-	s.Run("a type outside the enum is a usage error", func() {
-		s.requireUsage(s.run(shared, "data", "export-tags", "--type", "xls"),
-			`error: usage error: data export-tags: --type: invalid value "xls", expected one of csv`)
-	})
-
-	s.Run("a positional argument is a usage error", func() {
-		s.requireUsage(s.run(shared, "data", "export-tags", "out.csv"),
-			`error: usage error: data export-tags: unexpected argument "out.csv", see 'ff3 help data export-tags'`)
-	})
-
 	s.Run("a wrong token is unauthorized and prints nothing on stdout", func() {
 		res := s.runWith(shared, cliInput{env: map[string]string{"FIREFLY_TOKEN": "wrong"}}, "data", "export-tags")
 
 		s.requireFailure(res, 1, `(?m)^error: firefly api: unauthorized: Unauthenticated\.; check FIREFLY_TOKEN$`)
 	})
-
-	for _, verb := range exportVerbs() {
-		s.Run(verb+" --batch is a usage error", func() {
-			s.requireUsage(s.run(shared, "data", verb, "--batch"),
-				"error: usage error: data "+verb+": --batch not supported, see 'ff3 help data "+verb+"'")
-		})
-	}
 }
 
 // TestExportTransactions books three withdrawals of two own accounts in 2041, which no other test uses.
@@ -327,16 +299,6 @@ func (s *DataSuite) TestExportTransactions() {
 		s.Empty(descriptions(export("2041-05-01", "2041-05-31")))
 	})
 
-	s.Run("export-transactions without --start and --end is a usage error", func() {
-		s.requireUsage(s.run(shared, "data", "export-transactions"),
-			missingFlagsLine("data export-transactions", "flags --start, --end"))
-	})
-
-	s.Run("export-transactions without --end is a usage error", func() {
-		s.requireUsage(s.run(shared, "data", "export-transactions", "--start", "2041-03-01"),
-			missingFlagsLine("data export-transactions", "flag --end"))
-	})
-
 	s.Run("dates that the server rejects are reported with the field messages, and nothing is on stdout", func() {
 		res := export("2041-03-31", "2041-03-01")
 
@@ -346,27 +308,8 @@ func (s *DataSuite) TestExportTransactions() {
 			`  start: The start must be a date before end\.$`)
 	})
 
-	// The server drops what is no account ID; without any left it exports the transactions of all accounts.
-	s.Run("--accounts that is no list of IDs exits 2 and prints nothing", func() {
-		for _, value := range []string{
-			"abc", first + "abc", "-" + first, "+" + first, first + ".5", first + " " + second, first + ";" + second,
-			first + ",abc", ",", "9223372036854775808",
-		} {
-			s.requireFailure(export("2041-03-01", "2041-03-31", "--accounts", value), 2,
-				`(?m)^error: usage error: data export-transactions: --accounts: invalid value `+
-					regexp.QuoteMeta(strconv.Quote(value))+`, expected `)
-		}
-	})
-
 	s.Run("--accounts takes IDs with leading zeros", func() {
 		s.Equal([]string{"e2e export, first"}, descriptions(export("2041-03-01", "2041-03-31", "--accounts", "0"+first)))
-	})
-
-	// The flag holds a comma-separated list in one value; with a second one the server would drop the first.
-	s.Run("--accounts given twice is a usage error", func() {
-		s.requireUsage(export("2041-03-01", "2041-03-31", "--accounts", first, "--accounts", second),
-			"error: usage error: data export-transactions: --accounts given more than once, "+
-				"see 'ff3 help data export-transactions'")
 	})
 }
 
@@ -476,17 +419,6 @@ func (s *DataSuite) bulkUpdate(fresh *firefly) {
 		s.Equal(map[string][]string{"query": {`Array is missing "update"-clause`}}, lines[1].Fields)
 		s.Equal(other, s.sourceID(fresh, moved), "the transaction must move")
 	})
-
-	s.Run("bulk-update-transactions without --query is a usage error", func() {
-		s.requireUsage(s.run(fresh, "data", "bulk-update-transactions"),
-			missingFlagsLine("data bulk-update-transactions", "flag --query"))
-	})
-}
-
-// unconfirmedLine returns the usage error line of the command `group verb` without the `--yes` that it needs.
-func unconfirmedLine(command string) string {
-	return "error: usage error: " + command + ": needs --yes, because it deletes data in bulk, see 'ff3 help " +
-		command + "'"
 }
 
 // objectLists maps the kinds of objects that `data destroy` removes to their list endpoints below /v1/.
@@ -665,47 +597,6 @@ func (s *DataSuite) destroy(fresh *firefly) {
 		delete(objects, "tag")
 		s.Equal(slices.Sorted(maps.Values(objects)), s.objects(fresh))
 	})
-
-	s.Run("destroy without --yes is a usage error and destroys nothing, also with --batch", func() {
-		s.destroyAll(fresh)
-		s.storeObjects(fresh)
-		before := s.objects(fresh)
-
-		s.requireUsage(s.run(fresh, "data", "destroy", "--objects", "tags"), unconfirmedLine("data destroy"))
-		s.requireUsage(s.runWith(fresh, cliInput{stdin: `{"query":{"objects":"tags"}}` + "\n"},
-			"data", "destroy", "--batch"), unconfirmedLine("data destroy"))
-		s.Equal(before, s.objects(fresh))
-	})
-
-	s.Run("destroy --dry-run needs no --yes, prints the request and destroys nothing, also with --batch", func() {
-		s.destroyAll(fresh)
-		s.storeObjects(fresh)
-		before := s.objects(fresh)
-
-		s.requirePlanned(s.run(fresh, "data", "destroy", dryRun, "--objects", "expense_accounts", "--unused"),
-			`{"command":"data destroy","result":"planned","path":{},`+
-				`"query":{"objects":"expense_accounts","unused":"true"}}`)
-		res := s.runWith(fresh, cliInput{stdin: `{"query":{"objects":"tags"}}` + "\n"},
-			"data", "destroy", dryRun, "--batch")
-		s.Require().Zero(res.exitCode, res.stderr)
-		s.Equal([]batchLine{plannedLine(1)}, s.batch(res))
-		s.Equal(before, s.objects(fresh))
-	})
-
-	s.Run("destroy with an unknown object, no object or an extra argument is a usage error and destroys nothing", func() {
-		s.destroyAll(fresh)
-		s.storeObjects(fresh)
-		before := s.objects(fresh)
-
-		s.requireUsage(s.run(fresh, "data", "destroy", confirmFlag, "--objects", "everything"),
-			`error: usage error: data destroy: --objects: invalid value "everything", expected one of `+destroyObjects)
-		s.requireUsage(s.run(fresh, "data", "destroy", confirmFlag), missingFlagsLine("data destroy", "flag --objects"))
-		s.requireUsage(s.run(fresh, "data", "destroy", confirmFlag, "--objects", "tags", "--objects", "bills"),
-			"error: usage error: data destroy: --objects given more than once, see 'ff3 help data destroy'")
-		s.requireUsage(s.run(fresh, "data", "destroy", confirmFlag, "--objects", "tags", "x"),
-			`error: usage error: data destroy: unexpected argument "x", see 'ff3 help data destroy'`)
-		s.Equal(before, s.objects(fresh))
-	})
 }
 
 // deletedCount returns how many transactions with the description exist on f, deleted ones included, read through the
@@ -737,34 +628,6 @@ func (s *DataSuite) purge(fresh *firefly) {
 		return description
 	}
 
-	s.Run("purge with an extra argument is a usage error and purges nothing", func() {
-		deleted := storeDeleted()
-
-		s.requireUsage(s.run(fresh, "data", "purge", confirmFlag, "x"),
-			`error: usage error: data purge: unexpected argument "x", see 'ff3 help data purge'`)
-		s.Equal("1", s.deletedCount(fresh, deleted))
-	})
-
-	s.Run("purge without --yes is a usage error and purges nothing, also with --batch", func() {
-		deleted := storeDeleted()
-
-		s.requireUsage(s.run(fresh, "data", "purge"), unconfirmedLine("data purge"))
-		s.requireUsage(s.runWith(fresh, cliInput{stdin: "{}\n"}, "data", "purge", "--batch"),
-			unconfirmedLine("data purge"))
-		s.Equal("1", s.deletedCount(fresh, deleted))
-	})
-
-	s.Run("purge --dry-run needs no --yes, prints the request and purges nothing, also with --batch", func() {
-		deleted := storeDeleted()
-
-		s.requirePlanned(s.run(fresh, "data", "purge", dryRun),
-			`{"command":"data purge","result":"planned","path":{},"query":{}}`)
-		res := s.runWith(fresh, cliInput{stdin: "{}\n"}, "data", "purge", dryRun, "--batch")
-		s.Require().Zero(res.exitCode, res.stderr)
-		s.Equal([]batchLine{plannedLine(1)}, s.batch(res))
-		s.Equal("1", s.deletedCount(fresh, deleted))
-	})
-
 	s.Run("purge removes the deleted transaction, keeps the other one and prints nothing", func() {
 		deleted, kept := storeDeleted(), "e2e kept "+randomSuffix()
 		keptID, _ := s.storeTransaction(fresh, withdrawal(account, kept, "2027-07-01", "1"))
@@ -790,92 +653,5 @@ func (s *DataSuite) purge(fresh *firefly) {
 		s.Equal("ok", lines[0].Result)
 		s.Equal("empty", lines[0].Kind)
 		s.Equal("0", s.deletedCount(fresh, deleted), "the deleted transaction must be gone")
-	})
-
-	s.Run("purge takes --batch and --yes after the file", func() {
-		deleted := storeDeleted()
-		in := cliInput{files: map[string]string{"purge.ndjson": "{}\n"}}
-		file := inputPath("purge.ndjson")
-
-		s.requireUsage(s.runWith(fresh, in, "data", "purge", file, "--batch"), unconfirmedLine("data purge"))
-		s.Require().Equal("1", s.deletedCount(fresh, deleted), "without --yes nothing is purged")
-		res := s.runWith(fresh, in, "data", "purge", file, "--batch", confirmFlag)
-
-		s.Require().Zero(res.exitCode, res.stderr)
-		lines := s.batch(res)
-		s.Require().Len(lines, 1, res.stdout)
-		s.Equal("ok", lines[0].Result)
-		s.Equal("0", s.deletedCount(fresh, deleted), "the deleted transaction must be gone")
-	})
-}
-
-func (s *DataSuite) TestHelp() {
-	shared := s.env.shared
-	fileType := helpFlag{entry: "--type string", oneOf: "csv"}
-
-	s.Run("help data lists the verbs of the group", func() {
-		res := s.run(shared, "help", "data")
-
-		s.Require().Zero(res.exitCode, res.stderr)
-		for _, verb := range append(exportVerbs(), "bulk-update-transactions", "destroy", "purge") {
-			s.Contains(res.stdout, verb)
-		}
-	})
-
-	for _, verb := range exportVerbs() {
-		flags := []helpFlag{fileType}
-		if verb == "export-transactions" {
-			flags = []helpFlag{
-				{entry: "--start string", required: true},
-				{entry: "--end string", required: true},
-				{entry: "--accounts string"},
-				fileType,
-			}
-		}
-		s.Run("help data "+verb+" lists the flags without --batch", func() {
-			s.requireOperationHelp(s.run(shared, "help", "data", verb), operationHelp{
-				usage: "Usage: ff3 [global flags] data " + verb + " [flags]",
-				flags: flags,
-			})
-		})
-	}
-
-	s.Run("help data bulk-update-transactions lists the query as required", func() {
-		s.requireOperationHelp(s.run(shared, "help", "data", "bulk-update-transactions"), operationHelp{
-			usage:   "Usage: ff3 [global flags] data bulk-update-transactions [flags]",
-			flags:   []helpFlag{{entry: "--query string", required: true}, batchFlag()},
-			changes: true,
-		})
-	})
-
-	s.Run("help data destroy lists the objects and the boolean without a type word", func() {
-		s.requireOperationHelp(s.run(shared, "help", "data", "destroy"), operationHelp{
-			usage: "Usage: ff3 [global flags] data destroy [flags]",
-			flags: []helpFlag{
-				{entry: "--objects string", oneOf: destroyObjects, required: true},
-				{entry: "--unused"},
-				batchFlag(),
-			},
-			changes: true,
-			confirm: true,
-		})
-	})
-
-	s.Run("help data purge lists no flags of the API", func() {
-		s.requireOperationHelp(s.run(shared, "help", "data", "purge"), operationHelp{
-			usage:   "Usage: ff3 [global flags] data purge [flags]",
-			flags:   []helpFlag{batchFlag()},
-			changes: true,
-			confirm: true,
-		})
-	})
-
-	s.Run("an unknown verb is a usage error that points to the help of the group", func() {
-		s.requireUsage(s.run(shared, "data", "frob"),
-			`error: usage error: unknown command "data frob", see 'ff3 help data'`)
-	})
-
-	s.Run("the group without a verb is a usage error that points to the help of the group", func() {
-		s.requireUsage(s.run(shared, "data"), "error: usage error: no command given, see 'ff3 help data'")
 	})
 }

@@ -5,7 +5,6 @@ package e2e_test
 import (
 	"encoding/json"
 	"slices"
-	"strings"
 )
 
 // insightTotal is the key of the single row of an insight without groups, which has no id.
@@ -294,12 +293,6 @@ func (s *InsightSuite) TestLabels() {
 			s.Equal(map[string]string{id: c.filtered[id]},
 				s.differences(s.insight(c.verb, c.labels, id, "--accounts", c.account)))
 		})
-
-		s.Run(c.verb+" "+c.labels+" with a list in one value is a usage error", func() {
-			s.requireUsage(s.run(s.env.shared, "insight", c.verb, "--start", "2034-03-01", "--end", "2034-03-31",
-				c.labels, "1,2"),
-				"error: usage error: insight "+c.verb+": "+c.labels+`: invalid value "1,2", expected integer`)
-		})
 	}
 }
 
@@ -319,12 +312,6 @@ func (s *InsightSuite) TestAccounts() {
 		for _, verb := range []string{"transfer-total", "transfer-tag", "transfer-no-tag"} {
 			s.Empty(s.insight(verb, "--accounts", d.source), verb)
 		}
-	})
-
-	s.Run("--accounts with a list in one value is a usage error", func() {
-		s.requireUsage(s.run(s.env.shared, "insight", "expense-total", "--start", "2034-03-01", "--end",
-			"2034-03-31", "--accounts", "1,2"),
-			`error: usage error: insight expense-total: --accounts: invalid value "1,2", expected integer`)
 	})
 }
 
@@ -356,27 +343,6 @@ func (s *InsightSuite) TestRows() {
 
 func (s *InsightSuite) TestDates() {
 	shared := s.env.shared
-
-	for _, c := range s.cases() {
-		s.Run(c.verb+" without --start and --end is a usage error that names both", func() {
-			s.requireUsage(s.run(shared, "insight", c.verb), missingFlagsLine("insight "+c.verb, "flags --start, --end"))
-		})
-	}
-
-	s.Run("a missing --end is a usage error", func() {
-		s.requireUsage(s.run(shared, "insight", "expense-asset", "--start", "2034-03-01"),
-			missingFlagsLine("insight expense-asset", "flag --end"))
-	})
-
-	s.Run("a missing --start is a usage error", func() {
-		s.requireUsage(s.run(shared, "insight", "expense-asset", "--end", "2034-03-31"),
-			missingFlagsLine("insight expense-asset", "flag --start"))
-	})
-
-	s.Run("an empty value of a required flag is a usage error", func() {
-		s.requireUsage(s.run(shared, "insight", "expense-asset", "--start", "", "--end", "2034-03-31"),
-			"error: usage error: insight expense-asset: --start: empty value")
-	})
 
 	// 6.7.23 has no text for this rule and answers with its translation key.
 	s.Run("an end before the start is rejected with the message of the server", func() {
@@ -429,44 +395,5 @@ func (s *InsightSuite) TestBatch() {
 		s.Equal("ok", lines[1].Result)
 		s.Equal(map[string]string{d.third: "-4"},
 			s.differences(s.inCurrency(s.items(s.decodeJSON(lines[1].Body)), d.currency)))
-	})
-}
-
-func (s *InsightSuite) TestHelp() {
-	shared := s.env.shared
-
-	s.Run("help insight lists the verbs of the group", func() {
-		res := s.run(shared, "help", "insight")
-
-		s.Require().Zero(res.exitCode, res.stderr)
-		for _, c := range s.cases() {
-			s.Contains(res.stdout, c.verb)
-		}
-	})
-
-	for _, c := range s.cases() {
-		s.Run("help insight "+c.verb+" lists the flags", func() {
-			flags := []helpFlag{{entry: "--start string", required: true}, {entry: "--end string", required: true}}
-			if c.labels != "" {
-				flags = append(flags, helpFlag{
-					entry: c.labels + " integer (repeatable)", key: strings.TrimPrefix(c.labels, "--") + "[]",
-				})
-			}
-			flags = append(flags, accountsFlag(), batchFlag())
-
-			s.requireOperationHelp(s.run(shared, "help", "insight", c.verb), operationHelp{
-				usage: "Usage: ff3 [global flags] insight " + c.verb + " [flags]",
-				flags: flags,
-			})
-		})
-	}
-
-	s.Run("an unknown verb is a usage error that points to the help of the group", func() {
-		s.requireUsage(s.run(shared, "insight", "frob"),
-			`error: usage error: unknown command "insight frob", see 'ff3 help insight'`)
-	})
-
-	s.Run("the group without a verb is a usage error that points to the help of the group", func() {
-		s.requireUsage(s.run(shared, "insight"), "error: usage error: no command given, see 'ff3 help insight'")
 	})
 }

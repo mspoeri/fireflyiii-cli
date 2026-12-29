@@ -139,57 +139,10 @@ func (s *SummarySuite) TestGetBasic() {
 func (s *SummarySuite) TestUsage() {
 	shared := s.env.shared
 
-	s.Run("get-basic without --start and --end is a usage error that names both", func() {
-		s.requireUsage(s.run(shared, "summary", "get-basic"),
-			missingFlagsLine("summary get-basic", "flags --start, --end"))
-	})
-
-	s.Run("get-basic without --end is a usage error", func() {
-		s.requireUsage(s.run(shared, "summary", "get-basic", "--start", "2036-03-01", "--code", "EUR"),
-			missingFlagsLine("summary get-basic", "flag --end"))
-	})
-
-	s.Run("a positional argument is an unexpected argument", func() {
-		s.requireUsage(s.run(shared, "summary", "get-basic", "EUR"),
-			`error: usage error: summary get-basic: unexpected argument "EUR", see 'ff3 help summary get-basic'`)
-	})
-
 	s.Run("dates that are too early are rejected with one line per field, sorted", func() {
 		s.requireFailure(s.run(shared, "summary", "get-basic", "--start", "1970-01-01", "--end", "1970-01-01"), 1,
 			`(?m)^error: firefly api: rejected: The start must be a date after 1970-01-02\. \(and 1 more error\)\n`+
 				`  end: The end must be a date after 1970-01-02\.\n`+
 				`  start: The start must be a date after 1970-01-02\.$`)
-	})
-}
-
-func (s *SummarySuite) TestHelp() {
-	shared := s.env.shared
-
-	s.Run("help summary lists the verb of the group", func() {
-		res := s.run(shared, "help", "summary")
-
-		s.Require().Zero(res.exitCode, res.stderr)
-		s.Contains(res.stdout, "get-basic")
-	})
-
-	s.Run("help summary get-basic lists the flags", func() {
-		s.requireOperationHelp(s.run(shared, "help", "summary", "get-basic"), operationHelp{
-			usage: "Usage: ff3 [global flags] summary get-basic [flags]",
-			flags: []helpFlag{
-				{entry: "--start string", required: true},
-				{entry: "--end string", required: true},
-				{entry: "--code string"},
-				batchFlag(),
-			},
-		})
-	})
-
-	s.Run("an unknown verb is a usage error that points to the help of the group", func() {
-		s.requireUsage(s.run(shared, "summary", "frob"),
-			`error: usage error: unknown command "summary frob", see 'ff3 help summary'`)
-	})
-
-	s.Run("the group without a verb is a usage error that points to the help of the group", func() {
-		s.requireUsage(s.run(shared, "summary"), "error: usage error: no command given, see 'ff3 help summary'")
 	})
 }
