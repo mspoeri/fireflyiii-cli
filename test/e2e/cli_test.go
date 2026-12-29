@@ -21,7 +21,7 @@ func (s *CLISuite) SetupSuite() {
 func (s *CLISuite) run(env map[string]string, args ...string) dockerResult {
 	s.T().Helper()
 
-	return runContainer(s.T(), image(s.T(), envCLIImage), containerOptions{env: env}, args...)
+	return runContainer(s.T(), setting(s.T(), envCLIImage), containerOptions{env: env}, args...)
 }
 
 func (s *CLISuite) TestCommands() {
@@ -35,7 +35,7 @@ func (s *CLISuite) TestCommands() {
 
 func (s *CLISuite) TestImage() {
 	s.Run("the image is configured to run as a non-root user", func() {
-		user := mustDocker(s.T(), "image", "inspect", "-f", "{{.Config.User}}", image(s.T(), envCLIImage))
+		user := mustDocker(s.T(), "image", "inspect", "-f", "{{.Config.User}}", setting(s.T(), envCLIImage))
 
 		s.Equal(nonRootUser, user)
 	})

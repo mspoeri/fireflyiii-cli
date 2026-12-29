@@ -25,7 +25,7 @@ func (s *ImageSuite) categories(name string) int {
 func (s *ImageSuite) TestNetwork() {
 	s.Run("a container on the test network reaches the instance with the CLI environment and piped input", func() {
 		// The Firefly III image brings curl; it reads the Accept header from standard input.
-		res := runContainer(s.T(), image(s.T(), envFireflyImage), containerOptions{
+		res := runContainer(s.T(), setting(s.T(), envFireflyImage), containerOptions{
 			network:    s.env.network,
 			env:        s.env.shared.cliEnv(s.env.shared.networkURL),
 			stdin:      "Accept: " + fireflyMediaType + "\n",
@@ -53,7 +53,7 @@ func (s *ImageSuite) TestInterrupt() {
 
 	s.Run("batch interrupted while it waits for input keeps the printed line and exits 1", func() {
 		opts := containerOptions{network: s.env.network, env: shared.cliEnv(shared.networkURL), stdin: "{}\n"}
-		res := interruptContainer(s.T(), image(s.T(), envCLIImage), opts, "about", "get", "--batch")
+		res := interruptContainer(s.T(), setting(s.T(), envCLIImage), opts, "about", "get", "--batch")
 
 		s.Equal(1, res.exitCode, "exit code; stderr:\n%s", res.stderr)
 		lines := s.batch(res)

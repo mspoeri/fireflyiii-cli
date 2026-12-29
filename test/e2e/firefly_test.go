@@ -48,9 +48,9 @@ const (
 type firefly struct {
 	// name is the container name, also the host name on the test network.
 	name string
-	// networkURL is the base URL for containers on the test network, such as the CLI under test.
+	// networkURL is the base URL for containers on the test network, such as that of [imageProgram].
 	networkURL string
-	// hostURL is the base URL for the test process, on a port published on 127.0.0.1.
+	// hostURL is the base URL for the test process and [binaryProgram], on a port published on 127.0.0.1.
 	hostURL string
 	// token is a personal access token of the owner.
 	token string
@@ -190,7 +190,7 @@ func (e *fireflyEnv) start(t *testing.T) *firefly {
 
 	started := time.Now()
 	res, err := execute(t.Context(), fireflyStartTimeout, "", "bash", fireflyScript, "up",
-		"--image", image(t, envFireflyImage), "--postgres-image", image(t, envPostgresImage),
+		"--image", setting(t, envFireflyImage), "--postgres-image", setting(t, envPostgresImage),
 		"--name", name, "--network", e.network, "--label", e2eLabel)
 	require.NoError(t, err)
 	require.Zero(t, res.exitCode, "start Firefly III %s:\n%s", name, res.stderr)
@@ -210,7 +210,8 @@ func (e *fireflyEnv) start(t *testing.T) *firefly {
 	require.NotEmpty(t, ff.hostURL, "no FIREFLY_URL in the output of %s: %s", fireflyScript, res.stdout)
 	require.NotEmpty(t, ff.token, "no FIREFLY_TOKEN in the output of %s", fireflyScript)
 	require.NotEmpty(t, ff.cronToken, "no FIREFLY_CRON_TOKEN in the output of %s", fireflyScript)
-	// `make e2e-test` prints this line from the test events also for a passing run; keep "Firefly III ... ready at".
+	// `make e2e-test` and `make contract-test` print this line from the test events also for a passing run; keep
+	// "Firefly III ... ready at".
 	t.Logf("Firefly III %s for %s ready at %s after %s", name, t.Name(), ff.hostURL,
 		time.Since(started).Round(time.Millisecond))
 
@@ -365,12 +366,11 @@ func (s *FireflySuite) TestFresh() {
 	})
 }
 
-// TestFirefly starts one Firefly III instance for the whole run and runs every suite that needs one against it.
-// A suite that needs Firefly III gets the environment here.
+// TestFirefly runs the end-to-end tests: the main journeys, with the container image as ff3. Each has a file of its
+// own, journey-<name>_test.go.
 func TestFirefly(t *testing.T) {
 	env := newFireflyEnv(t, imageProgram{})
 
-	// The main journeys, each in a file of its own.
 	t.Run("image", func(t *testing.T) {
 		suite.Run(t, &ImageSuite{env: env})
 	})
@@ -392,7 +392,7 @@ func TestFirefly(t *testing.T) {
 	t.Run("automation", func(t *testing.T) {
 		suite.Run(t, &AutomationSuite{env: env})
 	})
-	t.Run("journey-tools", func(t *testing.T) {
+	t.Run("tools", func(t *testing.T) {
 		suite.Run(t, &ToolsJourneySuite{env: env})
 	})
 	t.Run("config-file", func(t *testing.T) {
@@ -401,6 +401,14 @@ func TestFirefly(t *testing.T) {
 	t.Run("init", func(t *testing.T) {
 		suite.Run(t, &InitSuite{env: env})
 	})
+}
+
+// TestContract runs the contract tests, with ff3 as a program of this machine. It starts one Firefly III instance for
+// the whole run and runs every suite that needs one against it. A suite that needs Firefly III gets the environment
+// here.
+func TestContract(t *testing.T) {
+	env := newFireflyEnv(t, binaryProgram{})
+
 	t.Run("Setup", func(t *testing.T) {
 		suite.Run(t, &FireflySuite{env: env})
 	})
@@ -439,7 +447,7 @@ func TestFirefly(t *testing.T) {
 	t.Run("all-pages", func(t *testing.T) {
 		suite.Run(t, &AllPagesSuite{env: env})
 	})
-	// One subtest per command group, named exactly like the group (docs/development.md, "Writing end-to-end tests").
+	// One subtest per command group, named exactly like the group (docs/development.md, "Writing contract tests").
 	t.Run("about", func(t *testing.T) {
 		suite.Run(t, &AboutSuite{env: env})
 	})
