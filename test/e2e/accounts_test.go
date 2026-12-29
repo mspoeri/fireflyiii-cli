@@ -342,7 +342,7 @@ func (s *AccountsSuite) TestUpdate() {
 		s.Equal(name, s.str(s.account(shared, id), "name"))
 	})
 
-	// Unknown fields are refused (docs/architecture.md, "Checks before sending"):
+	// Unknown fields are refused (docs/architecture.md, "Request validation"):
 	// `accounts get 42 | jq '.data.attributes' | accounts update 42` exits 2 and sends nothing.
 	s.Run("update of the unstripped attributes of a get response exits 2, names every unknown field, sends nothing",
 		func() {

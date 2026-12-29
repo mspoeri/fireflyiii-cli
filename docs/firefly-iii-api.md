@@ -90,7 +90,7 @@ only the server is new, start at step 3 below.
 
 | Upstream | Effect | What to do |
 | --- | --- | --- |
-| Adds an operation | It becomes a command without any Go code | Check the name in the diff. If it collides or misleads, set the verb in `FireflyVerbOverrides` (`internal/handler/firefly_names.go`) and in its test `TestOverrides`. If it is a GET request that makes the server act, mark it as changing, see `Changes` in [Layers](architecture.md#layers), and add it to `actingReads` in `cmd/internal/compose/help_integration_test.go`. If one call can delete everything of a kind or of a user, add it to `confirmedOperations` next to `FireflyVerbOverrides`, and to `bulkDeletions` in the same test file. Add a contract test |
+| Adds an operation | It becomes a command without any Go code | Check the name in the diff. If it collides or misleads, set the verb in `FireflyVerbOverrides` (`internal/handler/firefly_names.go`) and in its test `TestOverrides`. If it is a GET request that makes the server act, mark it as changing, see `Changes` in [Layers](architecture.md#business-logic), and add it to `actingReads` in `cmd/internal/compose/help_integration_test.go`. If one call can delete everything of a kind or of a user, add it to `confirmedOperations` next to `FireflyVerbOverrides`, and to `bulkDeletions` in the same test file. Add a contract test |
 | Adds an operation that the server does not have yet | The command only gives errors, and `spec-routes` and `spec-params` report it | Add the route to `notServed` in `test/e2e/drift_test.go`, with the reason and the server version. Add a contract test that expects the error, and a line in [Known limits](known-limits.md) |
 | Adds a parameter `page` | If `data` in the answer is an array, the command gets `--all`. Otherwise `TestAllFlag` fails | Check on a server what the command returns. If it is a single entry, remove `page` and `limit` in `overlay.yaml`, as for `/v1/tags/{tag}`. If it is a list, correct the answer there |
 | Renames an operation ID | The verb changes | To keep the old verb, add the new ID to `FireflyVerbOverrides` |
@@ -236,7 +236,7 @@ success and returns unfiltered data.
 | `batch finish` | No parameter | `apply_rules` | `apply_rules=true` in the query runs the rules. In the body it does nothing, because the server compares with the text `true` |
 | `budget-limits list`, `budgets list-limit`, `bills list-rule`, `subscriptions list-rule`, `webhooks get-messages` | No parameters for pages | `limit`, `page` | With three objects, `limit=1&page=2` gave `per_page` 1, `current_page` 2 and `total_pages` 3. There were no webhook messages; the answer repeated `limit` and `page` |
 
-Some dates have no format `date` in the spec. `ff3` needs it to [check them](architecture.md#checks-before-sending):
+Some dates have no format `date` in the spec. `ff3` needs it to [check them](architecture.md#request-validation):
 
 | Command | Value | Evidence |
 | --- | --- | --- |
@@ -361,11 +361,11 @@ yourself among the new fields of an upgrade.
 | `rule_group_id`, `account_id`, `attachable_id`, `link_type_id`, `inward_id`, `outward_id`, `piggy_bank_id`, `currency_id` and the other fields for currencies | Converted with `(int)` (source). On MariaDB, `12abc` is found as 12 in many of them |
 | `--accounts` of `data export-transactions` | `abc` exports the transactions of all accounts. Spaces around an ID and empty entries are skipped |
 | `--accounts` and the other lists of `insight` | 0 and negative values are dropped. Without another one, there is no filter |
-| The same filters, but for `--tags` | An ID that does not exist, or an account of a type that the report does not take, is dropped in the same way. `ff3` [looks them up](architecture.md#ids-in-reports) |
+| The same filters, but for `--tags` | An ID that does not exist, or an account of a type that the report does not take, is dropped in the same way. `ff3` [looks them up](architecture.md#report-ids) |
 
 ## Differences without a correction
 
-The code works around some of them; the reasons are in [Architecture](architecture.md#checks-before-sending). Errors of
+The code works around some of them; the reasons are in [Architecture](architecture.md#request-validation). Errors of
 the server are in [Known limits](known-limits.md). Each of them has a contract test that expects it.
 
 A flag that the server ignores is removed with the overlay and listed in `noEffectQueries` in
