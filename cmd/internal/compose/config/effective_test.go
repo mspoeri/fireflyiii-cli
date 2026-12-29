@@ -6,7 +6,10 @@ import (
 	"bytes"
 	"errors"
 	"io/fs"
+	"os"
+	"path/filepath"
 	"slices"
+	"syscall"
 	"testing"
 	"time"
 
@@ -192,7 +195,7 @@ func (s *CLISuite) TestConfigFileLocation() {
 		s.Equal("warn", cfg.Logging.Level)
 	})
 
-	s.Run("no path reads no file", func() {
+	s.Run("no path and no home directory reads no file", func() {
 		sources := config.Sources{
 			LookupEnv: func(string) (string, bool) { return "", false },
 			ReadFile: func(path string) ([]byte, error) {
@@ -550,7 +553,8 @@ func (s *UsageSuite) TestCLIUsage() {
 		config.CLIUsage(nil)(&out, "", "")
 
 		s.Contains(out.String(), "Global flags:")
-		s.Contains(out.String(), "--config string\n        path to the YAML config file [env FIREFLY_CONFIG]\n")
+		s.Contains(out.String(), "--config string\n        path to the YAML config file; without it, ff3 reads ff3.yaml in "+
+			"$XDG_CONFIG_HOME or ~/.config, if there is one [env FIREFLY_CONFIG]\n")
 		s.Contains(out.String(), "--log-format string\n        log format: json or text (default text)")
 		s.Regexp(`(?m)^  --read-only\n        .*\[env FIREFLY_READ_ONLY\]$`, out.String())
 		s.NotContains(out.String(), "--short")
@@ -572,6 +576,152 @@ func (s *UsageSuite) TestCLIUsage() {
 		config.CLIUsage(nil)(&out, "help", "")
 
 		s.Empty(out.String())
+	})
+}
+
+// realFiles returns the sources of a process with the variables vars, which reads real files.
+func realFiles(vars map[string]string) config.Sources {
+	return config.Sources{
+		LookupEnv: func(key string) (string, bool) {
+			v, ok := vars[key]
+
+			return v, ok
+		},
+		ReadFile: os.ReadFile,
+		Lstat:    os.Lstat,
+	}
+}
+
+// writeFile writes a config file with the log level into dir, which is created if it is missing, and returns its path.
+func (s *CLISuite) writeFile(dir, level string) string {
+	s.T().Helper()
+	s.Require().NoError(os.MkdirAll(dir, 0o700))
+	path := filepath.Join(dir, "ff3.yaml")
+	s.Require().NoError(os.WriteFile(path, []byte("log-level: "+level+"\n"), 0o600))
+
+	return path
+}
+
+func (s *CLISuite) TestDefaultFile() {
+	home, xdg := s.T().TempDir(), s.T().TempDir()
+	s.writeFile(filepath.Join(home, ".config"), "warn")
+	s.writeFile(xdg, "error")
+	named := s.writeFile(s.T().TempDir(), "debug")
+
+	for name, in := range map[string]struct {
+		args []string
+		vars map[string]string
+		want string
+	}{
+		"in ~/.config": {vars: map[string]string{"HOME": home}, want: "warn"},
+		"in XDG_CONFIG_HOME, which wins over HOME": {
+			vars: map[string]string{"HOME": home, "XDG_CONFIG_HOME": xdg}, want: "error",
+		},
+		"in ~/.config if XDG_CONFIG_HOME is relative": {
+			vars: map[string]string{"HOME": home, "XDG_CONFIG_HOME": "."}, want: "warn",
+		},
+		"in ~/.config if XDG_CONFIG_HOME is empty": {
+			vars: map[string]string{"HOME": home, "XDG_CONFIG_HOME": ""}, want: "warn",
+		},
+		"not in ~/.config if XDG_CONFIG_HOME has none": {
+			vars: map[string]string{"HOME": home, "XDG_CONFIG_HOME": s.T().TempDir()}, want: "info",
+		},
+		"not read if FIREFLY_CONFIG names another": {
+			vars: map[string]string{"HOME": home, "FIREFLY_CONFIG": named}, want: "debug",
+		},
+		"not read if --config names another": {
+			args: []string{flagConfig, named}, vars: map[string]string{"HOME": home}, want: "debug",
+		},
+		"turned off with an empty file": {
+			args: []string{flagConfig, os.DevNull}, vars: map[string]string{"HOME": home}, want: "info",
+		},
+		"loses against a variable": {
+			vars: map[string]string{"HOME": home, "FIREFLY_LOG_LEVEL": "debug"}, want: "debug",
+		},
+	} {
+		s.Run(name, func() {
+			cfg, err := config.LoadCLI(append(in.args, "version"), realFiles(in.vars))
+
+			s.Require().NoError(err)
+			s.Equal(in.want, cfg.Logging.Level)
+		})
+	}
+}
+
+func (s *CLISuite) TestNoDefaultFile() {
+	home := s.T().TempDir()
+	s.Require().NoError(os.WriteFile(filepath.Join(home, "file"), nil, 0o600))
+
+	for name, dir := range map[string]string{
+		"without a home directory":          "",
+		"with a relative home directory":    ".",
+		"with a missing home directory":     filepath.Join(home, "missing"),
+		"without a file":                    home,
+		"if the home directory is a file":   filepath.Join(home, "file"),
+		"if the home directory is a device": os.DevNull,
+		"with a home directory for daemons": "/nonexistent",
+	} {
+		s.Run(name, func() {
+			_, err := config.LoadCLI([]string{"version"}, realFiles(map[string]string{"HOME": dir}))
+
+			s.Require().NoError(err)
+		})
+	}
+
+	s.Run("if the access is denied", func() {
+		sources := realFiles(map[string]string{"HOME": home})
+		sources.Lstat = func(path string) (fs.FileInfo, error) {
+			return nil, &fs.PathError{Op: "lstat", Path: path, Err: syscall.EACCES}
+		}
+
+		_, err := config.LoadCLI([]string{"version"}, sources)
+
+		s.Require().NoError(err)
+	})
+}
+
+// TestUnreadableDefaultFile covers a file that is there: it can turn on the read-only mode, so it is never skipped.
+func (s *CLISuite) TestUnreadableDefaultFile() {
+	link := func(target string) string {
+		s.T().Helper()
+		dir := s.T().TempDir()
+		s.Require().NoError(os.Symlink(target, filepath.Join(dir, "ff3.yaml")))
+
+		return dir
+	}
+	directory := s.T().TempDir()
+	s.Require().NoError(os.Mkdir(filepath.Join(directory, "ff3.yaml"), 0o700))
+	unknownKey := s.T().TempDir()
+	s.Require().NoError(os.WriteFile(filepath.Join(unknownKey, "ff3.yaml"), []byte("nope: 1\n"), 0o600))
+	loop := s.T().TempDir()
+	s.Require().NoError(os.Symlink("loop", filepath.Join(loop, "loop")))
+
+	for name, dir := range map[string]string{
+		"a link that leads nowhere":  link("missing"),
+		"a link to itself":           link("ff3.yaml"),
+		"a directory":                directory,
+		"a file with an unknown key": unknownKey,
+		"a loop above it":            filepath.Join(loop, "loop"),
+	} {
+		s.Run(name, func() {
+			_, err := config.LoadCLI([]string{"version"}, realFiles(map[string]string{"XDG_CONFIG_HOME": dir}))
+
+			s.Require().ErrorIs(err, apperror.ErrConfigFile)
+			s.Contains(err.Error(), filepath.Join(dir, "ff3.yaml"))
+		})
+	}
+
+	s.Run("a file without the permission to read it", func() {
+		dir := s.T().TempDir()
+		s.writeFile(dir, "warn")
+		sources := realFiles(map[string]string{"XDG_CONFIG_HOME": dir})
+		sources.ReadFile = func(path string) ([]byte, error) {
+			return nil, &fs.PathError{Op: "open", Path: path, Err: syscall.EACCES}
+		}
+
+		_, err := config.LoadCLI([]string{"version"}, sources)
+
+		s.Require().ErrorIs(err, apperror.ErrConfigFile)
 	})
 }
 

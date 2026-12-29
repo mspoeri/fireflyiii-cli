@@ -5,8 +5,8 @@
 // usage, registration) and file.go (YAML keys).
 //
 // Precedence, highest first: command-line flags, environment variables, the YAML config file, defaults. The
-// config file path comes from --config or FIREFLY_CONFIG; without a path no file is read, and a path that cannot be
-// read is an error.
+// config file path comes from --config or FIREFLY_CONFIG, and a file named there must exist. Without a path, the
+// file in its default place is read, if there is one.
 package config
 
 import "time"

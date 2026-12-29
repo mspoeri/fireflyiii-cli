@@ -21,6 +21,7 @@ type CLIProcess struct {
 	Args      []string
 	LookupEnv config.LookupEnv
 	ReadFile  config.ReadFile
+	Lstat     config.Lstat
 	// OpenFile opens the files named as command arguments, and StatFile describes them. Stdin is the standard input of
 	// the process and StdinIsTerminal reports that it is an interactive terminal.
 	OpenFile        func(name string) (io.ReadCloser, error)
@@ -34,7 +35,7 @@ type CLIProcess struct {
 // RunCLI loads the configuration once, creates the adapter, the service and the commands, and runs the
 // command named on the command line.
 func RunCLI(ctx context.Context, p CLIProcess) error {
-	cfg, err := config.LoadCLI(p.Args, config.Sources{LookupEnv: p.LookupEnv, ReadFile: p.ReadFile})
+	cfg, err := config.LoadCLI(p.Args, config.Sources{LookupEnv: p.LookupEnv, ReadFile: p.ReadFile, Lstat: p.Lstat})
 	if err != nil {
 		return fmt.Errorf("load configuration: %w", err)
 	}
