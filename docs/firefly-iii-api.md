@@ -86,7 +86,7 @@ only the server is new, start at step 3 below.
 
 | Upstream | Effect | What to do |
 | --- | --- | --- |
-| Adds an operation | It becomes a command without any Go code | Check the name in the diff. If it collides or misleads, set the verb in `FireflyVerbOverrides` (`internal/handler/firefly_names.go`) and in its test `TestOverrides`. If it is a GET request that makes the server act, mark it as changing, see `Changes` in [Layers](architecture.md#layers). Add an end-to-end test |
+| Adds an operation | It becomes a command without any Go code | Check the name in the diff. If it collides or misleads, set the verb in `FireflyVerbOverrides` (`internal/handler/firefly_names.go`) and in its test `TestOverrides`. If it is a GET request that makes the server act, mark it as changing, see `Changes` in [Layers](architecture.md#layers), and add it to `actingReads` in `cmd/internal/compose/help_integration_test.go`. If one call can delete everything of a kind or of a user, add it to `confirmedOperations` next to `FireflyVerbOverrides`, and to `bulkDeletions` in the same test file. Add an end-to-end test |
 | Adds an operation that the server does not have yet | The command only gives errors, and `spec-routes` and `spec-params` report it | Add the route to `notServed` in `test/e2e/drift_test.go`, with the reason and the server version. Add an end-to-end test that expects the error, and a line in [Known limits](known-limits.md) |
 | Adds a parameter `page` | If `data` in the answer is an array, the command gets `--all`. Otherwise `TestAllFlag` fails | Check on a server what the command returns. If it is a single entry, remove `page` and `limit` in `overlay.yaml`, as for `/v1/tags/{tag}`. If it is a list, correct the answer there |
 | Renames an operation ID | The verb changes | To keep the old verb, add the new ID to `FireflyVerbOverrides` |
@@ -135,7 +135,8 @@ An operation that the overlay adds probably gets another ID when upstream adds i
 | `TestPathArgs` (unit) | A path with arguments that is new or gone |
 | `TestTable` (unit) | A required body field of the overlay that did not reach the table of operations |
 | `TestSometimesRequired` (unit) | An entry of `sometimesRequired` without effect, see [Required fields](#required-fields) |
-| `WireSuite` (integration) | A request that does not match the spec with the overlay; an overlay target of a form it does not know |
+| `TestStoreRequired` (unit) | A field that the spec newly requires, or no longer requires, in one of the commands it lists, see [Required fields](#required-fields) |
+| `WireSuite` (integration) | A request, a help text, an output of `--print-fields`, or an error for a missing flag or a value outside an enum that does not match the spec with the overlay; an overlay target of a form it does not know |
 | `spec-routes` (e2e) | Routes that the server has and the spec with the overlay lacks, and the reverse |
 | `spec-params` (e2e) | Flags that the server does not read. It does not report parameters that the spec lacks |
 | `search-operators` (e2e) | Search operators that the server has and `ff3` does not know, and the reverse |
@@ -385,8 +386,13 @@ defined fields as required, so it leaves these out. A check of the lists can be 
 
 The spec also requires fields that the server needs only in some cases. `sometimesRequired` in
 `internal/adapter/firefly/shape.go` lists them with the reason, and `--print-fields` does not mark them. Each has an
-end-to-end test that leaves it out. If a new spec requires another field, send a request without it, and add it to the
-list and the tests if the server then stores a valid entry.
+end-to-end test that leaves it out.
+
+`TestStoreRequired` in `shape_internal_test.go` next to it fails if a new spec requires another field in one of the
+commands it lists; the comparison of `--print-fields` with the spec cannot notice that. Send a request without the field.
+If the server then stores a valid entry, add the field to `sometimesRequired`, to the function of the same name in
+`cmd/internal/compose/help_integration_test.go`, and to the end-to-end tests. Otherwise add it to the list of
+`TestStoreRequired`.
 
 The reverse exists too. These updates need fields that the spec does not require: `transactions` in
 `recurrences update`, `triggers`, `responses` and `deliveries` in `webhooks update`, and `group_title` in
