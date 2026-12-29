@@ -122,6 +122,14 @@ in the report includes its wait for an instance. `test/e2e/firefly/firefly.sh` s
 `ff3` runs as a process of your machine, without your environment: it gets only the variables that the test sets, so
 your `FIREFLY_*` settings have no effect.
 
+The run fails if the server has not answered every command that is generated from the API description at least once as
+the command expects, and names the commands that are missing. A run with exit code 0 counts, or a `--batch` run with a
+line that is `ok`; a preview, a help text and `--print-fields` do not. The list of commands is `commands.golden`, which a
+unit test compares with the program. It does not have the commands of `tools`, so the check does not notice if one of
+them has no test. A command that Firefly III never answers without an error is in `neverAnswered` in
+`test/e2e/every-command_test.go`. The check is skipped if a test has failed, or if `-run`, `-skip` or `-testify.m` select
+only some of the tests.
+
 The target also runs the few tests of the helpers in `test/e2e`, which need no server. It runs every test that is not an
 end-to-end test, see `E2E_TESTS` in the [Makefile](../Makefile), so a new test is never left out.
 

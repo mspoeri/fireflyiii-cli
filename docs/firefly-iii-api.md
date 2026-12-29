@@ -91,7 +91,7 @@ only the server is new, start at step 3 below.
 | Upstream | Effect | What to do |
 | --- | --- | --- |
 | Adds an operation | It becomes a command without any Go code | Check the name in the diff. If it collides or misleads, set the verb in `FireflyVerbOverrides` (`internal/handler/firefly_names.go`) and in its test `TestOverrides`. If it is a GET request that makes the server act, mark it as changing, see `Changes` in [Layers](architecture.md#business-logic), and add it to `actingReads` in `cmd/internal/compose/help_integration_test.go`. If one call can delete everything of a kind or of a user, add it to `confirmedOperations` next to `FireflyVerbOverrides`, and to `bulkDeletions` in the same test file. Add a contract test |
-| Adds an operation that the server does not have yet | The command only gives errors, and `spec-routes` and `spec-params` report it | Add the route to `notServed` in `test/e2e/drift_test.go`, with the reason and the server version. Add a contract test that expects the error, and a line in [Known limits](known-limits.md) |
+| Adds an operation that the server does not have yet | The command only gives errors, and `spec-routes` and `spec-params` report it | Add the route to `notServed` in `test/e2e/drift_test.go`, with the reason and the server version. Add the command to `neverAnswered` in `test/e2e/every-command_test.go`, because it can never succeed. Add a contract test that expects the error, and a line in [Known limits](known-limits.md) |
 | Adds a parameter `page` | If `data` in the answer is an array, the command gets `--all`. Otherwise `TestAllFlag` fails | Check on a server what the command returns. If it is a single entry, remove `page` and `limit` in `overlay.yaml`, as for `/v1/tags/{tag}`. If it is a list, correct the answer there |
 | Renames an operation ID | The verb changes | To keep the old verb, add the new ID to `FireflyVerbOverrides` |
 | Changes a path or a parameter name | The group or a flag changes | The old name cannot be kept |
@@ -100,7 +100,7 @@ only the server is new, start at step 3 below.
 
 The server can lack an operation because spec and server are released separately. Do not wait for it, and leave
 `E2E_FIREFLY_IMAGE` as it is. Once a new server has the route, `spec-routes` reports the entry in `notServed`. Remove it
-then, with the line in Known limits, and let the test expect success.
+then, with the entry in `neverAnswered` and the line in Known limits, and let the test expect success.
 
 A command or flag that changes or disappears breaks the scripts of users. Mark the commit as a breaking change, so that
 the [version](releases.md#version) shows it.
@@ -146,6 +146,7 @@ An operation that the overlay adds probably gets another ID when upstream adds i
 | `spec-params` (contract) | Flags that the server does not read. It does not report parameters that the spec lacks |
 | `search-operators` (contract) | Search operators that the server has and `ff3` does not know, and the reverse |
 | `no-effect` (contract) | A removed field or flag that the server now reads. Remove its overlay action then |
+| `TestContract` itself (contract) | A command generated from the API description, so none of `tools`, that the server has not answered as expected in any contract test, and an entry of `neverAnswered` whose command now works or no longer exists |
 | The test of each group (contract) | Different behaviour: answers, field names, error messages |
 
 After `make build`, the three comparisons with the server run on their own. For one group, add its name, for example

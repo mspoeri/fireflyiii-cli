@@ -406,6 +406,16 @@ func (s *WebhooksSuite) TestSubmit() {
 func (s *WebhooksSuite) TestTriggerTransaction() {
 	shared := s.env.shared
 
+	s.Run("trigger-transaction creates a message for an own transaction and prints nothing", func() {
+		id, _ := s.storeWebhook(shared)
+
+		res := s.run(shared, "webhooks", "trigger-transaction", id, s.storeOwnTransaction(shared))
+
+		s.Require().Zero(res.exitCode, res.stderr)
+		s.Empty(res.stdout)
+		s.Len(s.messageIDs(shared, id), 1, "the trigger must create one message")
+	})
+
 	s.Run("trigger-transaction for an unknown transaction is not found", func() {
 		id, _ := s.storeWebhook(shared)
 
