@@ -54,15 +54,12 @@ func checkBody(data []byte, t reflect.Type, required []string) error {
 // missingFields returns the names of required that the JSON object raw does not contain, in the order of required. A
 // null counts as present. A value of another type has no missing fields, because its type is the mistake.
 func missingFields(raw json.RawMessage, required []string) []string {
-	if jsonTypeOf(raw) != wordObject {
+	fields, isObject := parseObject(raw)
+	if !isObject {
 		return nil
 	}
-	missing := slices.Clone(required)
-	members(raw, func(key string, _ json.RawMessage) {
-		missing = slices.DeleteFunc(missing, func(name string) bool { return name == key })
-	})
 
-	return missing
+	return slices.DeleteFunc(slices.Clone(required), func(name string) bool { return fields.get(name) != nil })
 }
 
 // rootPath is the path of the body itself.
@@ -111,10 +108,12 @@ func (c *bodyCheck) value(path, name string, raw json.RawMessage, t reflect.Type
 		c.object(path, raw, t)
 	case reflect.Map:
 		// The spec cannot tell which keys are dates. The other keys are currency codes, which never look like one.
-		members(raw, func(key string, value json.RawMessage) {
-			c.day(fieldPath(path, key), key, reflect.TypeFor[client.Date]())
-			c.value(fieldPath(path, key), noName, value, t.Elem())
-		})
+		members, _ := parseObject(raw) // raw is a valid object
+		for _, m := range members {
+			c.day(fieldPath(path, m.name), m.name, reflect.TypeFor[client.Date]())
+			c.value(fieldPath(path, m.name), noName, m.value, t.Elem())
+		}
+
 	case reflect.Slice:
 		c.array(path, name, raw, t)
 	default:
@@ -123,16 +122,21 @@ func (c *bodyCheck) value(path, name string, raw json.RawMessage, t reflect.Type
 }
 
 func (c *bodyCheck) object(path string, raw json.RawMessage, t reflect.Type) {
-	members(raw, func(key string, value json.RawMessage) {
-		for field := range t.Fields() {
-			if jsonName(field) == key {
-				c.value(fieldPath(path, key), key, value, field.Type)
+	members, _ := parseObject(raw) // raw is a valid object
+	for _, m := range members {
+		c.member(fieldPath(path, m.name), m, t)
+	}
+}
 
-				return
-			}
+func (c *bodyCheck) member(path string, m member, t reflect.Type) {
+	for field := range t.Fields() {
+		if jsonName(field) == m.name {
+			c.value(path, m.name, m.value, field.Type)
+
+			return
 		}
-		c.unknown = append(c.unknown, fieldPath(path, key))
-	})
+	}
+	c.unknown = append(c.unknown, path)
 }
 
 func (c *bodyCheck) array(path, name string, raw json.RawMessage, t reflect.Type) {
@@ -176,23 +180,6 @@ func (c *bodyCheck) day(path, value string, t reflect.Type) {
 
 func (c *bodyCheck) wrongType(path string, t reflect.Type, raw json.RawMessage) {
 	c.types = append(c.types, prefixed(path, "expected "+jsonTypeFor(t)+", got "+jsonTypeOf(raw)))
-}
-
-// members calls fn for every member of the JSON object raw, in input order, which a map would lose.
-func members(raw json.RawMessage, fn func(key string, value json.RawMessage)) {
-	dec := json.NewDecoder(bytes.NewReader(raw))
-	if _, err := dec.Token(); err != nil {
-		return // not reachable: raw is a valid object
-	}
-	for dec.More() {
-		token, err := dec.Token()
-		key, ok := token.(string)
-		var value json.RawMessage
-		if err != nil || !ok || dec.Decode(&value) != nil {
-			return // not reachable: raw is a valid object
-		}
-		fn(key, value)
-	}
 }
 
 // isOpaque tells whether the walk stops at t: a union, which decodes itself, or any value.
