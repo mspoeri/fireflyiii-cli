@@ -233,33 +233,12 @@ func enumValues(t reflect.Type) []string {
 	return slices.Sorted(slices.Values(e.Values()))
 }
 
-// Type names in error texts, shared by parameter values and JSON values.
-const (
-	wordString  = "string"
-	wordInteger = "integer"
-	wordNumber  = "number"
-	wordBoolean = "boolean"
-)
-
 func notInEnum(value string, allowed []string) string {
 	return fmt.Sprintf("invalid value %q, expected one of %s", value, strings.Join(allowed, ", "))
 }
 
 func wrongType(value string, kind port.ValueKind) string {
-	return fmt.Sprintf("invalid value %q, expected %s", value, kindWord(kind))
-}
-
-func kindWord(kind port.ValueKind) string {
-	switch kind {
-	case port.ValueInteger:
-		return wordInteger
-	case port.ValueNumber:
-		return wordNumber
-	case port.ValueBoolean:
-		return wordBoolean
-	default:
-		return wordString
-	}
+	return fmt.Sprintf("invalid value %q, expected %s", value, kind)
 }
 
 // elemType returns the type of a single value of a query field and whether the field takes a list.

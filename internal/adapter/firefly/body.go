@@ -68,11 +68,10 @@ const rootPath = ""
 // noName is the field name of a value that no field holds: the body itself, and the values of a map with free keys.
 const noName = ""
 
-// JSON type names in error texts, next to those of the parameter values.
+// JSON type names in error texts, next to the words of [port.ValueKind].
 const (
-	wordObject = "object"
-	wordArray  = "array"
-	wordNull   = "null"
+	wordArray = "array"
+	wordNull  = "null"
 )
 
 // bodyCheck collects the findings of a walk through a JSON value along its Go type, in the order of the input.
@@ -153,7 +152,7 @@ func (c *bodyCheck) array(path, name string, raw json.RawMessage, t reflect.Type
 func (c *bodyCheck) scalar(path, name string, raw json.RawMessage, t reflect.Type) {
 	target := reflect.New(t)
 	if err := json.Unmarshal(raw, target.Interface()); err != nil {
-		c.types = append(c.types, prefixed(path, fmt.Sprintf("expected %s, got number %s", kindWord(valueKind(t)), raw)))
+		c.types = append(c.types, prefixed(path, fmt.Sprintf("expected %s, got number %s", valueKind(t), raw)))
 
 		return
 	}
@@ -193,17 +192,17 @@ func isNull(raw json.RawMessage) bool { return jsonTypeOf(raw) == wordNull }
 func jsonTypeOf(raw json.RawMessage) string {
 	switch raw[0] {
 	case '{':
-		return wordObject
+		return string(port.ValueObject)
 	case '[':
 		return wordArray
 	case '"':
-		return wordString
+		return string(port.ValueString)
 	case 't', 'f':
-		return wordBoolean
+		return string(port.ValueBoolean)
 	case 'n':
 		return wordNull
 	default:
-		return wordNumber
+		return string(port.ValueNumber)
 	}
 }
 
@@ -211,15 +210,15 @@ func jsonTypeOf(raw json.RawMessage) string {
 func jsonTypeFor(t reflect.Type) string {
 	switch t.Kind() {
 	case reflect.Struct, reflect.Map:
-		return wordObject
+		return string(port.ValueObject)
 	case reflect.Slice:
 		return wordArray
 	case reflect.Bool:
-		return wordBoolean
+		return string(port.ValueBoolean)
 	case reflect.String:
-		return wordString
+		return string(port.ValueString)
 	default:
-		return wordNumber
+		return string(port.ValueNumber)
 	}
 }
 

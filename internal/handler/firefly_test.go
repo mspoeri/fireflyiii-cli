@@ -61,7 +61,7 @@ func (*fakeAPI) Operations() []port.FireflyOperation {
 		},
 		{
 			ID: "storeAccount", Resource: "accounts", Body: port.BodyJSON,
-			BodyFields: []port.FireflyField{{Name: "name"}},
+			BodyFields: []port.FireflyField{{Name: "name", Kind: port.ValueString}},
 			Results:    []port.ResultKind{port.ResultJSON}, Changes: true,
 		},
 		{

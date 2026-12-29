@@ -59,7 +59,7 @@ func paramSpec(param *port.FireflyParam) cli.ParamSpec {
 		Flag:     flagName(param.Name),
 		Name:     param.Name,
 		Usage:    param.Usage,
-		Type:     typeWord(param.Kind),
+		Type:     string(param.Kind),
 		Enum:     param.Enum,
 		Required: param.Required,
 	}
@@ -73,21 +73,6 @@ func paramSpec(param *port.FireflyParam) cli.ParamSpec {
 	}
 
 	return spec
-}
-
-func typeWord(kind port.ValueKind) string {
-	switch kind {
-	case port.ValueInteger:
-		return "integer"
-	case port.ValueNumber:
-		return "number"
-	case port.ValueBoolean:
-		return "boolean"
-	case port.ValueAny:
-		return "any"
-	default:
-		return "string"
-	}
 }
 
 func bodyKind(kind port.BodyKind) cli.BodyKind {

@@ -243,8 +243,10 @@ func (s *BindingSuite) TestDate() {
 
 func (s *BindingSuite) TestValueKind() {
 	s.Run("names every kind", func() {
-		for value, want := range map[any]string{"": "string", 1: "integer", 1.5: "number", true: "boolean"} {
-			s.Equal(want, kindWord(valueKind(reflect.TypeOf(value))))
+		for value, want := range map[any]port.ValueKind{
+			"": port.ValueString, 1: port.ValueInteger, 1.5: port.ValueNumber, true: port.ValueBoolean,
+		} {
+			s.Equal(want, valueKind(reflect.TypeOf(value)))
 		}
 	})
 }
