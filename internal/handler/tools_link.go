@@ -34,7 +34,6 @@ func linkTransactionsSpec() cli.OperationSpec {
 			Flag: typeParam, Name: typeParam, Type: typeText, Required: true,
 			Usage: "The name of the link type, such as Refund, in upper or lower case.",
 		}},
-		Results: []cli.ResultKind{cli.ResultJSON},
 		Changes: true,
 	}
 }

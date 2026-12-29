@@ -108,7 +108,9 @@ func (s *NamesSuite) TestSpecs() {
 			BodyFields:  []port.FireflyField{{Name: "name"}, {Name: "role", Required: true}},
 			BodyExample: `{"name":"x"}`,
 			Results:     []port.ResultKind{port.ResultJSON, port.ResultBinary, port.ResultEmpty},
-		}, {ID: "uploadAccount", Resource: "accounts", Body: port.BodyBinary}})
+		}, {ID: "uploadAccount", Resource: "accounts", Body: port.BodyBinary}, {
+			ID: "downloadAccount", Resource: "accounts", Results: []port.ResultKind{port.ResultBinary},
+		}})
 
 		s.Equal(cli.OperationSpec{
 			Group: "accounts", Verb: "update", OperationID: "updateAccount", Summary: "Update.",
@@ -122,10 +124,11 @@ func (s *NamesSuite) TestSpecs() {
 			Body: cli.BodyJSON, BodyFields: []string{"name", "role"}, BodyRequired: []string{"role"},
 			BodyShape:    `{"name":"string","role":"string, required"}`,
 			BatchExample: `{"path":{"id":"1"},"query":{"accounts[]":[7]},"body":{"name":"x"}}`,
-			Results:      []cli.ResultKind{cli.ResultJSON, cli.ResultBinary, cli.ResultEmpty},
-		}, specs[0])
-		s.Equal(cli.BodyBinary, specs[1].Body)
-		s.Empty(specs[1].BatchExample)
+		}, specs[1])
+		s.True(specs[0].BytesOnly, "a download")
+		s.Empty(specs[0].BatchExample, "a download")
+		s.Equal(cli.BodyBinary, specs[2].Body)
+		s.Empty(specs[2].BatchExample, "an upload")
 	})
 }
 
