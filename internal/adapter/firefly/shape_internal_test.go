@@ -188,6 +188,33 @@ func (s *ShapeSuite) TestRequired() {
 	})
 }
 
+// TestStoreRequired lists the required fields of new entries. They come from the spec, so a new version of it can add a
+// field that Firefly III does not always need. If this test fails, send a request without the field. If the server
+// then stores a valid entry, the field belongs into sometimesRequired, otherwise into this list.
+func (s *ShapeSuite) TestStoreRequired() {
+	for id, want := range map[string][]string{
+		"storeAccount":                     {"name", "type"},
+		"storeAttachment":                  {"attachable_id", "attachable_type", "filename"},
+		"storeBudgetLimit":                 {"amount", "end", "start"},
+		"storeCategory":                    {"name"},
+		"storeCurrencyExchangeRatesByDate": {"from", "rates"},
+		"storePreference":                  {"data", "name"},
+		"storeRecurrence": {
+			"first_date", "repetitions", "repetitions[].type", "title", "transactions", "transactions[].amount",
+			"transactions[].description", "type",
+		},
+		"storeRule":        {"actions", "actions[].type", "title", "trigger", "triggers", "triggers[].type"},
+		"storeTransaction": {"transactions", "transactions[].amount", "transactions[].date", "transactions[].type"},
+		"storeWebhook":     {"title", "url"},
+	} {
+		s.Run(id, func() {
+			b := binding(client.Bindings()[id]())
+
+			s.Equal(want, requiredPaths(rootPath, bodyFields(&b)))
+		})
+	}
+}
+
 // TestSometimesRequired fails for an entry that has no effect: after a change of the spec, the field may be gone,
 // optional or in a type that no POST sends. Remove the entry then.
 func (s *ShapeSuite) TestSometimesRequired() {
