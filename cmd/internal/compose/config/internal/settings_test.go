@@ -3,7 +3,6 @@
 package internal_test
 
 import (
-	"flag"
 	"reflect"
 	"strings"
 	"testing"
@@ -41,7 +40,7 @@ func yamlKeys() ([]string, map[string][]string) {
 
 // docs returns the documentation of the flags of one binary or command.
 func docs(register func(*internal.Set)) []internal.Doc {
-	set := internal.NewSet("test")
+	set := internal.NewSet()
 	register(set)
 
 	return set.Docs()
@@ -135,48 +134,27 @@ func keys(m map[string]bool) []string {
 }
 
 func (s *SettingsSuite) TestDefine() {
-	s.Run("registers every documented flag with its default and usage", func() {
-		set := internal.NewSet("t")
-		internal.RegisterCLI(set)
+	set := internal.NewSet()
+	internal.Define(set, internal.Timeout())
+	internal.Define(set, internal.VersionShort())
+	timeout, short := set.Docs()[0], set.Docs()[1]
 
-		for _, d := range set.Docs() {
-			f := set.FS.Lookup(d.Flag)
-			s.Require().NotNil(f, d.Flag)
-			s.Equal(d.Usage, f.Usage)
-			s.Equal(d.Default, f.DefValue)
-		}
-		s.Nil(set.FS.Lookup(internal.VersionShort().Flag))
-		s.Equal(internal.DefaultCLILogFormat, set.FS.Lookup(internal.LogFormatCLI().Flag).DefValue)
-	})
+	s.Equal("duration", timeout.Type)
+	s.Equal("30s", timeout.Default)
+	s.Empty(short.Type, "a bool flag has no type word")
 
-	s.Run("flags are typed from the setting", func() {
-		set := internal.NewSet("t")
-		internal.RegisterCLI(set)
-		internal.RegisterVersion(set)
-
-		s.Require().NoError(set.FS.Parse([]string{"--timeout=3s", "--short", "--log-level=debug"}))
-
-		value := func(name string) any {
-			getter, ok := set.FS.Lookup(name).Value.(flag.Getter)
-			s.Require().True(ok, name)
-
-			return getter.Get()
-		}
-		s.Equal(3*time.Second, value("timeout"))
-		s.Equal(true, value("short"))
-		s.Equal("debug", value("log-level"))
-		types := map[string]string{}
-		for _, d := range set.Docs() {
-			types[d.Flag] = d.Type
-		}
-		s.Equal("duration", types["timeout"])
-		s.Empty(types["short"], "a bool flag has no type word")
-	})
+	value := time.Minute
+	internal.Given(set, &value, internal.Timeout())
+	s.Equal(time.Minute, value, "not given")
+	s.Require().NoError(timeout.Set("3s"))
+	s.Require().ErrorIs(timeout.Set("5"), internal.ErrMissingUnit)
+	internal.Given(set, &value, internal.Timeout())
+	s.Equal(3*time.Second, value, "an invalid value changes nothing")
 }
 
 func (s *SettingsSuite) TestWriteUsage() {
 	s.Run("writes a titled section with env names and defaults", func() {
-		set := internal.NewSet("t")
+		set := internal.NewSet()
 		internal.RegisterVersion(set)
 		var out strings.Builder
 
@@ -189,7 +167,7 @@ func (s *SettingsSuite) TestWriteUsage() {
 	s.Run("writes nothing without flags", func() {
 		var out strings.Builder
 
-		internal.NewSet("t").WriteUsage(&out, "Flags")
+		internal.NewSet().WriteUsage(&out, "Flags")
 
 		s.Empty(out.String())
 	})

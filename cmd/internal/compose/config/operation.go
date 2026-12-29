@@ -2,15 +2,11 @@ package config
 
 import (
 	"cmp"
-	"errors"
-	"flag"
 	"fmt"
-	"io"
-	"iter"
 	"slices"
-	"strconv"
 	"strings"
 
+	"github.com/mspoeri/fireflyiii-cli/cmd/internal/compose/config/internal"
 	"github.com/mspoeri/fireflyiii-cli/internal/apperror"
 	"github.com/mspoeri/fireflyiii-cli/internal/cli"
 )
@@ -21,16 +17,6 @@ const (
 	printFieldsFlag = "print-fields"
 	dryRunFlag      = "dry-run"
 	yesFlag         = "yes"
-	endOfFlags      = "--"
-)
-
-var (
-	// errNotBoolean is the reason to refuse the value of a switch.
-	errNotBoolean = errors.New("expected true or false")
-	// errNoValue has the text of the flag package for a flag at the end of the arguments.
-	errNoValue = errors.New("flag needs an argument")
-	// errGlobalFlag stops the parsing at a global flag behind the command, before its value counts as an argument.
-	errGlobalFlag = errors.New("global flag behind the command")
 )
 
 // LoadOperation parses the arguments of a command group: the verb, its flags, its positional arguments and its
@@ -57,15 +43,15 @@ func LoadOperation(command string, args []string, specs []cli.OperationSpec) (cl
 func parseOperation(spec *cli.OperationSpec, args []string) (cli.Invocation, error) {
 	p := operationParser{
 		spec: spec, inv: cli.Invocation{Group: spec.Group, Verb: spec.Verb, Query: map[string][]string{}},
+		given: map[string]bool{},
 	}
-	p.addFlags()
 	positional, err := p.parse(args)
 	if err != nil {
 		return p.inv, err
 	}
 	inv := &p.inv
 	if inv.PrintFields {
-		if p.fs.NFlag() > 1 || len(positional) > 0 {
+		if len(p.given) > 1 || len(positional) > 0 {
 			return *inv, operationError(spec, "--"+printFieldsFlag+" takes no other flags or arguments")
 		}
 
@@ -98,76 +84,93 @@ func checkConfirmed(spec *cli.OperationSpec, inv *cli.Invocation) error {
 	return operationError(spec, "needs --"+yesFlag+", because it deletes data in bulk")
 }
 
-// operationParser parses the arguments behind a verb. Its flags write into inv.
+// operationParser parses the arguments behind a verb into inv.
 type operationParser struct {
 	spec *cli.OperationSpec
 	inv  cli.Invocation
-	fs   *flag.FlagSet
-	// repeated are the flags of a single value that are given again, because keeping one of the values would silently
-	// change the request.
-	repeated []string
+	// given holds the names of the flags on the command line.
+	given map[string]bool
+	// repeated is the error for the first flag of a single value that is given again, because keeping one of the values
+	// would silently change the request.
+	repeated error
 	// quoted is the error for the first flag that is part of an argument or of the value of another flag.
 	quoted error
-	// refused is the error of the flag that stopped the parsing. The flag package would put its own text around it.
-	refused error
 }
 
-// parse returns the positional arguments. The flag package stops at each of them, so it is started again behind it,
-// until "--" makes the rest literal.
+// parse returns the positional arguments. Flags can stand between them, until "--" makes the rest literal.
 func (p *operationParser) parse(args []string) ([]string, error) {
+	defs := p.flags()
 	var positional []string
 	for {
-		err := p.fs.Parse(args)
-		rest := p.fs.Args()
-		parsed := args[:len(args)-len(rest)]
-		if missing := missingValue(p.fs, parsed); missing != nil {
-			return nil, missing
+		rest, ended, err := takeFlags(defs, args)
+		if err != nil || ended || len(rest) == 0 {
+			return append(positional, rest...), err
 		}
-		p.quoted = cmp.Or(p.quoted, quotedValue(p.spec, p.fs, parsed))
-		switch {
-		case errors.Is(p.refused, errGlobalFlag):
-			return nil, globalFlagError(p.spec, parsed[len(parsed)-1])
-		case p.refused != nil:
-			return nil, p.refused
-		case err != nil:
-			return nil, flagError(p.fs, args, err)
-		case len(rest) == 0 || endedExplicitly(p.fs, parsed):
-			return append(positional, rest...), nil
-		default:
-			p.quoted = cmp.Or(p.quoted, quotedArgument(p.spec, rest[0]))
-			positional = append(positional, rest[0])
-			args = rest[1:]
+		if name := quotedFlag(rest[0]); name != "" {
+			p.quoted = cmp.Or(p.quoted, operationError(p.spec, "the flag "+name+" is part of another argument; "+
+				"give it separately, or write \""+endOfFlags+"\" before the arguments"))
 		}
+		positional, args = append(positional, rest[0]), rest[1:]
 	}
 }
 
 // checkFlags reports the first flag given twice, and then a flag inside an argument or the value of another flag.
 func (p *operationParser) checkFlags() error {
-	if len(p.repeated) > 0 {
-		return operationError(p.spec, p.repeated[0]+" given more than once")
+	if p.repeated != nil {
+		return p.repeated
 	}
 
 	return p.quoted
 }
 
-func (p *operationParser) addFlags() {
-	p.fs = flag.NewFlagSet(p.spec.Group+" "+p.spec.Verb, flag.ContinueOnError)
-	p.fs.SetOutput(io.Discard)
+// flags returns the flags of the operation. The global flags are among them only to be refused before their value
+// counts as an argument, which an error would show.
+func (p *operationParser) flags() map[string]flagDef {
+	defs := map[string]flagDef{}
+	for _, name := range GlobalFlags() {
+		defs[name] = flagDef{isSwitch: true, set: func(given givenFlag) error {
+			return fmt.Errorf("%w: %s %s: unexpected argument %q; global flags go before the command, see '%s help'",
+				apperror.ErrUsage, p.spec.Group, p.spec.Verb, cli.ShownArg(given.last), programCLI)
+		}}
+	}
 	for i := range p.spec.Params {
-		p.addParam(&p.spec.Params[i])
+		param := &p.spec.Params[i]
+		defs[param.Flag] = flagDef{isSwitch: param.Kind == cli.ParamBool, set: func(given givenFlag) error {
+			p.note(given, param.Kind == cli.ParamList)
+			p.inv.Query[param.Name] = append(p.inv.Query[param.Name], given.value)
+
+			return nil
+		}}
 	}
 	for _, s := range switches(p.spec, &p.inv) {
 		if s.available {
-			p.addSwitch(s.name, s.dst)
+			defs[s.name] = flagDef{isSwitch: true, set: func(given givenFlag) error {
+				p.note(given, false)
+				if err := internal.Parse(given.value, s.dst); err != nil {
+					return valueError(given, err)
+				}
+
+				return nil
+			}}
 		}
 	}
-	for _, name := range GlobalFlags() {
-		// As a switch, it is refused without a look at the argument behind it.
-		p.fs.BoolFunc(name, "", func(string) error {
-			p.refused = errGlobalFlag
 
-			return p.refused
-		})
+	return defs
+}
+
+// note remembers a flag, and the first mistake that is reported only if the rest can be parsed: a flag that is given
+// again without being a list, and a switch or a global flag inside a value, as in --query "{} --dry-run". A reading
+// operation takes any text as a value, such as a search for "pay --yes now". No error repeats a value, which can hold a
+// token. A switch counts as repeated too: with the last value alone, --dry-run --dry-run=false would send the request.
+func (p *operationParser) note(given givenFlag, isList bool) {
+	if p.given[given.name] && !isList {
+		p.repeated = cmp.Or(p.repeated, operationError(p.spec, "--"+given.name+" given more than once"))
+	}
+	p.given[given.name] = true
+	if inside := quotedFlag(given.value); inside != "" && given.separate && p.spec.Changes {
+		p.quoted = cmp.Or(p.quoted, operationError(p.spec, fmt.Sprintf(
+			"the flag %s is part of the value of --%s; give it separately, or write --%s=<value>",
+			inside, given.name, given.name)))
 	}
 }
 
@@ -187,41 +190,6 @@ func switches(spec *cli.OperationSpec, inv *cli.Invocation) []operationSwitch {
 		{dryRunFlag, &inv.DryRun, spec.Changes},
 		{yesFlag, &inv.Yes, spec.Confirm},
 	}
-}
-
-func (p *operationParser) addParam(param *cli.ParamSpec) {
-	set := func(value string) error {
-		if _, ok := p.inv.Query[param.Name]; ok && param.Kind != cli.ParamList {
-			p.repeated = append(p.repeated, "--"+param.Flag)
-		}
-		p.inv.Query[param.Name] = append(p.inv.Query[param.Name], value)
-
-		return nil
-	}
-	if param.Kind == cli.ParamBool {
-		p.fs.BoolFunc(param.Flag, param.Usage, set)
-	} else {
-		p.fs.Func(param.Flag, param.Usage, set)
-	}
-}
-
-// addSwitch adds a switch. Given again, it counts as repeated too: with the last value alone, --dry-run --dry-run=false
-// would send the request.
-func (p *operationParser) addSwitch(name string, dst *bool) {
-	given := false
-	p.fs.BoolFunc(name, "", func(raw string) error {
-		if given {
-			p.repeated = append(p.repeated, "--"+name)
-		}
-		given = true
-		value, err := strconv.ParseBool(raw)
-		if err != nil {
-			return errNotBoolean // flagError words the error
-		}
-		*dst = value
-
-		return nil
-	})
 }
 
 // loadBatch takes every positional argument as an input: the values of arguments and flags come from the lines.
@@ -287,112 +255,6 @@ func maxInputs(spec *cli.OperationSpec) int {
 	default:
 		return 0
 	}
-}
-
-// globalFlagError describes the global flag arg behind the command.
-func globalFlagError(spec *cli.OperationSpec, arg string) error {
-	return fmt.Errorf("%w: %s %s: unexpected argument %q; global flags go before the command, see '%s help'",
-		apperror.ErrUsage, spec.Group, spec.Verb, cli.ShownArg(arg), programCLI)
-}
-
-// quotedArgument returns an error if a switch or a global flag is part of arg, which does not stand behind "--".
-func quotedArgument(spec *cli.OperationSpec, arg string) error {
-	name := quotedFlag(arg)
-	if name == "" {
-		return nil
-	}
-
-	return operationError(spec, "the flag "+name+" is part of another argument; give it separately, "+
-		"or write \""+endOfFlags+"\" before the arguments")
-}
-
-// quotedFlag returns the first switch or global flag among the words of arg, without its value, or an empty string.
-// Quotes, or a variable in zsh, make one argument of "1 --batch", and the flag would have no effect.
-func quotedFlag(arg string) string {
-	for word := range strings.FieldsSeq(arg) {
-		if isReserved(word) {
-			return strings.TrimSuffix(cli.ShownArg(word), "=")
-		}
-	}
-
-	return ""
-}
-
-// missingValue returns an error if a flag in the parsed arguments took a switch or a global flag for its value, as in
-// --date --dry-run, where the value has been forgotten or a variable of the shell is empty. In --date=--dry-run it is
-// meant as the value.
-func missingValue(fs *flag.FlagSet, parsed []string) error {
-	for name, value := range separateValues(fs, parsed) {
-		if isReserved(value) {
-			return fmt.Errorf("%w: %w: -%s, or write --%s=<value>", apperror.ErrInvalidFlag, errNoValue, name, name)
-		}
-	}
-
-	return nil
-}
-
-// quotedValue returns an error if a flag in the parsed arguments of a changing operation has a switch or a global flag
-// inside its value, as in --query "{} --dry-run" or --query "--dry-run {}". A reading operation takes any text, such as
-// a search for "pay --yes now". The error does not repeat the value, which can hold a token.
-func quotedValue(spec *cli.OperationSpec, fs *flag.FlagSet, parsed []string) error {
-	if !spec.Changes {
-		return nil
-	}
-	for name, value := range separateValues(fs, parsed) {
-		if inside := quotedFlag(value); inside != "" {
-			return operationError(spec, fmt.Sprintf(
-				"the flag %s is part of the value of --%s; give it separately, or write --%s=<value>", inside, name, name))
-		}
-	}
-
-	return nil
-}
-
-// separateValues returns the names of the flags in the parsed arguments that have their value in the next argument, and
-// these values.
-func separateValues(fs *flag.FlagSet, parsed []string) iter.Seq2[string, string] {
-	return func(yield func(name, value string) bool) {
-		for i := 0; i < len(parsed)-1; i++ {
-			name, _, hasValue := strings.Cut(strings.TrimLeft(parsed[i], "-"), "=")
-			if hasValue || isSwitch(fs, name) {
-				continue
-			}
-			i++
-			if !yield(name, parsed[i]) {
-				return
-			}
-		}
-	}
-}
-
-// isReserved tells whether arg is a switch of any operation, a global flag or a request for help. It can have one or
-// two dashes and a value of its own.
-func isReserved(arg string) bool {
-	name, ok := strings.CutPrefix(arg, "-")
-	if !ok {
-		return false
-	}
-	name, _, _ = strings.Cut(strings.TrimPrefix(name, "-"), "=")
-
-	return name == "h" || name == "help" || slices.Contains(GlobalFlags(), name) ||
-		slices.ContainsFunc(switches(&cli.OperationSpec{}, &cli.Invocation{}), func(s operationSwitch) bool {
-			return s.name == name
-		})
-}
-
-// endedExplicitly reports whether the parsed arguments end in "--" as the end of the flags, not as a flag value.
-func endedExplicitly(fs *flag.FlagSet, parsed []string) bool {
-	for i := 0; i < len(parsed); i++ {
-		if parsed[i] == endOfFlags {
-			return true
-		}
-		name, _, hasValue := strings.Cut(strings.TrimLeft(parsed[i], "-"), "=")
-		if !hasValue && !isSwitch(fs, name) {
-			i++ // the next argument is the value
-		}
-	}
-
-	return false
 }
 
 func unexpectedArgument(spec *cli.OperationSpec, arg string) error {

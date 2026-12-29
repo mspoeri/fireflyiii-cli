@@ -3,7 +3,6 @@
 package internal
 
 import (
-	"flag"
 	"reflect"
 	"testing"
 	"time"
@@ -27,22 +26,6 @@ func (s *DurationSuite) TestMissesUnit() {
 	} {
 		s.Equal(want, MissesUnit(raw), raw)
 	}
-}
-
-func (s *DurationSuite) TestFlag() {
-	set := NewSet("t")
-	Define(set, Setting[time.Duration]{Flag: "wait", Default: time.Minute})
-	getter, ok := set.FS.Lookup("wait").Value.(flag.Getter)
-	s.Require().True(ok)
-	s.Equal(time.Minute, getter.Get())
-	s.Equal("1m0s", set.FS.Lookup("wait").DefValue)
-
-	s.Require().NoError(set.FS.Parse([]string{"--wait", "1m30s"}))
-	s.Equal(90*time.Second, getter.Get())
-
-	s.Require().ErrorIs(getter.Set("5"), ErrMissingUnit)
-	s.Require().ErrorIs(getter.Set("abc"), errParse)
-	s.Equal(90*time.Second, getter.Get(), "an invalid value changes nothing")
 }
 
 func (s *DurationSuite) TestCheckDurations() {
