@@ -121,10 +121,10 @@ func linkedTransaction(t domain.LinkedTransaction) map[string]string {
 
 // linkError describes a failed link in terms of the command line.
 func linkError(spec *cli.OperationSpec, err error) error {
-	if _, ok := errors.AsType[*domain.SplitTransactionError](err); ok {
+	if errors.Is(err, domain.ErrSeveralSplits) {
 		return fmt.Errorf("%w; link one of its splits with 'ff3 transaction-links store'", err)
 	}
-	if _, ok := errors.AsType[*domain.OrphanLinkError](err); ok {
+	if errors.Is(err, domain.ErrOrphanLink) {
 		return fmt.Errorf("%w; delete it with 'ff3 transaction-links delete'", err)
 	}
 
