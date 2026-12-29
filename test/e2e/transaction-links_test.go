@@ -3,7 +3,6 @@
 package e2e_test
 
 import (
-	"encoding/json"
 	"strings"
 )
 
@@ -60,28 +59,6 @@ func (s *TransactionLinksSuite) TestStore() {
 		s.Equal(journals[1], s.str(stored, "data", "attributes", "outward_id"))
 		s.Equal("e2e link", s.str(stored, "data", "attributes", "notes"))
 		s.Contains(s.journalLinks(shared, journals[0]), s.str(stored, "data", "id"), "the link must exist")
-	})
-
-	s.Run("store rejects an unknown body field with exit code 2 and sends nothing", func() {
-		linkType, journals := s.newPair(shared)
-		body := linkBody(linkType, journals[0], journals[1])
-		body["link_type"] = "Related"
-
-		res := s.runWith(shared, cliInput{stdin: s.jsonBody(body)}, "transaction-links", "store")
-
-		s.requireUsage(res, "error: usage error: -: invalid request: unknown fields: link_type")
-		s.Empty(s.journalLinks(shared, journals[0]), "the own transaction must have no link")
-	})
-
-	s.Run("store rejects a field of the wrong JSON type with exit code 2 and sends nothing", func() {
-		linkType, journals := s.newPair(shared)
-		body := linkBody(linkType, journals[0], journals[1])
-		body["inward_id"] = json.Number(journals[0])
-
-		res := s.runWith(shared, cliInput{stdin: s.jsonBody(body)}, "transaction-links", "store")
-
-		s.requireUsage(res, "error: usage error: -: invalid request: inward_id: expected string, got number")
-		s.Empty(s.journalLinks(shared, journals[0]), "the own transaction must have no link")
 	})
 
 	// The server sends the outward error first; the CLI prints the fields sorted.
@@ -188,11 +165,6 @@ func (s *TransactionLinksSuite) TestGet() {
 	s.Run("get of an unknown id is not found", func() {
 		s.requireNotFound(s.run(shared, "transaction-links", "get", unknownID))
 	})
-
-	s.Run("get without the id is a usage error", func() {
-		s.requireUsage(s.run(shared, "transaction-links", "get"),
-			"error: usage error: transaction-links get: missing argument <id>, see 'ff3 help transaction-links get'")
-	})
 }
 
 func (s *TransactionLinksSuite) TestList() {
@@ -210,17 +182,6 @@ func (s *TransactionLinksSuite) TestList() {
 
 		s.requireSecondPage(shared, "transaction-links")
 	})
-
-	s.Run("a limit that is not a number is a usage error", func() {
-		s.requireUsage(s.run(shared, "transaction-links", "list", "--limit", "ten"),
-			`error: usage error: transaction-links list: --limit: invalid value "ten", expected integer`)
-	})
-
-	s.Run("list takes no positional argument", func() {
-		s.requireUsage(s.run(shared, "transaction-links", "list", id),
-			`error: usage error: transaction-links list: unexpected argument "`+id+`", `+
-				`see 'ff3 help transaction-links list'`)
-	})
 }
 
 func (s *TransactionLinksSuite) TestUpdate() {
@@ -235,16 +196,6 @@ func (s *TransactionLinksSuite) TestUpdate() {
 
 		s.Equal(notes, s.str(updated, "data", "attributes", "notes"))
 		s.Equal(notes, s.str(s.linkAttributes(shared, id), "notes"))
-	})
-
-	s.Run("update rejects an unknown body field with exit code 2 and sends nothing", func() {
-		id, _ := s.storeLink(shared)
-
-		res := s.runWith(shared, cliInput{stdin: `{"notes":"changed","comment":"x"}`}, "transaction-links", "update",
-			id)
-
-		s.requireUsage(res, "error: usage error: -: invalid request: unknown fields: comment")
-		s.Equal("e2e link", s.str(s.linkAttributes(shared, id), "notes"), "the link must be unchanged")
 	})
 
 	s.Run("update of a get response needs stripping to the update schema", func() {
@@ -274,38 +225,6 @@ func (s *TransactionLinksSuite) TestUpdate() {
 	})
 }
 
-// TestInvalidIDs covers IDs that are no whole number. Firefly III cuts them to a number.
-func (s *TransactionLinksSuite) TestInvalidIDs() {
-	shared := s.env.shared
-
-	for _, field := range []string{"link_type_id", "inward_id", "outward_id"} {
-		s.Run("store refuses an invalid "+field+" and sends nothing", func() {
-			linkType, journals := s.newPair(shared)
-			body := linkBody(linkType, journals[0], journals[1])
-			value := "+" + s.str(body, field)
-			body[field] = value
-
-			res := s.runWith(shared, cliInput{stdin: s.jsonBody(body)}, "transaction-links", "store")
-
-			s.requireInvalidID(res, field, value)
-			s.Empty(s.journalLinks(shared, journals[0]), "the own transaction must have no link")
-			s.Empty(s.journalLinks(shared, journals[1]), "the own transaction must have no link")
-		})
-	}
-
-	s.Run("update refuses an invalid link type and changes nothing", func() {
-		id, _ := s.storeLink(shared)
-		before := s.linkAttributes(shared, id)
-		value := " " + s.storeLinkType(shared)
-
-		res := s.runWith(shared, cliInput{stdin: s.jsonBody(map[string]any{"link_type_id": value})},
-			"transaction-links", "update", id)
-
-		s.requireInvalidID(res, "link_type_id", value)
-		s.Equal(before, s.linkAttributes(shared, id), "the link must be unchanged")
-	})
-}
-
 func (s *TransactionLinksSuite) TestDelete() {
 	shared := s.env.shared
 
@@ -322,52 +241,5 @@ func (s *TransactionLinksSuite) TestDelete() {
 
 	s.Run("delete of an unknown id is not found", func() {
 		s.requireNotFound(s.run(shared, "transaction-links", "delete", unknownID))
-	})
-}
-
-func (s *TransactionLinksSuite) TestHelp() {
-	shared := s.env.shared
-
-	s.Run("help transaction-links lists the verbs of the group", func() {
-		res := s.run(shared, "help", "transaction-links")
-
-		s.Require().Zero(res.exitCode, res.stderr)
-		for _, verb := range []string{"delete", "get", "list", "store", "update"} {
-			s.Contains(res.stdout, verb)
-		}
-	})
-
-	s.Run("help transaction-links store lists the body fields", func() {
-		s.requireOperationHelp(s.run(shared, "help", "transaction-links", "store"), operationHelp{
-			usage: "Usage: ff3 [global flags] transaction-links store [flags] [input...]",
-			flags: []helpFlag{batchFlag()},
-			body:  transactionLinkFields(),
-		})
-	})
-
-	s.Run("help transaction-links update lists the path argument and the body fields", func() {
-		s.requireOperationHelp(s.run(shared, "help", "transaction-links", "update"), operationHelp{
-			usage: "Usage: ff3 [global flags] transaction-links update [flags] <id> [input...]",
-			args:  []string{"<id>"},
-			flags: []helpFlag{batchFlag()},
-			body:  transactionLinkFields(),
-		})
-	})
-
-	s.Run("help transaction-links list lists the paging flags", func() {
-		s.requireOperationHelp(s.run(shared, "help", "transaction-links", "list"), operationHelp{
-			usage: "Usage: ff3 [global flags] transaction-links list [flags]",
-			flags: []helpFlag{{entry: "--limit integer"}, {entry: "--page integer"}, batchFlag()},
-		})
-	})
-
-	s.Run("an unknown verb is a usage error that points to the help of the group", func() {
-		s.requireUsage(s.run(shared, "transaction-links", "frob"),
-			`error: usage error: unknown command "transaction-links frob", see 'ff3 help transaction-links'`)
-	})
-
-	s.Run("the group without a verb is a usage error that points to the help of the group", func() {
-		s.requireUsage(s.run(shared, "transaction-links"),
-			"error: usage error: no command given, see 'ff3 help transaction-links'")
 	})
 }

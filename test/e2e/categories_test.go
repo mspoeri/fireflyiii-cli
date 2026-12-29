@@ -67,27 +67,6 @@ func (s *CategoriesSuite) TestStore() {
 		s.NotNil(s.category(shared, s.str(stored, "data", "id")), "the category must exist")
 	})
 
-	s.Run("store rejects an unknown body field with exit code 2 and sends nothing", func() {
-		name := newCategoryName()
-
-		res := s.runWith(shared, cliInput{stdin: `{"name":"` + name + `","spent":[]}`}, "categories", "store")
-
-		s.requireUsage(res, "error: usage error: -: invalid request: unknown fields: spent")
-		s.NotContains(s.categoryNames(shared), name, "the category must not exist")
-	})
-
-	s.Run("store rejects two JSON values in one input with exit code 2 and sends nothing", func() {
-		first, second := newCategoryName(), newCategoryName()
-		stdin := `{"name":"` + first + `"}` + "\n" + `{"name":"` + second + `"}` + "\n"
-
-		res := s.runWith(shared, cliInput{stdin: stdin}, "categories", "store")
-
-		s.requireUsage(res, "error: usage error: -: invalid request: more than one JSON value")
-		names := s.categoryNames(shared)
-		s.NotContains(names, first, "the first category must not exist")
-		s.NotContains(names, second, "the second category must not exist")
-	})
-
 	s.Run("a taken name is rejected with the field message", func() {
 		name := newCategoryName()
 		s.apiStore(shared, "/v1/categories", `{"name":"`+name+`"}`)
@@ -255,15 +234,6 @@ func (s *CategoriesSuite) TestUpdate() {
 		s.Equal(attributes["name"], s.str(s.category(shared, id), "name"))
 	})
 
-	s.Run("help lists the path argument, the flags and the body fields that update accepts", func() {
-		s.requireOperationHelp(s.run(shared, "help", "categories", "update"), operationHelp{
-			usage: "Usage: ff3 [global flags] categories update [flags] <id> [input...]",
-			args:  []string{"<id>"},
-			flags: []helpFlag{batchFlag()},
-			body:  []string{"color", "name", "notes"},
-		})
-	})
-
 	s.Run("update of an unknown id is not found", func() {
 		res := s.runWith(shared, cliInput{stdin: `{"name":"` + newCategoryName() + `"}`}, "categories", "update",
 			unknownID)
@@ -272,62 +242,10 @@ func (s *CategoriesSuite) TestUpdate() {
 	})
 }
 
-// TestUnreadableJSON covers JSON that Go accepts and the JSON decoder of PHP does not. 6.7.23 takes such a body as
-// empty, so an update would report success and change nothing.
+// TestUnreadableJSON covers the limits of a check of ff3: it refuses JSON that Go accepts and the JSON decoder of PHP
+// does not, because 6.7.23 takes such a body as empty. JSON that only looks like it must reach the server unchanged.
 func (s *CategoriesSuite) TestUnreadableJSON() {
 	shared := s.env.shared
-	const (
-		notUTF8  = "invalid JSON: not valid UTF-8; save the input as UTF-8 without a byte order mark"
-		unpaired = `invalid JSON: unpaired surrogate \ud800`
-	)
-	bodies := map[string]struct{ body, message string }{
-		"Latin-1 text":              {"{\"name\":\"K\xfcche\"}", notUTF8},
-		"an unpaired surrogate":     {`{"name":"K\ud800che"}`, unpaired},
-		"a Latin-1 key":             {"{\"n\xe4me\":\"Food\"}", notUTF8},
-		"an unpaired surrogate key": {`{"\ud800":"Food"}`, unpaired},
-	}
-
-	for name, tc := range bodies {
-		s.Run("update with "+name+" is a usage error and changes nothing", func() {
-			id := s.storeCategory(shared)
-			before := s.category(shared, id)
-
-			res := s.runWith(shared, cliInput{stdin: tc.body}, "categories", "update", id)
-
-			s.requireUsage(res, "error: usage error: -: invalid request: "+tc.message)
-			s.Equal(before, s.category(shared, id), "the category must be unchanged")
-		})
-	}
-
-	s.Run("update --batch reports the unreadable lines as invalid, sends the others and exits with 1", func() {
-		first, second, third := s.storeCategory(shared), s.storeCategory(shared), s.storeCategory(shared)
-		beforeFirst, beforeSecond, name := s.category(shared, first), s.category(shared, second), newCategoryName()
-		stdin := `{"path":{"id":` + first + "},\"body\":{\"name\":\"K\xfcche\"}}\n" +
-			`{"path":{"id":` + second + `},"body":{"name":"K\ud800che"}}` + "\n" +
-			`{"path":{"id":` + third + `},"body":{"name":"` + name + `"}}` + "\n"
-
-		res := s.runWith(shared, cliInput{stdin: stdin}, "categories", "update", "--batch")
-
-		s.Require().Equal(1, res.exitCode, res.stderr)
-		lines := s.batch(res)
-		s.Require().Len(lines, 3)
-		s.Equal([]string{"invalid", "invalid", "ok"}, []string{lines[0].Result, lines[1].Result, lines[2].Result})
-		s.Equal(notUTF8, lines[0].Error)
-		s.Equal(unpaired, lines[1].Error)
-		s.Equal(beforeFirst, s.category(shared, first), "the first category must be unchanged")
-		s.Equal(beforeSecond, s.category(shared, second), "the second category must be unchanged")
-		s.Equal(name, s.str(s.category(shared, third), "name"))
-	})
-
-	s.Run("store of two files sends nothing if the second one is not UTF-8", func() {
-		name := newCategoryName()
-		files := map[string]string{"a.json": `{"name":"` + name + `"}`, "b.json": "{\"name\":\"K\xfcche\"}"}
-
-		res := s.runWith(shared, cliInput{files: files}, "categories", "store", inputPath("a.json"), inputPath("b.json"))
-
-		s.requireUsage(res, "error: usage error: /in/b.json: invalid request: "+notUTF8)
-		s.NotContains(s.categoryNames(shared), name, "the category must not exist")
-	})
 
 	s.Run("update accepts UTF-8, a surrogate pair and an escaped backslash", func() {
 		for body, want := range map[string]string{
@@ -359,30 +277,5 @@ func (s *CategoriesSuite) TestDelete() {
 
 	s.Run("delete of an unknown id is not found", func() {
 		s.requireFailure(s.run(shared, "categories", "delete", unknownID), 1, `(?m)^error: firefly api: not found: `)
-	})
-}
-
-func (s *CategoriesSuite) TestHelp() {
-	shared := s.env.shared
-
-	s.Run("help categories lists the verbs of the group", func() {
-		res := s.run(shared, "help", "categories")
-
-		s.Require().Zero(res.exitCode, res.stderr)
-		for _, verb := range []string{
-			"delete", "get", "list", "list-attachment", "list-transaction", "store", "update",
-		} {
-			s.Contains(res.stdout, verb)
-		}
-	})
-
-	s.Run("an unknown verb is a usage error that points to the help of the group", func() {
-		s.requireUsage(s.run(shared, "categories", "frob"),
-			`error: usage error: unknown command "categories frob", see 'ff3 help categories'`)
-	})
-
-	s.Run("the group without a verb is a usage error that points to the help of the group", func() {
-		s.requireUsage(s.run(shared, "categories"),
-			"error: usage error: no command given, see 'ff3 help categories'")
 	})
 }

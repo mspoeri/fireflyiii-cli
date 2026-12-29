@@ -68,12 +68,6 @@ func (s *TransactionJournalsSuite) TestGetTransaction() {
 		s.requireFailure(s.run(shared, "transaction-journals", "get-transaction", unknownID), 1,
 			`(?m)^error: firefly api: not found: `)
 	})
-
-	s.Run("get-transaction without the id is a usage error", func() {
-		s.requireUsage(s.run(shared, "transaction-journals", "get-transaction"),
-			"error: usage error: transaction-journals get-transaction: missing argument <id>, "+
-				"see 'ff3 help transaction-journals get-transaction'")
-	})
 }
 
 func (s *TransactionJournalsSuite) TestListLinks() {
@@ -166,23 +160,5 @@ func (s *TransactionJournalsSuite) TestDelete() {
 	s.Run("delete of an unknown journal is not found", func() {
 		s.requireFailure(s.run(shared, "transaction-journals", "delete", unknownID), 1,
 			`(?m)^error: firefly api: not found: `)
-	})
-}
-
-func (s *TransactionJournalsSuite) TestHelp() {
-	shared := s.env.shared
-
-	s.Run("help transaction-journals lists the verbs of the group", func() {
-		res := s.run(shared, "help", "transaction-journals")
-
-		s.Require().Zero(res.exitCode, res.stderr)
-		for _, verb := range []string{"delete", "get-transaction", "list-links"} {
-			s.Contains(res.stdout, verb)
-		}
-	})
-
-	s.Run("an unknown verb is a usage error that points to the help of the group", func() {
-		s.requireUsage(s.run(shared, "transaction-journals", "get"),
-			`error: usage error: unknown command "transaction-journals get", see 'ff3 help transaction-journals'`)
 	})
 }

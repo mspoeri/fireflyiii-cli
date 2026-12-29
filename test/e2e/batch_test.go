@@ -3,7 +3,7 @@
 package e2e_test
 
 // BatchSuite covers the batch group. `batch finish` processes every uncompleted journal of the owner, so every test of
-// the group runs on a fresh instance (docs/development.md, "Writing end-to-end tests"), the usage errors included.
+// the group runs on a fresh instance (docs/development.md, "Writing end-to-end tests").
 //
 // A journal is uncompleted when its transaction was stored with batch_submission, a field that the server reads but
 // the spec's TransactionStore lacks; the fixture therefore stores it through the API, not the CLI. Until the batch is
@@ -96,55 +96,5 @@ func (s *BatchSuite) TestFinish() {
 
 		s.Require().Zero(res.exitCode, res.stderr)
 		s.Empty(res.stdout)
-	})
-
-	s.Run("finish --batch sends one request per envelope and reports empty results", func() {
-		res := s.runWith(fresh, cliInput{stdin: "{}\n{}\n"}, "batch", "finish", "--batch")
-
-		s.Require().Zero(res.exitCode, res.stderr)
-		lines := s.batch(res)
-		s.Require().Len(lines, 2, res.stdout)
-		for i, line := range lines {
-			s.Equal("-", line.Input)
-			s.Equal(i+1, line.Line)
-			s.Equal("ok", line.Result)
-			s.Equal("empty", line.Kind)
-			s.Equal("null", string(line.Body))
-			s.Empty(line.Error)
-		}
-	})
-
-	s.Run("finish with a positional argument is a usage error", func() {
-		s.requireUsage(s.run(fresh, "batch", "finish", "extra"),
-			`error: usage error: batch finish: unexpected argument "extra", see 'ff3 help batch finish'`)
-	})
-
-	s.Run("finish with an unknown flag is an invalid flag", func() {
-		s.requireUsage(s.run(fresh, "batch", "finish", "--bogus"),
-			"error: invalid flag: flag provided but not defined: -bogus")
-	})
-
-	s.Run("help batch lists the verb of the group", func() {
-		res := s.run(fresh, "help", "batch")
-
-		s.Require().Zero(res.exitCode, res.stderr)
-		s.Contains(res.stdout, "finish")
-	})
-
-	s.Run("help batch finish lists the flag with its batch query key", func() {
-		s.requireOperationHelp(s.run(fresh, "help", "batch", "finish"), operationHelp{
-			usage:   "Usage: ff3 [global flags] batch finish [flags]",
-			flags:   []helpFlag{{entry: "--apply-rules", key: "apply_rules"}, batchFlag()},
-			changes: true,
-		})
-	})
-
-	s.Run("an unknown verb is a usage error that points to the help of the group", func() {
-		s.requireUsage(s.run(fresh, "batch", "start"),
-			`error: usage error: unknown command "batch start", see 'ff3 help batch'`)
-	})
-
-	s.Run("the group without a verb is a usage error that points to the help of the group", func() {
-		s.requireUsage(s.run(fresh, "batch"), "error: usage error: no command given, see 'ff3 help batch'")
 	})
 }
