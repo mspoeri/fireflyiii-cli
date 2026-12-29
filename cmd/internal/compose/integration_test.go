@@ -637,14 +637,21 @@ func (s *WireSuite) refused(in input, text string, globalFlags ...string) {
 	s.Require().Empty(s.got, args)
 }
 
-// unsendable is a call that is refused because of its input, with the reason.
+// unsendable is a call that is refused because of its input, with the reasons, which are the same in most cases.
 type unsendable struct {
-	single, batch input
-	reason        string
+	single, batch       input
+	reason, batchReason string
+}
+
+// inBatch sets another reason for the batch line and returns the call.
+func (u *unsendable) inBatch(reason string) *unsendable {
+	u.batchReason = reason
+
+	return u
 }
 
 // unsendables returns calls for every check of the input that protects data on the server: the text of the JSON,
-// duplicate fields, the fields that must not be missing, and the dates.
+// duplicate fields, the fields that must not be missing, the dates, and empty filters.
 func unsendables() map[string]*unsendable {
 	const (
 		notUTF8  = "invalid JSON: not valid UTF-8; save the input as UTF-8 without a byte order mark"
@@ -659,7 +666,7 @@ func unsendables() map[string]*unsendable {
 		return &unsendable{
 			single: input{command: command, args: args, stdin: body},
 			batch:  input{command: command, args: []string{"--batch"}, stdin: envelope},
-			reason: reason,
+			reason: reason, batchReason: reason,
 		}
 	}
 
@@ -687,6 +694,15 @@ func unsendables() map[string]*unsendable {
 		"no date in an argument": call("exchange-rates", "delete-on-date", "",
 			`{"path":{"from":"EUR","to":"USD","date":"2026-01-0x"}}`, noDate+`"2026-01-0x", `+wantDate,
 			"EUR", "USD", "2026-01-0x"),
+		// Without the filter, the rule would change the transactions of every account or of every day.
+		"an empty filter by account": call("rules", "fire", "",
+			`{"path":{"id":7},"query":{"accounts[]":[]}}`,
+			"--accounts: empty value; leave it out to send no filter", "--accounts=", "7",
+		).inBatch("query accounts[]: empty list; leave the key out to send no filter"),
+		"an empty filter by day": call("rules", "fire", "",
+			`{"path":{"id":7},"query":{"start":""}}`,
+			"--start: empty value; leave it out to send no filter", "--start=", "7",
+		).inBatch("query start: empty value; leave it out to send no filter"),
 	}
 }
 
@@ -716,7 +732,7 @@ func (s *WireSuite) TestDryRunRefuses() {
 			s.Require().Error(err)
 			s.Require().NoError(json.Unmarshal([]byte(out), &line), out)
 			s.Equal("invalid", line.Result)
-			s.Contains(line.Error, tc.reason)
+			s.Contains(line.Error, tc.batchReason)
 		})
 	}
 }
