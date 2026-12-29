@@ -3,6 +3,7 @@
 package compose_test
 
 import (
+	"encoding/json"
 	"fmt"
 	"maps"
 	"net/http"
@@ -170,4 +171,86 @@ func enumOf(schema object) []string {
 	}
 
 	return values
+}
+
+// TestPrintFields compares the output of --print-fields of every operation with a JSON body with the spec and the
+// overlay. It needs neither an address nor a token.
+func (s *WireSuite) TestPrintFields() {
+	d := s.readSpec()
+	tested := 0
+	for operation, r := range s.operations(d) {
+		if !r.jsonBody() {
+			continue
+		}
+		tested++
+		want, err := json.Marshal(d.shape(r.schema, r.method == http.MethodPost, r.required))
+		s.Require().NoError(err)
+
+		got, stderr, err := s.runRaw(s.T().Context(), nil, operation.Group, operation.Verb, "--print-fields")
+
+		s.Require().NoError(err, r.id)
+		s.Empty(stderr, r.id)
+		s.Equal(string(want)+"\n", got, "%s %s --print-fields", operation.Group, operation.Verb)
+	}
+	s.Positive(tested)
+}
+
+// sometimesRequired returns, by the name of the schema, the fields that the spec requires and Firefly III does not
+// always need. The function of the same name in shape.go of the adapter has the reasons.
+func sometimesRequired() map[string][]string {
+	return map[string][]string{
+		"RecurrenceRepetitionStore":  {"moment"},
+		"RecurrenceTransactionStore": {"source_id", "destination_id"},
+		"RuleStore":                  {"rule_group_id"},
+		"RuleTriggerStore":           {"value"},
+		"TransactionSplitStore":      {"description"},
+	}
+}
+
+// shape returns what --print-fields shows for a schema. In whole objects, which only a POST needs, the fields that the
+// spec requires are marked. The fields in always are marked in any case.
+func (d *spec) shape(schema object, whole bool, always []string) any {
+	reference := text(schema["$ref"])
+	schema = d.resolve(schema)
+	fields := mapping(schema["properties"])
+	switch {
+	case schema["type"] == "array":
+		return []any{d.shape(mapping(schema["items"]), whole, nil)}
+	case len(fields) == 0:
+		return valueShape(schema)
+	default: // an object
+	}
+
+	sometimes := sometimesRequired()[reference[strings.LastIndex(reference, "/")+1:]]
+	shapes := object{}
+	for name, field := range fields {
+		shape := d.shape(mapping(field), whole, nil)
+		resolved := d.resolve(mapping(field))
+		optional := isTrue(resolved["nullable"]) || isTrue(resolved["readOnly"]) || isTrue(resolved["writeOnly"]) ||
+			slices.Contains(sometimes, name)
+		required := whole && slices.Contains(listOf(schema["required"]), any(name)) && !optional
+		if value, ok := shape.(string); ok && (required || slices.Contains(always, name)) {
+			word, rest, isEnum := strings.Cut(value, ", ")
+			shape = word + ", required"
+			if isEnum {
+				shape = word + ", required, " + rest
+			}
+		}
+		shapes[name] = shape
+	}
+
+	return shapes
+}
+
+// valueShape returns the text for a value without fields of its own.
+func valueShape(schema object) string {
+	word := text(schema["type"])
+	if word == "" || word == "object" { // several types, or free keys
+		return "any"
+	}
+	if values := enumOf(schema); len(values) > 0 {
+		return word + ", one of: " + strings.Join(slices.Sorted(slices.Values(values)), ", ")
+	}
+
+	return word
 }
