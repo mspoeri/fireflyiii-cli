@@ -61,12 +61,29 @@ func newAPI(
 		logger: logger,
 		opts:   opts,
 		http: &http.Client{
-			Transport: transport,
+			Transport: &authorized{token: opts.Token, send: transport.RoundTrip},
 			// A redirect is an answer, not a detour: following it could send the token to another host.
 			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 		},
 		table: table,
 	}
+}
+
+// authorized is the transport that adds the access token to every request. That includes a request after a redirect, so
+// the client must not follow any: the token would go to another host. See CheckRedirect in newAPI.
+type authorized struct {
+	token string
+	// send is the RoundTrip of the real transport. It is no [http.RoundTripper], because the linter wants an error of an
+	// interface to be wrapped. That would add words to the message that the user sees.
+	send func(*http.Request) (*http.Response, error)
+}
+
+// RoundTrip is [http.RoundTripper.RoundTrip]. It sends a copy, because it must not change req.
+func (t *authorized) RoundTrip(req *http.Request) (*http.Response, error) {
+	req = req.Clone(req.Context())
+	req.Header.Set("Authorization", "Bearer "+t.token)
+
+	return t.send(req)
 }
 
 func newTransport(timeout time.Duration) *http.Transport {
@@ -223,15 +240,14 @@ func (a *API) client(meta *operationMeta) *client.Client {
 	return &client.Client{
 		Server:         strings.TrimRight(a.opts.URL, "/") + "/api/",
 		Client:         a.http,
-		RequestEditors: []client.RequestEditorFn{a.headers(meta)},
+		RequestEditors: []client.RequestEditorFn{headers(meta)},
 	}
 }
 
-// headers sets the headers of every request. Firefly III answers a POST without a Content-Type with 415, even if the
-// operation has no body.
-func (a *API) headers(meta *operationMeta) client.RequestEditorFn {
+// headers sets the headers that depend on the operation. Firefly III answers a POST without a Content-Type with 415,
+// even if the operation has no body.
+func headers(meta *operationMeta) client.RequestEditorFn {
 	return func(_ context.Context, req *http.Request) error {
-		req.Header.Set("Authorization", "Bearer "+a.opts.Token)
 		req.Header.Set("Accept", meta.accept())
 		if req.Method == http.MethodPost || req.Method == http.MethodPut {
 			req.Header.Set("Content-Type", meta.contentType())

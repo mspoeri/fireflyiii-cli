@@ -544,6 +544,35 @@ func (s *APISuite) TestToken() {
 		hidden(err)
 	})
 
+	s.Run("in place of the password in the address", func() {
+		var sent []string
+		_, err := withPassword(s.api(roundTrip(func(r *http.Request) (*http.Response, error) {
+			sent = r.Header.Values("Authorization")
+
+			return answer(http.StatusNoContent, "", ""), nil
+		}))).Call(s.T().Context(), request)
+
+		s.Require().NoError(err)
+		s.Equal([]string{"Bearer " + testToken}, sent)
+	})
+
+	s.Run("not in the request that the transport gets", func() {
+		var sent *http.Request
+		transport := &authorized{token: testToken, send: func(r *http.Request) (*http.Response, error) {
+			sent = r
+
+			return answer(http.StatusNoContent, "", ""), nil
+		}}
+		given := httptest.NewRequestWithContext(s.T().Context(), http.MethodGet, testURL, http.NoBody)
+
+		resp, err := transport.RoundTrip(given)
+
+		s.Require().NoError(err)
+		s.Require().NoError(resp.Body.Close())
+		s.Empty(given.Header)
+		s.Equal("Bearer "+testToken, sent.Header.Get("Authorization"))
+	})
+
 	s.Run("not sent to the target of a redirect", func() {
 		calls := 0
 		_, err := withPassword(s.api(roundTrip(func(*http.Request) (*http.Response, error) {
