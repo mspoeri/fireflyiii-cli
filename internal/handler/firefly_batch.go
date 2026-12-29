@@ -36,7 +36,7 @@ func (r *fireflyRun) batch(ctx context.Context) error {
 	out.SetEscapeHTML(false)
 	var failed bool
 	var stop error // an error that is not one of the input
-	err := cli.ForEachInput(r.streams, r.inv.Inputs, func(name string, in io.Reader) error {
+	err := cli.ForEachInput(r.streams, r.inv.Inputs, 0, func(name string, in io.Reader) error {
 		return forEachLine(in, func(number int, line []byte, lineErr error) error {
 			if ctx.Err() != nil {
 				stop = errBatchInterrupted

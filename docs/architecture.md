@@ -522,7 +522,7 @@ An operation of the Firefly III API needs no Go code, see
    otherwise in `internal/cli`. It takes the streams (`cli.IO`), the services and an options struct as parameters.
    `NewVersionCommand` in `internal/cli/version.go` is the shortest example.
 2. Read inputs with `cli.ForEachInput`. It handles stdin, files and `-`, checks all files before it reads the first one,
-   and refuses to wait for a terminal. A command that holds a whole input in memory adds `cli.WithMaxBytes`.
+   and refuses to wait for a terminal. A command that holds a whole input in memory passes a limit for its size.
 3. Write results to `streams.Out` only. Everything else goes to the logger, which writes to stderr.
 4. Add the command to `CLICommands` in `factories.go`. If it is the first one there that logs, give `CLICommands` a
    parameter for the logger; `RunCLI` has one.
