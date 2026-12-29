@@ -32,6 +32,13 @@ make run-ff3 ARGS="about get"
 make firefly-down                 # removes it with all its data
 ```
 
+Without these variables, `make run-ff3` uses your own `~/.config/ff3.yaml`, and so your real Firefly III. To leave the
+file out, put `--config /dev/null` in front of the command in `ARGS`.
+
+Another `HOME` leaves out the file too, but not the keychain: on macOS, a program with a temporary `HOME` still reaches
+your real one. `ff3` opens it whenever the token is the word `keychain`, also from `--token` or `FIREFLY_TOKEN`, and in
+`ff3 init`. So try neither with a built binary unless you mean your own keychain.
+
 ## Tests
 
 | Tests | Run | Prove |
@@ -78,8 +85,23 @@ not notice changed production code. Always run it with `-count=1`:
 Rules for a new test:
 
 - It must be able to fail for a reason that a unit test cannot see. Break the production code once to prove it.
+- It must not read your config file or open your [keychain](#keychain). `ProcessSuite` passes only the variables of the
+  test to the program; if it needs a `HOME`, use a temporary directory. That protects only the file, not the keychain.
 - Let the program and the server wait for each other, for example through a channel. Do not sleep; only a test about a
   timeout may let time pass.
+
+### Tests in a terminal
+
+`ff3 init` works only in a terminal. The tests get one from the program `script`, which macOS and most Linux systems
+have. The helpers are `startTerminal` in `cmd/ff3/init_integration_test.go`, for the program itself, and in
+`test/e2e/terminal_test.go`, for a container.
+
+- Wait for each question before you answer it. What is typed earlier can be shown, or be lost.
+- Press Enter with `\r`, as a keyboard does.
+- Send a token with the marks that a terminal puts around pasted text, as `paste` in `terminal_test.go` does. Without
+  them, `ff3 init` asks for a [code](architecture.md#reading-from-the-terminal) first.
+- For the texts and branches of the dialogue, a terminal is not needed: `init_test.go` in `internal/handler` and
+  `InitWireSuite` in `cmd/internal/compose` pass the answers as lines.
 
 ### End-to-end tests
 
@@ -96,10 +118,50 @@ If a run was killed, remove what is left. This also hits a test run that is stil
 ```sh
 docker rm -f $(docker ps -aq --filter label=e2e=fireflyiii-cli)
 docker network prune -f --filter label=e2e=fireflyiii-cli
+docker volume prune -f --all --filter label=e2e=fireflyiii-cli   # without --all, volumes with a name stay
 ```
 
 If the run needs more time, read the comment at `E2E_TIMEOUT` in the [Makefile](../Makefile): the limit of the job in CI
 has to grow with it.
+
+### Keychain
+
+No test may open the real keychain: it would show a dialog to the developer, or change their entries. So nothing is left
+in it after a test run, also after one that was killed.
+
+| Tests | Keychain |
+| --- | --- |
+| Unit, and `KeychainWireSuite` and `InitWireSuite` in `cmd/internal/compose` | Functions of the test in place of `keyring.Get` and `keyring.Set`, which only `cmd/ff3/main.go` passes on |
+| `ProcessSuite` in `cmd/ff3` | None. The program has the real functions, so a test stops `ff3 init` at the question for the token, and never sets the token to `keychain` |
+| `InitSuite` in `test/e2e/init_test.go` | A GNOME Keyring in a Debian container, with the program from the image under test. It installs the packages from the Debian mirror, so it needs the internet |
+
+No automatic test covers the keychain of macOS. After an upgrade of `github.com/zalando/go-keyring`, check it by hand on
+a Mac. This uses your login keychain, with an entry for a disposable Firefly III:
+
+```sh
+make build
+eval "$(make -s firefly-up)"
+url=$FIREFLY_URL config=$(mktemp -d)/ff3.yaml
+printf %s "$FIREFLY_TOKEN" | pbcopy
+unset FIREFLY_URL FIREFLY_TOKEN                    # they would win over the file
+echo "$url"
+build/bin/ff3 --config "$config" init              # type this address, then paste the token
+cat "$config"
+build/bin/ff3 --config "$config" about get
+security delete-generic-password -s ff3 -a "$url"
+build/bin/ff3 --config "$config" about get
+make firefly-down
+```
+
+It worked if `init` reports that the token is in the keychain, the file has the line `token: keychain`, the first
+`about get` prints the version, and the second one fails with `the keychain has no token for`.
+
+So far, only `go-keyring` alone has stored, read and deleted an entry on a real Mac. Not tried there yet:
+
+- `ff3 init` with the real keychain, as in the steps above
+- A locked keychain, and a dialog that the user cancels. Their exit codes in `internal/adapter/keychain/keychain.go`
+  come from the error codes of `security`.
+- Ctrl-C while a dialog is open
 
 ### Writing end-to-end tests
 
@@ -148,16 +210,19 @@ program, and `ff3 licenses` prints them. So every release file, image and Homebr
 `LICENSE` exists twice, because GitHub looks for it in the root, and Go embeds only regular files below the package.
 Change both together; a unit test compares them.
 
-A module that is compiled into `ff3` needs a copy of its license files in `third_party/<module path>`. If one is missing
-or differs, the unit test names the directory to copy it from. Check first that a new license is compatible with the
-AGPL.
+A module that is compiled into `ff3` for Linux or macOS needs a copy of its license files in
+`third_party/<module path>`. If one is missing or differs, the unit test names the directory to copy it from. Check
+first that a new license is compatible with the AGPL.
 
 No test notices these changes:
 
 - A module is no longer compiled in: delete its directory.
 - A new version of Go changes its license or contains code by others: update `third_party/go`.
-- A module has another license in one of its packages, as `github.com/zalando/go-keyring` has: copy that file too, or
-  name the license in `NOTICE`.
+- A module contains code under another license. The test compares only the files in the root of a module. Copy a license
+  file from a directory below it to the same path in `third_party`, and name a license that is only in the head of a
+  source file in `NOTICE`. `github.com/zalando/go-keyring` has both: `internal/shellescape/LICENSE` and
+  `keyring_darwin.go`. Look at them when you upgrade it.
+- A module has a file `PATENTS`, as those below `golang.org/x` do: copy it too.
 - The API description is replaced: write its file name and commit into `NOTICE`.
 - `third_party/github.com/oapi-codegen/oapi-codegen/v2` belongs to the generator, whose templates are part of the
   generated client. It is not a linked module.

@@ -238,13 +238,22 @@ ff3 accounts list --type asset --all \
       | select((.current_balance | tonumber) < $limit) | "\(.name): \(.current_balance)"'
 ```
 
-Cron does not read your shell profile, so the crontab names the [config file](reference.md#config-file) and a `PATH`
-that contains `ff3`. This checks every day at 7:00 for less than 500:
+Cron does not read your shell profile, so the crontab sets a `PATH` that contains `ff3`. The
+[config file](reference.md#config-file) `~/.config/ff3.yaml` needs no setting. This checks every day at 7:00 for less
+than 500:
 
 ```text
 PATH=/usr/local/bin:/usr/bin:/bin
-FIREFLY_CONFIG=/home/you/.config/ff3.yaml
 0 7 * * *  /home/you/bin/low-balance.sh 500
+```
+
+If `ff3 init` has saved the token in the [keychain](reference.md#keychain), the job can fail: nobody is there to
+unlock the keychain or to answer a question of the system. Create another token for the job, because Firefly III
+shows a token only once. Write it into a second config file, for example `/home/you/.config/ff3-cron.yaml`, together
+with the address. Make the file readable only for you, and add this line above the job:
+
+```text
+FIREFLY_CONFIG=/home/you/.config/ff3-cron.yaml
 ```
 
 ## Attach files

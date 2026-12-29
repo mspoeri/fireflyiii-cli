@@ -85,13 +85,15 @@ image](docs/reference.md#container) and how to [build from source](docs/referenc
 
 ```sh
 ff3 init
+ff3 about get
 ```
 
-It asks for the address of your Firefly III and for a personal access token, tests them, and saves the token in the
-keychain of your system. The [reference](docs/reference.md#set-up) has the details.
+`ff3 init` asks for the address of your Firefly III and for a personal access token, tests both, and saves the token in
+the keychain of your system. If there is no keychain, it offers to save the token in the config file. The
+[reference](docs/reference.md#set-up) has the details.
 
-In scripts and containers, set environment variables instead. Create the token in the user menu of Firefly III, under
-"Remote access and tokens":
+For scripts and containers, you can set environment variables instead. Create the token in the user menu of Firefly III,
+under "Remote access and tokens":
 
 ```sh
 export FIREFLY_URL=https://firefly.example.com    # without /api
@@ -99,8 +101,9 @@ export FIREFLY_TOKEN=...
 ff3 about get
 ```
 
-[Known limits](docs/known-limits.md#known-limits) names the
-Firefly III version that `ff3` is tested with.
+A cron job does not see these variables, see [Run a script with cron](docs/scripting.md#run-a-script-with-cron).
+
+[Known limits](docs/known-limits.md#known-limits) names the Firefly III version that `ff3` is tested with.
 
 ## Help
 
@@ -115,8 +118,8 @@ problem, follow the [security policy](SECURITY.md) instead.
 
 ## AI agents
 
-Set `FIREFLY_URL` and `FIREFLY_TOKEN` in the environment of the agent and copy this into its instructions, for example
-`AGENTS.md` or `CLAUDE.md`:
+Run `ff3 init`, or set `FIREFLY_URL` and `FIREFLY_TOKEN` in the environment of the agent. Then copy this into its
+instructions, for example `AGENTS.md` or `CLAUDE.md`:
 
 ```markdown
 Use `ff3` for everything in Firefly III. Address and token are set. Never print the token.
@@ -136,7 +139,8 @@ Use `ff3` for everything in Firefly III. Address and token are set. Never print 
 
 The agent has all rights of your user, because Firefly III has no read-only tokens. For an agent that should only read,
 also set `FIREFLY_READ_ONLY=true`: `ff3` then refuses every command that changes something. This prevents mistakes, but
-an agent that has the token can get around it. The scripting guide has
+an agent that has the token can get around it. The keychain does not hide the token either: every program that runs as
+your user can [read it there](docs/reference.md#keychain). The scripting guide has
 [more instructions](docs/scripting.md#instructions-for-ai-agents) for agents that book or change transactions.
 
 ## Documentation

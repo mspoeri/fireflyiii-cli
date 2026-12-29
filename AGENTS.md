@@ -38,12 +38,11 @@
 
 - Dependencies: the standard library, `go.yaml.in/yaml/v3`, `testify`, `github.com/oapi-codegen/runtime` (for
   `internal/adapter/firefly` only; it brings `google/uuid` and `apapsch/go-jsonmerge/v2` as indirect modules),
-  `github.com/zalando/go-keyring` (for `cmd/ff3` and `internal/adapter/keychain` only; it brings `godbus/dbus/v5`,
-  `danieljoos/wincred` and `golang.org/x/sys`) and `golang.org/x/term` (for hidden input in `internal/cli` only). Ask
-  before adding a module to the main `go.mod`. Only the main passes the functions of `go-keyring` on: no test may open
-  the real keychain. There are no mocks yet; the mock setup in docs/architecture.md "Adding a mock" is approved. A
-  module that is compiled into `ff3` also needs its license files in `internal/licenses/third_party`;
-  docs/development.md "License texts" has the steps.
+  `github.com/zalando/go-keyring` (in production code for `cmd/ff3` and `internal/adapter/keychain` only; it brings
+  `godbus/dbus/v5` and `danieljoos/wincred` as indirect modules) and `golang.org/x/term` (for `internal/cli` only; it
+  brings `golang.org/x/sys`). Ask before adding a module to the main `go.mod`. There are no mocks yet; the mock setup in
+  docs/architecture.md "Adding a mock" is approved. A module that is compiled into `ff3` also needs its license files in
+  `internal/licenses/third_party`; docs/development.md "License texts" has the steps.
 - Domain imports are limited by the depguard rules `domain-allow` (production code: standard library and
   `internal/port` only) and `domain` (also denies `net/http`, `database/sql` and the other layers, in tests too);
   docs/architecture.md "Layer rules" explains them. A library the domain needs goes into the `allow` list of
@@ -65,6 +64,12 @@
 
 ## Gotchas
 
+- `ff3` on the host reads the real `~/.config/ff3.yaml` of the user: put `--config /dev/null` in front of the command
+  when you try something.
+- A temporary `HOME` does not keep `ff3` away from the real macOS keychain. Without the consent of the user, never run
+  a built `ff3` with the token `keychain` (flag, variable or file), `ff3 init`, or the manual check after a `go-keyring`
+  upgrade (docs/development.md "Keychain"). No test may open the real keychain: only the main passes on `keyring.Get`
+  and `keyring.Set`.
 - The package comments of `cmd/internal/compose` and `internal/handler` describe the factory and handler shapes for
   new domain components; the `firefly` files of each layer are the example.
 - Firefly III commands are generated from the spec and the overlay: a change to either needs `make generate` and the

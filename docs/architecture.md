@@ -36,18 +36,19 @@ An error goes back the same way to `cmd/ff3`, which turns it into the exit code.
 ## Layers
 
 `ff3` has a hexagonal layout. The core (`internal/domain`) uses interfaces (`internal/port`). Handlers call it from the
-command line, and adapters connect it to Firefly III and to the keychain.
+command line, and adapters connect it to Firefly III, the keychain and the config file.
 
 | Package | Task | Does not know |
 | --- | --- | --- |
 | `cmd/ff3` | Reads the process environment, handles signals, turns an error into an exit code | Commands, settings |
 | `cmd/internal/compose` | Loads the settings, creates all components and connects them | What an operation does |
-| `internal/cli` | Selects the command, prints the help, opens inputs; holds commands without a domain service, such as `version` | Firefly III |
+| `internal/cli` | Selects the command, prints the help, opens inputs, asks questions in the terminal; holds commands without a domain service, such as `version` | Firefly III |
 | `internal/handler` | Names the commands, runs them, checks the text of JSON input, writes output and error texts | HTTP, the generated types |
-| `internal/domain` | Refuses changes in read-only mode, combines calls for the group `tools`, passes calls to the port | Command line, HTTP |
-| `internal/port` | Defines the interfaces `FireflyAPI` and `Keychain`, the kinds of results and of errors | Status codes, content types, headers |
+| `internal/domain` | Refuses changes in read-only mode, combines calls for the group `tools`, passes calls to the port; decides for `init` in which order to save | Command line, HTTP |
+| `internal/port` | Defines the interfaces: `FireflyAPI`, `Keychain`, `ConfigWriter` and `ConnectionTester`; the kinds of results and of errors | Status codes, content types, headers |
 | `internal/adapter/firefly` | Checks values and bodies against the API, sends requests, joins the pages of a list, turns answers into results or errors | Command names, exit codes, flags, environment variables |
-| `internal/adapter/keychain` | Reads one token per address from the keychain of the system, with a time limit | Where the address comes from |
+| `internal/adapter/keychain` | Reads and stores one token per address in the keychain of the system, with a time limit | Where the address comes from |
+| `internal/adapter/configwriter` | Finds the config file for `init`, and replaces it in one step. The settings are read in `config` | YAML, the names of the settings |
 | `internal/adapter/firefly/client` | Generated code only: client, models and table of operations | |
 
 - The business logic is in Firefly III. `internal/domain` adds the [read-only mode](reference.md#read-only-mode) and the
@@ -79,9 +80,10 @@ not import, with the reason. The idea behind them:
 - The domain has an allow list (`domain-allow`): the standard library and `internal/port`. A library that the domain
   needs is added there, after asking. A second rule (`domain`) also covers its tests and takes `net/http` and
   `database/sql` out of the standard library.
-- No package below `internal` reads flags, environment variables or the config file. `flag` is forbidden in all
-  layers, and only `cmd/ff3/main.go` may read the process environment. Adapters may parse YAML, because it can be the
-  format of an external system.
+- No package below `internal` takes settings from flags, environment variables or the config file. `flag` is forbidden
+  in all layers, and only `cmd/ff3/main.go` may read the process environment. `internal/adapter/configwriter` changes the
+  config file for `init`, but the function that knows its keys comes from compose (`config.EditConnection`). Adapters
+  may parse YAML, because it can be the format of an external system.
 - Packages below `cmd/internal` can only be imported from below `cmd`. The Go compiler enforces this.
 
 ## Compose and settings
@@ -104,6 +106,9 @@ it needs as a parameter.
 | `config/token.go` | `LoadToken`: gets a token that is in the keychain |
 | `config/operation.go` | `LoadOperation`: parses the verb, flags and arguments of a Firefly III command |
 | `config/parse.go` | The flags at the start of a list of arguments, for `LoadCLI` and `LoadOperation` |
+| `config/path.go` | Finds the config file: the named one, or the one in the default place |
+| `config/edit.go` | `EditConnection`: puts another address and token into the text of a config file, for `init` |
+| `config/init.go` | What `init` needs besides the settings: its flag, and the path of a file that need not exist |
 | `config/usage.go` | The flags and verbs in the help |
 
 `RunCLI` is the best place to start reading. It starts the program in this order:
@@ -112,7 +117,7 @@ it needs as a parameter.
    the environment variable over the config file, and the file over the default.
 2. `RunCLI` takes the list of operations from the adapter, because the flags of the commands depend on it. The list
    needs no settings, so the command line is parsed before the token is fetched. `config.LoadOperation` parses it.
-3. For a command of Firefly III, `config.LoadToken` fetches a token that is in the keychain.
+3. For a command of Firefly III, `config.LoadToken` fetches a [token in the keychain](#token-in-the-keychain).
 4. The factories create the logger, the adapters and the domain service. None of them opens anything.
 5. `CLICommands` creates the commands, and the dispatcher of `internal/cli` runs the selected one.
 
@@ -125,6 +130,99 @@ error. An adapter that holds a resource is closed by `RunCLI`, which created it.
 
 The flags of an operation are not settings. They have no environment variable and no key in the config file, because a
 forgotten `FIREFLY_LIMIT` would silently change every request.
+
+### Token in the keychain
+
+The config file, `FIREFLY_TOKEN` or `--token` can hold the word `keychain` in place of a token, see the
+[reference](reference.md#keychain). `config.LoadToken` fetches the token before the Firefly III adapter is created. The
+transport of its HTTP client then sets the token as a constant, so no request can fail or wait because of the keychain.
+
+- `RunCLI` fetches it for every command of Firefly III, also for one that sends nothing in the end, such as a dry run:
+  compose decides nothing about a command. `init` is no such command. It has to work without a token, and asks the
+  keychain through `domain.Setup`.
+- `config/token.go` also says in the error what to do, because the error is about a setting.
+- `go-keyring` has no time limit and cannot be interrupted, so the adapter calls it in a goroutine and stops waiting
+  after a minute (`patience`) or when the context ends. On Linux without a D-Bus session, the library would start a bus
+  that goes on running after `ff3`; the adapter then does not call it.
+
+## Setting up a connection
+
+`ff3 init` asks for address and token, tests them and saves them. The [reference](reference.md#set-up) shows the
+dialogue.
+
+| Part | Place |
+| --- | --- |
+| Questions, texts, and what follows an answer | `init.go`, `init_address.go` and `init_save.go` in `internal/handler` |
+| Reading a line, yes or no, or hidden input from the terminal | `Prompt` in `internal/cli` |
+| The order of saving | `Setup` in `internal/domain/setup.go` |
+| The requests of the tests | `Tester` in `internal/adapter/firefly/tester.go` |
+
+### Testing the address
+
+`Probe` sends a request without a token. The token is sent only if the server refuses that request with the message of
+Firefly III for a missing login. `Setup.Connect` probes again itself, right before it sends the token. That keeps the
+token from a mistyped address and from a login page. A server that imitates the message passes, so the complete address
+is shown above the question for the token.
+
+### Order of saving
+
+`init` calls `ConfigWriter.Find` before the first question. It reads the file and tries the change in memory, so a file
+that `init` cannot change, for example because of an alias to `url` or `token`, ends it at once with exit code 2.
+
+When the connection is tested, the token goes into the keychain before the config file changes:
+
+```mermaid
+sequenceDiagram
+    participant S as domain.Setup
+    participant K as adapter/keychain
+    participant C as adapter/configwriter
+    S->>C: Save
+    C->>C: read, edit and check the file, write a temporary one
+    C->>S: beforeReplace
+    S->>K: Token: is there another one?
+    Note over S: ask before replacing it
+    S->>K: Store, which reads the token back
+    S-->>C: no error
+    C->>C: rename the temporary file
+```
+
+In the other order, a failure of the keychain would leave a file that refers to a token that is not there. This way, the
+old file stays valid until the last step, and a problem with the file, such as a directory without write permission,
+comes before a dialog of the keychain. Only a token that the user keeps with `keep` is read earlier, for the test.
+
+The adapter reads the token back because some keyrings on Linux report success after the user has refused to save.
+
+| `init` ends | Keychain | Config file |
+| --- | --- | --- |
+| Before `Store`, or because the keychain refuses the token | Unchanged | Unchanged; its directory may be new |
+| During `Store`, by the time limit or a signal, or because the token is not there afterwards | May have the token, or get it later (`port.ErrMaybeStored`) | Unchanged |
+| Because the renaming in `SaveInKeychain` fails | Has the token | Unchanged |
+| Because it is killed | Any of these | The old or the new one, never a part; a file `.ff3-*.tmp` can be left next to it |
+
+A temporary file that cannot be removed is named in the error (`port.LeftFileError`). If it can contain the token,
+`SaveInFile` adds `domain.ErrTokenInFile`. The port and the domain only state facts; what the user can do about them is
+written in the handler.
+
+The keychain is not rolled back: removing the entry could fail in the same way, and could remove a token that the old
+file uses. If the keychain fails and the user agrees, `SaveInFile` writes the token into the file. After
+`port.ErrMaybeStored`, the token can be in both places then, so every message at the end names the entry.
+
+### Reading from the terminal
+
+- `Prompt` reads a line one byte at a time. A buffer would take what is typed ahead for the next question.
+- The hidden input uses the raw mode of the terminal and not `term.ReadPassword`: without raw mode, macOS limits a line
+  to 1024 bytes, and a token is longer. In raw mode, Ctrl-C arrives as a character and not as a signal.
+- A read from a terminal cannot be stopped, so every question also waits for the context. The mode of the terminal is
+  restored before the hidden input returns.
+- A line break inside a pasted token must not end the hidden input. The rest would go to the next question: it would be
+  shown, could be taken for an address and looked up in the DNS, or could answer a question with yes. So `secret.go`
+  asks the terminal to mark pasted text (bracketed paste), and only Enter outside of it ends the input.
+- Without marks, a line break in the text looks like Enter. The user then types a random code that is shown after the
+  first line, so the pasted text cannot contain it. What arrives before the code is swallowed and not shown. Typed text
+  has no marks either, so whoever types the token or `keep` is asked for the code too.
+- An empty line is never an answer, because the rest of a pasted text can follow it. That is why the current token needs
+  the word `keep` and not only Enter.
+- A text of several lines is never used, not even its first line; the question comes again.
 
 ## Generated code
 
@@ -366,6 +464,12 @@ preference that has the name already, and `null` in `configuration set`, because
 There are two: the access token, and the cron token, which is an argument of `cron get`. Neither may appear on standard
 error or in the output of a dry run.
 
+- `ff3 init` shows nothing of what is typed or pasted as the token, also if it has
+  [line breaks](#reading-from-the-terminal). Its errors repeat neither an argument nor a refused address,
+  because either can be a token in the wrong place.
+- On macOS, `go-keyring` runs `/usr/bin/security` and passes the token through stdin, so it is not in the process list.
+  The address is, so `accountName` in the keychain adapter leaves out a user name and password in it.
+- A new config file has the mode 0600 from the start, also the temporary one.
 - Log lines and transport errors contain the route from the API description, such as `/v1/cron/{cliToken}`, and not
   the real URL. They also leave out content types, which a server can fill with anything.
 - The description of an operation gives a secret argument a mask (`argMask` in `redact.go`). A dry run prints the mask
@@ -378,7 +482,7 @@ error or in the output of a dry run.
   to its first `=` or white space, so neither `--token=...` nor `"--token ..."` in the wrong place prints the token. They
   do not show the value of a switch such as `--dry-run`, `--read-only` or `--short` either.
 
-Three cases are not covered:
+Not covered, besides the limits of the [keychain](reference.md#keychain) itself:
 
 - A token is printed as it was typed if the argument or the value of a flag around it does not begin with a dash, for
   example that of `accounts "get --token ..."` or `accounts list --limit "5 --token ..."`. The name of a config file that
@@ -386,6 +490,11 @@ Three cases are not covered:
   `exchange-rates get-on-date EUR USD -- "--token ..."`.
 - A successful answer is printed as received, also if a server puts the token into it.
 - If the connection breaks in the middle of a token that is sent back, the first part of it can appear.
+- What is typed or pasted before `ff3 init` asks for the token is visible, because the terminal still shows the input.
+  It can also answer an earlier question.
+- If `ff3 init` is killed while it saves the token in the config file, or cannot remove the temporary file, that file
+  stays with the token in it. Only in the second case does an error name it.
+- On Linux, the token crosses the session bus unencrypted: `go-keyring` opens a session of the type `plain`.
 
 ## Extending ff3
 
@@ -526,7 +635,8 @@ The first setting of a command also needs these parts:
 3. `model.go`: a struct for its settings, and a field of that type in `CLIConfig`.
 4. `effective.go`: a constant with the name of the command, a function like `versionSet`, a function like `loadVersion`,
    and a branch for it in `loadCommandSettings`.
-5. `usage.go`: a case in `CLIUsage`, which prints its flags in the help.
+5. `usage.go`: a case in `CLIUsage`, which prints its flags in the help, and `Args: "[flags]"` in the constructor of the
+   command, which shows them in the usage line.
 6. The tests: an entry in `commands()` of `config/internal/settings_test.go`, and in `effective_test.go` a table and a
    call of `check`.
 
@@ -540,17 +650,23 @@ An operation of the Firefly III API needs no Go code, see
 
 1. Write a constructor that returns a `cli.Command`: in `internal/handler` if the command calls a domain service,
    otherwise in `internal/cli`. It takes the streams (`cli.IO`), the services and an options struct as parameters.
-   `NewVersionCommand` in `internal/cli/version.go` is the shortest example.
+   `NewVersionCommand` in `internal/cli/version.go` is the shortest example. If the command takes flags or arguments,
+   set `Args`, such as `[flags]`: the help shows it behind the name.
 2. Read inputs with `cli.ForEachInput`. It handles stdin, files and `-`, checks all files before it reads the first one,
-   and refuses to wait for a terminal. A command that holds a whole input in memory passes a limit for its size.
+   and refuses to wait for a terminal. A command that holds a whole input in memory passes a limit for its size. Only
+   `init` asks questions, with `cli.Prompt`. It refuses to run without a terminal, so that no script waits for an
+   answer.
 3. Write results to `streams.Out` only. Everything else goes to the logger, which writes to stderr.
 4. Add the command to `CLICommands` in `factories.go`. If it is the first one there that logs, give `CLICommands` a
-   parameter for the logger; `RunCLI` has one.
-5. Test it with fake streams, as in `internal/cli/io_test.go`, and add its name to `TestCLICommands` in
-   `factories_test.go`.
+   parameter for the logger; `RunCLI` has one. A command with a domain service gets a factory of its own, such as
+   `InitCommand`, and `RunCLI` passes the result to `CLICommands`.
+5. A flag that is no setting, such as `--dry-run` of `init`, is parsed as in `config/init.go`. It needs a branch in
+   `loadCommandSettings` (`config/effective.go`) and a case in `CLIUsage` (`config/usage.go`).
+6. Test it with fake streams, as in `internal/cli/io_test.go`, and add its name to `TestCLICommands` in
+   `factories_test.go`, or to `TestRunCLI` in `run_test.go` if `RunCLI` passes it.
 
 To check, run `make lint unit-test integration-test` and `make run-ff3 ARGS=help`, which must list the command.
-`TestCLICommands` fails if step 4 is missing.
+The test of step 6 fails if step 4 is missing.
 
 ### Adding a command to the group tools
 
@@ -597,7 +713,8 @@ To check, run `make lint unit-test integration-test` and `make run-ff3 ARGS="hel
 ### Adding a command with a new external system
 
 A command that needs another external system gets a port, an adapter, a domain service and one factory for each of them.
-The `firefly` files of every layer are the example.
+The `firefly` files of every layer are the example. A smaller one is `init`, see
+[Setting up a connection](#setting-up-a-connection).
 
 ### Adding a mock
 
