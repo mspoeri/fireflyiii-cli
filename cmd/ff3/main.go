@@ -29,6 +29,7 @@ func main() {
 		Args:            os.Args[1:],
 		LookupEnv:       os.LookupEnv,
 		ReadFile:        os.ReadFile,
+		Lstat:           os.Lstat,
 		OpenFile:        openFile,
 		StatFile:        statFile,
 		Stdin:           os.Stdin,

@@ -30,7 +30,8 @@ type Setting[T SettingValue] struct {
 
 // Config is the path of the YAML config file; the file cannot set it.
 func Config() Setting[string] {
-	return Setting[string]{"config", EnvConfig, "path to the YAML config file", ""}
+	return Setting[string]{"config", EnvConfig, "path to the YAML config file; without it, ff3 reads ff3.yaml in " +
+		"$XDG_CONFIG_HOME or ~/.config, if there is one", ""}
 }
 
 // LogLevel is the log level of the CLI.

@@ -12,3 +12,9 @@ const (
 
 	EnvVersionShort = "FIREFLY_VERSION_SHORT"
 )
+
+// Environment variables of the system. They are no settings, but give the default place of the config file.
+const (
+	EnvConfigHome = "XDG_CONFIG_HOME"
+	EnvHome       = "HOME"
+)

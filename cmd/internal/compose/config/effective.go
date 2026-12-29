@@ -34,6 +34,7 @@ type ReadFile func(path string) ([]byte, error)
 type Sources struct {
 	LookupEnv LookupEnv
 	ReadFile  ReadFile
+	Lstat     Lstat
 }
 
 // LoadCLI resolves the configuration of the CLI binary from args and the sources. The global flags come first, then
@@ -191,15 +192,13 @@ func valueError(given givenFlag, reason error) error {
 		given.name, reason)
 }
 
-// loadFile reads the config file named by --config or FIREFLY_CONFIG. Without a path it returns an empty file.
+// loadFile reads the config file. It returns an empty one if there is none to read.
 func loadFile(set *internal.Set, src Sources) (internal.File, error) {
-	var path string
-	internal.Given(set, &path, internal.Config())
-	if path == "" {
-		path, _ = src.LookupEnv(internal.EnvConfig)
-	}
-	if path == "" {
-		return internal.File{}, nil
+	var byFlag string
+	internal.Given(set, &byFlag, internal.Config())
+	path, err := filePath(byFlag, src)
+	if err != nil || path == "" {
+		return internal.File{}, err
 	}
 	data, err := src.ReadFile(path)
 	if err != nil {

@@ -315,7 +315,7 @@ other command has this flag.
 | `--token` | `FIREFLY_TOKEN` | `token` | none | Personal access token |
 | `--timeout` | `FIREFLY_TIMEOUT` | `timeout` | `30s` | See [Timeout](#timeout) |
 | `--read-only` | `FIREFLY_READ_ONLY` | `read-only` | `false` | See [Read-only mode](#read-only-mode) |
-| `--config` | `FIREFLY_CONFIG` | | none | Path of the config file |
+| `--config` | `FIREFLY_CONFIG` | | `~/.config/ff3.yaml` | Path of the [config file](#config-file) |
 | `--log-level` | `FIREFLY_LOG_LEVEL` | `log-level` | `info` | `debug`, `info`, `warn` or `error` |
 | `--log-format` | `FIREFLY_LOG_FORMAT` | `log-format` | `text` | `text` or `json` |
 | `--short` | `FIREFLY_VERSION_SHORT` | `short` under `version` | `false` | Only for `ff3 version`: print only the version number |
@@ -330,6 +330,8 @@ your shell keeps them in its history, and a token in the wrong place on the comm
 
 `ff3` hides the token in its logs and in error messages about the answers of the server. It sends the token only to the
 address in `url`, because it does not follow redirects.
+
+A token in the config file belongs to no address: with `--url` or `FIREFLY_URL`, it goes to the address given there.
 
 ### Timeout
 
@@ -360,7 +362,7 @@ error: usage error: accounts delete: not allowed with --read-only, because it ch
 
 ## Config file
 
-A YAML file with the names from the table above, for example `~/.config/ff3.yaml`:
+`ff3` reads its settings from the YAML file `~/.config/ff3.yaml`, if it exists. The names are those of the table above:
 
 ```yaml
 ---
@@ -369,19 +371,22 @@ token: paste the token here
 timeout: 1m
 ```
 
-The file contains your token, so make it readable only for you. `FIREFLY_CONFIG` names it:
+The file contains your token, so make it readable only for you:
 
 ```sh
 chmod 600 ~/.config/ff3.yaml
-export FIREFLY_CONFIG=~/.config/ff3.yaml
-ff3 about get
 ```
 
-To keep the setting, put the `export` line into the start-up file of your shell (`~/.zshrc` or `~/.bashrc`). There is no
-default place: without `FIREFLY_CONFIG` or `--config`, no file is read.
+If `XDG_CONFIG_HOME` is set to an absolute path, the file is `ff3.yaml` in that directory instead. `--config` or
+`FIREFLY_CONFIG` names another file. Only one file is read. `--config /dev/null` stands for an empty one, so that no file
+has an effect.
 
 A file that cannot be read is an error. So is a name that `ff3` does not know, a name without a value, and anything
-after a second `---`.
+after a second `---`. A file that `--config` or `FIREFLY_CONFIG` names must exist.
+
+`ff3` skips the file in the default place without a message if it cannot reach the directory, for example because a
+service may not read home directories. A `read-only: true` in it then has no effect. For such a call, set
+`FIREFLY_READ_ONLY=true`, or name the file with `--config`: then it is an error if the file cannot be reached.
 
 ## Error messages
 
