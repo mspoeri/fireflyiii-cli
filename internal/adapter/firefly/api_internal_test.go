@@ -108,6 +108,9 @@ func (s *APISuite) TestEveryOperation() {
 			var sent *http.Request
 			var sentBody string
 			api := s.api(roundTrip(func(r *http.Request) (*http.Response, error) {
+				if b.meta().reportAccounts() != nil && r.URL.Path != "/base/api"+wantPath {
+					return answer(http.StatusOK, typeJSON, accountOf(typeAsset)), nil // the lookup of an ID
+				}
 				sent = r
 				if r.Body != nil {
 					data, err := io.ReadAll(r.Body)
@@ -220,7 +223,7 @@ func (s *APISuite) TestOperations() {
 				{
 					Name: "accounts[]", Kind: port.ValueInteger, List: true, Enum: []string{},
 					Usage: "The accounts to be included in the results. If you include ID's of asset accounts or liabilities, " +
-						"only withdrawals from those asset accounts / liabilities will be included. Other account ID's will be ignored.",
+						"only withdrawals from those asset accounts / liabilities will be included. Other account ID's are refused.",
 				},
 			},
 			Body: port.BodyNone, Results: []port.ResultKind{port.ResultJSON},

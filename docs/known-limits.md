@@ -43,10 +43,8 @@ question. [`--dry-run`](reference.md#dry-run) shows what a command would change 
 
 ### Ignored filters
 
-- `insight` commands and `data export-transactions` ignore an ID in `--accounts` that does not exist or belongs to
-  another type of account, for example an expense account. If none is left, you get the data of all accounts.
-- The `insight` commands also ignore an unknown ID in `--budgets`, `--categories`, `--bills` and `--tags`. If none is
-  left, you get all budgets, categories, bills or tags.
+- The `insight` commands ignore an unknown ID in `--tags`. If none is left, you get all tags. `ff3` refuses a wrong ID
+  only in the [other filters](reference.md#ids-in-reports).
 - `insight transfer-total`, `transfer-tag` and `transfer-no-tag` apply `--accounts` only to the account that receives
   the money.
 - `recurrences list-transaction` and `link-types list-transaction` return all transactions if the recurrence or link

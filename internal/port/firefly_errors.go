@@ -63,8 +63,8 @@ var (
 	ErrNoList = errors.New("the answer is not a page of a list")
 )
 
-// ErrAnswer marks an answer of [LinkAPI] or [EditAPI] that cannot be read or lacks something that is needed to go on.
-// After a change, it does not tell whether the change was made.
+// ErrAnswer marks an answer to [LinkAPI], [EditAPI] or a lookup of an ID that cannot be read or lacks something that is
+// needed to go on. After a change, it does not tell whether the change was made.
 var ErrAnswer = errors.New("unusable answer")
 
 // The reasons in [Transaction.NotUpdatable].

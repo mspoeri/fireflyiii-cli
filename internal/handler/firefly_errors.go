@@ -101,6 +101,11 @@ func callError(spec *cli.OperationSpec, err error) error {
 	if spec.Paged && errors.Is(err, port.ErrListTooLarge) {
 		return fmt.Errorf("%w, read it page by page", err)
 	}
+	// Requests were sent to find this out, so it is not a usage error.
+	if invalid, ok := errors.AsType[*port.InvalidRequestError](err); ok && invalid.Param != "" {
+		return fmt.Errorf("%w: %s %s: --%s: %s",
+			port.ErrInvalidRequest, spec.Group, spec.Verb, flagName(invalid.Param), invalid.Reason)
+	}
 	answer, ok := errors.AsType[*port.ResponseError](err)
 	if !ok {
 		return err
@@ -153,13 +158,17 @@ func fieldLines(fields map[string][]string) string {
 
 // batchError describes a failed line of a batch. The kinds are part of the output format.
 func batchError(err error) batchLine {
-	if invalid, ok := errors.AsType[*port.InvalidRequestError](err); ok {
+	invalid, refused := errors.AsType[*port.InvalidRequestError](err)
+	if refused && !errors.Is(err, port.ErrNotFound) {
 		return batchLine{Result: "invalid", Kind: "invalid-request", Error: invalid.Detail()}
 	}
 	if transport, ok := errors.AsType[*port.TransportError](err); ok {
 		return batchLine{Result: "unknown", Kind: "transport", Error: transport.Cause.Error()}
 	}
 	line := batchLine{Result: "failed", Kind: "unexpected", Error: err.Error()}
+	if refused {
+		line.Kind, line.Error = answerKind(err), invalid.Detail()
+	}
 	if answer, ok := errors.AsType[*port.ResponseError](err); ok {
 		line.Kind, line.Fields = answerKind(answer), answer.Fields
 		switch {
