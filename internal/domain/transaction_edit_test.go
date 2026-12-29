@@ -418,6 +418,9 @@ func (s *TransactionEditSuite) TestPlan() {
 			&port.SplitChange{Tags: []string{"ab"}},
 		},
 		"a tag that is not there": {`["b"]`, none, none, domain.EditRequest{RemoveTags: []string{"c"}}, nil},
+		"a tag in another case is not removed": {
+			`["b"]`, none, none, domain.EditRequest{RemoveTags: []string{"B"}}, nil,
+		},
 		"a tab inside a tag stays": {
 			`[]`, none, none,
 			domain.EditRequest{AddTags: []string{"a\tb\u00a0c\u200e"}},
@@ -560,21 +563,29 @@ func (s *TransactionEditSuite) TestRefusedQuery() {
 }
 
 func (s *TransactionEditSuite) TestNames() {
-	s.Run("a tag in another case", func() {
+	s.Run("a tag in another case, also in a dry run", func() {
 		req := addX()
 		req.AddTags = []string{"x", "other"}
+		for _, req.DryRun = range []bool{true, false} {
+			s.api.got = nil
 
-		err := s.edit(req)
+			err := s.edit(req)
 
-		s.Require().ErrorIs(err, domain.ErrOtherCase)
-		s.Require().EqualError(err, `exists in another case: the tag "other" is there as "Other", use this spelling`)
-		s.Equal([]string{readTags}, s.api.got)
+			s.Require().ErrorIs(err, domain.ErrOtherCase)
+			s.Require().EqualError(err, `exists in another case: the tag "other" is there as "Other", use this spelling`)
+			s.Equal([]string{readTags}, s.api.got)
+		}
 	})
 
-	s.Run("a category in another case", func() {
+	s.Run("a category in another case, also in a dry run", func() {
 		name := "FOOD"
-		s.Require().EqualError(s.edit(domain.EditRequest{Query: "q", Category: &name}),
-			`exists in another case: the category "FOOD" is there as "Food", use this spelling`)
+		for _, dryRun := range []bool{true, false} {
+			s.api.got = nil
+
+			s.Require().EqualError(s.edit(domain.EditRequest{Query: "q", Category: &name, DryRun: dryRun}),
+				`exists in another case: the category "FOOD" is there as "Food", use this spelling`)
+			s.Equal([]string{readCategories}, s.api.got)
+		}
 	})
 
 	s.Run("the exact name wins, wherever it is", func() {

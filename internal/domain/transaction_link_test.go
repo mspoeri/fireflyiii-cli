@@ -188,9 +188,8 @@ func (s *TransactionLinkSuite) TestSameTransaction() {
 	for _, to := range []string{"7", "007"} { // zeros at the start have no meaning
 		api := newLinkAPI()
 
-		_, err := s.link(api, domain.LinkRequest{From: "7", To: to, Type: "Refund"})
+		s.refused(api, domain.LinkRequest{From: "7", To: to, Type: "Refund"}, domain.ErrSameTransaction)
 
-		s.Require().ErrorIs(err, domain.ErrSameTransaction, to)
 		s.Empty(api.got)
 	}
 }
@@ -298,11 +297,8 @@ func (s *TransactionLinkSuite) TestSplits() {
 			api := newLinkAPI()
 			api.splits[id] = []port.Split{{JournalID: "3"}, {JournalID: "4"}}
 
-			_, err := s.link(api, refundRequest())
-
-			s.Require().ErrorIs(err, domain.ErrSeveralSplits)
-			s.Require().EqualError(err, "transaction "+id+" has several splits, with the journal IDs 3, 4")
-			s.NotContains(api.got, storeLink)
+			s.refused(api, refundRequest(), domain.ErrSeveralSplits,
+				"transaction "+id+" has several splits, with the journal IDs 3, 4")
 		})
 	}
 }
