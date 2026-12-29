@@ -30,7 +30,7 @@ type AttachmentsSuite struct {
 // byte value, 64 KiB in all and without a final newline, so that any text handling of the CLI or the container
 // streams changes it. The content is fixed, not random: the server sniffs the type of an upload and answers 422 for
 // types it does not allow (content that starts with the bytes 0, 1, 2, ... is image/x-tga).
-func (s *AttachmentsSuite) binaryPayload() []byte {
+func (s *groupSuite) binaryPayload() []byte {
 	s.T().Helper()
 
 	const size = 64 << 10
@@ -107,7 +107,7 @@ func (s *AttachmentsSuite) download(f *firefly, id string) []byte {
 
 // requireRoundTrip uploads content to the attachment id through the CLI and requires that a CLI download prints it
 // unchanged.
-func (s *AttachmentsSuite) requireRoundTrip(f *firefly, id string, content []byte) {
+func (s *groupSuite) requireRoundTrip(f *firefly, id string, content []byte) {
 	s.T().Helper()
 
 	res := s.runWith(f, cliInput{stdin: string(content)}, "attachments", "upload", id)

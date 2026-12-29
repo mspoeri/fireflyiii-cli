@@ -68,9 +68,9 @@ func (s *billSuite) billNames(f *firefly) []string {
 	return names
 }
 
-// storePayment books a withdrawal of amount on date (YYYY-MM-DD) linked to the bill id on an own asset account of f
+// storeBillPayment books a withdrawal of amount on date (YYYY-MM-DD) linked to the bill id on an own asset account of f
 // through the API and returns the transaction group id.
-func (s *billSuite) storePayment(f *firefly, id, date, amount string) string {
+func (s *groupSuite) storeBillPayment(f *firefly, id, date, amount string) string {
 	s.T().Helper()
 
 	body := withdrawal(s.storeAccount(f), "e2e bill payment "+randomSuffix(), date, amount)
@@ -170,7 +170,7 @@ func (s *billSuite) TestGet() {
 	// The pay dates are those of the range after the last payment in it.
 	s.Run("get --start --end lists the pay dates still open and the payments of the range", func() {
 		id, _ := s.store(shared, "02-05")
-		group := s.storePayment(shared, id, s.date("02-05"), "15")
+		group := s.storeBillPayment(shared, id, s.date("02-05"), "15")
 
 		got := s.requireJSON(s.run(shared, s.group, "get", "--start", s.date("02-01"), "--end", s.date("03-31"), id))
 
@@ -195,7 +195,7 @@ func (s *billSuite) TestList() {
 
 	// The range does not select the bills but the payments shown with them.
 	s.Run("list --start --end contains the own bill with its payments of the range", func() {
-		group := s.storePayment(shared, id, s.date("04-05"), "12")
+		group := s.storeBillPayment(shared, id, s.date("04-05"), "12")
 		// payments returns the transactions that paid the own bill in the list of the month.
 		payments := func(month string) []string {
 			paid := []string{}
@@ -269,7 +269,7 @@ func (s *billSuite) TestListRule() {
 func (s *billSuite) TestListTransaction() {
 	shared := s.env.shared
 	id, _ := s.store(shared, "07-05")
-	group := s.storePayment(shared, id, s.date("07-05"), "12")
+	group := s.storeBillPayment(shared, id, s.date("07-05"), "12")
 
 	s.Run("list-transaction contains the payment of the own bill", func() {
 		s.Contains(s.ids(s.allPages(shared, s.group, "list-transaction", id)), group)

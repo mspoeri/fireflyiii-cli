@@ -23,14 +23,14 @@ func newTagName() string {
 }
 
 // storeTag creates a tag named name on f through the API, not the CLI, and returns its id.
-func (s *TagsSuite) storeTag(f *firefly, name string) string {
+func (s *groupSuite) storeTag(f *firefly, name string) string {
 	s.T().Helper()
 
 	return s.str(s.apiStore(f, "/v1/tags", s.jsonBody(map[string]string{"tag": name})), "id")
 }
 
 // tag returns the attributes of the tag id on f, read through the API, or nil if it does not exist.
-func (s *TagsSuite) tag(f *firefly, id string) any {
+func (s *groupSuite) tag(f *firefly, id string) any {
 	s.T().Helper()
 
 	data := s.apiData(f, "/v1/tags/"+id)

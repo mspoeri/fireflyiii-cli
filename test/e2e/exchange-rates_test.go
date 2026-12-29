@@ -16,8 +16,8 @@ type ExchangeRatesSuite struct {
 	groupSuite
 }
 
-// pair creates two currencies with unique codes on f through the API, not the CLI, and returns their codes.
-func (s *ExchangeRatesSuite) pair(f *firefly) (string, string) {
+// currencyPair creates two currencies with unique codes on f through the API, not the CLI, and returns their codes.
+func (s *groupSuite) currencyPair(f *firefly) (string, string) {
 	s.T().Helper()
 
 	codes := make([]string, 2)
@@ -73,7 +73,7 @@ func (s *ExchangeRatesSuite) TestStore() {
 	shared := s.env.shared
 
 	s.Run("store takes the JSON body from stdin", func() {
-		from, to := s.pair(shared)
+		from, to := s.currencyPair(shared)
 		body := `{"from":"` + from + `","to":"` + to + `","date":"2026-03-01","rate":"1.5"}`
 
 		stored := s.requireJSON(s.runWith(shared, cliInput{stdin: body}, "exchange-rates", "store"))
@@ -85,7 +85,7 @@ func (s *ExchangeRatesSuite) TestStore() {
 	})
 
 	s.Run("store --batch sends the valid lines and reports the invalid one", func() {
-		from, to := s.pair(shared)
+		from, to := s.currencyPair(shared)
 		line := func(date, extra string) string {
 			return `{"body":{"from":"` + from + `","to":"` + to + `","date":"` + date + `","rate":"2"` + extra + "}}\n"
 		}
@@ -111,7 +111,7 @@ func (s *ExchangeRatesSuite) TestStore() {
 
 func (s *ExchangeRatesSuite) TestStoreByDate() {
 	s.Run("store-by-date stores the rates of one date from one currency", func() {
-		from, to := s.pair(s.env.shared)
+		from, to := s.currencyPair(s.env.shared)
 		body := `{"from":"` + from + `","rates":{"` + to + `":"3.25"}}`
 
 		res := s.runWith(s.env.shared, cliInput{stdin: body}, "exchange-rates", "store-by-date", "2026-05-01")
@@ -128,7 +128,7 @@ func (s *ExchangeRatesSuite) TestStoreByPair() {
 	shared := s.env.shared
 
 	s.Run("store-by-pair stores one rate per date of the pair", func() {
-		from, to := s.pair(shared)
+		from, to := s.currencyPair(shared)
 
 		res := s.runWith(shared, cliInput{stdin: `{"2026-04-01":"2.5","2026-04-02":"2.75"}`},
 			"exchange-rates", "store-by-pair", from, to)
@@ -148,7 +148,7 @@ func (s *ExchangeRatesSuite) TestGet() {
 	shared := s.env.shared
 
 	s.Run("get prints the rate by id", func() {
-		from, to := s.pair(shared)
+		from, to := s.currencyPair(shared)
 		id := s.storeRate(shared, from, to, "2026-03-01", "1.25")
 
 		rate := s.requireJSON(s.run(shared, "exchange-rates", "get", id))
@@ -164,7 +164,7 @@ func (s *ExchangeRatesSuite) TestGet() {
 
 func (s *ExchangeRatesSuite) TestList() {
 	s.Run("list contains the own rate", func() {
-		from, to := s.pair(s.env.shared)
+		from, to := s.currencyPair(s.env.shared)
 		id := s.storeRate(s.env.shared, from, to, "2026-03-01", "1.5")
 
 		s.Contains(s.ids(s.allPages(s.env.shared, "exchange-rates", "list")), id)
@@ -173,7 +173,7 @@ func (s *ExchangeRatesSuite) TestList() {
 
 func (s *ExchangeRatesSuite) TestListPair() {
 	s.Run("list-pair lists the rates of the own pair", func() {
-		from, to := s.pair(s.env.shared)
+		from, to := s.currencyPair(s.env.shared)
 		ids := []string{
 			s.storeRate(s.env.shared, from, to, "2026-03-01", "1.5"),
 			s.storeRate(s.env.shared, from, to, "2026-03-02", "1.6"),
@@ -187,7 +187,7 @@ func (s *ExchangeRatesSuite) TestUpdate() {
 	shared := s.env.shared
 
 	s.Run("update takes the JSON body from stdin and the change is visible", func() {
-		from, to := s.pair(shared)
+		from, to := s.currencyPair(shared)
 		id := s.storeRate(shared, from, to, "2026-03-01", "1.5")
 
 		res := s.runWith(shared, cliInput{stdin: `{"rate":"1.75"}`}, "exchange-rates", "update", id)
@@ -197,7 +197,7 @@ func (s *ExchangeRatesSuite) TestUpdate() {
 	})
 
 	s.Run("update of a get response needs stripping to the update schema", func() {
-		from, to := s.pair(shared)
+		from, to := s.currencyPair(shared)
 		id := s.storeRate(shared, from, to, "2026-03-01", "1.5")
 		got := s.requireJSON(s.run(shared, "exchange-rates", "get", id))
 
@@ -224,7 +224,7 @@ func (s *ExchangeRatesSuite) TestDelete() {
 	shared := s.env.shared
 
 	s.Run("delete removes the rate by id and prints nothing", func() {
-		from, to := s.pair(shared)
+		from, to := s.currencyPair(shared)
 		id := s.storeRate(shared, from, to, "2026-03-01", "1.5")
 
 		res := s.run(shared, "exchange-rates", "delete", id)
@@ -242,7 +242,7 @@ func (s *ExchangeRatesSuite) TestDelete() {
 
 func (s *ExchangeRatesSuite) TestDeletePair() {
 	s.Run("delete-pair removes every rate of the own pair and prints nothing", func() {
-		from, to := s.pair(s.env.shared)
+		from, to := s.currencyPair(s.env.shared)
 		s.storeRate(s.env.shared, from, to, "2026-03-01", "1.5")
 		s.storeRate(s.env.shared, from, to, "2026-03-02", "1.6")
 
@@ -261,7 +261,7 @@ func (s *ExchangeRatesSuite) TestOnDate() {
 	shared := s.env.shared
 
 	s.Run("get-on-date prints the rate of the pair on the date", func() {
-		from, to := s.pair(shared)
+		from, to := s.currencyPair(shared)
 		id := s.storeRate(shared, from, to, "2026-03-01", "1.5")
 		s.storeRate(shared, from, to, "2026-03-02", "1.6")
 
@@ -275,7 +275,7 @@ func (s *ExchangeRatesSuite) TestOnDate() {
 	})
 
 	s.Run("get-on-date of a date without a rate is not found", func() {
-		from, to := s.pair(shared)
+		from, to := s.currencyPair(shared)
 		s.storeRate(shared, from, to, "2026-03-01", "1.5")
 
 		res := s.run(shared, "exchange-rates", "get-on-date", from, to, "2026-03-05")
@@ -284,7 +284,7 @@ func (s *ExchangeRatesSuite) TestOnDate() {
 	})
 
 	s.Run("update-on-date takes the JSON body from stdin and the change is visible", func() {
-		from, to := s.pair(shared)
+		from, to := s.currencyPair(shared)
 		id := s.storeRate(shared, from, to, "2026-03-01", "1.5")
 
 		res := s.runWith(shared, cliInput{stdin: `{"rate":"1.75"}`}, "exchange-rates", "update-on-date", from, to,
@@ -297,7 +297,7 @@ func (s *ExchangeRatesSuite) TestOnDate() {
 	})
 
 	s.Run("delete-on-date removes the rate of the pair on the date and prints nothing", func() {
-		from, to := s.pair(shared)
+		from, to := s.currencyPair(shared)
 		id := s.storeRate(shared, from, to, "2026-03-01", "1.5")
 		kept := s.storeRate(shared, from, to, "2026-03-02", "1.6")
 

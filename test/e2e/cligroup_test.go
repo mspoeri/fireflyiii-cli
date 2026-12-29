@@ -61,7 +61,8 @@ type batchLine struct {
 }
 
 // groupSuite is embedded by the suite of every command group. It runs ff3 against an instance of env, in the form that
-// env names, and reads its JSON output.
+// env names, and reads its JSON output. A fixture or check that suites of several groups need has it as its receiver,
+// also in the file of its group.
 type groupSuite struct {
 	suite.Suite
 

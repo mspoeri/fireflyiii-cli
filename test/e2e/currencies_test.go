@@ -31,7 +31,7 @@ func newCurrency() (string, string) {
 }
 
 // storeCurrency creates a currency with a unique code on f through the API, not the CLI, and returns its code.
-func (s *CurrenciesSuite) storeCurrency(f *firefly) string {
+func (s *groupSuite) storeCurrency(f *firefly) string {
 	s.T().Helper()
 
 	body, code := newCurrency()
@@ -42,7 +42,7 @@ func (s *CurrenciesSuite) storeCurrency(f *firefly) string {
 }
 
 // currency returns the attributes of the currency code on f, read through the API, or nil if it does not exist.
-func (s *CurrenciesSuite) currency(f *firefly, code string) any {
+func (s *groupSuite) currency(f *firefly, code string) any {
 	s.T().Helper()
 
 	status, res := s.api(f, http.MethodGet, "/v1/currencies/"+code, "")

@@ -15,15 +15,20 @@ import (
 const insightTotal = "total"
 
 // InsightSuite covers the insight group: 26 commands that sum expenses, income or transfers, each by another object.
-// The tests share the bookings of one [insightData], made in an own currency in March 2034, a month no other suite
-// uses, and assert only the rows of that currency. No test changes them.
 type InsightSuite struct {
+	insightBase
+}
+
+// insightBase has the bookings that the tests of a suite share, those of one [insightData]. They are made in an own
+// currency in March 2034, a month that nothing else uses, and the tests assert only the rows of that currency. No test
+// changes them.
+type insightBase struct {
 	groupSuite
 
 	data insightData
 }
 
-// insightData holds the ids of the objects that [InsightSuite] books on.
+// insightData holds the ids of the objects that [insightBase] books on.
 type insightData struct {
 	currency ownCurrency
 	// source, target and third are own asset accounts; transfers go from source to target and from target to third.
@@ -34,7 +39,7 @@ type insightData struct {
 	tagNames                         [3]string
 }
 
-// insightCase is one insight command with the sums it must return for the bookings of [InsightSuite.bookings], by the
+// insightCase is one insight command with the sums it must return for the bookings of [insightBase.bookings], by the
 // id of the group, or by [insightTotal].
 type insightCase struct {
 	verb string
@@ -49,7 +54,7 @@ type insightCase struct {
 	values [3]string
 }
 
-func (s *InsightSuite) SetupSuite() {
+func (s *insightBase) SetupSuite() {
 	s.groupSuite.SetupSuite()
 
 	f := s.env.shared
@@ -72,7 +77,7 @@ func (s *InsightSuite) SetupSuite() {
 // bookings returns the transactions of the suite. The amounts are chosen so that every command, with and without its
 // filters, has other sums than the commands it could be mixed up with. Bookings in April 2034 carry every label and
 // must not be in any sum of March.
-func (s *InsightSuite) bookings() []booking {
+func (s *insightBase) bookings() []booking {
 	s.T().Helper()
 
 	d := s.data
@@ -132,11 +137,11 @@ func total(sum string) map[string]string {
 }
 
 // cases returns every command of the group.
-func (s *InsightSuite) cases() []insightCase {
+func (s *insightBase) cases() []insightCase {
 	return slices.Concat(s.expenseCases(), s.incomeCases(), s.transferCases())
 }
 
-func (s *InsightSuite) expenseCases() []insightCase {
+func (s *insightBase) expenseCases() []insightCase {
 	d := s.data
 	bills := insightCase{
 		all: sums(d.bills, "-15", "-3", "-2"), account: d.source, filtered: sums(d.bills, "-10", "-3", "-2"),
@@ -178,7 +183,7 @@ func (s *InsightSuite) expenseCases() []insightCase {
 	}
 }
 
-func (s *InsightSuite) incomeCases() []insightCase {
+func (s *insightBase) incomeCases() []insightCase {
 	d := s.data
 
 	return []insightCase{
@@ -207,7 +212,7 @@ func (s *InsightSuite) incomeCases() []insightCase {
 
 // transferCases filters by the account that shows how 6.7.23 reads --accounts: transfer-asset, transfer-category and
 // transfer-no-category count transfers from and to the account, the other three only transfers to it.
-func (s *InsightSuite) transferCases() []insightCase {
+func (s *insightBase) transferCases() []insightCase {
 	d := s.data
 
 	return []insightCase{
@@ -231,7 +236,7 @@ func (s *InsightSuite) transferCases() []insightCase {
 }
 
 // insight runs `ff3 insight verb` for March 2034 with the further flags and returns the rows of the own currency.
-func (s *InsightSuite) insight(verb string, flags ...string) []any {
+func (s *insightBase) insight(verb string, flags ...string) []any {
 	s.T().Helper()
 
 	args := append([]string{"insight", verb, "--start", "2034-03-01", "--end", "2034-03-31"}, flags...)
@@ -240,7 +245,7 @@ func (s *InsightSuite) insight(verb string, flags ...string) []any {
 }
 
 // differences returns the sums of rows by the ids of their groups, or by [insightTotal] for a row without id.
-func (s *InsightSuite) differences(rows []any) map[string]string {
+func (s *insightBase) differences(rows []any) map[string]string {
 	s.T().Helper()
 
 	out := map[string]string{}

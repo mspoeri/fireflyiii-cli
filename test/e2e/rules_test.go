@@ -103,9 +103,9 @@ type ruleMatch struct {
 	notes string
 }
 
-// matched stores a rule in a new own rule group on f and a withdrawal on date (YYYY-MM-DD) from a new own asset
+// storeRuleMatch stores a rule in a new own rule group on f and a withdrawal on date (YYYY-MM-DD) from a new own asset
 // account whose description the rule matches, and a second one like it from another own asset account.
-func (s *RulesSuite) matched(f *firefly, date string) ruleMatch {
+func (s *groupSuite) storeRuleMatch(f *firefly, date string) ruleMatch {
 	s.T().Helper()
 
 	marker := randomSuffix()
@@ -364,7 +364,7 @@ func (s *RulesSuite) TestDelete() {
 // TestTest only reads: `rules test` lists the journals a rule would change, without changing them.
 func (s *RulesSuite) TestTest() {
 	shared := s.env.shared
-	match := s.matched(shared, "2026-07-14")
+	match := s.storeRuleMatch(shared, "2026-07-14")
 
 	s.Run("test lists only the transaction of the account that the rule matches in the range", func() {
 		list := s.requireJSON(s.run(shared, "rules", "test", "--start", "2026-07-01", "--end", "2026-07-31",
@@ -399,8 +399,8 @@ func (s *RulesSuite) TestFire() {
 	fresh := s.env.fresh(s.T())
 
 	s.Run("fire applies the own rule to the transaction of the account in the range only and prints nothing", func() {
-		match := s.matched(fresh, "2026-07-14")
-		out := s.matched(fresh, "2026-07-14")
+		match := s.storeRuleMatch(fresh, "2026-07-14")
+		out := s.storeRuleMatch(fresh, "2026-07-14")
 
 		res := s.run(fresh, "rules", "fire", "--start", "2026-07-01", "--end", "2026-07-31", "--accounts",
 			match.account, match.rule)

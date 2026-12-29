@@ -14,7 +14,7 @@ import (
 const (
 	printFields = "--print-fields"
 
-	// jqKeep defines the functions of the jq programs of [PrintFieldsSuite.rewrite]: keep drops every field that the
+	// jqKeep defines the functions of the jq programs of [groupSuite.rewrite]: keep drops every field that the
 	// shape $s lacks, at every level, and clean drops nulls and empty strings. 6.7.23 returns both, but rejects them in
 	// several fields of an update, for example an empty description of a recurrence; for null see [withoutNullValues].
 	jqKeep = `def keep($s):
@@ -61,7 +61,7 @@ type PrintFieldsSuite struct {
 }
 
 // shape returns the output of `ff3 <group> <verb> --print-fields`. The CLI gets neither URL nor token.
-func (s *PrintFieldsSuite) shape(group, verb string) string {
+func (s *groupSuite) shape(group, verb string) string {
 	s.T().Helper()
 
 	res := s.env.program.run(s.T(), s.env.network, cliInput{}, group, verb, printFields)
@@ -72,7 +72,7 @@ func (s *PrintFieldsSuite) shape(group, verb string) string {
 
 // rewrite runs the pipeline `ff3 <group> get <id> | jq <program> | ff3 <group> update <id>` on the shared
 // instance, with the shape of the update as $s and the functions of [jqKeep], and requires that the update succeeds.
-func (s *PrintFieldsSuite) rewrite(group, id, program string) {
+func (s *groupSuite) rewrite(group, id, program string) {
 	s.T().Helper()
 
 	got := s.run(s.env.shared, group, "get", id)
@@ -88,7 +88,7 @@ func (s *PrintFieldsSuite) rewrite(group, id, program string) {
 // attributes returns the attributes of the object id of the group on the shared instance, read through the API,
 // without the two times that differ between two reads: of the last change, and the balance date of an account, which
 // is the time of the read.
-func (s *PrintFieldsSuite) attributes(group, id string) map[string]any {
+func (s *groupSuite) attributes(group, id string) map[string]any {
 	s.T().Helper()
 
 	attributes, ok := s.field(s.apiData(s.env.shared, "/v1/"+group+"/"+id), "attributes").(map[string]any)
@@ -117,7 +117,7 @@ func (s *PrintFieldsSuite) ruleList(attributes map[string]any, key string) []any
 	return list
 }
 
-// ruleAttributes returns the attributes of a rule like [PrintFieldsSuite.attributes], with the two lists of
+// ruleAttributes returns the attributes of a rule like [groupSuite.attributes], with the two lists of
 // [PrintFieldsSuite.ruleList].
 func (s *PrintFieldsSuite) ruleAttributes(id string) map[string]any {
 	s.T().Helper()
@@ -159,14 +159,14 @@ func (s *PrintFieldsSuite) storeFullRule() string {
 
 // splits returns the splits of a transaction by their journal id, because the server returns them in another order than
 // they were stored in.
-func (s *PrintFieldsSuite) splits(id string) map[string]any {
+func (s *groupSuite) splits(id string) map[string]any {
 	s.T().Helper()
 
 	return s.byKey(s.items(s.attributes("transactions", id), "transactions"), "transaction_journal_id")
 }
 
 // byKey returns the objects of items by the string value of their field key.
-func (s *PrintFieldsSuite) byKey(items []any, key string) map[string]any {
+func (s *groupSuite) byKey(items []any, key string) map[string]any {
 	s.T().Helper()
 
 	objects := map[string]any{}
@@ -178,10 +178,10 @@ func (s *PrintFieldsSuite) byKey(items []any, key string) map[string]any {
 	return objects
 }
 
-// storeSplits stores a transaction with three splits, each with a date and a category of its own, from a new own
+// storeThreeSplits stores a transaction with three splits, each with a date and a category of its own, from a new own
 // account on the shared instance. The dates are 2026-05-04 to 2026-05-06, in the order of the splits. It returns the id
 // of the transaction, its splits by their journal id, and the journal id of the second split.
-func (s *PrintFieldsSuite) storeSplits() (string, map[string]any, string) {
+func (s *groupSuite) storeThreeSplits() (string, map[string]any, string) {
 	s.T().Helper()
 
 	account := s.storeAccount(s.env.shared)
@@ -272,7 +272,7 @@ func (s *PrintFieldsSuite) TestRewrite() {
 	}
 
 	s.Run("get | jq | update changes one split of a transaction and keeps the others", func() {
-		id, want, journal := s.storeSplits()
+		id, want, journal := s.storeThreeSplits()
 
 		s.rewrite("transactions", id, jqBody+`.transactions |= map(if .transaction_journal_id == "`+journal+
 			`" then .description = "Rent" else . end)`)
@@ -419,7 +419,7 @@ func (s *PrintFieldsSuite) TestRecipeAlsoSend() {
 // a change.
 func (s *PrintFieldsSuite) TestPartialSplits() {
 	shared := s.env.shared
-	id, stored, journal := s.storeSplits()
+	id, stored, journal := s.storeThreeSplits()
 	categoryID, category := s.str(stored[journal], "category_id"), s.str(stored[journal], "category_name")
 
 	for name, args := range map[string][]string{
@@ -452,7 +452,7 @@ func (s *PrintFieldsSuite) TestPartialSplits() {
 	})
 
 	s.Run("an update with the id of one split deletes the others", func() {
-		id, _, journal := s.storeSplits()
+		id, _, journal := s.storeThreeSplits()
 
 		s.requireJSON(s.runWith(shared, cliInput{stdin: s.jsonBody(map[string]any{
 			"group_title": "e2e splits", "transactions": []any{map[string]any{"transaction_journal_id": journal}},
@@ -531,7 +531,7 @@ func (s *PrintFieldsSuite) TestRecipeSplit() {
 	}
 
 	s.Run("one split gets another description, and the other splits stay", func() {
-		id, want, journal := s.storeSplits()
+		id, want, journal := s.storeThreeSplits()
 
 		s.follow(recipeSplit, ids(id, journal)...)
 
@@ -543,7 +543,7 @@ func (s *PrintFieldsSuite) TestRecipeSplit() {
 	})
 
 	s.Run("one split gets another category by name, and the other splits stay", func() {
-		id, want, journal := s.storeSplits()
+		id, want, journal := s.storeThreeSplits()
 		name := "e2e groceries " + randomSuffix()
 
 		s.follow(recipeSplit, append(ids(id, journal), `description: "Rye bread"`, `category_name: "`+name+`"`)...)

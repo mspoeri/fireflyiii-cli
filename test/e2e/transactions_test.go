@@ -19,7 +19,7 @@ type TransactionsSuite struct {
 
 // transaction returns the attributes of the transaction group id on f, read through the API, or nil if it does not
 // exist.
-func (s *TransactionsSuite) transaction(f *firefly, id string) any {
+func (s *groupSuite) transaction(f *firefly, id string) any {
 	s.T().Helper()
 
 	data := s.apiData(f, "/v1/transactions/"+id)
@@ -31,7 +31,7 @@ func (s *TransactionsSuite) transaction(f *firefly, id string) any {
 }
 
 // accountDescriptions returns the descriptions of all splits booked on the account id on f, read through the API.
-func (s *TransactionsSuite) accountDescriptions(f *firefly, id string) []string {
+func (s *groupSuite) accountDescriptions(f *firefly, id string) []string {
 	s.T().Helper()
 
 	var descriptions []string
@@ -45,7 +45,7 @@ func (s *TransactionsSuite) accountDescriptions(f *firefly, id string) []string 
 }
 
 // firstSplit returns the first split of the transaction group document doc, a CLI or API answer.
-func (s *TransactionsSuite) firstSplit(doc any) any {
+func (s *groupSuite) firstSplit(doc any) any {
 	s.T().Helper()
 
 	splits := s.items(doc, "data", "attributes", "transactions")
@@ -55,7 +55,7 @@ func (s *TransactionsSuite) firstSplit(doc any) any {
 }
 
 // bodySplit returns the first split of the transaction body, a request body built by [withdrawal], for changing it.
-func (s *TransactionsSuite) bodySplit(body map[string]any) map[string]any {
+func (s *groupSuite) bodySplit(body map[string]any) map[string]any {
 	s.T().Helper()
 
 	splits, ok := body["transactions"].([]any)
@@ -483,7 +483,7 @@ func (s *TransactionsSuite) linkedSplit(f *firefly) string {
 
 // storeSplits stores a transaction group of two withdrawals on f through the API, not the CLI, and returns its id and
 // the journal ids of its splits.
-func (s *TransactionsSuite) storeSplits(f *firefly) (string, []string) {
+func (s *groupSuite) storeSplits(f *firefly) (string, []string) {
 	s.T().Helper()
 
 	body := withdrawal(s.storeAccount(f), "e2e split "+randomSuffix(), "2026-05-03", "1")

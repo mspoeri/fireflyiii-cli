@@ -20,6 +20,12 @@ const (
 // ToolsSuite covers the tools group, the commands that need several requests. All suites share the links of the owner,
 // so every test links only transactions it booked itself, in December 2026 on its own accounts.
 type ToolsSuite struct {
+	toolsBase
+}
+
+// toolsBase has the fixtures and checks of the suites that run the commands of the tools group. The transactions are in
+// December 2026, on accounts of the test.
+type toolsBase struct {
 	groupSuite
 }
 
@@ -33,7 +39,7 @@ type ownTransaction struct {
 }
 
 // newPair books two transactions on f. Their ids differ from their journal ids, so that a mix-up of the two is noticed.
-func (s *ToolsSuite) newPair(f *firefly) (ownTransaction, ownTransaction) {
+func (s *toolsBase) newPair(f *firefly) (ownTransaction, ownTransaction) {
 	s.T().Helper()
 
 	// Each further split takes a journal id but no group id, so from here on the journal ids are ahead.
@@ -46,7 +52,7 @@ func (s *ToolsSuite) newPair(f *firefly) (ownTransaction, ownTransaction) {
 }
 
 // newTransaction books a transaction of one split on f, with characters in its description that JSON or HTML escapes.
-func (s *ToolsSuite) newTransaction(f *firefly) ownTransaction {
+func (s *toolsBase) newTransaction(f *firefly) ownTransaction {
 	s.T().Helper()
 
 	description := `e2e "linked" <ü> & ` + randomSuffix()
@@ -56,7 +62,7 @@ func (s *ToolsSuite) newTransaction(f *firefly) ownTransaction {
 }
 
 // storeSplit books a transaction of two splits on f and returns its id and the journal ids of the splits.
-func (s *ToolsSuite) storeSplit(f *firefly) (string, []string) {
+func (s *toolsBase) storeSplit(f *firefly) (string, []string) {
 	s.T().Helper()
 
 	account, title := s.storeAccount(f), "e2e split "+randomSuffix()
@@ -81,7 +87,7 @@ func (s *ToolsSuite) storeSplit(f *firefly) (string, []string) {
 // storeLink links from and to with the type typeName on f through the API, not the CLI, so that from is the subject of
 // the sentence, and returns the id of the link. The subject is the inward transaction, see
 // [TransactionLinksSuite.TestWebInterface].
-func (s *ToolsSuite) storeLink(f *firefly, typeName string, from, to ownTransaction) string {
+func (s *toolsBase) storeLink(f *firefly, typeName string, from, to ownTransaction) string {
 	s.T().Helper()
 
 	return s.str(s.apiStore(f, "/v1/transaction-links",
@@ -89,7 +95,7 @@ func (s *ToolsSuite) storeLink(f *firefly, typeName string, from, to ownTransact
 }
 
 // linkTypes returns the ids of all link types on f by name, read through the API.
-func (s *ToolsSuite) linkTypes(f *firefly) map[string]string {
+func (s *toolsBase) linkTypes(f *firefly) map[string]string {
 	s.T().Helper()
 
 	types := map[string]string{}
@@ -101,7 +107,7 @@ func (s *ToolsSuite) linkTypes(f *firefly) map[string]string {
 }
 
 // link runs `ff3 tools link-transactions --type typeName flags... from to` against f.
-func (s *ToolsSuite) link(f *firefly, typeName, from, to string, flags ...string) dockerResult {
+func (s *toolsBase) link(f *firefly, typeName, from, to string, flags ...string) dockerResult {
 	s.T().Helper()
 
 	return s.run(f, slices.Concat([]string{"tools", "link-transactions", "--type", typeName}, flags,
@@ -110,7 +116,7 @@ func (s *ToolsSuite) link(f *firefly, typeName, from, to string, flags ...string
 
 // linkLine returns the output line of the command for the result, the link type with its outward text and the two
 // transactions. linkID is empty if there is no link.
-func (s *ToolsSuite) linkLine(result, typeName, outward string, from, to ownTransaction, linkID string) string {
+func (s *toolsBase) linkLine(result, typeName, outward string, from, to ownTransaction, linkID string) string {
 	s.T().Helper()
 
 	line := map[string]any{
@@ -129,7 +135,7 @@ func (s *ToolsSuite) linkLine(result, typeName, outward string, from, to ownTran
 }
 
 // requireLine requires exit code 0 and exactly the line want on stdout. The order of the keys does not matter.
-func (s *ToolsSuite) requireLine(res dockerResult, want string) {
+func (s *toolsBase) requireLine(res dockerResult, want string) {
 	s.T().Helper()
 
 	s.Require().Zero(res.exitCode, "exit code; stderr:\n%s", res.stderr)
@@ -140,7 +146,7 @@ func (s *ToolsSuite) requireLine(res dockerResult, want string) {
 
 // requireLinked requires that res reports the new link of the type typeName with the subject from, and that on f this
 // link is the only one of to and has from as its inward side. It returns the id of the link.
-func (s *ToolsSuite) requireLinked(f *firefly, res dockerResult, typeName, outward string, from, to ownTransaction,
+func (s *toolsBase) requireLinked(f *firefly, res dockerResult, typeName, outward string, from, to ownTransaction,
 ) string {
 	s.T().Helper()
 
@@ -157,7 +163,7 @@ func (s *ToolsSuite) requireLinked(f *firefly, res dockerResult, typeName, outwa
 }
 
 // requireNoLink requires that none of the journals has a link on f.
-func (s *ToolsSuite) requireNoLink(f *firefly, journals ...string) {
+func (s *toolsBase) requireNoLink(f *firefly, journals ...string) {
 	s.T().Helper()
 
 	for _, journal := range journals {
@@ -167,7 +173,7 @@ func (s *ToolsSuite) requireNoLink(f *firefly, journals ...string) {
 
 // requireRefused requires that the command fails with exit code 1 and an error that matches every one of patterns,
 // both in a real run and with `--dry-run`.
-func (s *ToolsSuite) requireRefused(f *firefly, typeName, from, to string, patterns ...string) {
+func (s *toolsBase) requireRefused(f *firefly, typeName, from, to string, patterns ...string) {
 	s.T().Helper()
 
 	for _, flags := range [][]string{{dryRun}, nil} {

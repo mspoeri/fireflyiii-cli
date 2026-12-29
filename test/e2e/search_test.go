@@ -53,7 +53,7 @@ func (s *SearchSuite) storeMarkedAccount(f *firefly, kind, marker string) string
 // storeMarkedTransaction books a withdrawal from the asset account sourceID whose description contains marker on f
 // through the API, not the CLI, with the split fields fields, and returns the id of its transaction group and its
 // description.
-func (s *SearchSuite) storeMarkedTransaction(f *firefly, sourceID, marker string, fields map[string]any) (string,
+func (s *groupSuite) storeMarkedTransaction(f *firefly, sourceID, marker string, fields map[string]any) (string,
 	string,
 ) {
 	s.T().Helper()
