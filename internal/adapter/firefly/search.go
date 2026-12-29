@@ -2,6 +2,7 @@ package firefly
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
 	"strings"
 
@@ -86,19 +87,23 @@ func emptySearchTerms(query string) []string {
 // written.
 func (*API) CheckQuery(query string) error {
 	if ignored := ignoredSearchOperators(query); len(ignored) > 0 {
-		refused := &port.QueryError{Reason: port.QueryOperatorIgnored, Operator: ignored[0]}
 		// The same name with a value tells whether the name or the missing value is the reason.
 		if len(ignoredSearchOperators(ignored[0]+":x")) == 0 {
-			refused.Reason = port.QueryOperatorLost
+			return &port.QueryError{Reason: fmt.Sprintf("the operator %q has no value in front of the next operator or "+
+				"bracket, so Firefly III ignores it", ignored[0])}
 		}
 
-		return refused
+		return &port.QueryError{Reason: fmt.Sprintf("this version of ff3 does not know the operator %q, "+
+			"or knows that Firefly III ignores it", ignored[0])}
 	}
-	if empty := emptySearchTerms(query); len(empty) > 0 {
-		return &port.QueryError{Reason: port.QueryOperatorEmpty, Operator: empty[0]}
+	switch empty := emptySearchTerms(query); {
+	case len(empty) == 0:
+		return nil
+	case empty[0] == "":
+		return &port.QueryError{Reason: "an empty word in quotes matches every transaction"}
+	default:
+		return &port.QueryError{Reason: fmt.Sprintf("the operator %q has an empty value", empty[0])}
 	}
-
-	return nil
 }
 
 // searchNames returns the names of the terms in query that match, each once, in the order of the query.

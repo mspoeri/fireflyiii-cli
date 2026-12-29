@@ -40,33 +40,17 @@ const (
 	EditAppendNote
 )
 
-// EditValueReason tells what is wrong with a value in an [EditRequest].
-type EditValueReason int
-
-// The reasons to refuse a value.
-const (
-	// ValueEmpty is a value of which Firefly III would keep nothing.
-	ValueEmpty EditValueReason = iota
-	// ValueTooLong is a value with more characters than Limit.
-	ValueTooLong
-	// ValueAlsoRemoved is a tag, Value, that is to be added and to be removed.
-	ValueAlsoRemoved
-	// ValueOtherCase is a tag, Value, that differs only in case from Other, which is to be added too. Some databases of
-	// Firefly III take both for the same tag.
-	ValueOtherCase
-)
-
-// EditValueError refuses a value in an [EditRequest]. Limit, Value and Other are set only for the reasons that name
-// them.
+// EditValueError refuses a value in an [EditRequest].
 type EditValueError struct {
-	Field        EditField
-	Reason       EditValueReason
-	Limit        int
-	Value, Other string
+	Field EditField
+	// Reason is the finding. It does not name the field, because only the caller knows what the user calls it.
+	Reason string
+	// SameTag tells that two tags to add differ only in case. A run for each of them works.
+	SameTag bool
 }
 
-// Error leaves field and reason to the caller, who has the words for them.
-func (*EditValueError) Error() string { return "invalid value" }
+// Error returns the reason.
+func (e *EditValueError) Error() string { return "invalid value: " + e.Reason }
 
 // EditStoppedError tells how far a run came that ended early. It matches [ErrEditStopped] and its cause.
 type EditStoppedError struct {

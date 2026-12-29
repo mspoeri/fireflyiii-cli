@@ -64,10 +64,10 @@ func (w *edit) stored(field EditField, values []string, text port.TextField) ([]
 	for _, value := range values {
 		value = w.rules.StoredText(text, value)
 		if value == "" {
-			return nil, &EditValueError{Field: field, Reason: ValueEmpty}
+			return nil, &EditValueError{Field: field, Reason: "empty value"}
 		}
 		if limit := w.rules.MaxLength(text); limit > 0 && utf8.RuneCountInString(value) > limit {
-			return nil, &EditValueError{Field: field, Reason: ValueTooLong, Limit: limit}
+			return nil, &EditValueError{Field: field, Reason: fmt.Sprintf("longer than %d characters", limit)}
 		}
 		if !slices.Contains(stored, value) {
 			stored = append(stored, value)
@@ -81,11 +81,12 @@ func (w *edit) stored(field EditField, values []string, text port.TextField) ([]
 func (w *edit) checkTags() error {
 	for i, tag := range w.addTags {
 		if slices.Contains(w.removeTags, tag) {
-			return &EditValueError{Field: EditAddTags, Reason: ValueAlsoRemoved, Value: tag}
+			return &EditValueError{Field: EditAddTags, Reason: fmt.Sprintf("%q is also to be removed", tag)}
 		}
 		for _, other := range w.addTags[:i] {
 			if strings.EqualFold(tag, other) {
-				return &EditValueError{Field: EditAddTags, Reason: ValueOtherCase, Value: tag, Other: other}
+				return &EditValueError{Field: EditAddTags, SameTag: true, Reason: fmt.Sprintf(
+					"%q and %q differ only in case, which is the same tag for some databases", other, tag)}
 			}
 		}
 	}

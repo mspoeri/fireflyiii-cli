@@ -176,10 +176,15 @@ func editError(spec *cli.OperationSpec, err error) error {
 		return callError(spec, stoppedError(stopped))
 	}
 	if refused, ok := errors.AsType[*port.QueryError](err); ok {
-		return fmt.Errorf("%w: %s %s: %w", apperror.ErrUsage, spec.Group, spec.Verb, queryError(refused))
+		return fmt.Errorf("%w: %s %s: %w", apperror.ErrUsage, spec.Group, spec.Verb, refused)
 	}
 	if invalid, ok := errors.AsType[*domain.EditValueError](err); ok {
-		return requestError(spec, "", &port.InvalidRequestError{Param: editFlag(invalid.Field), Reason: valueReason(invalid)})
+		reason := invalid.Reason
+		if invalid.SameTag {
+			reason += "; use one call for each"
+		}
+
+		return requestError(spec, "", &port.InvalidRequestError{Param: editFlag(invalid.Field), Reason: reason})
 	}
 	switch {
 	case errors.Is(err, errNoEdit):
@@ -212,21 +217,6 @@ func editFlag(field domain.EditField) string {
 	}
 }
 
-// valueReason tells why a value is refused.
-func valueReason(invalid *domain.EditValueError) string {
-	switch invalid.Reason {
-	case domain.ValueTooLong:
-		return fmt.Sprintf("longer than %d characters", invalid.Limit)
-	case domain.ValueAlsoRemoved:
-		return fmt.Sprintf("%q is also to be removed", invalid.Value)
-	case domain.ValueOtherCase:
-		return fmt.Sprintf("%q and %q differ only in case, which is the same tag for some databases; use one call for each",
-			invalid.Other, invalid.Value)
-	default:
-		return "empty value"
-	}
-}
-
 // stoppedError tells how far the run came.
 func stoppedError(stopped *domain.EditStoppedError) error {
 	made := "no change was made"
@@ -235,20 +225,4 @@ func stoppedError(stopped *domain.EditStoppedError) error {
 	}
 
 	return fmt.Errorf("%w (transactions left: %d), %s: %w", domain.ErrEditStopped, stopped.Left, made, stopped.Cause)
-}
-
-// queryError tells why a query is refused.
-func queryError(refused *port.QueryError) error {
-	switch {
-	case refused.Reason == port.QueryOperatorIgnored:
-		return fmt.Errorf("%w: this version of ff3 does not know the operator %q, or knows that Firefly III ignores it",
-			refused, refused.Operator)
-	case refused.Reason == port.QueryOperatorLost:
-		return fmt.Errorf("%w: the operator %q has no value in front of the next operator or bracket, "+
-			"so Firefly III ignores it", refused, refused.Operator)
-	case refused.Operator == "":
-		return fmt.Errorf("%w: an empty word in quotes matches every transaction", refused)
-	default:
-		return fmt.Errorf("%w: the operator %q has an empty value", refused, refused.Operator)
-	}
 }
