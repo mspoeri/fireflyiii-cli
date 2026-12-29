@@ -1,0 +1,418 @@
+//go:build e2e
+
+package e2e_test
+
+import (
+	"fmt"
+	"net/http"
+	"net/url"
+	"strings"
+	"time"
+)
+
+// RefusedSuite shows why ff3 refuses some inputs: Firefly III 6.7.23 reads them as something else, mostly with a
+// success. ff3 never sends them, so these tests go through the API. When one fails, a new version of the server may
+// treat the input right, and ff3 may no longer need the check that the table names.
+//
+// The unit tests cover the checks themselves. Everything but TestFresh works on own objects of the shared instance.
+type RefusedSuite struct {
+	groupSuite
+}
+
+// everything is the ID filter of a table for an input that the server drops, so that it does not filter at all.
+const everything = "everything"
+
+// TestPathIDs backs invalidPathID: the server reads the number at the start of the text.
+func (s *RefusedSuite) TestPathIDs() {
+	shared := s.env.shared
+
+	for _, format := range []string{"%sx", "%s x", "%se0", "%s.9"} {
+		s.Run("the server reads "+fmt.Sprintf(format, "12")+" as 12", func() {
+			id := s.storeCategory(shared)
+			path := "/v1/categories/" + url.PathEscape(fmt.Sprintf(format, id))
+
+			found := s.apiData(shared, path)
+			s.Require().NotNil(found, "nothing found")
+			s.Equal(id, s.str(found, "id"))
+
+			status, res := s.api(shared, http.MethodDelete, path, "")
+			s.Equal(http.StatusNoContent, status, "%v", res)
+			s.Nil(s.apiData(shared, "/v1/categories/"+id), "the category must be deleted")
+		})
+	}
+
+	// This backs the check for an empty argument in bindPath.
+	s.Run("the server takes an empty tag as the list of tags", func() {
+		tag := newTagName()
+		id := s.str(s.apiStore(shared, "/v1/tags", s.jsonBody(map[string]string{"tag": tag})), "id")
+
+		s.Contains(s.ids(s.apiAll(shared, "/v1/tags/", nil)), id)
+	})
+}
+
+// TestQueryIDs backs invalidQueryID: the server reads the number at the start of the text, and drops what is none.
+func (s *RefusedSuite) TestQueryIDs() {
+	shared, currency := s.env.shared, s.storeOwnCurrency(s.env.shared)
+	account, _ := s.storeCurrencyAccount(shared, currency)
+	other, _ := s.storeCurrencyAccount(shared, currency)
+	shop := s.storeExpenseAccount(shared)
+	own, others := "e2e refused "+randomSuffix(), "e2e refused "+randomSuffix()
+	s.book(shared,
+		booking{"withdrawal", account, shop, "2042-03-05", "1", map[string]any{"description": own}},
+		booking{"withdrawal", other, shop, "2042-03-05", "2", map[string]any{"description": others}},
+	)
+	const period = "?start=2042-03-01&end=2042-03-31&"
+
+	for _, tc := range []struct{ value, readAs string }{
+		{account, account}, // the control: a right ID filters
+		{account + "x", account},
+		{account + "e0", account},
+		{"abc", everything},
+		{"0", everything},
+	} {
+		name := strings.Replace(tc.value, account, "12", 1) + " as " + strings.Replace(tc.readAs, account, "12", 1)
+
+		s.Run("insight reads accounts[] "+name, func() {
+			status, rows := s.api(shared, http.MethodGet,
+				"/v1/insight/expense/total"+period+url.Values{"accounts[]": {tc.value}}.Encode(), "")
+
+			s.Require().Equal(http.StatusOK, status, "%v", rows)
+			sums := s.inCurrency(s.items(rows), currency)
+			s.Require().Len(sums, 1)
+			want := "-1"
+			if tc.readAs == everything {
+				want = "-3"
+			}
+			s.equalDecimal(want, s.str(sums[0], "difference"))
+		})
+
+		s.Run("data export reads accounts "+name, func() {
+			status, csv := s.raw(shared, http.MethodGet,
+				"/v1/data/export/transactions"+period+url.Values{"accounts": {tc.value}}.Encode(), nil)
+
+			s.Require().Equal(http.StatusOK, status, "%s", csv)
+			s.Contains(string(csv), own)
+			s.Equal(tc.readAs == everything, strings.Contains(string(csv), others), "the other account")
+		})
+	}
+}
+
+// TestBodyIDs backs invalidBodyID and invalidBodyNull.
+func (s *RefusedSuite) TestBodyIDs() {
+	shared := s.env.shared
+
+	s.Run("the server books source_id 12e0 on the account 12", func() {
+		account := s.storeAccount(shared)
+
+		stored := s.apiStore(shared, "/v1/transactions",
+			s.jsonBody(withdrawal(account+"e0", "e2e refused "+randomSuffix(), "2026-05-03", "1")))
+
+		s.Equal(account, s.str(s.items(stored, "attributes", "transactions")[0], "source_id"))
+	})
+
+	s.Run("the server removes the budget of a split for budget_id abc", func() {
+		body := s.withSplit(withdrawal(s.storeAccount(shared), "e2e refused "+randomSuffix(), "2026-05-03", "1"),
+			map[string]any{"budget_id": s.storeBudget(shared)})
+		group, journal := s.storeTransaction(shared, body)
+		s.Require().NotNil(s.field(s.items(s.transaction(shared, group), "transactions")[0], "budget_id"))
+
+		s.requirePut("/v1/transactions/"+group, s.jsonBody(map[string]any{"transactions": []any{
+			map[string]any{"transaction_journal_id": journal, "budget_id": "abc"},
+		}}))
+
+		s.Nil(s.field(s.items(s.transaction(shared, group), "transactions")[0], "budget_id"))
+	})
+
+	s.Run("the server removes the group of a bill for object_group_id abc", func() {
+		body := bill(newBillName(), "2026-01-31")
+		body["object_group_title"] = "e2e group " + randomSuffix()
+		stored := s.apiStore(shared, "/v1/bills", s.jsonBody(body))
+		s.Require().NotNil(s.field(stored, "attributes", "object_group_id"))
+		path := "/v1/bills/" + s.str(stored, "id")
+
+		s.requirePut(path, `{"object_group_id":"abc"}`)
+
+		s.Nil(s.field(s.apiData(shared, path), "attributes", "object_group_id"))
+	})
+}
+
+// TestRecurrenceIDs backs the stricter rule of invalidBodyID and invalidBodyNull for the field id. The body has one
+// entry for the first of two transactions: with its ID, the server keeps it. With another value, the server deletes it
+// and stores the entry as a new one.
+func (s *RefusedSuite) TestRecurrenceIDs() {
+	shared := s.env.shared
+
+	for name, tc := range map[string]struct {
+		value func(id string) any
+		kept  bool
+	}{
+		"the ID":       {func(id string) any { return id }, true}, // the control
+		"the ID and x": {func(id string) any { return id + "x" }, true},
+		"abc":          {func(string) any { return "abc" }, false},
+		"an empty ID":  {func(string) any { return "" }, false},
+		"null":         {func(string) any { return nil }, false},
+	} {
+		s.Run(fmt.Sprintf("recurrences update with %s keeps the transaction: %t", name, tc.kept), func() {
+			body := recurrence("e2e refused "+randomSuffix(), s.storeAccount(shared), s.storeExpenseAccount(shared))
+			entry, ok := s.items(body, "transactions")[0].(map[string]any)
+			s.Require().True(ok)
+			body["transactions"] = []any{entry, entry}
+			stored := s.apiStore(shared, "/v1/recurrences", s.jsonBody(body))
+			path := "/v1/recurrences/" + s.str(stored, "id")
+			first := s.ids(s.items(stored, "attributes", "transactions"))[0]
+
+			entry["id"] = tc.value(first)
+			s.requirePut(path, s.jsonBody(map[string]any{"transactions": []any{entry}}))
+
+			left := s.ids(s.items(s.apiData(shared, path), "attributes", "transactions"))
+			s.Require().Len(left, 1)
+			s.Equal(tc.kept, left[0] == first, "the transactions are now %v, the first one was %s", left, first)
+		})
+	}
+}
+
+// TestPathDates backs invalidDate for arguments.
+func (s *RefusedSuite) TestPathDates() {
+	shared := s.env.shared
+	store := func(from, to, date string) string {
+		return s.str(s.apiStore(shared, "/v1/exchange-rates",
+			s.jsonBody(map[string]string{"from": from, "to": to, "date": date, "rate": "1.5"})), "id")
+	}
+
+	for value, readAs := range map[string]string{"2026-01-0x": "2025-12-31", "2026-02-30": "2026-03-02"} {
+		s.Run("the server finds and deletes the rate of "+readAs+" for "+value, func() {
+			from, to := s.currencyPair(shared)
+			id, kept := store(from, to, readAs), store(from, to, "2026-01-01")
+			path := "/v1/exchange-rates/" + from + "/" + to + "/" + value
+
+			found := s.apiData(shared, path)
+			s.Require().NotNil(found, "nothing found")
+			s.Equal(id, s.str(found, "id"))
+
+			status, res := s.api(shared, http.MethodDelete, path, "")
+			s.Equal(http.StatusNoContent, status, "%v", res)
+			s.Nil(s.apiData(shared, "/v1/exchange-rates/"+id), "the rate must be deleted")
+			s.NotNil(s.apiData(shared, "/v1/exchange-rates/"+kept), "the other rate must stay")
+		})
+	}
+
+	s.Run("the server reads the year 2020 as a time of today", func() {
+		from, to := s.currencyPair(shared)
+
+		stored := s.items(s.apiStore(shared, "/v1/exchange-rates/by-date/2020",
+			s.jsonBody(map[string]any{"from": from, "rates": map[string]string{to: "1.5"}})))
+
+		s.Require().Len(stored, 1)
+		s.requireToday(stored[0], s.str(stored[0], "attributes", "date"))
+	})
+}
+
+// TestQuery backs invalidDate, emptyValue and checkQueryNames, with the transactions of a budget.
+func (s *RefusedSuite) TestQuery() {
+	shared := s.env.shared
+	account, budget := s.storeAccount(shared), s.storeBudget(shared)
+	days := []string{"2020-06-01", "2025-12-30", "2025-12-31", "2042-03-01", "2042-03-02"}
+	for _, day := range days {
+		s.storeTransaction(shared, s.withSplit(withdrawal(account, "e2e refused "+randomSuffix(), day, "1"),
+			map[string]any{"budget_id": budget}))
+	}
+
+	for _, tc := range []struct {
+		name, param, value string
+		found              []string
+	}{
+		{"a day that exists, the control", "start", "2042-03-02", days[4:]},
+		{"2026-01-0x as 2025-12-31", "start", "2026-01-0x", days[2:]},
+		{"2042-02-30 as 2042-03-02", "start", "2042-02-30", days[4:]},
+		{"2020 as a time of today", "start", "2020", days[3:]},
+		{"the month 13 as no filter", "start", "2042-13-01", days},
+		{"an empty date as no filter", "start", "", days},
+		{"spaces as no filter", "start", " ", days},
+		{"a type without a match, the control", "type", "deposit", []string{}},
+		{"an empty type as no filter", "type", "", days},
+		{"an unknown name as no filter", "from", "2042-03-02", days},
+	} {
+		s.Run("the server reads "+tc.name, func() {
+			found := make([]string, 0, len(days))
+			for _, group := range s.apiAll(shared, "/v1/budgets/"+budget+"/transactions",
+				url.Values{tc.param: {tc.value}}) {
+				day, _, _ := strings.Cut(s.str(s.items(group, "attributes", "transactions")[0], "date"), "T")
+				found = append(found, day)
+			}
+
+			s.ElementsMatch(tc.found, found)
+		})
+	}
+}
+
+// TestBodyDates backs missingDay.
+func (s *RefusedSuite) TestBodyDates() {
+	shared := s.env.shared
+	account := s.storeAccount(shared)
+	book := func(date string) any {
+		return s.apiStore(shared, "/v1/transactions",
+			s.jsonBody(withdrawal(account, "e2e refused "+randomSuffix(), date, "1")))
+	}
+	booked := func(group any) string { return s.str(s.items(group, "attributes", "transactions")[0], "date") }
+
+	for value, readAs := range map[string]string{
+		"2026-02-30":                "2026-03-02T00:00:00+00:00",
+		"2026-02-30T10:00:00+00:00": "2026-03-02T10:00:00+00:00",
+	} {
+		s.Run("the server books a transaction of "+value+" on March 2", func() {
+			s.Equal(readAs, booked(book(value)))
+		})
+	}
+
+	s.Run("the server books a transaction of 2026-13-01 on today", func() {
+		group := book("2026-13-01")
+
+		s.requireToday(group, booked(group))
+	})
+
+	s.Run("the server ignores 2026-13-01 in the update of a transaction", func() {
+		id, journal := s.storeTransaction(shared, withdrawal(account, "e2e refused "+randomSuffix(), "2026-05-03", "1"))
+
+		s.requirePut("/v1/transactions/"+id, s.jsonBody(map[string]any{"transactions": []any{
+			map[string]any{"transaction_journal_id": journal, "date": "2026-13-01"},
+		}}))
+
+		s.Equal("2026-05-03T00:00:00+00:00", booked(s.apiData(shared, "/v1/transactions/"+id)))
+	})
+
+	for value, readAs := range map[string]string{"2026-02-30": "2026-03-02", "2026-13-01": "2027-01-01"} {
+		s.Run("the server stores an exchange rate with the key "+value+" for "+readAs, func() {
+			from, to := s.currencyPair(shared)
+
+			stored := s.items(s.apiStore(shared, "/v1/exchange-rates/by-currencies/"+from+"/"+to,
+				s.jsonBody(map[string]string{value: "1.5"})))
+
+			s.Require().Len(stored, 1)
+			s.Contains(s.str(stored[0], "attributes", "date"), readAs)
+		})
+	}
+
+	s.Run("the server repeats a recurrence of 2030-02-30 on March 2", func() {
+		body := recurrence("e2e refused "+randomSuffix(), account, s.storeExpenseAccount(shared))
+		body["repetitions"] = []any{map[string]any{"type": "yearly", "moment": "2030-02-30"}}
+
+		stored := s.apiStore(shared, "/v1/recurrences", s.jsonBody(body))
+
+		s.Equal([]any{"2030-03-02T00:00:00+00:00"},
+			s.items(s.items(stored, "attributes", "repetitions")[0], "occurrences"))
+	})
+}
+
+// TestBodyText backs checkJSONText, checkJSONValue and the refusal of unknown fields in checkBody, with bodies that
+// give a budget a new name. All answers are a success.
+func (s *RefusedSuite) TestBodyText() {
+	shared := s.env.shared
+
+	for _, tc := range []struct {
+		name string
+		// format is the body, with a verb for the new name.
+		format  string
+		renamed bool
+	}{
+		{"a right body, the control", `{"name":"%s"}`, true},
+		{"a byte that is not UTF-8", "{\"name\":\"%s\",\"notes\":\"\xfc\"}", false},
+		{"a byte order mark", "\ufeff" + `{"name":"%s"}`, false},
+		{"an unpaired surrogate", `{"name":"%s","notes":"\ud800"}`, false},
+		{"a second value", `{"name":"%s"} {}`, false},
+		{"a missing bracket", `{"name":"%s"`, false},
+		{"an unknown field", `{"title":"%s"}`, false},
+		{"a duplicate field, of which it takes the last", `{"name":"e2e first","name":"%s"}`, true},
+	} {
+		s.Run(fmt.Sprintf("the server reports success for %s; new name: %t", tc.name, tc.renamed), func() {
+			path, name := "/v1/budgets/"+s.storeBudget(shared), newBudgetName()
+			before := s.str(s.apiData(shared, path), "attributes", "name")
+
+			s.requirePut(path, fmt.Sprintf(tc.format, name))
+
+			want := before
+			if tc.renamed {
+				want = name
+			}
+			s.Equal(want, s.str(s.apiData(shared, path), "attributes", "name"))
+		})
+	}
+}
+
+// TestErrors has values that the API description allows and the server does not take. The overlay corrects them.
+func (s *RefusedSuite) TestErrors() {
+	shared := s.env.shared
+
+	for _, chart := range []string{"account/overview", "balance/balance"} {
+		s.Run("chart/"+chart+" rejects preselected=empty", func() {
+			status, res := s.api(shared, http.MethodGet,
+				"/v1/chart/"+chart+"?start=2034-08-01&end=2034-08-31&preselected=empty", "")
+
+			s.Equal(http.StatusUnprocessableEntity, status, "%v", res)
+			s.Equal("The selected preselected is invalid.", s.str(res, "message"))
+		})
+	}
+
+	// With a number, the same body works, see [BudgetsSuite.TestStoreLimit].
+	s.Run("a budget limit with currency_id as text is a server error", func() {
+		body := s.jsonBody(map[string]string{
+			"start": "2027-04-01", "end": "2027-04-30", "amount": "100",
+			"currency_id": s.str(s.apiData(shared, "/v1/currencies/USD"), "id"),
+		})
+
+		status, res := s.api(shared, http.MethodPost, "/v1/budgets/"+s.storeBudget(shared)+"/limits", body)
+
+		s.Equal(http.StatusInternalServerError, status, "%v", res)
+		s.Contains(s.str(res, "message"), "must be of type ?int, string given")
+	})
+}
+
+// TestFresh needs an instance of its own: a recurrence with a wrong day breaks the list of all recurrences, and the
+// highest ID can be given to one category only.
+func (s *RefusedSuite) TestFresh() {
+	fresh := s.env.fresh(s.T())
+
+	// This backs maxPathID.
+	s.Run("the server reads a larger ID in a path as 2147483646", func() {
+		const highest = "2147483646"
+		s.sql(fresh, "UPDATE categories SET id = "+highest+" WHERE id = "+s.storeCategory(fresh))
+
+		for _, id := range []string{"2147483647", "99999999999999999999"} {
+			found := s.apiData(fresh, "/v1/categories/"+id)
+			s.Require().NotNil(found, "nothing found for %s", id)
+			s.Equal(highest, s.str(found, "id"), id)
+		}
+	})
+
+	// This backs missingDay.
+	s.Run("the server stores a recurrence of the month 13 and then fails to list any", func() {
+		s.storeRecurrence(fresh)
+		s.Len(s.apiAll(fresh, "/v1/recurrences", nil), 1)
+		body := recurrence("e2e refused "+randomSuffix(), s.storeAccount(fresh), s.storeExpenseAccount(fresh))
+		body["repetitions"] = []any{map[string]any{"type": "yearly", "moment": "2030-13-01"}}
+
+		status, res := s.api(fresh, http.MethodPost, "/v1/recurrences", s.jsonBody(body))
+		s.Equal(http.StatusInternalServerError, status, "%v", res)
+
+		status, res = s.api(fresh, http.MethodGet, "/v1/recurrences", "")
+		s.Equal(http.StatusInternalServerError, status, "%v", res)
+	})
+}
+
+// requirePut sends body to PUT /api+path on the shared instance and requires 200.
+func (s *RefusedSuite) requirePut(path, body string) {
+	s.T().Helper()
+
+	status, res := s.api(s.env.shared, http.MethodPut, path, body)
+	s.Require().Equal(http.StatusOK, status, "PUT %s %s: %v", path, body, res)
+}
+
+// requireToday requires that date, a date of the object that the server has just stored, is the day on which it did so.
+// Midnight can lie between the two times, so the day before passes too.
+func (s *RefusedSuite) requireToday(object any, date string) {
+	s.T().Helper()
+
+	created, err := time.Parse(time.RFC3339, s.str(object, "attributes", "created_at"))
+	s.Require().NoError(err)
+	day, _, _ := strings.Cut(date, "T")
+	s.Contains([]string{created.Format(time.DateOnly), created.AddDate(0, 0, -1).Format(time.DateOnly)}, day)
+}

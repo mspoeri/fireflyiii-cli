@@ -788,7 +788,7 @@ func (s *ToolsSuite) TestEditOldData() {
 }
 
 // sql runs a statement in the database of f, for data that the API refuses. It must change one row.
-func (s *toolsBase) sql(f *firefly, statement string) {
+func (s *groupSuite) sql(f *firefly, statement string) {
 	s.T().Helper()
 
 	res, err := docker(s.T().Context(), "exec", f.name+fireflyDBSuffix, "psql", "-U", "firefly", "-d", "firefly", "-c",
