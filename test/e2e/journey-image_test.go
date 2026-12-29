@@ -48,6 +48,21 @@ func (s *ImageSuite) TestAbout() {
 	})
 }
 
+// TestConfigFile gives the address and the token only in the file, so a run that does not read it cannot pass.
+func (s *ImageSuite) TestConfigFile() {
+	shared := s.env.shared
+
+	s.Run("--config names a mounted file with the address and the token", func() {
+		in := cliInput{files: map[string]string{
+			"ff3.yaml": "url: " + shared.networkURL + "\ntoken: " + shared.token + "\n",
+		}}
+
+		res := s.env.program.run(s.T(), s.env.network, in, "--config", s.inputPath("ff3.yaml"), "about", "get-current-user")
+
+		s.Equal("e2e@example.com", s.str(s.requireJSON(res), "data", "attributes", "email"))
+	})
+}
+
 func (s *ImageSuite) TestInterrupt() {
 	shared := s.env.shared
 
