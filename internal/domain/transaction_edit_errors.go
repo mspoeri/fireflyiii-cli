@@ -61,15 +61,8 @@ type EditStoppedError struct {
 	Cause error
 }
 
-// Error tells whether changes may have been made, and the cause.
-func (e *EditStoppedError) Error() string {
-	made := "no change was made"
-	if e.Sent {
-		made = "changes may have been made"
-	}
-
-	return ErrEditStopped.Error() + ", " + made + ": " + e.Cause.Error()
-}
+// Error returns the cause after the text of [ErrEditStopped]. Whether changes were sent is left to the caller.
+func (e *EditStoppedError) Error() string { return ErrEditStopped.Error() + ": " + e.Cause.Error() }
 
 // Unwrap returns [ErrEditStopped] and the cause.
 func (e *EditStoppedError) Unwrap() []error { return []error{ErrEditStopped, e.Cause} }

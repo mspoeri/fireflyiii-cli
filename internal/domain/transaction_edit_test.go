@@ -618,7 +618,7 @@ func (s *TransactionEditSuite) TestReadFailures() {
 
 			s.Require().ErrorIs(err, domain.ErrEditStopped)
 			s.Require().ErrorIs(err, cause)
-			s.Require().EqualError(err, "stopped, no change was made: transaction 1: "+cause.Error())
+			s.Require().EqualError(err, "stopped: transaction 1: "+cause.Error())
 			stopped, ok := errors.AsType[*domain.EditStoppedError](err)
 			s.Require().True(ok)
 			s.Equal(1, stopped.Left)
@@ -689,7 +689,7 @@ func (s *TransactionEditSuite) TestChangeFailures() {
 			s.Require().ErrorIs(err, domain.ErrEditStopped)
 			s.Require().ErrorIs(err, tc.err)
 			s.Require().NotErrorIs(err, domain.ErrNotChanged)
-			s.Require().EqualError(err, "stopped, changes may have been made: transaction 1: "+tc.err.Error())
+			s.Require().EqualError(err, "stopped: transaction 1: "+tc.err.Error())
 			s.Equal([]string{"13 " + tc.state, "11 " + tc.state}, s.results())
 			s.NotContains(s.api.got, getTwo)
 		})
@@ -831,7 +831,7 @@ func (s *TransactionEditSuite) TestStoredOtherwise() {
 			err := s.edit(req)
 
 			s.Require().ErrorIs(err, domain.ErrEditStopped)
-			s.Require().EqualError(err, "stopped, changes may have been made: transaction 1: "+tc.text)
+			s.Require().EqualError(err, "stopped: transaction 1: "+tc.text)
 			s.Equal(strings.Contains(tc.text, stored), errors.Is(err, domain.ErrStoredOtherwise))
 			s.Equal(strings.Contains(tc.text, others), errors.Is(err, domain.ErrOtherValues))
 			s.Equal(tc.results, s.results())
@@ -902,7 +902,7 @@ func (s *TransactionEditSuite) TestInterruption() {
 
 		s.Require().ErrorIs(err, domain.ErrEditStopped)
 		s.Require().ErrorIs(err, errReport)
-		s.Require().EqualError(err, "stopped, changes may have been made: report")
+		s.Require().EqualError(err, "stopped: report")
 		s.Equal(1, reported)
 		s.Equal(putOne, s.api.got[len(s.api.got)-1])
 	})
