@@ -14,7 +14,7 @@ const opSearchTransactions = "searchTransactions"
 
 // searchOperators holds the names of the search operators of Firefly III 6.7.23, aliases included, separated by white
 // space: the keys of operators in config/search.php of firefly-iii/firefly-iii. The API does not list them. The
-// end-to-end check search-operators compares them with the server.
+// contract test search-operators compares them with the server.
 const searchOperators = `
 account_contains account_ends account_id account_is account_is_cash account_nr_contains account_nr_ends account_nr_is
 account_nr_starts account_starts after amount amount_exactly amount_is amount_less amount_max amount_min amount_more

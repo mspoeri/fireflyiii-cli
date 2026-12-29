@@ -3,9 +3,14 @@
 package e2e_test
 
 import (
+	"context"
+	"maps"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"slices"
 	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -57,7 +62,7 @@ func (imageProgram) run(t *testing.T, network string, in cliInput, args ...strin
 		opts.groupAdd = strconv.Itoa(os.Getgid())
 	}
 
-	return runContainer(t, image(t, envCLIImage), opts, args...)
+	return runContainer(t, setting(t, envCLIImage), opts, args...)
 }
 
 func (imageProgram) command(t *testing.T, network string, env map[string]string) []string {
@@ -65,7 +70,65 @@ func (imageProgram) command(t *testing.T, network string, env map[string]string)
 
 	opts := containerOptions{network: network, env: env}
 
-	return append([]string{"docker"}, containerArgs(image(t, envCLIImage), opts, nil)...)
+	return append([]string{"docker"}, containerArgs(setting(t, envCLIImage), opts, nil)...)
+}
+
+// envCLIBinary names the environment variable with the absolute path of the program that [binaryProgram] runs.
+const envCLIBinary = "E2E_CLI_BINARY"
+
+// binaryProgram runs the program named by E2E_CLI_BINARY as a process of the machine that runs the tests. It gets no
+// variable of the test process, so that no FIREFLY_* setting of the developer has an effect, and it runs in a directory
+// of its own.
+type binaryProgram struct{}
+
+func (binaryProgram) requireThere(t *testing.T) {
+	t.Helper()
+
+	path := setting(t, envCLIBinary)
+	require.True(t, filepath.IsAbs(path), "%s must be an absolute path: %s", envCLIBinary, path)
+	res := binaryProgram{}.run(t, "", cliInput{}, "version")
+	require.Zero(t, res.exitCode, "%s version: %s", path, res.stderr)
+	t.Logf("test %s: %s", path, strings.TrimSpace(res.stdout))
+}
+
+func (binaryProgram) url(f *firefly) string {
+	return f.hostURL
+}
+
+// inputPath returns the name alone, because ff3 runs in the directory of the files.
+func (binaryProgram) inputPath(name string) string {
+	return name
+}
+
+func (binaryProgram) run(t *testing.T, _ string, in cliInput, args ...string) dockerResult {
+	t.Helper()
+
+	ctx, cancel := context.WithTimeout(t.Context(), dockerTimeout)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, setting(t, envCLIBinary), args...)
+	cmd.Env = environment(in.env)
+	cmd.Dir = writeInputs(t, in.files)
+	res, err := capture(cmd, in.stdin)
+	require.NoError(t, err)
+
+	return res
+}
+
+func (binaryProgram) command(t *testing.T, _ string, env map[string]string) []string {
+	t.Helper()
+
+	return slices.Concat([]string{"env", "-i"}, environment(env), []string{setting(t, envCLIBinary)})
+}
+
+// environment returns env as `name=value` entries, sorted. It is never nil, which would mean the environment of the
+// test process to [exec.Cmd].
+func environment(env map[string]string) []string {
+	entries := make([]string, 0, len(env))
+	for _, name := range slices.Sorted(maps.Keys(env)) {
+		entries = append(entries, name+"="+env[name])
+	}
+
+	return entries
 }
 
 // writeInputs writes files into a new directory of the test, readable by owner and group, and returns its path.

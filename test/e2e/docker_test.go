@@ -1,8 +1,13 @@
 //go:build e2e
 
-// Package e2e_test drives the container image with the docker CLI. It needs a running Docker daemon, the image
-// named by E2E_CLI_IMAGE (build it with `make docker`) and the Firefly III image named by E2E_FIREFLY_IMAGE, which
-// `make e2e-test` sets.
+// Package e2e_test runs ff3 against a real Firefly III. It has two classes of tests (docs/development.md, "Tests"):
+//   - The end-to-end tests, TestFirefly and TestCLISuite, run the container image named by E2E_CLI_IMAGE (build it with
+//     `make docker`) with the docker CLI.
+//   - The contract tests, TestContract, run the program named by E2E_CLI_BINARY as a process of this machine. The other
+//     tests need neither ff3 nor a server and run with them.
+//
+// Both need a running Docker daemon and the images named by E2E_FIREFLY_IMAGE and E2E_POSTGRES_IMAGE. `make e2e-test`
+// and `make contract-test` set all of these variables.
 package e2e_test
 
 import (
@@ -36,22 +41,22 @@ const (
 	dockerTimeout = 2 * time.Minute
 )
 
-// image returns the image reference from the environment and fails the test when it is not set, so that a
+// setting returns the value of the environment variable name and fails the test when it is not set, so that a
 // misconfigured run cannot pass without testing anything.
-func image(t *testing.T, envName string) string {
+func setting(t *testing.T, name string) string {
 	t.Helper()
 
-	ref, ok := os.LookupEnv(envName)
-	require.True(t, ok && ref != "", "%s must name the image under test (run `make docker e2e-test`)", envName)
+	value, ok := os.LookupEnv(name)
+	require.True(t, ok && value != "", "%s is not set (run `make docker e2e-test` or `make contract-test`)", name)
 
-	return ref
+	return value
 }
 
 // requireImage fails the suite once, with one clear message, when the image is not in the local daemon.
 func requireImage(t *testing.T, envName string) {
 	t.Helper()
 
-	ref := image(t, envName)
+	ref := setting(t, envName)
 	res, err := docker(t.Context(), "image", "inspect", "-f", "{{.Id}}", ref)
 	require.NoError(t, err)
 	require.Zero(t, res.exitCode, "image %s not found, run `make docker`: %s", ref, res.stderr)

@@ -190,8 +190,8 @@ func (s *groupSuite) column(header string, row []string, name string) string {
 	return row[i]
 }
 
-// TestExports covers the exports without filters. The CLI runs in a container without a terminal, so its stdout is a
-// pipe: what the tests read is what the next program in a pipe gets.
+// TestExports covers the exports without filters. ff3 runs without a terminal, so its stdout is a pipe: what the tests
+// read is what the next program in a pipe gets.
 func (s *DataSuite) TestExports() {
 	shared := s.env.shared
 

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Starts and stops a disposable Firefly III instance, lists its API routes, their parameters and its search operators,
-# and prints pages of its web interface, for the e2e tests and local use.
+# and prints pages of its web interface, for the e2e and contract tests and local use.
 #
 #   firefly.sh up --image <ref> --postgres-image <ref> [--name <name>] [--port <host port>] [--network <network>]
 #                 [--label <k=v>]
@@ -28,7 +28,7 @@
 # operators prints the names of the search operators the instance knows, aliases included, one per line in byte order.
 # page prints the HTML of the page <path> of the web interface, as the owner sees it, for example of
 # /transactions/show/1. Nobody can log in over HTTP, because the testing environment keeps no sessions (see page.php).
-# The e2e tests in test/e2e call this script, so local runs and CI bootstrap the same way.
+# The tests in test/e2e call this script, so local runs and CI bootstrap the same way.
 # Works with bash 3.2 (macOS).
 set -euo pipefail
 

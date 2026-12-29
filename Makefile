@@ -29,8 +29,8 @@ E2E_TESTS := ^(TestCLISuite|TestFirefly)$$
 # Keep both limits below `timeout-minutes` of their jobs in .github/workflows/pull-request.yaml, so that the test binary
 # panics with a goroutine dump and the reports are uploaded before the job is cancelled.
 CONTRACT_TIMEOUT ?= 30m
-# The same for the e2e tests.
-E2E_TIMEOUT ?= 30m
+# The same for the e2e tests, which are few.
+E2E_TIMEOUT ?= 10m
 # Lowest unit test coverage in percent that `make unit-test` accepts. It is compared with the figure that
 # `make coverage` shows, which is rounded to one decimal: 94.95 is shown as 95.0% and passes.
 COVERAGE_MIN := 95

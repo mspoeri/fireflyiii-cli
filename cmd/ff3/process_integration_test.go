@@ -26,8 +26,8 @@ const (
 )
 
 // ProcessSuite runs the real program as a process of its own, with real pipes, signals and environment, against local
-// servers that the test controls. Unlike the e2e tests it can make the server misbehave, and it decides what happens
-// first: both sides of a run wait for each other instead of sleeping.
+// servers that the test controls. Unlike the contract tests it can make the server misbehave, and it decides what
+// happens first: both sides of a run wait for each other instead of sleeping.
 //
 // SetupSuite builds the program with the race detector into a temporary directory. A test creates its own servers and
 // processes, and its cleanup ends them.

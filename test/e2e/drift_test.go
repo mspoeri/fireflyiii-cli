@@ -47,7 +47,7 @@ const (
 )
 
 // DriftSuite compares the API that Firefly III serves with the spec, the overlay and the golden command list, and its
-// search operators with those of the program. It only reads from the shared instance. TestFirefly calls its checks as
+// search operators with those of the program. It only reads from the shared instance. TestContract calls its checks as
 // subtests of their own, so that a run can select them by name; that is why they are not suite test methods.
 type DriftSuite struct {
 	suite.Suite
@@ -194,7 +194,7 @@ func overlayRoutes(action *overlayAction) ([]string, string) {
 	return nil, ""
 }
 
-// TestOverlayRules checks overlayRoutes, which TestFirefly/spec-routes applies to the overlay of the repository, on
+// TestOverlayRules checks overlayRoutes, which TestContract/spec-routes applies to the overlay of the repository, on
 // single actions. It needs neither that file nor an instance.
 func TestOverlayRules(t *testing.T) {
 	const (

@@ -79,7 +79,7 @@ func (s *InitSuite) startKeyring() string {
 	s.removeAfterwards("container", name)
 
 	program := filepath.Join(s.T().TempDir(), "ff3")
-	mustDocker(s.T(), "create", "--name", source, "--label", e2eLabel, image(s.T(), envCLIImage))
+	mustDocker(s.T(), "create", "--name", source, "--label", e2eLabel, setting(s.T(), envCLIImage))
 	mustDocker(s.T(), "cp", source+":/app", program)
 	mustDocker(s.T(), "run", "--detach", "--name", name, "--network", s.env.network, "--label", e2eLabel,
 		debianImage, "sleep", "infinity")
@@ -114,7 +114,7 @@ func (s *InitSuite) TestFile() {
 		mustDocker(s.T(), "volume", "create", "--label", e2eLabel, name)
 		home := []string{name + ":/home/nonroot"}
 
-		term := startTerminal(s.T(), containerArgs(image(s.T(), envCLIImage), containerOptions{
+		term := startTerminal(s.T(), containerArgs(setting(s.T(), envCLIImage), containerOptions{
 			name: name, network: s.env.network, volumes: home, terminal: true,
 		}, []string{"init"})...)
 		s.connect(term)
@@ -130,7 +130,7 @@ func (s *InitSuite) TestFile() {
 		s.Equal("600", mode, "permissions of the config file")
 		s.requireConfig(content, s.env.shared.token)
 
-		about := s.requireJSON(runContainer(s.T(), image(s.T(), envCLIImage), containerOptions{
+		about := s.requireJSON(runContainer(s.T(), setting(s.T(), envCLIImage), containerOptions{
 			network: s.env.network, volumes: home,
 		}, "about", "get"))
 		s.Equal("pgsql", s.str(about, "data", "driver"))

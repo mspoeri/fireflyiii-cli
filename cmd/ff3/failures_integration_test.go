@@ -38,8 +38,8 @@ type failure struct {
 	want string
 }
 
-// TestFailures covers servers that fail in ways Firefly III itself does not show in the e2e tests. Every one must end
-// as exit code 1 with its reason on stderr, nothing on stdout, and the token nowhere, even with the debug log.
+// TestFailures covers servers that fail in ways Firefly III itself does not show in the contract tests. Every one must
+// end as exit code 1 with its reason on stderr, nothing on stdout, and the token nowhere, even with the debug log.
 func (s *ProcessSuite) TestFailures() {
 	// A login page can be on another host, where the token must not get.
 	other := s.refuse("the redirect was followed")

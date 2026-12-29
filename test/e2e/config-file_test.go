@@ -26,7 +26,7 @@ func (s *ConfigFileSuite) TestDefaultPlace() {
 	s.Run("the file in ~/.config is read", func() {
 		content := "---\nurl: " + shared.networkURL + "\ntoken: " + shared.token + "\n"
 
-		about := s.requireJSON(runContainer(s.T(), image(s.T(), envCLIImage), containerOptions{
+		about := s.requireJSON(runContainer(s.T(), setting(s.T(), envCLIImage), containerOptions{
 			network:  s.env.network,
 			volumes:  []string{writeInputs(s.T(), map[string]string{configFileName: content}) + ":" + homeConfigDir + ":ro"},
 			groupAdd: strconv.Itoa(os.Getgid()),

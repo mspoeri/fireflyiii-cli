@@ -79,7 +79,7 @@ func (s *groupSuite) rewrite(group, id, program string) {
 	s.Require().Zero(got.exitCode, "exit code of get; stderr:\n%s", got.stderr)
 	body, err := execute(s.T().Context(), dockerTimeout, got.stdout, "jq", "--argjson", "s", s.shape(group, "update"),
 		jqKeep+program)
-	s.Require().NoError(err, "the e2e tests need jq, see docs/development.md")
+	s.Require().NoError(err, "the tests need jq, see docs/development.md")
 	s.Require().Zero(body.exitCode, "exit code of jq; stderr:\n%s", body.stderr)
 	updated := s.runWith(s.env.shared, cliInput{stdin: body.stdout}, group, "update", id)
 	s.Require().Zero(updated.exitCode, "exit code of update with the body %s; stderr:\n%s", body.stdout, updated.stderr)
