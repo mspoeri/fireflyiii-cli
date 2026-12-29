@@ -58,8 +58,8 @@ type LinkedTransaction struct {
 // for both sides is the same link in both directions.
 //
 // If both IDs are the same, the error is [ErrSameTransaction], and nothing was sent. The other errors are those of
-// [port.LinkAPI], [*SplitTransactionError], [*OrphanLinkError], [ErrUnknownLinkType], [ErrAmbiguousLinkType],
-// [ErrOtherLink] and [*MaybeLinkedError].
+// [port.LinkAPI], [ErrSeveralSplits], [ErrUnknownLinkType], [ErrAmbiguousLinkType], [ErrOtherLink], also with
+// [ErrOrphanLink], and [*MaybeLinkedError].
 func (f *Firefly) LinkTransactions(ctx context.Context, req LinkRequest) (TransactionLink, error) {
 	// Zeros at the start of an ID have no meaning, so 7 and 007 are the same transaction.
 	req.From, req.To = strings.TrimLeft(req.From, "0"), strings.TrimLeft(req.To, "0")
@@ -116,7 +116,8 @@ func (f *Firefly) singleSplit(ctx context.Context, id string) (LinkedTransaction
 			journals = append(journals, split.JournalID)
 		}
 
-		return LinkedTransaction{}, &SplitTransactionError{ID: id, JournalIDs: journals}
+		return LinkedTransaction{}, fmt.Errorf("transaction %s %w, with the journal IDs %s", id, ErrSeveralSplits,
+			strings.Join(journals, ", "))
 	}
 
 	return LinkedTransaction{ID: id, JournalID: splits[0].JournalID, Description: splits[0].Description}, nil
@@ -198,7 +199,7 @@ func otherLinkError(link port.Link, from, to LinkedTransaction, types []port.Lin
 		}
 	}
 
-	return &OrphanLinkError{ID: link.ID}
+	return fmt.Errorf("%w: link %s, %w", ErrOtherLink, link.ID, ErrOrphanLink)
 }
 
 // storeLink creates the link and returns its ID.

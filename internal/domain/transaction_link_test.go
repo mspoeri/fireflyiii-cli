@@ -4,7 +4,6 @@ package domain_test
 
 import (
 	"context"
-	"errors"
 	"testing"
 
 	"github.com/stretchr/testify/suite"
@@ -301,10 +300,8 @@ func (s *TransactionLinkSuite) TestSplits() {
 
 			_, err := s.link(api, refundRequest())
 
-			split, ok := errors.AsType[*domain.SplitTransactionError](err)
-			s.Require().True(ok, "%v", err)
-			s.Equal(domain.SplitTransactionError{ID: id, JournalIDs: []string{"3", "4"}}, *split)
-			s.Equal("transaction "+id+" has several splits, with the journal IDs 3, 4", split.Error())
+			s.Require().ErrorIs(err, domain.ErrSeveralSplits)
+			s.Require().EqualError(err, "transaction "+id+" has several splits, with the journal IDs 3, 4")
 			s.NotContains(api.got, storeLink)
 		})
 	}
