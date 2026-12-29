@@ -7,6 +7,8 @@ var (
 	// ErrOtherCase marks the name of a tag or a category that exists only in another case. Some databases of Firefly III
 	// take both for the same name, others do not. No change was made.
 	ErrOtherCase = errors.New("exists in another case")
+	// ErrOtherCount marks a search that found another number of splits than expected. No change was made.
+	ErrOtherCount = errors.New("no change was made, the search finds another number of splits")
 	// ErrEditFailed marks a run that went through all transactions, but could not change each of them.
 	ErrEditFailed = errors.New("not every transaction was changed as planned")
 	// ErrEditStopped marks a run that ended before the last transaction, see [EditStoppedError].

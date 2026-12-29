@@ -18,6 +18,10 @@ type EditRequest struct {
 	AddTags, RemoveTags []string
 	// Category and AppendNote are nil if they are not to change.
 	Category, AppendNote *string
+	// Expect is the number of splits that the search has to find, or nil if any number is right.
+	Expect *int
+	// Found is called with the number of splits that the search found, unless it is not the expected one. It can be nil.
+	Found func(splits int)
 	// DryRun leaves out the changes, and nothing else.
 	DryRun bool
 }
@@ -61,8 +65,8 @@ type SplitEdit struct {
 // An invalid value in the request is an [*EditValueError], and nothing was sent. A transaction does not stop the others
 // if Firefly III refuses to change it, if it has changed since the search, or if an update would damage it; the error
 // at the end is [ErrEditFailed]. Any other failure, also one of report, stops the run with an [*EditStoppedError]. The
-// other errors are those of the lists in [port.EditAPI], a [*port.QueryError] and [ErrOtherCase]; they come before the
-// first change.
+// other errors are those of the lists in [port.EditAPI], a [*port.QueryError], [ErrOtherCase] and [ErrOtherCount]; they
+// come before the first change.
 func (f *Firefly) EditTransactions(ctx context.Context, req *EditRequest, report func(*SplitEdit) error) error {
 	wanted, err := newEdit(f.api, req)
 	if err != nil {
@@ -76,9 +80,9 @@ func (f *Firefly) EditTransactions(ctx context.Context, req *EditRequest, report
 	if err != nil {
 		return err
 	}
-	found, err := f.api.SearchTransactions(ctx, req.Query)
+	found, err := f.search(ctx, req)
 	if err != nil {
-		return fmt.Errorf("search: %w", err)
+		return err
 	}
 
 	run := editRun{f: f, wanted: &wanted, dryRun: req.DryRun, report: report}
@@ -92,6 +96,26 @@ func (f *Firefly) EditTransactions(ctx context.Context, req *EditRequest, report
 	}
 
 	return nil
+}
+
+// search returns what the query finds, if it is the expected number of splits.
+func (f *Firefly) search(ctx context.Context, req *EditRequest) ([]port.FoundTransaction, error) {
+	found, err := f.api.SearchTransactions(ctx, req.Query)
+	if err != nil {
+		return nil, fmt.Errorf("search: %w", err)
+	}
+	splits := 0
+	for i := range found {
+		splits += len(found[i].Splits)
+	}
+	if req.Expect != nil && splits != *req.Expect {
+		return nil, fmt.Errorf("%w: found %d, expected %d", ErrOtherCount, splits, *req.Expect)
+	}
+	if req.Found != nil {
+		req.Found(splits)
+	}
+
+	return found, nil
 }
 
 // checkNames refuses the name of a tag or a category that exists only in another case.

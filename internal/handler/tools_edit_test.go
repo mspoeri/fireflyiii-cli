@@ -86,6 +86,7 @@ type ToolsEditSuite struct {
 	api      *editAPI
 	readOnly bool
 	out      strings.Builder
+	log      strings.Builder
 }
 
 func TestToolsEdit(t *testing.T) {
@@ -98,6 +99,7 @@ func (s *ToolsEditSuite) SetupSubTest() {
 	s.api = &editAPI{category: "Food", errs: map[string]error{}}
 	s.readOnly = false
 	s.out.Reset()
+	s.log.Reset()
 }
 
 func edit(dryRun bool, query map[string][]string) cli.Invocation {
@@ -114,7 +116,7 @@ func (s *ToolsEditSuite) runTo(out io.Writer, inv cli.Invocation) error {
 	s.T().Helper()
 	svc := domain.NewFirefly(s.api, domain.FireflyOptions{ReadOnly: s.readOnly})
 	commands := handler.NewFireflyCommands(
-		cli.IO{Out: out}, slog.New(slog.DiscardHandler), svc, handler.ToolSpecs(), inv)
+		cli.IO{Out: out}, slog.New(slog.NewTextHandler(&s.log, nil)), svc, handler.ToolSpecs(), inv)
 	s.Require().Len(commands, 1)
 
 	return commands[0].Run(s.T().Context(), nil)
@@ -230,6 +232,47 @@ func (s *ToolsEditSuite) TestOutput() {
 
 		s.Require().ErrorIs(err, errBroken)
 		s.Require().ErrorContains(err, "stopped (transactions left: 0), changes may have been made")
+	})
+}
+
+func (s *ToolsEditSuite) TestExpect() {
+	expect := func(dryRun bool, count string) cli.Invocation {
+		inv := fullEdit(dryRun)
+		inv.Query["expect"] = []string{count}
+
+		return inv
+	}
+
+	s.Run("only a dry run logs the number of splits", func() {
+		s.Require().NoError(s.run(expect(false, "1")))
+		s.Empty(s.log.String())
+
+		s.Require().NoError(s.run(expect(true, "1")))
+		s.Regexp(`^time=\S+ level=INFO msg="splits found" count=1\n$`, s.log.String())
+	})
+
+	s.Run("another number is no usage error, and nothing is printed or logged", func() {
+		for _, dryRun := range []bool{false, true} {
+			err := s.run(expect(dryRun, "0"))
+
+			s.Require().EqualError(err,
+				"no change was made, the search finds another number of splits: found 1, expected 0")
+			s.Require().NotErrorIs(err, apperror.ErrUsage)
+			s.Empty(s.out.String())
+			s.Empty(s.log.String())
+		}
+		s.NotContains(s.api.got, "Transaction")
+	})
+
+	s.Run("anything but a whole number from 0 is a usage error", func() {
+		for _, count := range []string{"-1", "1.5", "two", "", "a\xff"} {
+			err := s.run(expect(false, count))
+
+			s.Require().ErrorIs(err, apperror.ErrUsage)
+			s.Require().EqualError(err,
+				"usage error: tools edit-transactions: --expect: not a whole number from 0")
+		}
+		s.Empty(s.api.got)
 	})
 }
 
