@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/mspoeri/fireflyiii-cli/internal/port"
@@ -114,19 +115,13 @@ func (f *Firefly) checkCase(ctx context.Context, kind string, field port.TextFie
 		return fmt.Errorf("%s names: %w", kind, err)
 	}
 	for _, name := range names {
-		similar := ""
-		for _, other := range existing {
-			if other == name {
-				similar = ""
-
-				break
-			}
-			if strings.EqualFold(other, name) {
-				similar = other
-			}
+		if slices.Contains(existing, name) {
+			continue
 		}
-		if similar != "" {
-			return fmt.Errorf("%w: the %s %q is there as %q, use this spelling", ErrOtherCase, kind, name, similar)
+		for _, other := range slices.Backward(existing) {
+			if strings.EqualFold(other, name) {
+				return fmt.Errorf("%w: the %s %q is there as %q, use this spelling", ErrOtherCase, kind, name, other)
+			}
 		}
 	}
 
