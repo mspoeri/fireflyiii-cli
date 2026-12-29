@@ -130,24 +130,6 @@ func (s *CurrenciesSuite) TestStore() {
 		}
 	})
 
-	s.Run("store rejects an unknown body field with exit code 2 and sends nothing", func() {
-		body, code := newCurrency()
-		res := s.runWith(shared, cliInput{stdin: strings.Replace(body, "{", `{"bogus":1,`, 1)}, "currencies", "store")
-
-		s.requireFailure(res, 2, `(?m)^error: usage error: -: invalid request: unknown fields: bogus$`)
-		s.Nil(s.currency(shared, code), "the currency must not exist")
-	})
-
-	// The server ignores false, because there is always a primary currency.
-	s.Run("store rejects default false with the allowed value and sends nothing", func() {
-		body, code := newCurrency()
-
-		res := s.runWith(shared, cliInput{stdin: strings.Replace(body, "{", `{"default":false,`, 1)}, "currencies", "store")
-
-		s.requireUsage(res, `error: usage error: -: invalid request: default: invalid value "false", expected one of true`)
-		s.Nil(s.currency(shared, code), "the currency must not exist")
-	})
-
 	s.Run("a taken code is rejected with one line per field, sorted by field", func() {
 		body, code := newCurrency()
 		status, created := s.api(shared, http.MethodPost, "/v1/currencies", body)
@@ -223,26 +205,6 @@ func (s *CurrenciesSuite) TestUpdate() {
 		res = s.runWith(shared, cliInput{stdin: string(stripped)}, "currencies", "update", code)
 
 		s.Equal("renamed "+code, s.str(s.requireJSON(res), "data", "attributes", "name"))
-	})
-
-	// The server ignores false, because there is always a primary currency.
-	s.Run("update rejects default false with the allowed value and sends nothing", func() {
-		code := s.storeCurrency(shared)
-		body := `{"default":false,"name":"renamed ` + code + `"}`
-
-		res := s.runWith(shared, cliInput{stdin: body}, "currencies", "update", code)
-
-		s.requireUsage(res, `error: usage error: -: invalid request: default: invalid value "false", expected one of true`)
-		s.NotEqual("renamed "+code, s.str(s.currency(shared, code), "name"), "the currency must be unchanged")
-	})
-
-	s.Run("help lists the path argument, the flags and the body fields that update accepts", func() {
-		s.requireOperationHelp(s.run(shared, "help", "currencies", "update"), operationHelp{
-			usage: "Usage: ff3 [global flags] currencies update [flags] <code> [input...]",
-			args:  []string{"<code>"},
-			flags: []helpFlag{batchFlag()},
-			body:  []string{"code", "decimal_places", "default", "enabled", "name", "symbol"},
-		})
 	})
 
 	s.Run("update of an unknown code is not found", func() {

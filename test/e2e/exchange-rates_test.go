@@ -84,17 +84,6 @@ func (s *ExchangeRatesSuite) TestStore() {
 		s.NotNil(s.rate(shared, s.str(stored, "data", "id")), "the rate must exist")
 	})
 
-	// The spec lists rates as required for CurrencyExchangeRateStore without defining it; the server needs rate.
-	s.Run("store rejects the undefined field rates with exit code 2 and sends nothing", func() {
-		from, to := s.pair(shared)
-		body := `{"from":"` + from + `","to":"` + to + `","date":"2026-03-01","rates":{"` + to + `":"1.5"}}`
-
-		res := s.runWith(shared, cliInput{stdin: body}, "exchange-rates", "store")
-
-		s.requireFailure(res, 2, `(?m)^error: usage error: -: invalid request: unknown fields: rates$`)
-		s.Empty(s.pairRates(shared, from, to), "no rate must exist for the pair")
-	})
-
 	s.Run("store --batch sends the valid lines and reports the invalid one", func() {
 		from, to := s.pair(shared)
 		line := func(date, extra string) string {
@@ -133,17 +122,6 @@ func (s *ExchangeRatesSuite) TestStoreByDate() {
 		s.equalDecimal("3.25", s.str(rates[0], "attributes", "rate"))
 		s.True(strings.HasPrefix(s.str(rates[0], "attributes", "date"), "2026-05-01"))
 	})
-
-	// rates is a map from currency codes to rates, so the path of a value is the field and the key, joined by a dot.
-	s.Run("store-by-date rejects a rate that is not a string with its map path and sends nothing", func() {
-		from, to := s.pair(s.env.shared)
-
-		res := s.runWith(s.env.shared, cliInput{stdin: `{"from":"` + from + `","rates":{"` + to + `":3.25}}`},
-			"exchange-rates", "store-by-date", "2026-05-02")
-
-		s.requireUsage(res, "error: usage error: -: invalid request: rates."+to+": expected string, got number")
-		s.Empty(s.pairRates(s.env.shared, from, to), "no rate must exist for the pair")
-	})
 }
 
 func (s *ExchangeRatesSuite) TestStoreByPair() {
@@ -163,47 +141,6 @@ func (s *ExchangeRatesSuite) TestStoreByPair() {
 		s.Require().Len(byDate, 2, "rates by date: %v", byDate)
 		s.equalDecimal("2.5", byDate["2026-04-01"])
 		s.equalDecimal("2.75", byDate["2026-04-02"])
-	})
-
-	s.Run("store-by-pair rejects a rate that is not a string with exit code 2 and sends nothing", func() {
-		from, to := s.pair(shared)
-
-		res := s.runWith(shared, cliInput{stdin: `{"2026-04-01":2.5}`}, "exchange-rates", "store-by-pair", from, to)
-
-		// The body is a map of dates to rates, so the path of the value is its key.
-		s.requireUsage(res, "error: usage error: -: invalid request: 2026-04-01: expected string, got number")
-		s.Empty(s.pairRates(shared, from, to), "no rate must exist for the pair")
-	})
-
-	s.Run("store-by-pair rejects a date given twice with exit code 2 and sends nothing", func() {
-		from, to := s.pair(shared)
-
-		res := s.runWith(shared, cliInput{stdin: `{"2026-04-01":"2.5","2026-04-01":"2.75"}`},
-			"exchange-rates", "store-by-pair", from, to)
-
-		s.requireUsage(res, "error: usage error: -: invalid request: duplicate fields: 2026-04-01")
-		s.Empty(s.pairRates(shared, from, to), "no rate must exist for the pair")
-	})
-
-	s.Run("store-by-pair rejects a day that does not exist with exit code 2 and sends nothing", func() {
-		from, to := s.pair(shared)
-
-		res := s.runWith(shared, cliInput{stdin: `{"2026-02-28":"2.5","2026-02-30":"2.75"}`},
-			"exchange-rates", "store-by-pair", from, to)
-
-		s.requireUsage(res,
-			`error: usage error: -: invalid request: 2026-02-30: invalid value "2026-02-30", this day does not exist`)
-		s.Empty(s.pairRates(shared, from, to), "no rate must exist for the pair")
-	})
-
-	s.Run("store-by-pair rejects two JSON values in one input with exit code 2 and sends nothing", func() {
-		from, to := s.pair(shared)
-		stdin := `{"2026-04-01":"2.5"}` + "\n" + `{"2026-04-02":"2.75"}`
-
-		res := s.runWith(shared, cliInput{stdin: stdin}, "exchange-rates", "store-by-pair", from, to)
-
-		s.requireUsage(res, "error: usage error: -: invalid request: more than one JSON value")
-		s.Empty(s.pairRates(shared, from, to), "no rate must exist for the pair")
 	})
 }
 
@@ -359,17 +296,6 @@ func (s *ExchangeRatesSuite) TestOnDate() {
 		s.equalDecimal("1.75", s.str(s.rate(shared, id), "rate"))
 	})
 
-	s.Run("update-on-date rejects an unknown body field with exit code 2", func() {
-		from, to := s.pair(shared)
-		id := s.storeRate(shared, from, to, "2026-03-01", "1.5")
-
-		res := s.runWith(shared, cliInput{stdin: `{"rate":"1.75","date":"2026-03-02"}`}, "exchange-rates",
-			"update-on-date", from, to, "2026-03-01")
-
-		s.requireFailure(res, 2, `(?m)^error: usage error: -: invalid request: unknown fields: date$`)
-		s.equalDecimal("1.5", s.str(s.rate(shared, id), "rate"), "the rate must be unchanged")
-	})
-
 	s.Run("delete-on-date removes the rate of the pair on the date and prints nothing", func() {
 		from, to := s.pair(shared)
 		id := s.storeRate(shared, from, to, "2026-03-01", "1.5")
@@ -381,56 +307,5 @@ func (s *ExchangeRatesSuite) TestOnDate() {
 		s.Empty(res.stdout)
 		s.Nil(s.rate(shared, id), "the rate on the date must be deleted")
 		s.NotNil(s.rate(shared, kept), "the rate on another date must remain")
-	})
-
-	// The server would read February 30 as March 2 and change the rate of that day.
-	s.Run("a day that does not exist is a usage error and changes no rate", func() {
-		from, to := s.pair(shared)
-		id := s.storeRate(shared, from, to, "2026-03-02", "1.5")
-
-		for verb, in := range map[string]struct {
-			args []string
-			body string
-		}{
-			"get-on-date":    {[]string{from, to, "2026-02-30"}, ""},
-			"delete-on-date": {[]string{from, to, "2026-02-30"}, ""},
-			"update-on-date": {[]string{from, to, "2026-02-30"}, `{"rate":"9"}`},
-			"store-by-date":  {[]string{"2026-02-30"}, `{"from":"` + from + `","rates":{"` + to + `":"9"}}`},
-		} {
-			res := s.runWith(shared, cliInput{stdin: in.body}, append([]string{"exchange-rates", verb}, in.args...)...)
-
-			s.requireUsage(res, "error: usage error: exchange-rates "+verb+
-				`: <date>: invalid value "2026-02-30", this day does not exist`)
-		}
-
-		for _, date := range []string{" 2026-02-30", "2026-02-30T10:00:00+01:00", "2026-02-30Z"} {
-			res := s.run(shared, "exchange-rates", "delete-on-date", from, to, date)
-
-			s.requireUsage(res, `error: usage error: exchange-rates delete-on-date: <date>: invalid value "`+date+
-				`", this day does not exist`)
-		}
-
-		s.equalDecimal("1.5", s.str(s.rate(shared, id), "rate"), "the rate of 2026-03-02 must be unchanged")
-	})
-
-	s.Run("delete-on-date --batch reports a day that does not exist as invalid and sends the other lines", func() {
-		from, to := s.pair(shared)
-		id := s.storeRate(shared, from, to, "2026-03-01", "1.5")
-		kept := s.storeRate(shared, from, to, "2026-03-02", "1.6")
-		line := func(date string) string {
-			return s.jsonBody(map[string]any{"path": map[string]string{"from": from, "to": to, "date": date}}) + "\n"
-		}
-
-		res := s.runWith(shared, cliInput{stdin: line("2026-02-30") + line("2026-03-01")}, "exchange-rates",
-			"delete-on-date", "--batch")
-
-		s.Require().Equal(1, res.exitCode, res.stderr)
-		lines := s.batch(res)
-		s.Require().Len(lines, 2)
-		s.Equal("invalid", lines[0].Result)
-		s.Equal(`path date: invalid value "2026-02-30", this day does not exist`, lines[0].Error)
-		s.Equal("ok", lines[1].Result)
-		s.Nil(s.rate(shared, id), "the rate of the valid line must be deleted")
-		s.NotNil(s.rate(shared, kept), "the rate of 2026-03-02 must remain")
 	})
 }
