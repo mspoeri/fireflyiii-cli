@@ -92,8 +92,8 @@ func (s *TagsSuite) TestStore() {
 			"last.json":  s.jsonBody(map[string]string{"tag": names[1]}),
 		}}
 
-		stored := s.requireJSONStream(s.runWith(shared, in, "tags", "store", inputPath("first.json"),
-			inputPath("last.json")))
+		stored := s.requireJSONStream(s.runWith(shared, in, "tags", "store", s.inputPath("first.json"),
+			s.inputPath("last.json")))
 
 		s.Require().Len(stored, 2)
 		for i, name := range names {
@@ -299,7 +299,7 @@ func (s *TagsSuite) TestUpdate() {
 		id := s.storeTag(shared, name)
 		in := cliInput{files: map[string]string{"tag.json": `{"description":"e2e changed"}`}}
 
-		updated := s.requireJSON(s.runWith(shared, in, "tags", "update", name, inputPath("tag.json")))
+		updated := s.requireJSON(s.runWith(shared, in, "tags", "update", name, s.inputPath("tag.json")))
 
 		s.Equal(id, s.str(updated, "data", "id"))
 		s.Equal("e2e changed", s.str(s.tag(shared, id), "description"))

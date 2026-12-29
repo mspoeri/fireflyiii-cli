@@ -121,7 +121,7 @@ func (s *CurrenciesSuite) TestStore() {
 		last, lastCode := newCurrency()
 		in := cliInput{stdin: piped, files: map[string]string{"first.json": first, "last.json": last}}
 
-		res := s.runWith(shared, in, "currencies", "store", inputPath("first.json"), "-", inputPath("last.json"))
+		res := s.runWith(shared, in, "currencies", "store", s.inputPath("first.json"), "-", s.inputPath("last.json"))
 
 		stored := s.requireJSONStream(res)
 		s.Require().Len(stored, 3, res.stdout)

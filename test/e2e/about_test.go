@@ -50,8 +50,8 @@ func (s *AboutSuite) TestGet() {
 	})
 
 	s.Run("batch interrupted while it waits for input keeps the printed line and exits 1", func() {
-		res := interruptContainer(s.T(), image(s.T(), envCLIImage),
-			containerOptions{network: s.env.network, env: shared.cliEnv(), stdin: "{}\n"}, "about", "get", "--batch")
+		opts := containerOptions{network: s.env.network, env: shared.cliEnv(shared.networkURL), stdin: "{}\n"}
+		res := interruptContainer(s.T(), image(s.T(), envCLIImage), opts, "about", "get", "--batch")
 
 		s.Equal(1, res.exitCode, "exit code; stderr:\n%s", res.stderr)
 		lines := s.batch(res)

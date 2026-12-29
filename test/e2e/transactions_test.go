@@ -96,7 +96,7 @@ func (s *TransactionsSuite) TestStore() {
 			},
 		}
 
-		res := s.runWith(shared, in, "transactions", "store", inputPath("first.json"), "-", inputPath("last.json"))
+		res := s.runWith(shared, in, "transactions", "store", s.inputPath("first.json"), "-", s.inputPath("last.json"))
 
 		stored := s.requireJSONStream(res)
 		s.Require().Len(stored, 3, res.stdout)
@@ -527,8 +527,8 @@ func (s *TransactionsSuite) TestStoreIDs() {
 			"transfer.json": s.jsonBody(body), "budgeted.json": s.jsonBody(budgeted),
 		}}
 
-		stored := s.requireJSONStream(s.runWith(shared, in, "transactions", "store", inputPath("transfer.json"),
-			inputPath("budgeted.json")))
+		stored := s.requireJSONStream(s.runWith(shared, in, "transactions", "store", s.inputPath("transfer.json"),
+			s.inputPath("budgeted.json")))
 
 		s.Require().Len(stored, 2)
 		s.Equal(source, s.str(s.firstSplit(stored[0]), "source_id"))

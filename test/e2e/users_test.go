@@ -98,7 +98,7 @@ func (s *UsersSuite) TestStore() {
 			"user.json": `{"email":"` + email + `","blocked":true,"blocked_code":"email_changed","role":"demo"}`,
 		}
 
-		stored := s.requireJSON(s.runWith(shared, cliInput{files: files}, "users", "store", inputPath("user.json")))
+		stored := s.requireJSON(s.runWith(shared, cliInput{files: files}, "users", "store", s.inputPath("user.json")))
 
 		attributes := s.attributes(shared, s.str(stored, "data", "id"))
 		s.Require().NotNil(attributes, "the user must exist")
@@ -210,7 +210,7 @@ func (s *UsersSuite) TestUpdate() {
 		id := s.storeUser(shared, email)
 		files := map[string]string{"user.json": `{"role":null,"blocked":true,"blocked_code":"email_changed"}`}
 
-		s.requireJSON(s.runWith(shared, cliInput{files: files}, "users", "update", id, inputPath("user.json")))
+		s.requireJSON(s.runWith(shared, cliInput{files: files}, "users", "update", id, s.inputPath("user.json")))
 
 		attributes := s.attributes(shared, id)
 		s.Equal(true, s.field(attributes, "blocked"))

@@ -98,7 +98,7 @@ func (s *AccountsSuite) TestStore() {
 			files: map[string]string{"first.json": assetAccount(names[0]), "last.json": assetAccount(names[2])},
 		}
 
-		res := s.runWith(shared, in, "accounts", "store", inputPath("first.json"), "-", inputPath("last.json"))
+		res := s.runWith(shared, in, "accounts", "store", s.inputPath("first.json"), "-", s.inputPath("last.json"))
 
 		stored := s.requireJSONStream(res)
 		s.Require().Len(stored, 3, res.stdout)
