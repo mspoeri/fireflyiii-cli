@@ -42,12 +42,14 @@ func (s *DatesSuite) TestAccepted() {
 	const day = "2028-02-29"
 	account := s.storeAccount(shared)
 	group, _ := s.storeTransaction(shared, withdrawal(account, "e2e leap day "+randomSuffix(), day, "1"))
+	// The rule stays on the shared instance, so it must not match the transactions of other tests.
+	rule := s.storeRule(shared, s.storeRuleGroup(shared), randomSuffix(), "e2e notes")
 
 	for _, args := range [][]string{
 		{"insight", "expense-total", "--start", day, "--end", day},
 		{"autocomplete", "get-accounts", "--date", day},
 		{"chart", "get-balance", "--start", day, "--end", "2028-03-01"},
-		{"rules", "test", "--start", day, "--end", day, s.storeRule(shared, s.storeRuleGroup(shared), "e2e", "e2e")},
+		{"rules", "test", "--start", day, "--end", day, rule},
 		{"currencies", "list-account", "--date", day, "EUR"},
 	} {
 		s.Run(args[0]+" "+args[1]+" takes a leap day", func() {
