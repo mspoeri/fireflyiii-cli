@@ -6,9 +6,9 @@ name: PR
 # The called workflows need no aggregation job of their own: a called workflow fails its calling job if any of
 # its jobs fails. "PR Passed" combines the calling jobs into one required check.
 # The description is re-evaluated on edit because "release-version:" in it can change the version of the build.
-# Drafts run everything except the slow E2E tests, and "PR Passed" fails on them: GitHub counts a skipped required check
-# as passed, and the release takes any successful run as proof. Marking the pull request ready starts a new, complete
-# run on the same commit, because the release needs the binaries and their test results from one run.
+# Drafts run everything except the slow contract and E2E tests, and "PR Passed" fails on them: GitHub counts a skipped
+# required check as passed, and the release takes any successful run as proof. Marking the pull request ready starts a
+# new, complete run on the same commit, because the release needs the binaries and their test results from one run.
 # Merged and closed pull requests are skipped: an edit after the merge must not produce a build of the base branch.
 
 on:
@@ -82,6 +82,13 @@ jobs:
       version: ${{ needs.version.outputs.version }}
       commit: ${{ github.event.pull_request.head.sha }}
 
+  contract:
+    name: Contract
+    # Without a successful "dist" this job is skipped, and "PR Passed" fails
+    needs: [dist]
+    if: ${{ github.event.pull_request.state == 'open' && !github.event.pull_request.draft }}
+    uses: ./.github/workflows/_verify-contract.yaml
+
   e2e:
     name: E2E Tests
     # Tests the image that "container" has pushed. The digest names exactly this image, while another run can move the
@@ -148,14 +155,14 @@ jobs:
 
   back-to-draft:
     name: Back to Draft
-    # Any failure of the E2E job, not only a failed test, turns the pull request back into a draft, so the next push
-    # does not start the slow tests again. A job that hits timeout-minutes can end as "cancelled"; cancelled() is only
-    # true if the whole run was cancelled, as by a newer push, an edit or marking the pull request ready. Forks are
-    # left out because their token is read-only. "PR Passed" does not need this job: a failed conversion shows up here,
-    # and the E2E result decides on its own.
-    needs: [e2e]
+    # Any failure of the contract or the E2E job, not only a failed test, turns the pull request back into a draft, so
+    # the next push does not start the slow tests again. This job waits for both. A job that hits timeout-minutes can
+    # end as "cancelled"; cancelled() is only true if the whole run was cancelled, as by a newer push, an edit or
+    # marking the pull request ready. Forks are left out because their token is read-only. "PR Passed" does not need
+    # this job: a failed conversion shows up here, and the results of the two jobs decide on their own.
+    needs: [contract, e2e]
     if: >-
-      ${{ !cancelled() && contains(fromJSON('["failure", "cancelled"]'), needs.e2e.result)
+      ${{ !cancelled() && (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled'))
       && github.event.pull_request.head.repo.full_name == github.repository }}
     runs-on: ubuntu-26.04
     timeout-minutes: 5
@@ -179,7 +186,7 @@ jobs:
             exit 0
           fi
           gh pr ready "${PR_NUMBER}" --undo
-          echo "# The E2E job failed: converted back to draft" >> "${GITHUB_STEP_SUMMARY}"
+          echo "# The contract or E2E job failed: converted back to draft" >> "${GITHUB_STEP_SUMMARY}"
 
   container:
     name: Container
@@ -202,7 +209,7 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: read   # Required to check out the scripts and the test sources that the summary links to
-    needs: [files, code, commits, version, dist, e2e, container]
+    needs: [files, code, commits, version, dist, contract, e2e, container]
     env:
       CODE_RESULT: ${{ needs.code.result }}
       E2E_RESULT: ${{ needs.e2e.result }}
@@ -213,20 +220,21 @@ jobs:
           NEEDS_RESULTS: ${{ join(needs.*.result, ' ') }}
           IS_DRAFT: ${{ github.event.pull_request.draft }}
         run: |
-          # The jobs without success, except the one named in $1, as "code: failure, dist: skipped"
+          # The jobs without success, except those named in the arguments, as "code: failure, dist: skipped"
           unsuccessful() {
-            jq -r --arg except "$1" '[to_entries[] | select(.key != $except and .value.result != "success")
-              | "\(.key): \(.value.result)"] | join(", ")' <<<"${NEEDS}" || true
+            jq -r '[to_entries[] | select((.key | IN($ARGS.positional[]) | not) and .value.result != "success")
+              | "\(.key): \(.value.result)"] | join(", ")' --args "$@" <<<"${NEEDS}" || true
           }
           if [[ "${IS_DRAFT}" == "true" ]]; then
-            echo "::error::Draft: the E2E tests did not run, so this check cannot pass. Mark the pull request as" \
-              "ready for review to start a complete run. Re-running this run does not help."
-            printf '# Draft: the end-to-end tests did not run\n\n%s\n' "$(unsuccessful e2e)" >> "${GITHUB_STEP_SUMMARY}"
+            echo "::error::Draft: the contract and E2E tests did not run, so this check cannot pass. Mark the pull" \
+              "request as ready for review to start a complete run. Re-running this run does not help."
+            printf '# Draft: the contract and end-to-end tests did not run\n\n%s\n' "$(unsuccessful contract e2e)" \
+              >> "${GITHUB_STEP_SUMMARY}"
             exit 1
           fi
           for result in ${NEEDS_RESULTS}; do
             if [[ "${result}" != "success" ]]; then
-              printf '# Checks have failed\n\n%s\n' "$(unsuccessful "")" >> "${GITHUB_STEP_SUMMARY}"
+              printf '# Checks have failed\n\n%s\n' "$(unsuccessful)" >> "${GITHUB_STEP_SUMMARY}"
               exit 1
             fi
           done

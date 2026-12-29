@@ -26,8 +26,8 @@ E2E_POSTGRES_IMAGE ?= postgres:18.7-alpine@sha256:8b91ad9fee480dd9c050dd82285299
 E2E_TESTS := ^(TestCLISuite|TestFirefly)$$
 # `go test -timeout` of the contract tests; Go's default of 10m is too short on a slow runner, because the run covers
 # every command group and starts several Firefly III instances. 30m leaves room for slow runners and for more tests.
-# Keep both limits below `timeout-minutes` of their jobs in .github/workflows/pull-request.yaml, so that the test binary
-# panics with a goroutine dump and the reports are uploaded before the job is cancelled.
+# Keep both limits below `timeout-minutes` of their jobs (.github/workflows/_verify-contract.yaml, pull-request.yaml),
+# so that the test binary panics with a goroutine dump and the reports are uploaded before the job is cancelled.
 CONTRACT_TIMEOUT ?= 30m
 # The same for the e2e tests, which are few.
 E2E_TIMEOUT ?= 10m

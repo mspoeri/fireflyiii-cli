@@ -1,0 +1,44 @@
+---
+name: Verify Contract
+# Contract tests: the linux binary that gets released, as a program against a real Firefly III. The caller must have run
+# _dist.yaml in the same run, whose artifact has the binary. The image is not needed, so this also works for forks.
+# The token permissions are granted by the calling job.
+
+on:
+  workflow_call:
+
+jobs:
+  tests:
+    name: Contract Tests
+    runs-on: ubuntu-26.04
+    # CONTRACT_TIMEOUT (30m, see the Makefile) plus a few minutes to set up Go and to compile the tests: the test binary
+    # must time out first, a cancelled job does not upload the reports.
+    timeout-minutes: 35
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Download Binaries
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-dist
+          path: build
+      - name: Make Binary Executable
+        run: chmod +x build/dist/ff3_linux_amd64   # Artifacts do not keep the permissions of files
+      - name: Setup Go
+        uses: ./.github/actions/setup-go
+        with:
+          cache: test
+      - name: Run Contract Tests
+        env:
+          E2E_CLI_BINARY: build/dist/ff3_linux_amd64
+        run: make contract-test
+      - name: Upload Contract Test Reports
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: contract-test-reports
+          path: build/reports/
+          if-no-files-found: ignore
+          retention-days: 14
