@@ -755,6 +755,22 @@ func (s *WireSuite) TestReadOnlyComesFirst() {
 	}
 }
 
+// TestMistakeBeforeReadOnly requires that a mistake on the command line is reported and not the read-only mode.
+func (s *WireSuite) TestMistakeBeforeReadOnly() {
+	for want, args := range map[string][]string{
+		"categories delete: missing argument <id>":          {"categories", "delete"},
+		`categories delete: unexpected argument "b"`:        {"categories", "delete", "7", "b"},
+		"recurrences trigger: missing flag --date":          {"recurrences", "trigger", "7"},
+		"data destroy: needs --yes":                         {"data", "destroy", "--objects=tags"},
+		"flag provided but not defined: -bogus":             {"categories", "delete", "7", "--bogus"},
+		"attachments upload: --batch not supported":         {"attachments", "upload", "--batch"},
+		`unknown command "categories frob"`:                 {"categories", "frob"},
+		"categories delete: --dry-run given more than once": {"categories", "delete", "7", "--dry-run", "--dry-run"},
+	} {
+		s.refused(input{command: args[:2], args: args[2:]}, want, "--read-only")
+	}
+}
+
 // brokenFile is a file on a disk that fails after the first part, but not before the server has got the request.
 type brokenFile struct {
 	first   io.Reader
