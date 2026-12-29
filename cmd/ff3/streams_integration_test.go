@@ -5,6 +5,8 @@ package main_test
 import (
 	"crypto/rand"
 	"crypto/sha256"
+	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"os"
@@ -102,6 +104,33 @@ func (s *ProcessSuite) TestBatch() {
 		s.Equal(1, code)
 		s.Equal("given up", <-await(s, got, "the end of the request"))
 		s.Empty(got, "the second line was sent")
+	})
+
+	// The program notices the signal at the next line. The test cannot see when the signal has arrived, so it goes on
+	// writing lines until the program ends. They are invalid, because the signal would also break off a request.
+	s.Run("SIGINT while the program waits for input stops it at the next line", func() {
+		const line = `{"input":"-","line":%d,"result":"invalid","kind":"invalid-request","error":"unknown query parameter x"}`
+		url, _ := s.batchServer()
+		p := s.start(settings(url), "about", "get", "--batch")
+		s.send(p, `{}`)
+		s.JSONEq(okLine, s.line(p))
+
+		s.Require().NoError(p.Process.Signal(os.Interrupt))
+		for number := 2; ; number++ {
+			s.send(p, `{"query":{"x":"1"}}`)
+			result, err := p.stdout.ReadString('\n')
+			if errors.Is(err, io.EOF) {
+				s.Empty(result)
+
+				break
+			}
+			s.Require().NoError(err)
+			s.JSONEq(fmt.Sprintf(line, number), result)
+		}
+		_, code := s.end(p)
+
+		s.Equal(1, code)
+		s.Equal(interrupted, p.stderr.String())
 	})
 
 	// A blocked read cannot be interrupted, so the first signal alone does not end the program. The test needs SIGTERM: a
