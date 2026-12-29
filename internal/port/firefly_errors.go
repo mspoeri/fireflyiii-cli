@@ -53,7 +53,7 @@ var (
 var (
 	// ErrListChanged marks a list whose pages do not fit together, because entries were added, removed or moved
 	// meanwhile. Nothing is wrong with the request, so it can be repeated.
-	ErrListChanged = errors.New("the list changed while its pages were read, repeat the call")
+	ErrListChanged = errors.New("the list changed while its pages were read")
 	// ErrPageIgnored marks a list that the server does not divide into pages as requested. Repeating the call does not
 	// help, but one page that is large enough for the list does.
 	ErrPageIgnored = errors.New("the server answered with another page than the requested one")

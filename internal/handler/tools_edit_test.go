@@ -386,6 +386,13 @@ func (s *ToolsEditSuite) TestErrors() {
 		s.Require().EqualError(s.run(fullEdit(true)), "search: the list is larger than 64 MiB, make the query narrower")
 	})
 
+	s.Run("a list that changed", func() {
+		s.api.errs["SearchTransactions"] = port.ErrListChanged
+
+		s.Require().EqualError(s.run(fullEdit(true)),
+			"search: the list changed while its pages were read, repeat the call")
+	})
+
 	s.Run("an error answer gets its hint", func() {
 		s.api.errs["Names"] = &port.ResponseError{
 			Kind: port.ErrUnauthorized, Message: "Unauthenticated.", Unauthenticated: true,
