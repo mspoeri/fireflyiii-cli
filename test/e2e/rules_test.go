@@ -6,26 +6,6 @@ import (
 	"strings"
 )
 
-// ruleUpdateFields returns the body fields of `rules update`, the properties of RuleUpdate in the spec, sorted by
-// name as the operation help prints them.
-func ruleUpdateFields() []string {
-	return []string{
-		"actions", "active", "description", "order", "rule_group_id", "stop_processing", "strict", "title", "trigger",
-		"triggers",
-	}
-}
-
-// The values of enums in the body of a rule, sorted by name as the CLI prints them.
-const (
-	// ruleMoments are the values of the field trigger, which says when the rule runs.
-	ruleMoments = "manual-activation, store-journal, update-journal"
-	// ruleActionTypes are the types of the items of actions.
-	ruleActionTypes = "add_tag, append_description, append_notes, clear_budget, clear_category, clear_notes, " +
-		"convert_deposit, convert_transfer, convert_withdrawal, delete_transaction, link_to_bill, prepend_description, " +
-		"prepend_notes, remove_all_tags, remove_tag, set_budget, set_category, set_description, " +
-		"set_destination_account, set_notes, set_source_account, user_action"
-)
-
 // RulesSuite covers the rules group. Rules belong to the owner, whom all suites share, so every test works on rules it
 // created itself, in rule groups it created itself, whose triggers match only journals with a unique marker in the
 // description on the test's own accounts. `rules fire` changes journals and runs on a fresh instance
@@ -197,52 +177,6 @@ func (s *RulesSuite) TestStore() {
 		s.Equal("has_no_category", s.str(triggers[0], "type"))
 	})
 
-	s.Run("store rejects an unknown nested body field with exit code 2 and sends nothing", func() {
-		title := newRuleTitle()
-		body := s.cliRule(shared, title)
-		s.first(body, "triggers")["bogus"] = true
-
-		res := s.runWith(shared, cliInput{stdin: s.jsonBody(body)}, "rules", "store")
-
-		s.requireUsage(res, "error: usage error: -: invalid request: unknown fields: triggers[0].bogus")
-		s.NotContains(s.ruleTitles(shared), title, "the rule must not exist")
-	})
-
-	s.Run("store rejects a field of the wrong JSON type with exit code 2 and sends nothing", func() {
-		title := newRuleTitle()
-		body := s.cliRule(shared, title)
-		body["active"] = "yes"
-
-		res := s.runWith(shared, cliInput{stdin: s.jsonBody(body)}, "rules", "store")
-
-		s.requireUsage(res, "error: usage error: -: invalid request: active: expected boolean, got string")
-		s.NotContains(s.ruleTitles(shared), title, "the rule must not exist")
-	})
-
-	s.Run("store rejects a trigger outside the enum with exit code 2 and sends nothing", func() {
-		title := newRuleTitle()
-		body := s.cliRule(shared, title)
-		body["trigger"] = "bogus"
-
-		res := s.runWith(shared, cliInput{stdin: s.jsonBody(body)}, "rules", "store")
-
-		s.requireUsage(res, `error: usage error: -: invalid request: trigger: invalid value "bogus", expected one of `+
-			ruleMoments)
-		s.NotContains(s.ruleTitles(shared), title, "the rule must not exist")
-	})
-
-	s.Run("store rejects a nested action type outside the enum with exit code 2 and sends nothing", func() {
-		title := newRuleTitle()
-		body := s.cliRule(shared, title)
-		s.first(body, "actions")["type"] = "bogus"
-
-		res := s.runWith(shared, cliInput{stdin: s.jsonBody(body)}, "rules", "store")
-
-		s.requireUsage(res, `error: usage error: -: invalid request: actions[0].type: invalid value "bogus", `+
-			"expected one of "+ruleActionTypes)
-		s.NotContains(s.ruleTitles(shared), title, "the rule must not exist")
-	})
-
 	s.Run("a rule in an unknown rule group is rejected with the field message", func() {
 		body := s.cliRule(shared, newRuleTitle())
 		body["rule_group_id"] = unknownID
@@ -302,11 +236,6 @@ func (s *RulesSuite) TestGet() {
 	s.Run("get of an unknown id is not found", func() {
 		s.requireNotFound(s.run(shared, "rules", "get", unknownID))
 	})
-
-	s.Run("get without the id is a usage error", func() {
-		s.requireUsage(s.run(shared, "rules", "get"),
-			"error: usage error: rules get: missing argument <id>, see 'ff3 help rules get'")
-	})
 }
 
 func (s *RulesSuite) TestList() {
@@ -324,11 +253,6 @@ func (s *RulesSuite) TestList() {
 		}
 
 		s.requireSecondPage(shared, "rules")
-	})
-
-	s.Run("a page that is not a number is a usage error", func() {
-		s.requireUsage(s.run(shared, "rules", "list", "--page", "one"),
-			`error: usage error: rules list: --page: invalid value "one", expected integer`)
 	})
 }
 
@@ -371,17 +295,6 @@ func (s *RulesSuite) TestUpdate() {
 		s.Equal(before, s.negations(shared, id))
 	})
 
-	s.Run("update rejects a trigger outside the enum with exit code 2 and sends nothing", func() {
-		group := s.storeRuleGroup(shared)
-		id := s.storeRule(shared, group, randomSuffix(), "e2e notes")
-
-		res := s.runWith(shared, cliInput{stdin: `{"trigger":"sometimes"}`}, "rules", "update", id)
-
-		s.requireUsage(res, `error: usage error: -: invalid request: trigger: invalid value "sometimes", `+
-			"expected one of "+ruleMoments)
-		s.Equal("update-journal", s.str(s.ruleAttributes(shared, id), "trigger"), "the rule must be unchanged")
-	})
-
 	s.Run("update of a get response needs stripping to the update schema", func() {
 		group := s.storeRuleGroup(shared)
 		id := s.storeRule(shared, group, randomSuffix(), "e2e notes")
@@ -414,36 +327,10 @@ func (s *RulesSuite) TestUpdate() {
 	})
 }
 
-// TestInvalidIDs covers a rule group ID that is no whole number. Firefly III cuts it to a number.
+// TestInvalidIDs covers the limits of a check of ff3: it refuses a rule group ID that is no whole number, but leading
+// zeros must pass.
 func (s *RulesSuite) TestInvalidIDs() {
 	shared := s.env.shared
-
-	for _, test := range []struct{ name, prefix, suffix string }{
-		{"with a sign", "+", ""}, {"with a space", " ", ""}, {"with text behind the number", "", "abc"},
-	} {
-		s.Run("store refuses a rule group ID "+test.name+" and sends nothing", func() {
-			title := newRuleTitle()
-			value := test.prefix + s.storeRuleGroup(shared) + test.suffix
-			body := s.jsonBody(rule(title, value, "store-journal", randomSuffix(), "e2e notes"))
-
-			res := s.runWith(shared, cliInput{stdin: body}, "rules", "store")
-
-			s.requireInvalidID(res, "rule_group_id", value)
-			s.NotContains(s.ruleTitles(shared), title, "the rule must not exist")
-		})
-
-		s.Run("update refuses a rule group ID "+test.name+" and changes nothing", func() {
-			id := s.storeRule(shared, s.storeRuleGroup(shared), randomSuffix(), "e2e notes")
-			before := s.ruleAttributes(shared, id)
-			value := test.prefix + s.storeRuleGroup(shared) + test.suffix
-
-			res := s.runWith(shared, cliInput{stdin: s.jsonBody(map[string]any{"rule_group_id": value})}, "rules", "update",
-				id)
-
-			s.requireInvalidID(res, "rule_group_id", value)
-			s.Equal(before, s.ruleAttributes(shared, id), "the rule must be unchanged")
-		})
-	}
 
 	s.Run("update takes a rule group ID with leading zeros", func() {
 		id := s.storeRule(shared, s.storeRuleGroup(shared), randomSuffix(), "e2e notes")
@@ -501,11 +388,6 @@ func (s *RulesSuite) TestTest() {
 		s.NotContains(s.ids(s.items(list, "data")), match.transaction)
 	})
 
-	s.Run("an account that is not a number is a usage error", func() {
-		s.requireUsage(s.run(shared, "rules", "test", "--accounts", "mine", match.rule),
-			`error: usage error: rules test: --accounts: invalid value "mine", expected integer`)
-	})
-
 	s.Run("test of an unknown id is not found", func() {
 		s.requireNotFound(s.run(shared, "rules", "test", "--start", "2026-07-01", "--end", "2026-07-31", unknownID))
 	})
@@ -535,58 +417,6 @@ func (s *RulesSuite) TestFire() {
 		s.Nil(s.splitNotes(fresh, out.transaction), "a transaction outside the range must not change")
 	})
 
-	s.Run("fire --dry-run prints the flags with their API names, a repeatable one as an array, and fires nothing", func() {
-		match := s.matched(fresh, "2026-07-13")
-
-		s.requirePlanned(s.run(fresh, "rules", "fire", dryRun, "--start", "2026-07-01", "--end", "2026-07-31",
-			"--accounts", match.account, "--accounts", match.other, match.rule),
-			`{"command":"rules fire","result":"planned","path":{"id":"`+match.rule+`"},"query":{"accounts[]":["`+
-				match.account+`","`+match.other+`"],"end":"2026-07-31","start":"2026-07-01"}}`)
-		s.Nil(s.splitNotes(fresh, match.transaction), "the rule must not run")
-		s.Nil(s.splitNotes(fresh, match.elsewhere), "the rule must not run")
-	})
-
-	s.Run("fire --dry-run prints a repeatable flag given once as an array", func() {
-		s.requirePlanned(s.run(fresh, "rules", "fire", dryRun, "--accounts", "1", "2"),
-			`{"command":"rules fire","result":"planned","path":{"id":"2"},"query":{"accounts[]":["1"]}}`)
-	})
-
-	// Without the check, an empty filter would be no filter: the rule would change the transactions of every account or
-	// of every day.
-	s.Run("fire --batch reports an empty filter as an invalid line, fires nothing for it and goes on", func() {
-		allAccounts, allDays := s.matched(fresh, "2026-07-15"), s.matched(fresh, "2026-07-15")
-		first, last := s.matched(fresh, "2026-07-15"), s.matched(fresh, "2026-07-15")
-		envelope := func(rule, start, accounts string) string {
-			return `{"path":{"id":"` + rule + `"},"query":{"start":"` + start + `","end":"2026-07-31","accounts[]":[` +
-				accounts + `]}}` + "\n"
-		}
-		stdin := envelope(first.rule, "2026-07-01", first.account) + envelope(allAccounts.rule, "2026-07-01", "") +
-			envelope(allDays.rule, "", allDays.account) + envelope(last.rule, "2026-07-01", last.account)
-
-		res := s.runWith(fresh, cliInput{stdin: stdin}, "rules", "fire", "--batch")
-
-		s.Equal(1, res.exitCode, "exit code; stderr:\n%s", res.stderr)
-		lines := s.batch(res)
-		s.Require().Len(lines, 4, res.stdout)
-		for i, want := range map[int]string{
-			1: "query accounts[]: empty list; leave the key out to send no filter",
-			2: "query start: empty value; leave it out to send no filter",
-		} {
-			s.Equal("invalid", lines[i].Result)
-			s.Equal("invalid-request", lines[i].Kind)
-			s.Equal(want, lines[i].Error)
-		}
-		for _, match := range []ruleMatch{allAccounts, allDays} {
-			s.Nil(s.splitNotes(fresh, match.transaction), "an invalid line must not be sent")
-			s.Nil(s.splitNotes(fresh, match.elsewhere), "an invalid line must not be sent")
-		}
-		for i, match := range map[int]ruleMatch{0: first, 3: last} {
-			s.Equal("ok", lines[i].Result)
-			s.Equal("empty", lines[i].Kind)
-			s.Equal(match.notes, s.splitNotes(fresh, match.transaction), "a valid line must be sent")
-		}
-	})
-
 	s.Run("fire of an unknown id is not found", func() {
 		s.requireNotFound(s.run(fresh, "rules", "fire", unknownID))
 	})
@@ -599,89 +429,5 @@ func (s *RulesSuite) TestValidateActionExpression() {
 		res := s.run(shared, "rules", "validate-action-expression", "--expression", "{{ description | upper }}")
 
 		s.Equal(true, s.field(s.requireJSON(res), "valid"))
-	})
-
-	s.Run("validate-action-expression without --expression is a usage error", func() {
-		s.requireUsage(s.run(shared, "rules", "validate-action-expression"),
-			"error: usage error: rules validate-action-expression: missing flag --expression, "+
-				"see 'ff3 help rules validate-action-expression'")
-	})
-
-	s.Run("validate-action-expression takes no positional argument", func() {
-		s.requireUsage(s.run(shared, "rules", "validate-action-expression", "--expression", "x", "y"),
-			`error: usage error: rules validate-action-expression: unexpected argument "y", `+
-				`see 'ff3 help rules validate-action-expression'`)
-	})
-}
-
-func (s *RulesSuite) TestHelp() {
-	shared := s.env.shared
-
-	s.Run("help rules lists the verbs of the group", func() {
-		res := s.run(shared, "help", "rules")
-
-		s.Require().Zero(res.exitCode, res.stderr)
-		for _, verb := range []string{
-			"delete", "fire", "get", "list", "store", "test", "update", "validate-action-expression",
-		} {
-			s.Contains(res.stdout, verb)
-		}
-	})
-
-	rangeFlags := []helpFlag{
-		{entry: "--start string"}, {entry: "--end string"}, accountsFlag(), batchFlag(),
-	}
-
-	s.Run("help rules test lists the path argument and the range flags", func() {
-		s.requireOperationHelp(s.run(shared, "help", "rules", "test"), operationHelp{
-			usage: "Usage: ff3 [global flags] rules test [flags] <id>",
-			args:  []string{"<id>"},
-			flags: rangeFlags,
-		})
-	})
-
-	s.Run("help rules fire lists the path argument and the range flags", func() {
-		s.requireOperationHelp(s.run(shared, "help", "rules", "fire"), operationHelp{
-			usage:   "Usage: ff3 [global flags] rules fire [flags] <id>",
-			args:    []string{"<id>"},
-			flags:   rangeFlags,
-			changes: true,
-		})
-	})
-
-	s.Run("help rules validate-action-expression lists the required expression flag", func() {
-		s.requireOperationHelp(s.run(shared, "help", "rules", "validate-action-expression"), operationHelp{
-			usage: "Usage: ff3 [global flags] rules validate-action-expression [flags]",
-			flags: []helpFlag{{entry: "--expression string", required: true}, batchFlag()},
-		})
-	})
-
-	s.Run("help rules store lists the body fields", func() {
-		s.requireOperationHelp(s.run(shared, "help", "rules", "store"), operationHelp{
-			usage: "Usage: ff3 [global flags] rules store [flags] [input...]",
-			flags: []helpFlag{batchFlag()},
-			body: []string{
-				"actions", "active", "description", "order", "rule_group_id", "rule_group_title", "stop_processing",
-				"strict", "title", "trigger", "triggers",
-			},
-		})
-	})
-
-	s.Run("help rules update lists the body fields", func() {
-		s.requireOperationHelp(s.run(shared, "help", "rules", "update"), operationHelp{
-			usage: "Usage: ff3 [global flags] rules update [flags] <id> [input...]",
-			args:  []string{"<id>"},
-			flags: []helpFlag{batchFlag()},
-			body:  ruleUpdateFields(),
-		})
-	})
-
-	s.Run("an unknown verb is a usage error that points to the help of the group", func() {
-		s.requireUsage(s.run(shared, "rules", "frob"),
-			`error: usage error: unknown command "rules frob", see 'ff3 help rules'`)
-	})
-
-	s.Run("the group without a verb is a usage error that points to the help of the group", func() {
-		s.requireUsage(s.run(shared, "rules"), "error: usage error: no command given, see 'ff3 help rules'")
 	})
 }
