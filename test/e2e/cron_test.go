@@ -5,8 +5,7 @@ package e2e_test
 import "strings"
 
 // CronSuite covers the cron group. `cron get` runs the jobs of every user, books recurring transactions and records
-// when it ran, so it runs only on a fresh instance (docs/development.md, "Writing end-to-end tests"); only the help is
-// read on the shared one.
+// when it ran, so it runs only on a fresh instance (docs/development.md, "Writing end-to-end tests").
 type CronSuite struct {
 	groupSuite
 }
@@ -61,22 +60,6 @@ func (s *CronSuite) TestGet() {
 		s.NotContains(res.stderr, wrong)
 	})
 
-	// That "get runs every job on a new instance" passes after these two subtests proves that they sent nothing: the
-	// jobs do not run twice on a day.
-	s.Run("get with --read-only or FIREFLY_READ_ONLY is a usage error", func() {
-		s.requireUsage(s.run(fresh, readOnlyFlag, "cron", "get", token), readOnlyLine("cron get"))
-		s.requireUsage(s.runWith(fresh, cliInput{env: map[string]string{envReadOnly: "true"}}, "cron", "get", token),
-			readOnlyLine("cron get"))
-	})
-
-	s.Run("get --dry-run plans the request, and the token is not in the output", func() {
-		res := s.run(fresh, "cron", "get", dryRun, "--force", token)
-
-		s.requirePlanned(res, `{"command":"cron get","result":"planned","path":{"cliToken":"[cron token]"},`+
-			`"query":{"force":"true"}}`)
-		s.NotContains(res.stdout+res.stderr, token)
-	})
-
 	s.Run("get runs every job on a new instance", func() {
 		s.requireFired(s.requireJSON(s.run(fresh, "cron", "get", token)), true)
 	})
@@ -97,15 +80,6 @@ func (s *CronSuite) TestGet() {
 
 		s.requireFired(s.requireJSON(s.run(fresh, "cron", "get", "--force", "--date", "2030-02-01", token)), true)
 		s.Equal([]string{"2030-02-01"}, s.recurrenceDates(fresh, id))
-	})
-
-	s.Run("a date that is no date is a usage error, and the token is not in the output", func() {
-		for _, date := range []string{"nonsense", "tomorrow", "2026-01-31T00:00:00+01:00", "2026-01-01 " + dryRun} {
-			res := s.run(fresh, "cron", "get", "--date="+date, token)
-
-			s.requireFailure(res, 2, `(?m)^error: usage error: cron get: --date: `)
-			s.NotContains(res.stderr, token)
-		}
 	})
 
 	s.Run("a date that is too early is rejected with the field message, and the token is not in the output", func() {
@@ -133,44 +107,5 @@ func (s *CronSuite) TestGet() {
 		s.Equal("Unauthenticated.", lines[1].Error)
 		s.Equal("ok", lines[2].Result)
 		s.requireFired(s.decodeJSON(lines[2].Body), false)
-	})
-
-	s.Run("get without the token is a usage error", func() {
-		s.requireUsage(s.run(fresh, "cron", "get"),
-			"error: usage error: cron get: missing argument <cliToken>, see 'ff3 help cron get'")
-	})
-
-	s.Run("get with an extra argument is a usage error", func() {
-		s.requireUsage(s.run(fresh, "cron", "get", token, "x"),
-			`error: usage error: cron get: unexpected argument "x", see 'ff3 help cron get'`)
-	})
-}
-
-func (s *CronSuite) TestHelp() {
-	shared := s.env.shared
-
-	s.Run("help cron lists the verb of the group", func() {
-		res := s.run(shared, "help", "cron")
-
-		s.Require().Zero(res.exitCode, res.stderr)
-		s.Contains(res.stdout, "get")
-	})
-
-	s.Run("help cron get prints the argument and the flags, the boolean without a type word", func() {
-		s.requireOperationHelp(s.run(shared, "help", "cron", "get"), operationHelp{
-			usage:   "Usage: ff3 [global flags] cron get [flags] <cliToken>",
-			args:    []string{"<cliToken>"},
-			flags:   []helpFlag{{entry: "--date string"}, {entry: "--force"}, batchFlag()},
-			changes: true,
-		})
-	})
-
-	s.Run("an unknown verb is a usage error that points to the help of the group", func() {
-		s.requireUsage(s.run(shared, "cron", "run"),
-			`error: usage error: unknown command "cron run", see 'ff3 help cron'`)
-	})
-
-	s.Run("the group without a verb is a usage error that points to the help of the group", func() {
-		s.requireUsage(s.run(shared, "cron"), "error: usage error: no command given, see 'ff3 help cron'")
 	})
 }

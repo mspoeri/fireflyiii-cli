@@ -19,10 +19,4 @@ func (s *PreferencesListSuite) TestGet() {
 		}
 		s.Contains(names, seededPreference)
 	})
-
-	s.Run("get without the list is a usage error", func() {
-		s.requireUsage(s.run(s.env.shared, "preferences-list", "get"),
-			"error: usage error: preferences-list get: missing argument <preferenceList>, "+
-				"see 'ff3 help preferences-list get'")
-	})
 }

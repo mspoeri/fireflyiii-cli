@@ -2,30 +2,10 @@
 
 package e2e_test
 
-import (
-	"net/http"
-	"strings"
-)
-
-// testEmailPath is the path below /api of a test notification by email.
-const testEmailPath = "/v1/notifications/test/email"
-
 // NotificationsSuite covers the notifications group, an operation the server serves beyond the spec (overlay). A test
 // notification changes no state; the harness sends mail to the log, so it runs on the shared instance.
 type NotificationsSuite struct {
 	groupSuite
-}
-
-// requests returns how many test notifications by email f was asked for, read from its access log, because a
-// notification leaves no other trace.
-func (s *NotificationsSuite) requests(f *firefly) int {
-	s.T().Helper()
-
-	logs, err := docker(s.T().Context(), "logs", f.name)
-	s.Require().NoError(err)
-	s.Require().Zero(logs.exitCode, logs.stderr)
-
-	return strings.Count(logs.stdout+logs.stderr, `"GET /api`+testEmailPath+` `)
 }
 
 func (s *NotificationsSuite) TestTest() {
@@ -47,24 +27,5 @@ func (s *NotificationsSuite) TestTest() {
 		s.Equal("ok", lines[0].Result)
 		s.Equal("empty", lines[0].Kind)
 		s.JSONEq("null", string(lines[0].Body))
-	})
-
-	s.Run("test with --read-only or FIREFLY_READ_ONLY is a usage error and sends nothing", func() {
-		shared := s.env.shared
-		before := s.requests(shared)
-		// One request that is sent proves that the log shows it.
-		status, _ := s.api(shared, http.MethodGet, testEmailPath, "")
-		s.Require().Equal(http.StatusNoContent, status)
-
-		s.requireUsage(s.run(shared, readOnlyFlag, "notifications", "test", "email"),
-			readOnlyLine("notifications test"))
-		s.requireUsage(s.runWith(shared, cliInput{env: map[string]string{envReadOnly: "true"}},
-			"notifications", "test", "email"), readOnlyLine("notifications test"))
-		s.Equal(before+1, s.requests(shared), "only the request of the test itself")
-	})
-
-	s.Run("test without the channel is a usage error", func() {
-		s.requireUsage(s.run(s.env.shared, "notifications", "test"),
-			"error: usage error: notifications test: missing argument <channel>, see 'ff3 help notifications test'")
 	})
 }

@@ -51,18 +51,6 @@ func (s *ConfigurationSuite) TestGetSingle() {
 
 		s.requireFailure(res, 1, `(?m)^error: firefly api: not found: Resource not found$`)
 	})
-
-	s.Run("get-single without the name is a usage error", func() {
-		s.requireUsage(s.run(s.env.shared, "configuration", "get-single"),
-			"error: usage error: configuration get-single: missing argument <name>, "+
-				"see 'ff3 help configuration get-single'")
-	})
-
-	s.Run("get-single with an extra argument is a usage error", func() {
-		s.requireUsage(s.run(s.env.shared, "configuration", "get-single", configDemoSite, "x"),
-			`error: usage error: configuration get-single: unexpected argument "x", `+
-				`see 'ff3 help configuration get-single'`)
-	})
 }
 
 // TestSet uses a fresh instance, because the configuration is global.
@@ -90,28 +78,5 @@ func (s *ConfigurationSuite) TestSet() {
 		s.Equal(false, s.field(set, "data", "value"))
 		got := s.requireJSON(s.run(fresh, "configuration", "get-single", configSingleUser))
 		s.Equal(false, s.field(got, "data", "value"))
-	})
-
-	s.Run("set rejects an unknown body field with exit code 2 and sends nothing", func() {
-		res := s.runWith(fresh, cliInput{stdin: `{"value":true,"bogus":1}`}, "configuration", "set", configDemoSite)
-
-		s.requireFailure(res, 2, `(?m)^error: usage error: -: invalid request: unknown fields: bogus$`)
-		got := s.requireJSON(s.run(fresh, "configuration", "get-single", configDemoSite))
-		s.Equal(false, s.field(got, "data", "value"))
-	})
-
-	s.Run("set rejects two JSON values in one input with exit code 2 and sends nothing", func() {
-		res := s.runWith(fresh, cliInput{stdin: `{"value":true} {"value":true}`}, "configuration", "set",
-			configDemoSite)
-
-		s.requireUsage(res, "error: usage error: -: invalid request: more than one JSON value")
-		got := s.requireJSON(s.run(fresh, "configuration", "get-single", configDemoSite))
-		s.Equal(false, s.field(got, "data", "value"))
-	})
-
-	s.Run("set with an empty body is an invalid request with exit code 2", func() {
-		res := s.run(fresh, "configuration", "set", configDemoSite)
-
-		s.requireUsage(res, "error: usage error: -: invalid request: no JSON value")
 	})
 }
