@@ -3,6 +3,7 @@
 package firefly
 
 import (
+	"fmt"
 	"net/http"
 	"slices"
 	"strings"
@@ -278,37 +279,24 @@ func (s *SearchSuite) TestEmptyTerms() {
 }
 
 func (s *SearchSuite) TestCheckQuery() {
-	for name, tc := range map[string]struct {
-		query string
-		want  *port.QueryError // nil if the query is accepted
-	}{
-		"accepted": {`type:withdrawal "a b" -tag_is:x`, nil},
-		"unknown, in front of a lost one": {
-			"foo:1 tag: type:x", &port.QueryError{Reason: port.QueryOperatorIgnored, Operator: "foo"},
-		},
-		"known, but never applied": {
-			"USER_ACTION:x", &port.QueryError{Reason: port.QueryOperatorIgnored, Operator: "user_action"},
-		},
-		"unknown and lost":           {"foo:(a)", &port.QueryError{Reason: port.QueryOperatorIgnored, Operator: "foo"}},
-		"lost, in front of an empty": {"tag:(a) type:", &port.QueryError{Reason: port.QueryOperatorLost, Operator: "tag"}},
-		"lost, behind an empty": {
-			`type:"" tag: from:x`, &port.QueryError{Reason: port.QueryOperatorLost, Operator: "tag"},
-		},
-		"empty value": {`tag:"" ""`, &port.QueryError{Reason: port.QueryOperatorEmpty, Operator: "tag"}},
-		"empty word":  {`type:x ""`, &port.QueryError{Reason: port.QueryOperatorEmpty}},
+	const (
+		unknown = `this version of ff3 does not know the operator "%s", or knows that Firefly III ignores it`
+		lost    = `the operator "%s" has no value in front of the next operator or bracket, so Firefly III ignores it`
+	)
+	for name, tc := range map[string]struct{ query, want string }{
+		"unknown, in front of a lost one": {"foo:1 tag: type:x", fmt.Sprintf(unknown, "foo")},
+		"known, but never applied":        {"USER_ACTION:x", fmt.Sprintf(unknown, "user_action")},
+		"unknown and lost":                {"foo:(a)", fmt.Sprintf(unknown, "foo")},
+		"lost, in front of an empty":      {"tag:(a) type:", fmt.Sprintf(lost, "tag")},
+		"lost, behind an empty":           {`type:"" tag: from:x`, fmt.Sprintf(lost, "tag")},
+		"empty value":                     {`tag:"" ""`, `the operator "tag" has an empty value`},
+		"empty word":                      {`type:x ""`, "an empty word in quotes matches every transaction"},
 	} {
 		s.Run(name, func() {
-			err := new(API).CheckQuery(tc.query)
-
-			if tc.want == nil {
-				s.Require().NoError(err)
-
-				return
-			}
-			s.Equal(tc.want, err)
-			s.Require().EqualError(err, "query refused")
+			s.Require().EqualError(new(API).CheckQuery(tc.query), "query refused: "+tc.want)
 		})
 	}
+	s.Require().NoError(new(API).CheckQuery(`type:withdrawal "a b" -tag_is:x`))
 }
 
 // TestLongQueries has queries that take minutes if the work grows with the square of the length, and that end the

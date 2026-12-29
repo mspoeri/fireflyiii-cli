@@ -436,48 +436,50 @@ func (s *TransactionEditSuite) TestInvalidRequests() {
 	empty, food := " \n", "Food"
 	long := strings.Repeat("ü", 256)
 	for name, tc := range map[string]struct {
-		req  domain.EditRequest
-		want *domain.EditValueError
+		req    domain.EditRequest
+		field  domain.EditField
+		reason string
 	}{
 		"empty query": {
 			domain.EditRequest{Query: empty, Category: &food},
-			&domain.EditValueError{Field: domain.EditQuery, Reason: domain.ValueEmpty},
+			domain.EditQuery, "empty value",
 		},
 		"empty tag": {
 			domain.EditRequest{Query: "q", AddTags: []string{"a", empty}},
-			&domain.EditValueError{Field: domain.EditAddTags, Reason: domain.ValueEmpty},
+			domain.EditAddTags, "empty value",
 		},
 		"empty tag to remove": {
 			domain.EditRequest{Query: "q", RemoveTags: []string{empty}},
-			&domain.EditValueError{Field: domain.EditRemoveTags, Reason: domain.ValueEmpty},
+			domain.EditRemoveTags, "empty value",
 		},
 		"empty category": {
 			domain.EditRequest{Query: "q", Category: &empty},
-			&domain.EditValueError{Field: domain.EditCategory, Reason: domain.ValueEmpty},
+			domain.EditCategory, "empty value",
 		},
 		"empty note": {
 			domain.EditRequest{Query: "q", AppendNote: &empty},
-			&domain.EditValueError{Field: domain.EditAppendNote, Reason: domain.ValueEmpty},
+			domain.EditAppendNote, "empty value",
 		},
 		"long tag": {
 			domain.EditRequest{Query: "q", AddTags: []string{long}},
-			&domain.EditValueError{Field: domain.EditAddTags, Reason: domain.ValueTooLong, Limit: 255},
+			domain.EditAddTags, "longer than 255 characters",
 		},
 		"long old tag": {
 			domain.EditRequest{Query: "q", RemoveTags: []string{long}},
-			&domain.EditValueError{Field: domain.EditRemoveTags, Reason: domain.ValueTooLong, Limit: 255},
+			domain.EditRemoveTags, "longer than 255 characters",
 		},
 		"long category": {
 			domain.EditRequest{Query: "q", Category: &long},
-			&domain.EditValueError{Field: domain.EditCategory, Reason: domain.ValueTooLong, Limit: 255},
+			domain.EditCategory, "longer than 255 characters",
 		},
 		"a tag to add and to remove": {
 			domain.EditRequest{Query: "q", AddTags: []string{"b", "a "}, RemoveTags: []string{"a"}},
-			&domain.EditValueError{Field: domain.EditAddTags, Reason: domain.ValueAlsoRemoved, Value: "a"},
+			domain.EditAddTags, `"a" is also to be removed`,
 		},
 		"tags that differ in case": {
 			domain.EditRequest{Query: "q", AddTags: []string{"b", "a", "A"}},
-			&domain.EditValueError{Field: domain.EditAddTags, Reason: domain.ValueOtherCase, Value: "A", Other: "a"},
+			domain.EditAddTags,
+			`"a" and "A" differ only in case, which is the same tag for some databases`,
 		},
 	} {
 		s.Run(name, func() {
@@ -485,8 +487,8 @@ func (s *TransactionEditSuite) TestInvalidRequests() {
 
 			var invalid *domain.EditValueError
 			s.Require().ErrorAs(err, &invalid)
-			s.Equal(tc.want, invalid)
-			s.Require().EqualError(err, "invalid value")
+			s.Equal(tc.field, invalid.Field)
+			s.Require().EqualError(err, "invalid value: "+tc.reason)
 			s.Empty(s.api.got)
 		})
 	}
@@ -505,7 +507,7 @@ func (s *TransactionEditSuite) TestInvalidRequests() {
 }
 
 func (s *TransactionEditSuite) TestRefusedQuery() {
-	s.api.queryErr = &port.QueryError{Reason: port.QueryOperatorLost, Operator: "tag"}
+	s.api.queryErr = &port.QueryError{Reason: "x"}
 
 	s.Equal(s.api.queryErr, s.edit(addX()))
 

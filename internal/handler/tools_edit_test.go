@@ -303,24 +303,13 @@ func (s *ToolsEditSuite) TestErrors() {
 	})
 
 	s.Run("a refused query is a usage error", func() {
-		for text, refused := range map[string]*port.QueryError{
-			`this version of ff3 does not know the operator "foo", or knows that Firefly III ignores it`: {
-				Reason: port.QueryOperatorIgnored, Operator: "foo",
-			},
-			`the operator "tag" has no value in front of the next operator or bracket, so Firefly III ignores it`: {
-				Reason: port.QueryOperatorLost, Operator: "tag",
-			},
-			`the operator "from" has an empty value`:            {Reason: port.QueryOperatorEmpty, Operator: "from"},
-			`an empty word in quotes matches every transaction`: {Reason: port.QueryOperatorEmpty},
-		} {
-			s.api.queryErr = refused
+		s.api.queryErr = &port.QueryError{Reason: "x"}
 
-			err := s.run(fullEdit(false))
+		err := s.run(fullEdit(false))
 
-			s.Require().ErrorIs(err, apperror.ErrUsage)
-			s.Require().ErrorIs(err, refused)
-			s.Require().EqualError(err, "usage error: tools edit-transactions: query refused: "+text)
-		}
+		s.Require().ErrorIs(err, apperror.ErrUsage)
+		s.Require().ErrorIs(err, s.api.queryErr)
+		s.Require().EqualError(err, "usage error: tools edit-transactions: query refused: x")
 		s.Empty(s.api.got)
 	})
 

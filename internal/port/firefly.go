@@ -164,20 +164,6 @@ type TextRules interface {
 	CheckQuery(query string) error
 }
 
-// QueryReason tells what is wrong with a query for transactions.
-type QueryReason int
-
-// The query reasons.
-const (
-	// QueryOperatorIgnored is an operator that Firefly III does not know or never applies.
-	QueryOperatorIgnored QueryReason = iota
-	// QueryOperatorLost is an operator that Firefly III drops, because another one or a bracket follows before a value.
-	QueryOperatorLost
-	// QueryOperatorEmpty is an operator that is applied with an empty value, or an empty word in quotes. Many of them
-	// match every transaction.
-	QueryOperatorEmpty
-)
-
 // TextField is a field whose text Firefly III cleans in its own way.
 type TextField int
 
