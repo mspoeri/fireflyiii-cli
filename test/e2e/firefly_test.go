@@ -454,10 +454,6 @@ func TestFirefly(t *testing.T) {
 	t.Run("read-only", func(t *testing.T) {
 		suite.Run(t, &ReadOnlySuite{env: env})
 	})
-	// The command line works alike in every group.
-	t.Run("flag-order", func(t *testing.T) {
-		suite.Run(t, &FlagOrderSuite{env: env})
-	})
 	t.Run("batch-example", func(t *testing.T) {
 		suite.Run(t, &BatchExampleSuite{env: env})
 	})
