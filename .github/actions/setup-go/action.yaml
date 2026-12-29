@@ -8,8 +8,8 @@ description: >-
 inputs:
   cache:
     description: >-
-      Set of caches to restore. "lint" has what the static analysis builds, "test" what the unit, integration and e2e
-      tests build.
+      Set of caches to restore. "lint" has what the static analysis builds, "test" what the unit, integration, contract
+      and e2e tests build.
     required: true
 
 outputs:
