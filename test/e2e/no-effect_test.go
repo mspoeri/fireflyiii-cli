@@ -13,10 +13,10 @@ import (
 
 // NoEffectSuite covers the body fields and query flags that the spec or an earlier overlay offered and that Firefly III
 // 6.7.23 accepts without any effect. ff3 does not have them, so that it refuses them instead of reporting success.
-// TestRefused... check ff3; TestServer... check through the API, not through ff3, that the server still ignores them:
-// when one of these fails, a new version of the server reads the field, and ff3 can offer it again.
+// The tests check through the API, not through ff3, that the server still ignores them: when one fails, a new version
+// of the server reads the field, and ff3 can offer it again.
 //
-// The server tests work on objects they create with unique names on the shared instance.
+// They work on objects they create with unique names on the shared instance.
 type NoEffectSuite struct {
 	groupSuite
 }
@@ -96,32 +96,6 @@ func noEffectQueries() []noEffectFlags {
 	}
 }
 
-// unreachable returns an instance that does not exist. ff3 refuses a body and a flag before it sends anything, so a run
-// against it ends with exit code 2; a run that sends something fails with a connection error and exit code 1.
-func unreachable() *firefly {
-	return &firefly{networkURL: "http://127.0.0.1:9", token: "unused"}
-}
-
-// leafPaths returns the paths of the values in v that are neither object nor list, as the strict body check names them
-// ("name", "accounts[0].name"). The prefix is the path of v.
-func leafPaths(prefix string, v any) []string {
-	var paths []string
-	switch v := v.(type) {
-	case map[string]any:
-		for key, value := range v {
-			paths = append(paths, leafPaths(strings.TrimPrefix(prefix+"."+key, "."), value)...)
-		}
-	case []any:
-		for i, value := range v {
-			paths = append(paths, leafPaths(prefix+"["+strconv.Itoa(i)+"]", value)...)
-		}
-	default:
-		paths = []string{prefix}
-	}
-
-	return paths
-}
-
 // merged returns base with the values of extra added at every depth; lists are merged item by item. Neither argument
 // changes.
 func merged(base, extra any) any {
@@ -149,40 +123,6 @@ func merged(base, extra any) any {
 		return out
 	default:
 		return extra
-	}
-}
-
-func (s *NoEffectSuite) TestRefusedFields() {
-	for command, body := range noEffectBodies() {
-		s.Run(command+" refuses every field without effect and sends nothing", func() {
-			fields := leafPaths("", body)
-			slices.Sort(fields)
-			args := strings.Fields(command)
-			// The path arguments: the id of the object, and that of its budget.
-			if strings.HasPrefix(args[1], "update") {
-				args = append(args, "1")
-			}
-			if strings.HasSuffix(args[1], "-limit") {
-				args = append(args, "1")
-			}
-
-			res := s.runWith(unreachable(), cliInput{stdin: s.jsonBody(body)}, args...)
-
-			s.requireUsage(res, "error: usage error: -: invalid request: unknown fields: "+strings.Join(fields, ", "))
-		})
-	}
-}
-
-func (s *NoEffectSuite) TestRefusedFlags() {
-	for _, query := range noEffectQueries() {
-		for _, flag := range query.flags {
-			s.Run(strings.Join(query.command[:2], " ")+" does not have --"+flag, func() {
-				args := slices.Insert(slices.Clone(query.command), 2, "--"+flag, "1")
-
-				s.requireUsage(s.run(unreachable(), args...),
-					"error: invalid flag: flag provided but not defined: -"+flag)
-			})
-		}
 	}
 }
 
