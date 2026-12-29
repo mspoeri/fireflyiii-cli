@@ -121,6 +121,7 @@ func (s *JSONSuite) TestDuplicateFields() {
 		},
 		"the same field of two items":        {`{"transactions":[{"amount":"1"},{"amount":"2"}]}`, ""},
 		"both values of a field are scanned": {`{"a":{"b":1,"b":2},"a":{"c":1,"c":2}}`, "a, a.b, a.c"},
+		"below empty keys":                   {`{"":{"":1,"":2,"b":1,"b":2}}`, ", b"},
 		"inside a value of any type":         {`{"a":[[],[1,{"b":{"c":1,"c":2}}]]}`, "a[1][1].b.c"},
 		"after a number beyond a float":      {`{"a":1e999,"b":1,"b":2}`, "b"},
 		"after nested values":                {`{"a":{"x":[{}]},"b":[],"a":1}`, "a"},
@@ -131,6 +132,13 @@ func (s *JSONSuite) TestDuplicateFields() {
 				want = "duplicate fields: " + want
 			}
 			s.checkValue(in.body, want)
+		})
+	}
+
+	for _, body := range []string{`{1:2}`, `{"a" 1}`, `{"a":1 "b":2}`, `{"a":1,`, `[1 2]`, `[tru]`} {
+		s.Run("the scan ends on invalid JSON "+body, func() {
+			s.Empty(duplicateFields([]byte(body)))
+			s.Empty(duplicateKeys([]byte(body)))
 		})
 	}
 
