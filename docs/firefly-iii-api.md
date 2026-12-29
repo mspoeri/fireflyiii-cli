@@ -357,7 +357,7 @@ yourself among the new fields of an upgrade.
 | --- | --- |
 | `source_id`, `destination_id` | `"1e1"` books on the account 10 |
 | `budget_id`, `category_id`, `bill_id` | `"abc"` removes the budget. `""` and `null` remove all three, `"0"` the budget and the bill |
-| `id` of a transaction of a recurrence | `"abc"`, `""`, `null` and an unknown number delete the transaction. `"0"` adds one |
+| `id` of a transaction of a recurrence | `"abc"`, `"0"`, `""`, `null` and an unknown number match no transaction. If all transactions are in the list, the entry is added. If one transaction and this entry are left over, the server takes them for each other; only if the recurrence has no other transaction, it refuses all but `""` and `null` with 422. Otherwise it deletes the transactions that are not in the list and stores the entry as a new one |
 | `transaction_journal_id` | `"0"` adds a split |
 | `object_group_id` | The server does not check it for bills: `"abc"` and `"0"` remove the group. `"0"` also removes the one of an account |
 | `rule_group_id`, `account_id`, `attachable_id`, `link_type_id`, `inward_id`, `outward_id`, `piggy_bank_id`, `currency_id` and the other fields for currencies | Converted with `(int)` (source). On MariaDB, `12abc` is found as 12 in many of them |
