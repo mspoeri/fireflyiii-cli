@@ -274,23 +274,8 @@ func (s *WebhooksSuite) TestUpdate() {
 	})
 
 	s.Run("update of a get response needs stripping to the update schema", func() {
-		id, title := s.storeWebhook(shared)
-		got := s.requireJSON(s.run(shared, "webhooks", "get", id))
-		attributes, ok := s.field(got, "data", "attributes").(map[string]any)
-		s.Require().True(ok)
-		attributes["title"] = newWebhookTitle()
-
-		res := s.runWith(shared, cliInput{stdin: s.jsonBody(attributes)}, "webhooks", "update", id)
-
-		s.requireUsage(res, "error: usage error: -: invalid request: unknown fields: "+
-			s.unknownFields(attributes, webhookUpdateFields()))
-		s.Equal(title, s.str(s.webhookAttributes(shared, id), "title"), "the webhook must be unchanged")
-
-		stripped := s.withoutNulls(attributes, webhookUpdateFields())
-		res = s.runWith(shared, cliInput{stdin: s.jsonBody(stripped)}, "webhooks", "update", id)
-
-		s.Equal(attributes["title"], s.str(s.requireJSON(res), "data", "attributes", "title"))
-		s.Equal(attributes["title"], s.str(s.webhookAttributes(shared, id), "title"))
+		id, _ := s.storeWebhook(shared)
+		s.requireStripped(shared, "webhooks", id, "title", newWebhookTitle(), webhookUpdateFields())
 	})
 
 	s.Run("update of an unknown id is unauthorized on 6.7.23", func() {

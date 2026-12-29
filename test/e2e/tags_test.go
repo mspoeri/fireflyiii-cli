@@ -228,24 +228,7 @@ func (s *TagsSuite) TestUpdate() {
 	})
 
 	s.Run("update of a get response needs stripping to the update schema", func() {
-		name := newTagName()
-		id := s.storeTag(shared, name)
-		got := s.requireJSON(s.run(shared, "tags", "get", id))
-		attributes, ok := s.field(got, "data", "attributes").(map[string]any)
-		s.Require().True(ok)
-		attributes["tag"] = newTagName()
-
-		res := s.runWith(shared, cliInput{stdin: s.jsonBody(attributes)}, "tags", "update", id)
-
-		s.requireUsage(res, "error: usage error: -: invalid request: unknown fields: "+
-			s.unknownFields(attributes, tagFields()))
-		s.Equal(name, s.str(s.tag(shared, id), "tag"), "the tag must be unchanged")
-
-		stripped := s.withoutNulls(attributes, tagFields())
-		res = s.runWith(shared, cliInput{stdin: s.jsonBody(stripped)}, "tags", "update", id)
-
-		s.Equal(attributes["tag"], s.str(s.requireJSON(res), "data", "attributes", "tag"))
-		s.Equal(attributes["tag"], s.str(s.tag(shared, id), "tag"))
+		s.requireStripped(shared, "tags", s.storeTag(shared, newTagName()), "tag", newTagName(), tagFields())
 	})
 
 	s.Run("update to a taken name is rejected with the field message", func() {

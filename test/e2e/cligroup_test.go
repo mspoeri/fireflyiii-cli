@@ -597,6 +597,32 @@ func (s *groupSuite) withoutNulls(v any, keys []string) map[string]any {
 	return out
 }
 
+// requireStripped requires that the attributes that `ff3 group get id` prints become a body of `ff3 group update id`
+// only when they are stripped to fields, the body fields of the update, and to values that are not null. The update
+// changes the attribute key to value.
+func (s *groupSuite) requireStripped(f *firefly, group, id, key, value string, fields []string) {
+	s.T().Helper()
+
+	stored := func() string { return s.str(s.apiData(f, "/v1/"+group+"/"+id), "attributes", key) }
+	before := stored()
+	got := s.requireJSON(s.run(f, group, "get", id))
+	attributes, ok := s.field(got, "data", "attributes").(map[string]any)
+	s.Require().True(ok, "no attributes in %v", got)
+	attributes[key] = value
+
+	res := s.runWith(f, cliInput{stdin: s.jsonBody(attributes)}, group, "update", id)
+
+	unknown := s.unknownFields(attributes, fields)
+	s.Contains(unknown, "created_at")
+	s.requireUsage(res, "error: usage error: -: invalid request: unknown fields: "+unknown)
+	s.Equal(before, stored(), "%s of %s %s must be unchanged", key, group, id)
+
+	res = s.runWith(f, cliInput{stdin: s.jsonBody(s.withoutNulls(attributes, fields))}, group, "update", id)
+
+	s.Equal(value, s.str(s.requireJSON(res), "data", "attributes", key))
+	s.Equal(value, stored(), "%s of %s %s must be changed", key, group, id)
+}
+
 // requirePaged requires that a list pages by one item: for page 1, 2, ... up to its total_pages, list(page) returns
 // the decoded output of the list command with `--page page --limit 1`, which must hold at most one item, per_page 1
 // and current_page page. The items of all pages must contain own, the ids of at least two objects of the test, so a

@@ -158,24 +158,8 @@ func (s *LinkTypesSuite) TestUpdate() {
 	})
 
 	s.Run("update of a get response needs stripping to the update schema", func() {
-		id := s.storeLinkType(shared)
-		got := s.requireJSON(s.run(shared, "link-types", "get", id))
-		attributes, ok := s.field(got, "data", "attributes").(map[string]any)
-		s.Require().True(ok)
-		name := s.str(attributes, "name")
-		attributes["name"] = newLinkTypeName()
-
-		res := s.runWith(shared, cliInput{stdin: s.jsonBody(attributes)}, "link-types", "update", id)
-
-		s.requireUsage(res, "error: usage error: -: invalid request: unknown fields: "+
-			s.unknownFields(attributes, linkTypeUpdateFields()))
-		s.Equal(name, s.str(s.linkTypeAttributes(shared, id), "name"), "the link type must be unchanged")
-
-		stripped := s.withoutNulls(attributes, linkTypeUpdateFields())
-		res = s.runWith(shared, cliInput{stdin: s.jsonBody(stripped)}, "link-types", "update", id)
-
-		s.Equal(attributes["name"], s.str(s.requireJSON(res), "data", "attributes", "name"))
-		s.Equal(attributes["name"], s.str(s.linkTypeAttributes(shared, id), "name"))
+		s.requireStripped(shared, "link-types", s.storeLinkType(shared), "name", newLinkTypeName(),
+			linkTypeUpdateFields())
 	})
 
 	s.Run("update of the own link type to a taken name is rejected with the field message", func() {

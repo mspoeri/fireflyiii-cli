@@ -259,24 +259,8 @@ func (s *billSuite) TestUpdate() {
 	})
 
 	s.Run("update of a get response needs stripping to the update schema", func() {
-		id, name := s.store(shared, "09-05")
-		got := s.requireJSON(s.run(shared, s.group, "get", id))
-		attributes, ok := s.field(got, "data", "attributes").(map[string]any)
-		s.Require().True(ok)
-		attributes["name"] = newBillName()
-
-		res := s.runWith(shared, cliInput{stdin: s.jsonBody(attributes)}, s.group, "update", id)
-
-		unknown := s.unknownFields(attributes, billUpdateFields())
-		s.Contains(unknown, "created_at")
-		s.requireUsage(res, "error: usage error: -: invalid request: unknown fields: "+unknown)
-		s.Equal(name, s.str(s.bill(shared, id), "name"), "the bill must be unchanged")
-
-		stripped := s.withoutNulls(attributes, billUpdateFields())
-		res = s.runWith(shared, cliInput{stdin: s.jsonBody(stripped)}, s.group, "update", id)
-
-		s.Equal(attributes["name"], s.str(s.requireJSON(res), "data", "attributes", "name"))
-		s.Equal(attributes["name"], s.str(s.bill(shared, id), "name"))
+		id, _ := s.store(shared, "09-05")
+		s.requireStripped(shared, s.group, id, "name", newBillName(), billUpdateFields())
 	})
 
 	s.Run("update to a taken name is rejected with the field message", func() {
