@@ -55,7 +55,8 @@ A new test belongs in the lowest of these classes in which it can still fail for
 - Integration: the reason lies in how the layers work together, or in the process itself: signals, pipes, exit codes.
 - Contract: the reason is an assumption about Firefly III, which only the real server can disprove. Examples are the
   text of an error of the server, a filter that it applies, or a field that it ignores. A usage error, a help text or a
-  refused input needs no contract test, because `ff3` ends there without the server.
+  refused input needs no contract test, because `ff3` ends there without the server. But if `ff3` refuses an input
+  because the server misreads it, a contract test shows that the server does.
 - End-to-end: a main journey, or a reason that only the container image can show, such as a mounted file or a signal to
   the first process of a container. These tests stay few: a new command needs a contract test, not a journey.
 
@@ -207,9 +208,15 @@ go test -tags e2e -count=1 -run '^TestContract$/^(Setup|budgets)$' ./test/e2e/
 ```
 
 A contract test calls `ff3`, not only the API, so that a wrong name in the API description fails here. The API is for
-creating objects and for checking the result. Only `Setup`, which checks the test instance, and the tests of
-`no-effect` about fields that `ff3` refuses send their requests without it. The rules of this section apply to
-end-to-end tests too.
+creating objects and for checking the result. The rules of this section apply to end-to-end tests too.
+
+Two kinds of tests send the request that they are about without `ff3`:
+
+- `Setup`, which checks the test instance.
+- Tests of what the server does with an input that `ff3` refuses: `no-effect` for fields and flags that the server
+  ignores, `refused` for values and bodies that it misreads, and single tests of a group, for example of
+  `preferences store` without `data`. If such a test fails, the server has changed, and `ff3` may no longer need to
+  refuse the input. Name the check in `ff3` that the test justifies.
 
 What `ff3` decides on its own needs no server: the lines of `--batch`, several inputs in one run and the refusal of a
 wrong value have unit and integration tests, once for all commands. A contract test of a group does not repeat them.

@@ -497,6 +497,10 @@ func TestContract(t *testing.T) {
 	t.Run("no-effect", func(t *testing.T) {
 		suite.Run(t, &NoEffectSuite{env: pool.take(t)})
 	})
+	// So do the inputs that ff3 refuses because the server misreads them.
+	t.Run("refused", func(t *testing.T) {
+		suite.Run(t, &RefusedSuite{env: pool.take(t)})
+	})
 	t.Run("batch-example", func(t *testing.T) {
 		suite.Run(t, &BatchExampleSuite{env: pool.take(t)})
 	})

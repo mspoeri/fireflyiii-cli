@@ -146,6 +146,7 @@ An operation that the overlay adds probably gets another ID when upstream adds i
 | `spec-params` (contract) | Flags that the server does not read. It does not report parameters that the spec lacks |
 | `search-operators` (contract) | Search operators that the server has and `ff3` does not know, and the reverse |
 | `no-effect` (contract) | A removed field or flag that the server now reads. Remove its overlay action then |
+| `refused` (contract) | An input that `ff3` refuses and that the server no longer misreads. The comment of the test names the check in `ff3`. Look whether it is still needed |
 | `TestContract` itself (contract) | A command generated from the API description, so none of `tools`, that the server has not answered as expected in any contract test, and an entry of `neverAnswered` whose command now works or no longer exists |
 | The test of each group (contract) | Different behaviour: answers, field names, error messages |
 
