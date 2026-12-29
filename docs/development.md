@@ -53,8 +53,8 @@ A new test belongs in the lowest of these classes in which it can still fail for
 
 - Unit: the reason lies in one package. Everything else is a fake.
 - Integration: the reason lies in how the layers work together, or in the process itself: signals, pipes, exit codes.
-- Contract: the reason is an assumption about Firefly III, which only the real server can disprove. Examples are the text
-  of an error of the server, a filter that it applies, or a field that it ignores. A usage error, a help text or a
+- Contract: the reason is an assumption about Firefly III, which only the real server can disprove. Examples are the
+  text of an error of the server, a filter that it applies, or a field that it ignores. A usage error, a help text or a
   refused input needs no contract test, because `ff3` ends there without the server.
 - End-to-end: a main journey, or a reason that only the container image can show, such as a mounted file or a signal to
   the first process of a container. These tests stay few: a new command needs a contract test, not a journey.
@@ -112,9 +112,11 @@ have. The helpers are `startTerminal` in `cmd/ff3/init_integration_test.go`, for
 `make contract-test` builds the program and runs `TestContract` in `test/e2e`. Set `E2E_CLI_BINARY` to test another
 binary for this machine, which the target then takes as it is.
 
-`TestContract` starts one Firefly III with its own PostgreSQL for the whole run, and the suites run in it one after
-another. `test/e2e/firefly/firefly.sh` starts it, and `make firefly-up` uses the same script. For a failed test, the
-end of the server logs is printed.
+`TestContract` divides the suites among several instances of Firefly III (`contractInstances`), each with its own
+PostgreSQL. The suites on different instances run in parallel, those on the same one after another. Which suites share
+an instance, and in which order, differs from run to run; the log of each suite names its instance. The time of a suite
+in the report includes its wait for an instance. `test/e2e/firefly/firefly.sh` starts the instances, and
+`make firefly-up` uses the same script. If a test fails, the end of the logs of all shared instances is printed.
 
 `ff3` runs as a process of your machine, without your environment: it gets only the variables that the test sets, so
 your `FIREFLY_*` settings have no effect.
@@ -200,7 +202,7 @@ creating objects and for checking the result. Only `Setup`, which checks the tes
 `no-effect` about fields that `ff3` refuses send their requests without it. The rules of this section apply to
 end-to-end tests too.
 
-All suites share one instance and one user, so a test must not notice the others:
+Suites share an instance and its user, so a test must not notice what the others left:
 
 - Give every object a unique name (`randomSuffix()`), and check only objects that the test has created. Do not check the
   length of a list, a total or the first entry.
@@ -208,6 +210,8 @@ All suites share one instance and one user, so a test must not notice the others
   Call `chart get-account-overview` with `--accounts` or `--preselected`, otherwise it creates a preference.
 - Never change or delete the owner. Their token is the only login. Tests of `users` create a second user.
 - Change link types, currencies and exchange rates only if the test has created them.
+- Give an active rule a trigger that matches only transactions of the test. It stays, and it would change those of
+  others.
 - Create webhooks as inactive, or with a local address that refuses the connection. Firefly III really sends them.
 
 A test of a command that changes the whole instance, such as `data destroy`, `cron get` or `currencies set-primary`,
