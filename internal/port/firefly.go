@@ -33,6 +33,17 @@ type OperationAPI interface {
 	Call(ctx context.Context, req FireflyRequest) (FireflyResult, error)
 }
 
+// ConnectionTester sends requests that change nothing to an address that is not in the settings yet. Its errors are
+// those of [OperationAPI.Call].
+type ConnectionTester interface {
+	// Check reports an address or a token that cannot be used. It sends nothing.
+	Check(address, token string) error
+	// Probe sends a request without a token. It returns nil only if the server refuses it as Firefly III does.
+	Probe(ctx context.Context, address string) error
+	// Version returns the version of the Firefly III at address, which gets the token.
+	Version(ctx context.Context, address, token string) (string, error)
+}
+
 // ListAPI reads lists that the server divides into pages.
 type ListAPI interface {
 	// CallAll requests the pages of a list operation one after the other and returns one JSON document in the form of a

@@ -29,9 +29,10 @@ type CLIProcess struct {
 	StatFile        func(name string) (fs.FileInfo, error)
 	Stdin           io.Reader
 	StdinIsTerminal bool
-	// GetSecret reads an entry of the keychain. RuntimeDir is the directory in which the session bus of the user can be,
-	// through which GetSecret reaches the keychain; it is empty on a system whose keychain needs no bus.
+	// GetSecret reads an entry of the keychain, and SetSecret writes one. RuntimeDir is the directory in which the session
+	// bus of the user can be, through which both reach the keychain; it is empty on a system whose keychain needs no bus.
 	GetSecret  func(service, account string) (string, error)
+	SetSecret  func(service, account, secret string) error
 	RuntimeDir string
 	Stdout     io.Writer
 	Stderr     io.Writer

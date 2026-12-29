@@ -39,6 +39,13 @@ func withPassword(host string) string {
 // reading returns the keychain of a system that needs no session bus.
 func reading(get keychain.Get) *keychain.Keychain { return keychain.New(&keychain.Options{Get: get}) }
 
+// storing returns a keychain that cannot be read.
+func storing(set keychain.Set) *keychain.Keychain {
+	return keychain.New(&keychain.Options{
+		Get: func(string, string) (string, error) { return "", errors.New("not expected") }, Set: set,
+	})
+}
+
 var _ port.Keychain = (*keychain.Keychain)(nil)
 
 type KeychainSuite struct {
@@ -218,10 +225,17 @@ func waiting(t *testing.T, check func(t *testing.T, store *keychain.Keychain)) {
 	synctest.Test(t, func(t *testing.T) {
 		end := make(chan struct{})
 		defer close(end)
-		check(t, reading(func(string, string) (string, error) {
-			<-end
+		check(t, keychain.New(&keychain.Options{
+			Get: func(string, string) (string, error) {
+				<-end
 
-			return "late", nil
+				return "late", nil
+			},
+			Set: func(string, string, string) error {
+				<-end
+
+				return nil
+			},
 		}))
 	})
 }
@@ -251,6 +265,119 @@ func (s *KeychainSuite) TestInterruptedWait() {
 
 		require.ErrorIs(t, err, port.ErrInterrupted)
 		require.Equal(t, time.Second, time.Since(started))
+	})
+}
+
+func (s *KeychainSuite) TestStore() {
+	s.Run("saves the token under the address", func() {
+		var got []string
+		store := keychain.New(&keychain.Options{
+			Get: func(service, account string) (string, error) {
+				s.Equal([]string{"ff3", address}, []string{service, account})
+
+				return got[2], nil
+			},
+			Set: func(service, account, token string) error {
+				got = []string{service, account, token}
+
+				return nil
+			},
+		})
+
+		s.Require().NoError(store.Store(s.T().Context(), withPassword("Firefly.test")+"/", "t0k3n"))
+
+		s.Equal([]string{"ff3", address, "t0k3n"}, got)
+	})
+
+	for name, tc := range map[string]struct {
+		err    error
+		want   string
+		unsure bool
+	}{
+		"refused": {err: keyring.ErrSetDataTooBig, want: "cannot use the keychain: data passed to Set was too big"},
+		"cancelled dialog": {
+			err: exitError(128), want: "cannot use the keychain: the request of the system was cancelled",
+		},
+		"ended by the signal of Ctrl-C": {
+			err: exitError(-1), unsure: true,
+			want: "the keychain may have stored the token: interrupted while waiting for the keychain",
+		},
+	} {
+		s.Run(name, func() {
+			err := storing(func(string, string, string) error { return tc.err }).Store(s.T().Context(), address, "t0k3n")
+
+			s.Require().EqualError(err, tc.want)
+			s.Equal(tc.unsure, errors.Is(err, port.ErrMaybeStored))
+		})
+	}
+
+	s.Run("an invalid address", func() {
+		err := storing(func(string, string, string) error { return nil }).Store(s.T().Context(), "firefly.test", "t0k3n")
+
+		s.Require().ErrorIs(err, port.ErrURLInvalid)
+	})
+
+	s.Run("nothing is stored after an interruption", func() {
+		ctx, cancel := context.WithCancel(s.T().Context())
+		cancel()
+
+		err := storing(func(string, string, string) error { return nil }).Store(ctx, address, "t0k3n")
+
+		s.Require().ErrorIs(err, port.ErrInterrupted)
+		s.Require().NotErrorIs(err, port.ErrMaybeStored)
+	})
+}
+
+// TestNotKept covers a system that reports success after the user has refused to save.
+func (s *KeychainSuite) TestNotKept() {
+	const notKept = "the keychain may have stored the token: cannot use the keychain: it did not keep the token"
+	for name, tc := range map[string]struct {
+		stored string
+		err    error
+		want   string
+	}{
+		"no token":    {err: keyring.ErrNotFound, want: notKept},
+		"another one": {stored: "old", want: notKept},
+		"no answer to the question": {
+			err: errors.New("broken"), want: "the keychain may have stored the token: cannot use the keychain: broken",
+		},
+	} {
+		s.Run(name, func() {
+			err := keychain.New(&keychain.Options{
+				Get: func(string, string) (string, error) { return tc.stored, tc.err },
+				Set: func(string, string, string) error { return nil },
+			}).Store(s.T().Context(), address, "t0k3n")
+
+			s.Require().EqualError(err, tc.want)
+			s.Require().ErrorIs(err, port.ErrMaybeStored)
+			s.Require().ErrorIs(err, port.ErrKeychain)
+		})
+	}
+}
+
+func (s *KeychainSuite) TestStoreNoAnswer() {
+	waiting(s.T(), func(t *testing.T, store *keychain.Keychain) {
+		t.Helper()
+		started := time.Now()
+
+		err := store.Store(t.Context(), address, "t0k3n")
+
+		require.ErrorIs(t, err, port.ErrMaybeStored)
+		require.ErrorIs(t, err, port.ErrKeychain)
+		require.Equal(t, time.Minute, time.Since(started))
+	})
+}
+
+func (s *KeychainSuite) TestStoreInterrupted() {
+	waiting(s.T(), func(t *testing.T, store *keychain.Keychain) {
+		t.Helper()
+		ctx, cancel := context.WithCancel(t.Context())
+		time.AfterFunc(time.Second, cancel)
+
+		err := store.Store(ctx, address, "t0k3n")
+
+		require.ErrorIs(t, err, port.ErrMaybeStored)
+		require.ErrorIs(t, err, port.ErrInterrupted)
 	})
 }
 

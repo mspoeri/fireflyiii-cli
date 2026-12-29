@@ -34,7 +34,7 @@ func KeychainAdapter(p *CLIProcess) *keychain.Keychain {
 	bus, _ := p.LookupEnv(envSessionBus)
 
 	return keychain.New(&keychain.Options{
-		Get: p.GetSecret, RuntimeDir: p.RuntimeDir, SessionBus: bus, StatFile: p.StatFile,
+		Get: p.GetSecret, Set: p.SetSecret, RuntimeDir: p.RuntimeDir, SessionBus: bus, StatFile: p.StatFile,
 	})
 }
 
