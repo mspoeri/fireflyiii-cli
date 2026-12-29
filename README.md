@@ -10,7 +10,7 @@
 <p align="center">
   <a href="https://github.com/mspoeri/fireflyiii-cli/actions/workflows/push-main.yaml"><img alt="Build" src="https://img.shields.io/github/actions/workflow/status/mspoeri/fireflyiii-cli/push-main.yaml?branch=main&amp;label=build"></a>
   <a href="docs/development.md"><img alt="Test coverage" src="https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fgithub.com%2Fmspoeri%2Ffireflyiii-cli%2Freleases%2Flatest%2Fdownload%2Fbadges.json&amp;query=%24.coverage&amp;label=coverage&amp;color=brightgreen"></a>
-  <a href="docs/development.md#end-to-end-tests"><img alt="Tests" src="https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fgithub.com%2Fmspoeri%2Ffireflyiii-cli%2Freleases%2Flatest%2Fdownload%2Fbadges.json&amp;query=%24.tests&amp;label=tests&amp;color=brightgreen"></a>
+  <a href="docs/development.md#tests"><img alt="Tests" src="https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fgithub.com%2Fmspoeri%2Ffireflyiii-cli%2Freleases%2Flatest%2Fdownload%2Fbadges.json&amp;query=%24.tests&amp;label=tests&amp;color=brightgreen"></a>
   <a href=".golangci.yaml"><img alt="Lint: golangci-lint" src="https://img.shields.io/badge/lint-golangci--lint-brightgreen"></a>
   <a href="https://github.com/mspoeri/fireflyiii-cli/releases/latest"><img alt="Release" src="https://img.shields.io/github/v/release/mspoeri/fireflyiii-cli?label=release"></a>
   <a href="go.mod"><img alt="Go version" src="https://img.shields.io/github/go-mod/go-version/mspoeri/fireflyiii-cli"></a>
