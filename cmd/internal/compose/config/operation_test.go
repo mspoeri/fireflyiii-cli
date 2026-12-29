@@ -311,6 +311,20 @@ func (s *OperationSuite) TestErrors() {
 		s.Require().EqualError(err, "invalid flag: flag needs an argument: -accounts, or write --accounts=<value>")
 	})
 
+	s.Run("a flag at the end of the line has no value", func() {
+		for _, args := range [][]string{
+			{"accounts", "list", "--limit"},
+			{"accounts", "list", "--type", "all", "--limit"},
+			{"tags", "list", "7", "--limit"},
+			{"accounts", "write", "a", "--print-fields=false", "b", "--limit"},
+		} {
+			_, err := s.load(args...)
+
+			s.Require().ErrorIs(err, apperror.ErrInvalidFlag, args)
+			s.Require().EqualError(err, "invalid flag: flag needs an argument: -limit", args)
+		}
+	})
+
 	s.Run("any other text behind a flag is its value", func() {
 		for _, value := range []string{
 			"dry-run", "---dry-run", "--dry-run-x", "--dry-run-x=true", "---token=a", "--type", "-1", "-", "--", "",

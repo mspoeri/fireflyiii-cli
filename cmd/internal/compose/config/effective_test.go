@@ -552,6 +552,7 @@ func (s *UsageSuite) TestCLIUsage() {
 		s.Contains(out.String(), "Global flags:")
 		s.Contains(out.String(), "--config string\n        path to the YAML config file [env FIREFLY_CONFIG]\n")
 		s.Contains(out.String(), "--log-format string\n        log format: json or text (default text)")
+		s.Regexp(`(?m)^  --read-only\n        .*\[env FIREFLY_READ_ONLY\]$`, out.String())
 		s.NotContains(out.String(), "--short")
 	})
 
