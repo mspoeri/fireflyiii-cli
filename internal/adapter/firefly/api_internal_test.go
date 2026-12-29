@@ -674,6 +674,17 @@ func (s *APISuite) TestStreaming() {
 			s.Require().ErrorIs(err, errIdle)
 		})
 
+	call("without a timeout, an answer is read to its end after any pause", "first", 0,
+		func(_ context.CancelFunc, result port.FireflyResult, err error) {
+			s.Require().NoError(err)
+
+			data, err := io.ReadAll(result.Body)
+
+			s.Require().NoError(err)
+			s.Equal("firstrest", string(data))
+			s.Require().NoError(result.Body.Close())
+		})
+
 	call("a cancelled context is reported as such", "first", 0,
 		func(cancel context.CancelFunc, result port.FireflyResult, err error) {
 			s.Require().NoError(err)
