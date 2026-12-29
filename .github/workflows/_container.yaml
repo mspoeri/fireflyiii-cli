@@ -1,6 +1,6 @@
 ---
 name: Container
-# Packages the linux binaries from the release-dist artifact of the same run into the container image of every app for
+# Packages the linux binaries from the release-dist artifact of the same run into the container image for
 # linux/amd64 and linux/arm64, and optionally pushes it to GHCR as tree-<tree of the built commit>-<version>. Nothing
 # is compiled here, so binaries and images are the same build. The release promotes the image to the version tag
 # without rebuilding it.
@@ -25,13 +25,9 @@ on:
 
 jobs:
   image:
-    name: Image (${{ matrix.app }})
+    name: Image (ff3)
     runs-on: ubuntu-26.04
     timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix:
-        app: [ff3]
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -45,11 +41,6 @@ jobs:
       - name: Determine Tree
         id: tree
         run: echo "sha=$(cat build/tree.txt)" >> "${GITHUB_OUTPUT}"
-      - name: Determine Image Name
-        id: image
-        env:
-          APP: ${{ matrix.app }}
-        run: echo "name=ghcr.io/${GITHUB_REPOSITORY,,}/${APP}" >> "${GITHUB_OUTPUT}"
       - name: Setup Buildx
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
       - name: Login to GHCR
@@ -63,7 +54,7 @@ jobs:
         id: meta
         uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
         with:
-          images: ${{ steps.image.outputs.name }}
+          images: ghcr.io/${{ github.repository }}/ff3
           tags: |
             type=raw,value=tree-${{ steps.tree.outputs.sha }}-${{ inputs.version }},enable=${{ inputs.push }}
           # Without a value here, the action takes the license that GitHub shows for the default branch.
@@ -79,5 +70,3 @@ jobs:
           push: ${{ inputs.push }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
-          build-args: |
-            APP=${{ matrix.app }}

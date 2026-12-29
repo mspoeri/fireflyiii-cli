@@ -1,5 +1,5 @@
 MODULE      = $(shell go list -m)
-APPS        := ff3
+APP         := ff3
 BUILD_DIR   := build
 REPORTS_DIR := $(BUILD_DIR)/reports
 BIN_DIR     := $(BUILD_DIR)/bin
@@ -196,36 +196,28 @@ firefly-down: ## Remove the Firefly III of firefly-up with its PostgreSQL and ne
 ##@ Build
 
 .PHONY: build
-build: ## Build the host binaries into build/bin.
+build: ## Build the host binary into build/bin.
 	@mkdir -p $(BIN_DIR)
-	@for app in $(APPS); do \
-		echo "build $(BIN_DIR)/$$app"; \
-		CGO_ENABLED=0 go build -trimpath -ldflags "$(LDFLAGS)" -o $(BIN_DIR)/$$app ./cmd/$$app || exit 1; \
-	done
+	CGO_ENABLED=0 go build -trimpath -ldflags "$(LDFLAGS)" -o $(BIN_DIR)/$(APP) ./cmd/$(APP)
 
 .PHONY: dist
-dist: ## Cross-compile all apps for linux and darwin on amd64 and arm64 into build/dist.
+dist: ## Cross-compile for linux and darwin on amd64 and arm64 into build/dist.
 	@mkdir -p $(DIST_DIR)
 	@# Without -buildvcs=false, Go writes the checked-out commit into the binaries. For a release that is the temporary
 	@# merge commit of the pull request, so nobody could build the same files from the tag.
 	@for platform in $(DIST_PLATFORMS); do \
 		os=$${platform%/*}; arch=$${platform#*/}; \
-		for app in $(APPS); do \
-			echo "build $(DIST_DIR)/$${app}_$${os}_$${arch}"; \
-			CGO_ENABLED=0 GOOS=$$os GOARCH=$$arch go build -trimpath -buildvcs=false -ldflags "$(LDFLAGS)" \
-				-o $(DIST_DIR)/$${app}_$${os}_$${arch} ./cmd/$$app || exit 1; \
-		done; \
+		echo "build $(DIST_DIR)/$(APP)_$${os}_$${arch}"; \
+		CGO_ENABLED=0 GOOS=$$os GOARCH=$$arch go build -trimpath -buildvcs=false -ldflags "$(LDFLAGS)" \
+			-o $(DIST_DIR)/$(APP)_$${os}_$${arch} ./cmd/$(APP) || exit 1; \
 	done
 
 .PHONY: docker
 docker: DIST_PLATFORMS = $(subst $(comma), ,$(PLATFORM))
-docker: dist ## Build the linux binaries and the container images (host platform, loaded into the local daemon).
+docker: dist ## Build the linux binaries and the container image (host platform, loaded into the local daemon).
 	@$(MAKE) --no-print-directory images
 
 .PHONY: images
-images: ## Package the existing linux binaries in build/dist into container images, tagged <VERSION> and local.
-	@for app in $(APPS); do \
-		echo "build image $(IMAGE_PREFIX)/$$app:$(VERSION)"; \
-		docker buildx build --platform $(PLATFORM) --build-arg APP=$$app \
-			-t $(IMAGE_PREFIX)/$$app:$(VERSION) -t $(IMAGE_PREFIX)/$$app:local $(DOCKER_FLAGS) . || exit 1; \
-	done
+images: ## Package the existing linux binaries in build/dist into a container image, tagged <VERSION> and local.
+	docker buildx build --platform $(PLATFORM) \
+		-t $(IMAGE_PREFIX)/$(APP):$(VERSION) -t $(IMAGE_PREFIX)/$(APP):local $(DOCKER_FLAGS) .
