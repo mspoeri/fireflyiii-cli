@@ -273,7 +273,7 @@ func (s *PiggyBanksSuite) TestListEvent() {
 	shared := s.env.shared
 
 	// The event comes from changing current_amount through `piggy-banks update` (docs/development.md, "Writing
-	// end-to-end tests"), here sent through the API.
+	// contract tests"), here sent through the API.
 	s.Run("list-event contains the event of the change of the saved amount", func() {
 		account := s.fundedAccount(shared)
 		id := s.storePiggyBank(shared, account)

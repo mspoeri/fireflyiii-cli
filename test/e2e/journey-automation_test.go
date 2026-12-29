@@ -7,7 +7,7 @@ type AutomationSuite struct {
 	groupSuite
 }
 
-// TestRule uses a fresh instance, because firing a rule changes journals (docs/development.md, "Writing end-to-end
+// TestRule uses a fresh instance, because firing a rule changes journals (docs/development.md, "Writing contract
 // tests").
 func (s *AutomationSuite) TestRule() {
 	fresh := s.env.fresh(s.T())

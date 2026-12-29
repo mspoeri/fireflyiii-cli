@@ -3,7 +3,7 @@
 package e2e_test
 
 // AvailableBudgetsSuite covers the available-budgets group. The API cannot create an available budget
-// (docs/development.md, "Writing end-to-end tests"), but 6.7.23 creates the one of a month before it answers the
+// (docs/development.md, "Writing contract tests"), but 6.7.23 creates the one of a month before it answers the
 // request that stores the first budget limit in that month. Every test stores such a limit on its own budget through
 // the API, in months of 2032 that no other test of the run uses.
 type AvailableBudgetsSuite struct {

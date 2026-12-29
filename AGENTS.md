@@ -14,18 +14,21 @@
   them. Never bypass it with `--no-verify`. It checks the working tree, not the index. Git does not run it for the
   commits of `git rebase`, `git cherry-pick` and `git revert`: run both once afterwards, and also when you report
   changes as done without committing.
-- Go changes (including `go.mod` and `test/e2e`) are done when the hook passes, `make generate fmt integration-test
-  vuln build` passes, `make generate` changes no file, and `make docker e2e-test` passes; the last one also applies
-  to `Dockerfile` changes. CI runs e2e only on pull requests that are ready for review, not on drafts, and
-  turns the pull request back into a draft when they fail. The local run needs Docker; without Docker, say that e2e
-  did not run instead of reporting done.
+- Go changes (including `go.mod` and `test/e2e`) are done when the hook passes, `make generate fmt integration-test vuln
+  build` passes, `make generate` changes no file, and `make contract-test docker e2e-test` passes; `Dockerfile` changes
+  need only `make docker e2e-test`. CI runs e2e only on pull requests that are ready for review, not on drafts, and
+  turns the pull request back into a draft when they fail. The contract and e2e tests need Docker; without Docker, say
+  that they did not run instead of reporting done.
 - Changes to workflows, YAML, Markdown or shell scripts also need `make lint-files`, the CI file linters (needs
   `npm`, `yamllint` and `shellcheck`). It lints only tracked YAML and shell files, so `git add` new ones first; new
   Markdown files are linted untracked.
 - Every test file carries a build tag (`unit`, `integration` or `e2e`), so plain `go test` finds no tests. One
   package: `go test -tags unit -race ./internal/cli/`. One suite method:
   `go test -tags unit -run TestCLI ./internal/cli/ -testify.m '^TestRun$'`.
-- The e2e tests in `test` run the container image. `make e2e-test` does not rebuild it, and every uncommitted
+- `test/e2e` holds two classes with the tag `e2e`: `TestContract` runs `ff3` as a program, which `make contract-test`
+  builds; `TestFirefly` and `TestCLISuite` run the container image. docs/development.md "Tests" says where a test
+  belongs.
+- The e2e tests run the container image. `make e2e-test` does not rebuild it, and every uncommitted
   state shares one `-dirty` image tag, so a stale image passes silently: always run `make docker e2e-test` together.
   One test against a given image:
   `E2E_CLI_IMAGE=<image> go test -tags e2e -count=1 -run 'TestCLISuite/TestCommands' ./test/e2e/`.

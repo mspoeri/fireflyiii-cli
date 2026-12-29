@@ -34,7 +34,7 @@ const (
 
 // DataSuite covers the data group. The exports only read, so they run on the shared instance and look for the test's
 // own rows. `data bulk-update-transactions`, `data destroy` and `data purge` change global state and run on one fresh
-// instance (docs/development.md, "Writing end-to-end tests").
+// instance (docs/development.md, "Writing contract tests").
 type DataSuite struct {
 	groupSuite
 }

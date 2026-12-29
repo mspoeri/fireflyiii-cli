@@ -12,7 +12,7 @@ const seededLinkType = "Related"
 
 // TransactionJournalsSuite covers the transaction-journals group. A journal is one split of a transaction group and
 // has no store of its own: it comes from a transaction the test stores through the API on its own asset account
-// (docs/development.md, "Writing end-to-end tests").
+// (docs/development.md, "Writing contract tests").
 type TransactionJournalsSuite struct {
 	groupSuite
 }
