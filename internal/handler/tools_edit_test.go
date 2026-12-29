@@ -6,7 +6,6 @@ import (
 	"context"
 	"io"
 	"log/slog"
-	"slices"
 	"strings"
 	"testing"
 
@@ -28,6 +27,8 @@ type editAPI struct {
 	// notUpdatable is that of the transaction.
 	notUpdatable error
 	queryErr     error
+	// names are those of all tags and all categories.
+	names []string
 	// errs holds errors by the name of the method.
 	errs map[string]error
 	got  []string
@@ -51,7 +52,7 @@ func (a *editAPI) called(method string) error {
 }
 
 func (a *editAPI) Names(context.Context, port.TextField) ([]string, error) {
-	return nil, a.called("Names")
+	return a.names, a.called("Names")
 }
 
 // editedSplit has a description with characters that HTML escapes.
@@ -394,20 +395,71 @@ func (s *ToolsEditSuite) TestErrors() {
 			"firefly api: tag names: unauthorized: Unauthenticated.; check FIREFLY_TOKEN")
 	})
 
-	s.Run("read-only mode reads nothing", func() {
-		s.readOnly = true
+	s.Run("a name that is there in another case is no usage error", func() {
+		s.api.names = []string{"Y"}
 
-		s.Require().ErrorIs(s.run(fullEdit(false)), apperror.ErrUsage)
+		err := s.run(fullEdit(false))
+
+		s.Require().NotErrorIs(err, apperror.ErrUsage)
+		s.Require().EqualError(err, `exists in another case: the tag "y" is there as "Y", use this spelling`)
+		s.Empty(s.out.String())
+	})
+
+	s.Run("read-only mode reads nothing, and comes before missing settings", func() {
+		s.readOnly = true
+		s.api.checkErr = port.ErrNotConfigured
+
+		s.Require().EqualError(s.run(fullEdit(false)), "usage error: tools edit-transactions: not allowed with "+
+			"--read-only, because it changes data, see 'ff3 help'")
+		s.Empty(s.api.got)
+	})
+
+	s.Run("nothing is read without the settings, also in a dry run", func() {
+		s.api.checkErr = port.ErrNotConfigured
+		for _, dryRun := range []bool{true, false} {
+			s.Require().ErrorIs(s.run(fullEdit(dryRun)), apperror.ErrConfig)
+		}
 		s.Empty(s.api.got)
 	})
 }
 
+// TestSpecs has everything that decides about the command line and the sections of the help. Texts must only be there.
 func (s *ToolsEditSuite) TestSpecs() {
+	flag := func(name string, kind cli.ParamKind, required bool) cli.ParamSpec {
+		return cli.ParamSpec{Flag: name, Name: name, Type: "string", Kind: kind, Required: required}
+	}
+	want := []cli.OperationSpec{
+		{
+			Group: "tools", Verb: "edit-transactions", OperationID: "updateTransaction", Changes: true, Tool: true,
+			Params: []cli.ParamSpec{
+				flag("query", cli.ParamString, true), flag("add-tag", cli.ParamList, false),
+				flag("remove-tag", cli.ParamList, false), flag("category", cli.ParamString, false),
+				flag("append-note", cli.ParamString, false),
+				{Flag: "expect", Name: "expect", Type: "integer", Kind: cli.ParamString, Guard: true},
+			},
+		},
+		{
+			Group: "tools", Verb: "link-transactions", OperationID: "storeTransactionLink", Changes: true, Tool: true,
+			Args:   []cli.ArgSpec{{Name: "from-id"}, {Name: "to-id"}},
+			Params: []cli.ParamSpec{flag("type", cli.ParamString, true)},
+		},
+	}
+
 	specs := handler.ToolSpecs()
 
-	s.True(slices.IsSortedFunc(specs, func(a, b cli.OperationSpec) int { return strings.Compare(a.Verb, b.Verb) }))
-	s.Equal("edit-transactions", specs[0].Verb)
-	for _, param := range specs[0].Params {
-		s.Equal(param.Name == "query", param.Required, param.Name)
+	for i := range specs {
+		spec := &specs[i]
+		s.NotEmpty(spec.Summary, spec.Verb)
+		s.Equal(spec.Verb == "edit-transactions", spec.Example != "", "the example of %s", spec.Verb)
+		spec.Summary, spec.Example = "", ""
+		for j := range spec.Args {
+			s.NotEmpty(spec.Args[j].Usage, spec.Args[j].Name)
+			spec.Args[j].Usage = ""
+		}
+		for j := range spec.Params {
+			s.NotEmpty(spec.Params[j].Usage, spec.Params[j].Name)
+			spec.Params[j].Usage = ""
+		}
 	}
+	s.Equal(want, specs)
 }
