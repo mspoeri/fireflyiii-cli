@@ -4,7 +4,11 @@ package e2e_test
 
 import (
 	"encoding/json"
+	"maps"
+	"net/http"
+	"net/url"
 	"slices"
+	"strings"
 )
 
 // insightTotal is the key of the single row of an insight without groups, which has no id.
@@ -313,6 +317,127 @@ func (s *InsightSuite) TestAccounts() {
 			s.Empty(s.insight(verb, "--accounts", d.source), verb)
 		}
 	})
+}
+
+// ofServer returns the rows of the own currency that the server itself answers for the insight at path in the month,
+// such as 2034-03, with the filter given as a query, for example "bills[]" and an id.
+func (s *InsightSuite) ofServer(path, month string, filter ...string) map[string]string {
+	s.T().Helper()
+
+	query := url.Values{"start": {month + "-01"}, "end": {month + "-31"}}
+	if len(filter) > 0 {
+		query[filter[0]] = filter[1:]
+	}
+	status, res := s.api(s.env.shared, http.MethodGet, "/v1/insight/"+path+"?"+query.Encode(), "")
+	s.Require().Equal(http.StatusOK, status, "%s: %v", path, res)
+
+	return s.differences(s.inCurrency(s.items(res), s.data.currency))
+}
+
+// TestAccountTypes books on accounts of every type in May 2034, which no other test uses. ff3 refuses the types that
+// the server ignores, so what the server does with them is read without ff3.
+func (s *InsightSuite) TestAccountTypes() {
+	f, d := s.env.shared, s.data
+	loan, debt := s.storeLiability(f, "loan", d.currency), s.storeLiability(f, "debt", d.currency)
+	mortgage, shop := s.storeLiability(f, "mortgage", d.currency), s.storeExpenseAccount(f)
+	employer := s.storeRevenueAccount(f)
+	const month, day = "2034-05", "2034-05-10"
+	s.book(f,
+		booking{"withdrawal", d.source, d.shop, day, "1", nil}, booking{"withdrawal", loan, d.shop, day, "2", nil},
+		booking{"withdrawal", debt, d.shop, day, "4", nil}, booking{"withdrawal", mortgage, d.shop, day, "8", nil},
+		booking{"withdrawal", d.source, shop, day, "16", nil},
+		booking{"deposit", d.employer, d.source, day, "1", nil}, booking{"deposit", d.employer, loan, day, "2", nil},
+		booking{"deposit", employer, d.source, day, "16", nil},
+	)
+
+	s.Run("the server names the types as ff3 expects them", func() {
+		for id, want := range map[string]string{
+			d.source: "asset", loan: "liabilities", debt: "liabilities", mortgage: "liabilities", shop: "expense",
+			employer: "revenue",
+		} {
+			s.Equal(want, s.str(s.apiData(f, "/v1/accounts/"+id), "attributes", "type"))
+		}
+	})
+
+	for _, c := range []struct {
+		verb, path string
+		all        map[string]string
+		// applied are the sums by the account that filters them, ignored the types by the account.
+		applied map[string]map[string]string
+		ignored map[string]string
+	}{
+		{
+			verb: "expense-total", path: "expense/total", all: total("-31"),
+			applied: map[string]map[string]string{
+				d.source: total("-17"), loan: total("-2"), debt: total("-4"), mortgage: total("-8"),
+			},
+			ignored: map[string]string{shop: "expense", employer: "revenue"},
+		},
+		{
+			verb: "expense-expense", path: "expense/expense", all: map[string]string{d.shop: "-15", shop: "-16"},
+			applied: map[string]map[string]string{loan: {d.shop: "-2"}, shop: {shop: "-16"}},
+			ignored: map[string]string{employer: "revenue"},
+		},
+		{
+			verb: "income-revenue", path: "income/revenue", all: map[string]string{d.employer: "3", employer: "16"},
+			applied: map[string]map[string]string{loan: {d.employer: "2"}, employer: {employer: "16"}},
+			ignored: map[string]string{shop: "expense"},
+		},
+	} {
+		s.Run("the server ignores the types that "+c.verb+" does not take", func() {
+			s.Equal(c.all, s.ofServer(c.path, month))
+			for id, kind := range c.ignored {
+				s.Equal(c.all, s.ofServer(c.path, month, "accounts[]", id), kind)
+			}
+		})
+
+		s.Run(c.verb+" applies the types that it takes and refuses the others", func() {
+			ids := slices.Concat(slices.Sorted(maps.Keys(c.applied)), slices.Sorted(maps.Keys(c.ignored)))
+			var stdin strings.Builder
+			for _, id := range ids {
+				stdin.WriteString(`{"query":{"start":"` + month + `-01","end":"` + month + `-31","accounts[]":[` + id + "]}}\n")
+			}
+
+			res := s.runWith(f, cliInput{stdin: stdin.String()}, "insight", c.verb, "--batch")
+
+			lines := s.batch(res)
+			s.Require().Len(lines, len(ids), res.stdout)
+			for i, id := range ids {
+				if want, ok := c.applied[id]; ok {
+					s.Require().Equal("ok", lines[i].Result, lines[i].Error)
+					s.Equal(want, s.differences(s.inCurrency(s.items(s.decodeJSON(lines[i].Body)), d.currency)))
+
+					continue
+				}
+				s.Equal("invalid", lines[i].Result, "type %s", c.ignored[id])
+				s.Equal("invalid-request", lines[i].Kind)
+				s.Contains(lines[i].Error, c.ignored[id])
+			}
+		})
+	}
+}
+
+// TestMissingIDs has an ID that does not exist for every flag that ff3 checks.
+func (s *InsightSuite) TestMissingIDs() {
+	d := s.data
+	for _, c := range []struct {
+		verb, path, flag string
+		all              map[string]string
+	}{
+		{"expense-total", "expense/total", "accounts", total("-165")},
+		{"expense-budget", "expense/budget", "budgets", sums(d.budgets, "-25", "-3", "-2")},
+		{"expense-category", "expense/category", "categories", sums(d.categories, "-45", "-3", "-2")},
+		{"expense-bill", "expense/bill", "bills", sums(d.bills, "-15", "-3", "-2")},
+	} {
+		s.Run(c.verb+" refuses a missing ID in --"+c.flag+", which the server ignores", func() {
+			s.Equal(c.all, s.ofServer(c.path, "2034-03", c.flag+"[]", unknownID))
+
+			res := s.run(s.env.shared, "insight", c.verb, "--start", "2034-03-01", "--end", "2034-03-31",
+				"--"+c.flag, unknownID)
+
+			s.requireFailure(res, 1, `(?m)^error: .*--`+c.flag+`\b.*\b`+unknownID+`\b.*does not exist`)
+		})
+	}
 }
 
 func (s *InsightSuite) TestRows() {

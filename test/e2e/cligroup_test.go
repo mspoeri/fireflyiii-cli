@@ -921,6 +921,19 @@ func (s *groupSuite) storeRevenueAccount(f *firefly) string {
 	return s.str(s.apiStore(f, "/v1/accounts", body), "id")
 }
 
+// storeLiability creates a liability of the kind loan, debt or mortgage with a unique name in the currency on f through
+// the API, not the CLI, and returns its id.
+func (s *groupSuite) storeLiability(f *firefly, kind string, currency ownCurrency) string {
+	s.T().Helper()
+
+	body := s.jsonBody(map[string]string{
+		"name": "e2e " + kind + " " + randomSuffix(), "type": "liability", "liability_type": kind,
+		"liability_direction": "debit", "interest": "0", "interest_period": "monthly", "currency_id": currency.id,
+	})
+
+	return s.str(s.apiStore(f, "/v1/accounts", body), "id")
+}
+
 // booking is a transaction of one split between two existing accounts.
 type booking struct {
 	// kind is the transaction type: withdrawal, deposit or transfer.
