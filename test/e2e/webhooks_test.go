@@ -30,8 +30,8 @@ func webhookUpdateFields() []string {
 // unauthenticatedLine is the stderr line of a run on a webhook id that does not exist: 6.7.23 answers 401
 // `Unauthenticated.` instead of the 404 of the spec, also with the owner's valid token. The answer to a wrong token is
 // the same, so the hint names both.
-const unauthenticatedLine = `(?m)^error: firefly api: unauthorized: Unauthenticated\.; check FIREFLY_TOKEN, ` +
-	`or <id> if FIREFLY_TOKEN is right$`
+const unauthenticatedLine = `(?m)^error: firefly api: unauthorized: Unauthenticated\.; check the access token, ` +
+	`or <id> if the access token is right$`
 
 // WebhooksSuite covers the webhooks group. Webhooks belong to the owner, whom all suites share, so every test works
 // only on webhooks it created itself. They are inactive, so the transactions of other suites do not fire them, and
@@ -603,6 +603,6 @@ func (s *WebhooksSuite) TestUnauthenticated() {
 
 	s.Run("a wrong token of a command without an argument names only the token", func() {
 		s.requireFailure(s.runWith(shared, cliInput{env: wrongToken}, "webhooks", "list"), 1,
-			`(?m)^error: firefly api: unauthorized: Unauthenticated\.; check FIREFLY_TOKEN$`)
+			`(?m)^error: firefly api: unauthorized: Unauthenticated\.; check the access token$`)
 	})
 }

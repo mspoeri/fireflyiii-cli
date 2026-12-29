@@ -417,6 +417,9 @@ func TestFirefly(t *testing.T) {
 	t.Run("config-file", func(t *testing.T) {
 		suite.Run(t, &ConfigFileSuite{env: env})
 	})
+	t.Run("init", func(t *testing.T) {
+		suite.Run(t, &InitSuite{env: env})
+	})
 	t.Run("batch-example", func(t *testing.T) {
 		suite.Run(t, &BatchExampleSuite{env: env})
 	})
