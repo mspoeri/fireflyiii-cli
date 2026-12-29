@@ -51,9 +51,9 @@ func (s *OutcomeSuite) callOperation(
 
 		return &http.Response{StatusCode: status, Header: header, Body: body}, nil
 	})
-	table := sampleBindings()
+	table := client.Bindings()
 	table[declaresForm] = func() client.Binding {
-		b := sampleBindings()[declaresJSON]()
+		b := client.Bindings()[declaresJSON]()
 		b.Meta.Responses = []string{typeJSON, typeForm}
 
 		return b

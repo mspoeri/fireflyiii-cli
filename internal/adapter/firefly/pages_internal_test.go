@@ -45,9 +45,9 @@ func (p *pagedServer) RoundTrip(req *http.Request) (*http.Response, error) {
 	return resp, nil
 }
 
-// api returns an API with the sample operations that calls the server.
+// api returns an API that calls the server.
 func (p *pagedServer) api() *API {
-	return newAPI(slog.New(slog.DiscardHandler), Options{URL: testURL, Token: testToken}, p, sampleBindings())
+	return newAPI(slog.New(slog.DiscardHandler), Options{URL: testURL, Token: testToken}, p, client.Bindings())
 }
 
 type pageBody struct {
