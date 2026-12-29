@@ -771,6 +771,45 @@ func (s *WireSuite) TestMistakeBeforeReadOnly() {
 	}
 }
 
+// TestCutOffWarning has a list with a second page. The warning about it follows the settings of the log.
+func (s *WireSuite) TestCutOffWarning() {
+	const page = `{"data":[{"type":"categories","id":"1"}],"meta":{"pagination":{"total":2,"count":1,"per_page":1,` +
+		`"current_page":1,"total_pages":2}}}`
+	s.answer = func(int) string { return page }
+	list := func(settings ...string) string {
+		args := slices.Concat([]string{"--url", s.server.URL, "--token", "t0k3n"}, settings, []string{"categories", "list"})
+		stdout, stderr, err := s.runRaw(s.T().Context(), nil, args...)
+		s.Require().NoError(err, settings)
+		s.Equal([]string{page, ""}, strings.Split(stdout, "\n"), "%v: the log must not change the output", settings)
+
+		return stderr
+	}
+
+	s.Regexp(`^time=\S+ level=WARN msg="list is cut off" shown=1 total=2 hint="use --all for the whole list"\n$`, list())
+	s.Empty(list("--log-level", "error"))
+	var line object
+	s.Require().NoError(json.Unmarshal([]byte(list("--log-format", "json")), &line))
+	s.NotEmpty(line["time"])
+	delete(line, "time")
+	s.Equal(object{
+		"level": "WARN", "msg": "list is cut off", "shown": 1.0, "total": 2.0, "hint": "use --all for the whole list",
+	}, line)
+}
+
+// TestSearchWarnings searches in a batch. Each line with an operator that Firefly III ignores gets a warning, also if a
+// line before had the same one.
+func (s *WireSuite) TestSearchWarnings() {
+	const lines = `{"query":{"query":"tagg_is:a"}}` + "\n" + `{"query":{"query":"tag_is:a"}}` + "\n" +
+		`{"query":{"query":"tagg_is:b"}}` + "\n"
+
+	stdout, stderr, err := s.runRaw(s.T().Context(), strings.NewReader(lines),
+		"--url", s.server.URL, "--token", "t0k3n", "search", "transactions", "--batch")
+
+	s.Require().NoError(err)
+	s.Equal(3, strings.Count(stdout, `"result":"ok"`), stdout)
+	s.Regexp(`^(time=\S+ level=WARN msg="search operator ignored by Firefly III" operator=tagg_is\n){2}$`, stderr)
+}
+
 // brokenFile is a file on a disk that fails after the first part, but not before the server has got the request.
 type brokenFile struct {
 	first   io.Reader
