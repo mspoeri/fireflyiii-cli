@@ -9,10 +9,11 @@ Usage, from the root of the repository, with the reports of the test jobs in bui
   test-summary.py errors <suite>  one ::error command per failed test, for the log of the step
   test-summary.py badges          the values of the README badges as JSON. Fails if a report is missing, incomplete or
                                   contains a failure, so that no wrong number is published.
-where <suite> is unit, integration or e2e. Everything but the headings and summaries is collapsed.
+where <suite> is unit, integration, contract or e2e. Everything but the headings and summaries is collapsed.
 
-Environment: GITHUB_REPOSITORY, owner/name for the links (list, details, errors); CODE_RESULT and E2E_RESULT, results of
-the jobs that write the reports, optional. The thresholds come from the Makefile, which also applies them.
+Environment: GITHUB_REPOSITORY, owner/name for the links (list, details, errors); CODE_RESULT, CONTRACT_RESULT and
+E2E_RESULT, results of the jobs that write the reports, optional. The thresholds come from the Makefile, which also
+applies them.
 
 Needs Python 3.9 or newer and nothing outside of its standard library.
 
@@ -42,7 +43,9 @@ from html import unescape
 from pathlib import Path
 
 REPORTS = Path("build/reports")
-TITLES = {"unit": "Unit tests", "integration": "Integration tests", "e2e": "End-to-end tests"}
+TITLES = {"unit": "Unit tests", "integration": "Integration tests", "contract": "Contract tests",
+          "e2e": "End-to-end tests"}
+OWN_JOBS = {"contract": "CONTRACT_RESULT", "e2e": "E2E_RESULT"}  # Suites whose job does nothing else
 MEANINGS = {"passed": "Passed", "failed": "**Failed**", "empty": "**No test passed**", "skipped": "Did not run",
             "incomplete": "**Report incomplete**", "missing": "**No report**"}
 MAX_SUMMARY = 1_000_000  # Bytes; GitHub drops a summary above 1 MiB (1048576)
@@ -119,7 +122,7 @@ class Report:
 
     def __init__(self, suite):
         self.suite, self.cases, self.seconds, self.passed, self.failed, self.skipped = suite, [], 0, 0, 0, 0
-        job = os.environ.get("E2E_RESULT" if suite == "e2e" else "CODE_RESULT") or ""
+        job = os.environ.get(OWN_JOBS.get(suite, "CODE_RESULT")) or ""
         path = REPORTS / f"{suite}-tests.xml"
         if not path.exists():
             self.status = "skipped" if job in ("", "skipped") else "missing"
@@ -163,8 +166,8 @@ class Report:
             self.status = "failed"
         elif not self.passed:
             self.status = "empty"
-        # The e2e report can be from an earlier attempt of the run. The other suites share a result with the linters.
-        elif suite == "e2e" and job not in ("", "success"):
+        # The report can be from an earlier attempt of the run. The other suites share a result with the linters.
+        elif suite in OWN_JOBS and job not in ("", "success"):
             self.status = "job " + ("failed" if job == "failure" else job)
         else:
             self.status = "passed"

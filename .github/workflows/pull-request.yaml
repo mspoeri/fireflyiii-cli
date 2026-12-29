@@ -212,6 +212,7 @@ jobs:
     needs: [files, code, commits, version, dist, contract, e2e, container]
     env:
       CODE_RESULT: ${{ needs.code.result }}
+      CONTRACT_RESULT: ${{ needs.contract.result }}
       E2E_RESULT: ${{ needs.e2e.result }}
     steps:
       - name: Verify all needed jobs succeeded
@@ -294,6 +295,13 @@ jobs:
         run: |
           python3 .github/scripts/test-summary.py list integration >> "${GITHUB_STEP_SUMMARY}"
           python3 .github/scripts/test-summary.py errors integration
+      - name: Summarize Contract Tests
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        timeout-minutes: 1
+        run: |
+          python3 .github/scripts/test-summary.py list contract >> "${GITHUB_STEP_SUMMARY}"
+          python3 .github/scripts/test-summary.py errors contract
       - name: Summarize E2E Tests
         if: ${{ !cancelled() }}
         continue-on-error: true
