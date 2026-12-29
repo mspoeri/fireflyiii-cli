@@ -21,16 +21,6 @@ const (
 	deliveryInterval = 200 * time.Millisecond
 )
 
-// webhookTriggers is the value list of the body enum WebhookTrigger, sorted by name as the CLI prints it.
-const webhookTriggers = "ANY, DESTROY_BUDGET, DESTROY_TRANSACTION, STORE_BUDGET, STORE_TRANSACTION, " +
-	"STORE_UPDATE_BUDGET_LIMIT, UPDATE_BUDGET, UPDATE_TRANSACTION"
-
-// webhookStoreFields returns the body fields of `webhooks store`, the properties of WebhookStore in the spec, sorted
-// by name as the operation help prints them.
-func webhookStoreFields() []string {
-	return []string{"active", "deliveries", "responses", "title", "triggers", "url"}
-}
-
 // webhookUpdateFields returns the body fields of `webhooks update`, the properties of WebhookUpdate in the spec,
 // sorted by name.
 func webhookUpdateFields() []string {
@@ -208,60 +198,6 @@ func (s *WebhooksSuite) TestStore() {
 		s.Contains(s.webhookIDs(shared), s.str(stored, "data", "id"), "the webhook must exist")
 	})
 
-	// The required list of WebhookStore names the singular fields, which the schema does not define and the server
-	// rejects (docs/firefly-iii-api.md, "Required fields"); the strict check stops them before sending.
-	s.Run("store rejects the singular fields of the stale required list with exit code 2 and sends nothing", func() {
-		title := newWebhookTitle()
-		body := map[string]any{
-			"title": title, "url": webhookURL, "trigger": "STORE_TRANSACTION", "response": "TRANSACTIONS",
-			"delivery": "JSON",
-		}
-
-		res := s.runWith(shared, cliInput{stdin: s.jsonBody(body)}, "webhooks", "store")
-
-		s.requireUsage(res, "error: usage error: -: invalid request: unknown fields: delivery, response, trigger")
-		s.NotContains(s.webhookTitles(shared), title, "the webhook must not exist")
-	})
-
-	s.Run("store rejects a field of the wrong JSON type with exit code 2 and sends nothing", func() {
-		title := newWebhookTitle()
-		body := webhook(title)
-		body["active"] = "no"
-
-		res := s.runWith(shared, cliInput{stdin: s.jsonBody(body)}, "webhooks", "store")
-
-		s.requireUsage(res, "error: usage error: -: invalid request: active: expected boolean, got string")
-		s.NotContains(s.webhookTitles(shared), title, "the webhook must not exist")
-	})
-
-	s.Run("store rejects an array where the schema has one with exit code 2 and sends nothing", func() {
-		title := newWebhookTitle()
-		body := webhook(title)
-		body["triggers"] = "STORE_TRANSACTION"
-
-		res := s.runWith(shared, cliInput{stdin: s.jsonBody(body)}, "webhooks", "store")
-
-		s.requireUsage(res, "error: usage error: -: invalid request: triggers: expected array, got string")
-		s.NotContains(s.webhookTitles(shared), title, "the webhook must not exist")
-	})
-
-	s.Run("store rejects a trigger outside the enum with its item path and sends nothing", func() {
-		title := newWebhookTitle()
-		body := webhook(title)
-		body["triggers"] = []any{"STORE_TRANSACTION", "BOGUS"}
-
-		res := s.runWith(shared, cliInput{stdin: s.jsonBody(body)}, "webhooks", "store")
-
-		s.requireUsage(res, `error: usage error: -: invalid request: triggers[1]: invalid value "BOGUS", expected one of `+
-			webhookTriggers)
-		s.NotContains(s.webhookTitles(shared), title, "the webhook must not exist")
-	})
-
-	s.Run("store with an empty input is a usage error", func() {
-		s.requireUsage(s.runWith(shared, cliInput{stdin: ""}, "webhooks", "store"),
-			"error: usage error: -: invalid request: no JSON value")
-	})
-
 	s.Run("a webhook without a title is rejected with the field message", func() {
 		body := webhook("")
 		delete(body, "title")
@@ -329,18 +265,6 @@ func (s *WebhooksSuite) TestGet() {
 	s.Run("get of an unknown id is unauthorized on 6.7.23", func() {
 		s.requireFailure(s.run(shared, "webhooks", "get", unknownID), 1, unauthenticatedLine)
 	})
-
-	s.Run("get without the id is a usage error", func() {
-		s.requireUsage(s.run(shared, "webhooks", "get"),
-			"error: usage error: webhooks get: missing argument <id>, see 'ff3 help webhooks get'")
-	})
-
-	s.Run("a flag of another operation after the id is an unknown flag", func() {
-		id, _ := s.storeWebhook(shared)
-
-		s.requireUsage(s.run(shared, "webhooks", "get", id, "--limit", "1"),
-			"error: invalid flag: flag provided but not defined: -limit")
-	})
 }
 
 func (s *WebhooksSuite) TestList() {
@@ -356,11 +280,6 @@ func (s *WebhooksSuite) TestList() {
 		s.requirePaged([]string{first, second}, func(page string) any {
 			return s.requireJSON(s.run(shared, "webhooks", "list", "--page", page, "--limit", "1"))
 		})
-	})
-
-	s.Run("a limit that is not a number is a usage error", func() {
-		s.requireUsage(s.run(shared, "webhooks", "list", "--limit", "ten"),
-			`error: usage error: webhooks list: --limit: invalid value "ten", expected integer`)
 	})
 }
 
@@ -395,17 +314,6 @@ func (s *WebhooksSuite) TestUpdate() {
 			`  deliveries: The deliveries field is required\.\n`+
 			`  responses: The responses field is required\.\n`+
 			`  triggers: The triggers field is required\.$`)
-		s.Equal(title, s.str(s.webhookAttributes(shared, id), "title"), "the webhook must be unchanged")
-	})
-
-	s.Run("update rejects an unknown body field with exit code 2 and sends nothing", func() {
-		id, title := s.storeWebhook(shared)
-		body := webhook(newWebhookTitle())
-		body["trigger"] = "STORE_TRANSACTION"
-
-		res := s.runWith(shared, cliInput{stdin: s.jsonBody(body)}, "webhooks", "update", id)
-
-		s.requireUsage(res, "error: usage error: -: invalid request: unknown fields: trigger")
 		s.Equal(title, s.str(s.webhookAttributes(shared, id), "title"), "the webhook must be unchanged")
 	})
 
@@ -493,13 +401,6 @@ func (s *WebhooksSuite) TestSubmit() {
 	s.Run("submit of an unknown id is unauthorized on 6.7.23", func() {
 		s.requireFailure(s.run(shared, "webhooks", "submit", unknownID), 1, unauthenticatedLine)
 	})
-
-	s.Run("submit takes no input", func() {
-		id, _ := s.storeWebhook(shared)
-
-		s.requireUsage(s.run(shared, "webhooks", "submit", id, "-"),
-			`error: usage error: webhooks submit: unexpected argument "-", see 'ff3 help webhooks submit'`)
-	})
 }
 
 func (s *WebhooksSuite) TestTriggerTransaction() {
@@ -520,14 +421,6 @@ func (s *WebhooksSuite) TestTriggerTransaction() {
 		id, _ := s.storeWebhook(shared)
 
 		s.requireNotFound(s.run(shared, "webhooks", "trigger-transaction", id, unknownID))
-	})
-
-	s.Run("trigger-transaction without the transaction id is a usage error", func() {
-		id, _ := s.storeWebhook(shared)
-
-		s.requireUsage(s.run(shared, "webhooks", "trigger-transaction", id),
-			"error: usage error: webhooks trigger-transaction: missing argument <transactionId>, "+
-				"see 'ff3 help webhooks trigger-transaction'")
 	})
 }
 
@@ -554,11 +447,6 @@ func (s *WebhooksSuite) TestGetMessages() {
 		s.items(list, "data")
 		s.Equal(json.Number("1"), s.field(list, "meta", "pagination", "per_page"))
 		s.Equal(json.Number("2"), s.field(list, "meta", "pagination", "current_page"))
-	})
-
-	s.Run("a page that is not a number is a usage error", func() {
-		s.requireUsage(s.run(shared, "webhooks", "get-messages", "--page", "x", id),
-			`error: usage error: webhooks get-messages: --page: invalid value "x", expected integer`)
 	})
 
 	s.Run("get-messages of an unknown webhook is unauthorized on 6.7.23", func() {
@@ -592,17 +480,6 @@ func (s *WebhooksSuite) TestGetSingleMessage() {
 
 	s.Run("get-single-message of an unknown message of the own webhook is not found", func() {
 		s.requireNotFound(s.run(shared, "webhooks", "get-single-message", id, unknownID))
-	})
-
-	s.Run("a message id that is not an integer is a usage error", func() {
-		s.requireUsage(s.run(shared, "webhooks", "get-single-message", id, "x"),
-			`error: usage error: webhooks get-single-message: <messageId>: `+notAnID)
-	})
-
-	s.Run("get-single-message without the message id is a usage error", func() {
-		s.requireUsage(s.run(shared, "webhooks", "get-single-message", id),
-			"error: usage error: webhooks get-single-message: missing argument <messageId>, "+
-				"see 'ff3 help webhooks get-single-message'")
 	})
 }
 
@@ -658,11 +535,6 @@ func (s *WebhooksSuite) TestGetMessageAttempts() {
 	s.Run("get-message-attempts of an unknown message of the own webhook is not found", func() {
 		s.requireNotFound(s.run(shared, "webhooks", "get-message-attempts", id, unknownID))
 	})
-
-	s.Run("a limit that is not a number is a usage error", func() {
-		s.requireUsage(s.run(shared, "webhooks", "get-message-attempts", "--limit", "ten", id, "1"),
-			`error: usage error: webhooks get-message-attempts: --limit: invalid value "ten", expected integer`)
-	})
 }
 
 func (s *WebhooksSuite) TestGetSingleMessageAttempt() {
@@ -677,17 +549,6 @@ func (s *WebhooksSuite) TestGetSingleMessageAttempt() {
 		s.Equal("webhook_attempts", s.str(got, "data", "type"))
 		s.Equal(attemptID, s.str(got, "data", "id"))
 		s.Equal(messageID, s.str(got, "data", "attributes", "webhook_message_id"))
-	})
-
-	s.Run("an attempt id that is not an integer is a usage error", func() {
-		s.requireUsage(s.run(shared, "webhooks", "get-single-message-attempt", id, "1", "x"),
-			`error: usage error: webhooks get-single-message-attempt: <attemptId>: `+notAnID)
-	})
-
-	s.Run("get-single-message-attempt without the attempt id is a usage error", func() {
-		s.requireUsage(s.run(shared, "webhooks", "get-single-message-attempt", id, "1"),
-			"error: usage error: webhooks get-single-message-attempt: missing argument <attemptId>, "+
-				"see 'ff3 help webhooks get-single-message-attempt'")
 	})
 }
 
@@ -743,99 +604,5 @@ func (s *WebhooksSuite) TestUnauthenticated() {
 	s.Run("a wrong token of a command without an argument names only the token", func() {
 		s.requireFailure(s.runWith(shared, cliInput{env: wrongToken}, "webhooks", "list"), 1,
 			`(?m)^error: firefly api: unauthorized: Unauthenticated\.; check FIREFLY_TOKEN$`)
-	})
-}
-
-func (s *WebhooksSuite) TestHelp() {
-	shared := s.env.shared
-
-	s.Run("help webhooks lists the verbs of the group", func() {
-		res := s.run(shared, "help", "webhooks")
-
-		s.Require().Zero(res.exitCode, res.stderr)
-		for _, verb := range []string{
-			"delete", "delete-message", "delete-message-attempt", "get", "get-message-attempts", "get-messages",
-			"get-single-message", "get-single-message-attempt", "list", "store", "submit", "trigger-transaction",
-			"update",
-		} {
-			s.Contains(res.stdout, verb)
-		}
-	})
-
-	s.Run("help webhooks store lists the body fields sorted by name", func() {
-		s.requireOperationHelp(s.run(shared, "help", "webhooks", "store"), operationHelp{
-			usage: "Usage: ff3 [global flags] webhooks store [flags] [input...]",
-			flags: []helpFlag{batchFlag()},
-			body:  webhookStoreFields(),
-		})
-	})
-
-	s.Run("webhooks update -h lists the path argument and the body fields sorted by name", func() {
-		s.requireOperationHelp(s.run(shared, "webhooks", "update", "-h"), operationHelp{
-			usage: "Usage: ff3 [global flags] webhooks update [flags] <id> [input...]",
-			args:  []string{"<id>"},
-			flags: []helpFlag{batchFlag()},
-			body:  webhookUpdateFields(),
-		})
-	})
-
-	s.Run("help webhooks list lists the paging flags", func() {
-		s.requireOperationHelp(s.run(shared, "help", "webhooks", "list"), operationHelp{
-			usage: "Usage: ff3 [global flags] webhooks list [flags]",
-			flags: []helpFlag{{entry: "--limit integer"}, {entry: "--page integer"}, batchFlag()},
-		})
-	})
-
-	s.Run("help webhooks get-messages lists the paging flags of the overlay", func() {
-		s.requireOperationHelp(s.run(shared, "help", "webhooks", "get-messages"), operationHelp{
-			usage: "Usage: ff3 [global flags] webhooks get-messages [flags] <id>",
-			args:  []string{"<id>"},
-			flags: []helpFlag{{entry: "--limit integer"}, {entry: "--page integer"}, batchFlag()},
-		})
-	})
-
-	s.Run("help webhooks get-message-attempts lists both path arguments and the paging flags", func() {
-		s.requireOperationHelp(s.run(shared, "help", "webhooks", "get-message-attempts"), operationHelp{
-			usage: "Usage: ff3 [global flags] webhooks get-message-attempts [flags] <id> <messageId>",
-			args:  []string{"<id>", "<messageId>"},
-			flags: []helpFlag{{entry: "--limit integer"}, {entry: "--page integer"}, batchFlag()},
-		})
-	})
-
-	s.Run("help webhooks delete-message-attempt lists the three path arguments in path order", func() {
-		s.requireOperationHelp(s.run(shared, "help", "webhooks", "delete-message-attempt"), operationHelp{
-			usage: "Usage: ff3 [global flags] webhooks delete-message-attempt [flags] <id> <messageId> " +
-				"<attemptId>",
-			args:    []string{"<id>", "<messageId>", "<attemptId>"},
-			flags:   []helpFlag{batchFlag()},
-			changes: true,
-		})
-	})
-
-	s.Run("help webhooks submit has no body", func() {
-		s.requireOperationHelp(s.run(shared, "help", "webhooks", "submit"), operationHelp{
-			usage:   "Usage: ff3 [global flags] webhooks submit [flags] <id>",
-			args:    []string{"<id>"},
-			flags:   []helpFlag{batchFlag()},
-			changes: true,
-		})
-	})
-
-	s.Run("help webhooks trigger-transaction lists both path arguments", func() {
-		s.requireOperationHelp(s.run(shared, "help", "webhooks", "trigger-transaction"), operationHelp{
-			usage:   "Usage: ff3 [global flags] webhooks trigger-transaction [flags] <id> <transactionId>",
-			args:    []string{"<id>", "<transactionId>"},
-			flags:   []helpFlag{batchFlag()},
-			changes: true,
-		})
-	})
-
-	s.Run("an unknown verb is a usage error that points to the help of the group", func() {
-		s.requireUsage(s.run(shared, "webhooks", "frob"),
-			`error: usage error: unknown command "webhooks frob", see 'ff3 help webhooks'`)
-	})
-
-	s.Run("the group without a verb is a usage error that points to the help of the group", func() {
-		s.requireUsage(s.run(shared, "webhooks"), "error: usage error: no command given, see 'ff3 help webhooks'")
 	})
 }

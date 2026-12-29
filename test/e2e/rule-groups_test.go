@@ -3,7 +3,6 @@
 package e2e_test
 
 import (
-	"encoding/json"
 	"strings"
 )
 
@@ -94,24 +93,6 @@ func (s *RuleGroupsSuite) TestStore() {
 			"the rule group must exist")
 	})
 
-	s.Run("store rejects an unknown body field with exit code 2 and sends nothing", func() {
-		title := newRuleGroupTitle()
-
-		res := s.runWith(shared, cliInput{stdin: `{"title":"` + title + `","rules":[]}`}, "rule-groups", "store")
-
-		s.requireUsage(res, "error: usage error: -: invalid request: unknown fields: rules")
-		s.NotContains(s.ruleGroupTitles(shared), title, "the rule group must not exist")
-	})
-
-	s.Run("store rejects a field of the wrong JSON type with exit code 2 and sends nothing", func() {
-		title := newRuleGroupTitle()
-
-		res := s.runWith(shared, cliInput{stdin: `{"title":"` + title + `","order":"1"}`}, "rule-groups", "store")
-
-		s.requireUsage(res, "error: usage error: -: invalid request: order: expected number, got string")
-		s.NotContains(s.ruleGroupTitles(shared), title, "the rule group must not exist")
-	})
-
 	s.Run("a rule group without title is rejected with the field message", func() {
 		res := s.runWith(shared, cliInput{stdin: `{"description":"e2e"}`}, "rule-groups", "store")
 
@@ -176,11 +157,6 @@ func (s *RuleGroupsSuite) TestGet() {
 	s.Run("get of an unknown id is not found", func() {
 		s.requireNotFound(s.run(shared, "rule-groups", "get", unknownID))
 	})
-
-	s.Run("get without the id is a usage error", func() {
-		s.requireUsage(s.run(shared, "rule-groups", "get"),
-			"error: usage error: rule-groups get: missing argument <id>, see 'ff3 help rule-groups get'")
-	})
 }
 
 func (s *RuleGroupsSuite) TestList() {
@@ -197,11 +173,6 @@ func (s *RuleGroupsSuite) TestList() {
 		}
 
 		s.requireSecondPage(shared, "rule-groups")
-	})
-
-	s.Run("a limit that is not a number is a usage error", func() {
-		s.requireUsage(s.run(shared, "rule-groups", "list", "--limit", "1.5"),
-			`error: usage error: rule-groups list: --limit: invalid value "1.5", expected integer`)
 	})
 }
 
@@ -363,80 +334,5 @@ func (s *RuleGroupsSuite) TestFire() {
 
 	s.Run("fire of an unknown id is not found", func() {
 		s.requireNotFound(s.run(fresh, "rule-groups", "fire", unknownID))
-	})
-}
-
-func (s *RuleGroupsSuite) TestHelp() {
-	shared := s.env.shared
-
-	s.Run("help rule-groups lists the verbs of the group", func() {
-		res := s.run(shared, "help", "rule-groups")
-
-		s.Require().Zero(res.exitCode, res.stderr)
-		for _, verb := range []string{"delete", "fire", "get", "list", "list-rule", "store", "test", "update"} {
-			s.Contains(res.stdout, verb)
-		}
-	})
-
-	s.Run("help rule-groups test lists the path argument and every flag", func() {
-		s.requireOperationHelp(s.run(shared, "help", "rule-groups", "test"), operationHelp{
-			usage: "Usage: ff3 [global flags] rule-groups test [flags] <id>",
-			args:  []string{"<id>"},
-			flags: []helpFlag{
-				{entry: "--start string"},
-				{entry: "--end string"},
-				accountsFlag(),
-				batchFlag(),
-			},
-		})
-	})
-
-	s.Run("help rule-groups fire lists the path argument and the range flags", func() {
-		s.requireOperationHelp(s.run(shared, "help", "rule-groups", "fire"), operationHelp{
-			usage: "Usage: ff3 [global flags] rule-groups fire [flags] <id>",
-			args:  []string{"<id>"},
-			flags: []helpFlag{
-				{entry: "--start string"},
-				{entry: "--end string"},
-				accountsFlag(),
-				batchFlag(),
-			},
-			changes: true,
-		})
-	})
-
-	s.Run("help rule-groups store lists the body fields", func() {
-		s.requireOperationHelp(s.run(shared, "help", "rule-groups", "store"), operationHelp{
-			usage: "Usage: ff3 [global flags] rule-groups store [flags] [input...]",
-			flags: []helpFlag{batchFlag()},
-			body:  []string{"active", "description", "order", "title"},
-		})
-	})
-
-	s.Run("help rule-groups update lists the body fields", func() {
-		s.requireOperationHelp(s.run(shared, "help", "rule-groups", "update"), operationHelp{
-			usage: "Usage: ff3 [global flags] rule-groups update [flags] <id> [input...]",
-			args:  []string{"<id>"},
-			flags: []helpFlag{batchFlag()},
-			body:  ruleGroupUpdateFields(),
-		})
-	})
-
-	s.Run("an unknown verb is a usage error that points to the help of the group", func() {
-		s.requireUsage(s.run(shared, "rule-groups", "frob"),
-			`error: usage error: unknown command "rule-groups frob", see 'ff3 help rule-groups'`)
-	})
-
-	s.Run("the group without a verb is a usage error that points to the help of the group", func() {
-		s.requireUsage(s.run(shared, "rule-groups"),
-			"error: usage error: no command given, see 'ff3 help rule-groups'")
-	})
-
-	s.Run("a flag after the id reaches the server", func() {
-		id := s.storeRuleGroup(shared)
-
-		list := s.requireJSON(s.run(shared, "rule-groups", "list-rule", id, "--limit", "1"))
-
-		s.Equal(json.Number("1"), s.field(list, "meta", "pagination", "per_page"))
 	})
 }

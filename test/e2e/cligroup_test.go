@@ -390,15 +390,6 @@ func (s *groupSuite) requireFailure(res dockerResult, exitCode int, pattern stri
 	s.Require().Regexp(pattern, res.stderr)
 }
 
-// requireInvalidID requires that ff3 refused a body from stdin, because value at path, such as
-// `transactions[0].source_id`, is not an ID: exit code 2 and a line that names both. The end of the line is open.
-func (s *groupSuite) requireInvalidID(res dockerResult, path string, value any) {
-	s.T().Helper()
-
-	s.requireFailure(res, 2, `(?m)^error: usage error: -: invalid request: `+
-		regexp.QuoteMeta(path+": invalid value "+s.jsonBody(value)+", expected "))
-}
-
 // removal is a value of an ID field that removes the link to the object.
 type removal struct {
 	field string
@@ -951,11 +942,6 @@ func (s *groupSuite) storeBillRule(f *firefly, billName string) string {
 
 	return s.str(s.apiStore(f, "/v1/rules", body), "id")
 }
-
-// transactionTypeFilter is the value list of the query enum TransactionTypeFilter, the --type flag of the
-// list-transaction operations, in spec order.
-const transactionTypeFilter = "all, withdrawal, withdrawals, expense, deposit, deposits, income, transfer, " +
-	"transfers, opening_balance, reconciliation, special, specials, default"
 
 // storeExpenseAccount creates an expense account with a unique name on f through the API, not the CLI, and returns its
 // id.

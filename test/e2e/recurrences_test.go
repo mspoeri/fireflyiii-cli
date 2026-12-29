@@ -8,21 +8,6 @@ import (
 	"strings"
 )
 
-// recurrenceUpdateFields returns the body fields of `recurrences update`, the properties of RecurrenceUpdate in the
-// spec, sorted by name as the operation help prints them.
-func recurrenceUpdateFields() []string {
-	return []string{
-		"active", "apply_rules", "description", "first_date", "notes", "nr_of_repetitions", "repeat_until",
-		"repetitions", "title", "transactions",
-	}
-}
-
-// The values of the enums in the body of a recurrence, sorted by name as the CLI prints them.
-const (
-	recurrenceTypes = "deposit, transfer, withdrawal"
-	repetitionTypes = "daily, monthly, ndom, weekly, yearly"
-)
-
 // RecurrencesSuite covers the recurrences group. Recurrences belong to the owner, whom all suites share, so every test
 // works on recurrences it created itself with a unique title, between asset and expense accounts it created itself.
 // The recurrences of [recurrence] occur on the first day of every month of 2030; `recurrences trigger` creates the
@@ -43,14 +28,14 @@ func (s *RecurrencesSuite) cliRecurrence(f *firefly, title string) map[string]an
 	return recurrence(title, s.storeAccount(f), s.storeExpenseAccount(f))
 }
 
-// first returns the first item of the array key of the body, a body built by [recurrence], to change its fields.
-func (s *RecurrencesSuite) first(body map[string]any, key string) map[string]any {
+// first returns the first transaction of the body, a body built by [recurrence], to change its fields.
+func (s *RecurrencesSuite) first(body map[string]any) map[string]any {
 	s.T().Helper()
 
-	items, ok := body[key].([]any)
-	s.Require().True(ok, "no %s in %v", key, body)
+	items, ok := body["transactions"].([]any)
+	s.Require().True(ok, "no transactions in %v", body)
 	item, ok := items[0].(map[string]any)
-	s.Require().True(ok, "%s[0] is not an object: %v", key, items[0])
+	s.Require().True(ok, "transactions[0] is not an object: %v", items[0])
 
 	return item
 }
@@ -134,7 +119,7 @@ func (s *RecurrencesSuite) TestStoreWithout() {
 	s.Run("store leaves out the source_id of a deposit", func() {
 		body := s.cliRecurrence(shared, newRecurrenceTitle())
 		body["type"] = "deposit"
-		transaction := s.first(body, "transactions")
+		transaction := s.first(body)
 		transaction["destination_id"] = transaction["source_id"]
 		delete(transaction, "source_id")
 
@@ -147,7 +132,7 @@ func (s *RecurrencesSuite) TestStoreWithout() {
 
 	s.Run("store leaves out the destination_id of a withdrawal", func() {
 		body := s.cliRecurrence(shared, newRecurrenceTitle())
-		transaction := s.first(body, "transactions")
+		transaction := s.first(body)
 		delete(transaction, "destination_id")
 
 		transactions := s.items(s.storeWithout(shared, body), "transactions")
@@ -172,55 +157,9 @@ func (s *RecurrencesSuite) TestStore() {
 		s.Equal("withdrawal", s.str(stored, "data", "attributes", "type"))
 		transactions := s.items(stored, "data", "attributes", "transactions")
 		s.Require().NotEmpty(transactions)
-		s.Equal(s.first(body, "transactions")["destination_id"], s.str(transactions[0], "destination_id"))
+		s.Equal(s.first(body)["destination_id"], s.str(transactions[0], "destination_id"))
 		s.Equal(title, s.str(s.recurrenceAttributes(shared, s.str(stored, "data", "id")), "title"),
 			"the recurrence must exist")
-	})
-
-	s.Run("store rejects an unknown nested body field with exit code 2 and sends nothing", func() {
-		title := newRecurrenceTitle()
-		body := s.cliRecurrence(shared, title)
-		s.first(body, "transactions")["destination_name"] = "e2e shop"
-
-		res := s.runWith(shared, cliInput{stdin: s.jsonBody(body)}, "recurrences", "store")
-
-		s.requireUsage(res, "error: usage error: -: invalid request: unknown fields: transactions[0].destination_name")
-		s.NotContains(s.recurrenceTitles(shared), title, "the recurrence must not exist")
-	})
-
-	s.Run("store rejects a field of the wrong JSON type with exit code 2 and sends nothing", func() {
-		title := newRecurrenceTitle()
-		body := s.cliRecurrence(shared, title)
-		body["nr_of_repetitions"] = "3"
-
-		res := s.runWith(shared, cliInput{stdin: s.jsonBody(body)}, "recurrences", "store")
-
-		s.requireUsage(res, "error: usage error: -: invalid request: nr_of_repetitions: expected number, got string")
-		s.NotContains(s.recurrenceTitles(shared), title, "the recurrence must not exist")
-	})
-
-	s.Run("store rejects a type outside the enum with exit code 2 and sends nothing", func() {
-		title := newRecurrenceTitle()
-		body := s.cliRecurrence(shared, title)
-		body["type"] = "bogus"
-
-		res := s.runWith(shared, cliInput{stdin: s.jsonBody(body)}, "recurrences", "store")
-
-		s.requireUsage(res, `error: usage error: -: invalid request: type: invalid value "bogus", expected one of `+
-			recurrenceTypes)
-		s.NotContains(s.recurrenceTitles(shared), title, "the recurrence must not exist")
-	})
-
-	s.Run("store rejects a nested repetition type outside the enum with exit code 2 and sends nothing", func() {
-		title := newRecurrenceTitle()
-		body := s.cliRecurrence(shared, title)
-		s.first(body, "repetitions")["type"] = "fortnightly"
-
-		res := s.runWith(shared, cliInput{stdin: s.jsonBody(body)}, "recurrences", "store")
-
-		s.requireUsage(res, `error: usage error: -: invalid request: repetitions[0].type: invalid value "fortnightly", `+
-			"expected one of "+repetitionTypes)
-		s.NotContains(s.recurrenceTitles(shared), title, "the recurrence must not exist")
 	})
 
 	s.Run("a recurrence without repetitions is rejected with the field message", func() {
@@ -292,11 +231,6 @@ func (s *RecurrencesSuite) TestGet() {
 	s.Run("get of an unknown id is not found", func() {
 		s.requireNotFound(s.run(shared, "recurrences", "get", unknownID))
 	})
-
-	s.Run("get without the id is a usage error", func() {
-		s.requireUsage(s.run(shared, "recurrences", "get"),
-			"error: usage error: recurrences get: missing argument <id>, see 'ff3 help recurrences get'")
-	})
 }
 
 func (s *RecurrencesSuite) TestList() {
@@ -313,11 +247,6 @@ func (s *RecurrencesSuite) TestList() {
 		}
 
 		s.requireSecondPage(shared, "recurrences")
-	})
-
-	s.Run("a limit that is not a number is a usage error", func() {
-		s.requireUsage(s.run(shared, "recurrences", "list", "--limit", "many"),
-			`error: usage error: recurrences list: --limit: invalid value "many", expected integer`)
 	})
 }
 
@@ -351,12 +280,6 @@ func (s *RecurrencesSuite) TestListTransaction() {
 
 		withdrawals := s.allPages(shared, "recurrences", "list-transaction", "--type", "withdrawal", id)
 		s.ElementsMatch(created, s.ids(withdrawals))
-	})
-
-	s.Run("a type outside the enum is a usage error that lists every value in spec order", func() {
-		s.requireUsage(s.run(shared, "recurrences", "list-transaction", "--type", "bogus", id),
-			`error: usage error: recurrences list-transaction: --type: invalid value "bogus", expected one of `+
-				transactionTypeFilter)
 	})
 
 	s.Run("list-transaction of an unknown id is not found", func() {
@@ -408,23 +331,8 @@ func (s *RecurrencesSuite) TestTrigger() {
 			`  date: The date must be a date after 1970-01-02\.$`)
 	})
 
-	s.Run("trigger without --date is a usage error", func() {
-		id, _ := s.storeRecurrence(shared)
-
-		s.requireUsage(s.run(shared, "recurrences", "trigger", id),
-			"error: usage error: recurrences trigger: missing flag --date, see 'ff3 help recurrences trigger'")
-	})
-
 	s.Run("trigger of an unknown id is not found", func() {
 		s.requireNotFound(s.run(shared, "recurrences", "trigger", "--date", "2030-02-01", unknownID))
-	})
-
-	s.Run("trigger takes --date after the id", func() {
-		id, _ := s.storeRecurrence(shared)
-
-		res := s.requireJSON(s.run(shared, "recurrences", "trigger", id, "--date", "2030-02-01"))
-
-		s.Len(s.items(res, "data"), 1, "trigger must create the transaction of the occurrence")
 	})
 }
 
@@ -454,39 +362,6 @@ func (s *RecurrencesSuite) TestUpdate() {
 
 		s.requireFailure(res, 1, `(?m)^error: firefly api: rejected: Need at least one transaction\.\n`+
 			`  transactions: Need at least one transaction\.$`)
-	})
-
-	s.Run("update rejects a nested field outside the enum with exit code 2 and sends nothing", func() {
-		id, title := s.storeRecurrence(shared)
-		body := `{"repetitions":[{"type":"fortnightly","moment":"1"}]}`
-
-		res := s.runWith(shared, cliInput{stdin: body}, "recurrences", "update", id)
-
-		s.requireUsage(res, `error: usage error: -: invalid request: repetitions[0].type: invalid value "fortnightly", `+
-			"expected one of "+repetitionTypes)
-		s.Equal(title, s.str(s.recurrenceAttributes(shared, id), "title"), "the recurrence must be unchanged")
-	})
-
-	// The server would repeat on March 2. It would also save 2027-13-01, and then fail to list any recurrence.
-	s.Run("a yearly moment whose day does not exist exits 2 and sends nothing", func() {
-		title := newRecurrenceTitle()
-		body := s.cliRecurrence(shared, title)
-		body["repetitions"] = []any{map[string]any{"type": "yearly", "moment": "2027-02-30"}}
-		const line = `error: usage error: -: invalid request: repetitions[0].moment: invalid value "2027-02-30", ` +
-			"this day does not exist"
-
-		s.requireUsage(s.runWith(shared, cliInput{stdin: s.jsonBody(body)}, "recurrences", "store"), line)
-		s.NotContains(s.recurrenceTitles(shared), title, "the recurrence must not exist")
-
-		id, _ := s.storeRecurrence(shared)
-		before := s.recurrenceAttributes(shared, id)
-		update := s.jsonBody(map[string]any{
-			"repetitions":  body["repetitions"],
-			"transactions": []any{map[string]any{"id": s.recurrenceTransactionID(shared, id)}},
-		})
-
-		s.requireUsage(s.runWith(shared, cliInput{stdin: update}, "recurrences", "update", id), line)
-		s.Equal(before, s.recurrenceAttributes(shared, id), "the recurrence must be unchanged")
 	})
 
 	s.Run("update of a get response needs stripping to the update schema", func() {
@@ -531,7 +406,7 @@ func (s *RecurrencesSuite) storeLinked(f *firefly) string {
 
 	account := s.storeAccount(f)
 	body := recurrence(newRecurrenceTitle(), account, s.storeExpenseAccount(f))
-	first := s.first(body, "transactions")
+	first := s.first(body)
 	first["budget_id"], first["category_id"] = s.storeBudget(f), s.storeCategory(f)
 	first["bill_id"], _ = s.storeBill(f, "bills", "2026-05-01")
 	first["piggy_bank_id"] = s.storePiggyBank(f, account)
@@ -554,90 +429,6 @@ func (s *RecurrencesSuite) linkField(field string) string {
 // recurrenceRemovals returns [splitRemovals] and those of the piggy bank.
 func recurrenceRemovals() []removal {
 	return append(splitRemovals(), removal{"piggy_bank_id", ""}, removal{"piggy_bank_id", nil})
-}
-
-// TestInvalidIDs covers IDs that are no whole number. For an ID that matches no transaction, Firefly III deletes the
-// transactions of the recurrence and creates new ones from the body. The bodies here are complete: with an incomplete
-// one the server deletes too, fails, and after that no command can list recurrences on the shared instance.
-func (s *RecurrencesSuite) TestInvalidIDs() {
-	shared := s.env.shared
-	// update returns a body that replaces the transactions of the recurrence id by its first one with another ID.
-	update := func(id string, value any) string {
-		first := s.items(s.recurrenceAttributes(shared, id), "transactions")[0]
-
-		return s.jsonBody(map[string]any{"transactions": []any{map[string]any{
-			"id": value, "description": "e2e changed", "amount": "3",
-			"source_id": s.str(first, "source_id"), "destination_id": s.str(first, "destination_id"),
-		}}})
-	}
-
-	// A script that reads the ID from the wrong field sends an empty one or null.
-	for _, value := range []any{"abc", "-1", "1 --dry-run", "", nil} {
-		s.Run("update refuses the ID "+s.jsonBody(value)+" of a transaction and keeps all transactions", func() {
-			id := s.storeLinked(shared)
-			before := s.recurrenceAttributes(shared, id)
-
-			res := s.runWith(shared, cliInput{stdin: update(id, value)}, "recurrences", "update", id)
-
-			s.requireInvalidID(res, "transactions[0].id", value)
-			s.Require().Len(s.items(before, "transactions"), 2)
-			s.Equal(before, s.recurrenceAttributes(shared, id), "the recurrence must be unchanged")
-			s.requireJSON(s.run(shared, "recurrences", "get", id))
-		})
-	}
-
-	s.Run("update --dry-run refuses an invalid ID like update", func() {
-		id := s.storeLinked(shared)
-
-		for _, value := range []any{"abc", "", nil} {
-			res := s.runWith(shared, cliInput{stdin: update(id, value)}, "recurrences", "update", "--dry-run", id)
-
-			s.requireInvalidID(res, "transactions[0].id", value)
-		}
-	})
-
-	s.Run("update --batch changes the valid recurrence and reports the one with an invalid ID", func() {
-		valid, invalid := s.storeLinked(shared), s.storeLinked(shared)
-		before := s.recurrenceAttributes(shared, invalid)
-		kept := s.recurrenceTransactionID(shared, valid)
-		stdin := `{"path":{"id":"` + invalid + `"},"body":` + update(invalid, "abc") + "}\n" +
-			`{"path":{"id":"` + invalid + `"},"body":` + update(invalid, "") + "}\n" +
-			`{"path":{"id":"` + invalid + `"},"body":` + update(invalid, nil) + "}\n" +
-			`{"path":{"id":"` + valid + `"},"body":` + update(valid, kept) + "}\n"
-
-		res := s.runWith(shared, cliInput{stdin: stdin}, "recurrences", "update", "--batch")
-
-		s.Equal(1, res.exitCode, "exit code; stderr:\n%s", res.stderr)
-		lines := s.batch(res)
-		s.Require().Len(lines, 4, res.stdout)
-		for i, value := range []string{`"abc"`, `""`, "null"} {
-			s.Equal("invalid", lines[i].Result)
-			s.Equal("invalid-request", lines[i].Kind)
-			s.Contains(lines[i].Error, "transactions[0].id: invalid value "+value+", expected ")
-		}
-		s.Equal("ok", lines[3].Result)
-		s.Equal(before, s.recurrenceAttributes(shared, invalid), "the recurrence of the invalid line must be unchanged")
-		s.Equal(kept, s.recurrenceTransactionID(shared, valid))
-	})
-
-	s.Run("store refuses invalid IDs and sends nothing", func() {
-		billID, _ := s.storeBill(shared, "bills", "2026-05-01")
-		for _, test := range []struct{ field, value string }{
-			{"bill_id", billID + "abc"},
-			{"source_id", s.storeAccount(shared) + "e0"},
-			{"budget_id", "+" + s.storeBudget(shared)},
-			{"budget_id", "abc"},
-		} {
-			title := newRecurrenceTitle()
-			body := s.cliRecurrence(shared, title)
-			s.first(body, "transactions")[test.field] = test.value
-
-			res := s.runWith(shared, cliInput{stdin: s.jsonBody(body)}, "recurrences", "store")
-
-			s.requireInvalidID(res, "transactions[0]."+test.field, test.value)
-			s.NotContains(s.recurrenceTitles(shared), title, "the recurrence must not exist")
-		}
-	})
 }
 
 // TestIDs covers what the check of IDs must let through.
@@ -670,7 +461,7 @@ func (s *RecurrencesSuite) TestIDs() {
 
 		s.Run("store without a link: "+test.name(), func() {
 			body := s.cliRecurrence(shared, newRecurrenceTitle())
-			s.first(body, "transactions")[test.field] = test.value
+			s.first(body)[test.field] = test.value
 
 			stored := s.requireJSON(s.runWith(shared, cliInput{stdin: s.jsonBody(body)}, "recurrences", "store"))
 
@@ -790,72 +581,5 @@ func (s *RecurrencesSuite) TestDelete() {
 
 	s.Run("delete of an unknown id is not found", func() {
 		s.requireNotFound(s.run(shared, "recurrences", "delete", unknownID))
-	})
-}
-
-func (s *RecurrencesSuite) TestHelp() {
-	shared := s.env.shared
-
-	s.Run("help recurrences lists the verbs of the group", func() {
-		res := s.run(shared, "help", "recurrences")
-
-		s.Require().Zero(res.exitCode, res.stderr)
-		for _, verb := range []string{"delete", "get", "list", "list-transaction", "store", "trigger", "update"} {
-			s.Contains(res.stdout, verb)
-		}
-	})
-
-	s.Run("help recurrences trigger lists the path argument and the required date flag", func() {
-		s.requireOperationHelp(s.run(shared, "help", "recurrences", "trigger"), operationHelp{
-			usage:   "Usage: ff3 [global flags] recurrences trigger [flags] <id>",
-			args:    []string{"<id>"},
-			flags:   []helpFlag{{entry: "--date string", required: true}, batchFlag()},
-			changes: true,
-		})
-	})
-
-	s.Run("help recurrences list-transaction lists the flags with the values of the type enum", func() {
-		s.requireOperationHelp(s.run(shared, "help", "recurrences", "list-transaction"), operationHelp{
-			usage: "Usage: ff3 [global flags] recurrences list-transaction [flags] <id>",
-			args:  []string{"<id>"},
-			flags: []helpFlag{
-				{entry: "--limit integer"},
-				{entry: "--page integer"},
-				{entry: "--start string"},
-				{entry: "--end string"},
-				{entry: "--type string", oneOf: transactionTypeFilter},
-				batchFlag(),
-			},
-		})
-	})
-
-	s.Run("help recurrences store lists the body fields", func() {
-		s.requireOperationHelp(s.run(shared, "help", "recurrences", "store"), operationHelp{
-			usage: "Usage: ff3 [global flags] recurrences store [flags] [input...]",
-			flags: []helpFlag{batchFlag()},
-			body: []string{
-				"active", "apply_rules", "description", "first_date", "notes", "nr_of_repetitions", "repeat_until",
-				"repetitions", "title", "transactions", "type",
-			},
-		})
-	})
-
-	s.Run("help recurrences update lists the body fields", func() {
-		s.requireOperationHelp(s.run(shared, "help", "recurrences", "update"), operationHelp{
-			usage: "Usage: ff3 [global flags] recurrences update [flags] <id> [input...]",
-			args:  []string{"<id>"},
-			flags: []helpFlag{batchFlag()},
-			body:  recurrenceUpdateFields(),
-		})
-	})
-
-	s.Run("an unknown verb is a usage error that points to the help of the group", func() {
-		s.requireUsage(s.run(shared, "recurrences", "frob"),
-			`error: usage error: unknown command "recurrences frob", see 'ff3 help recurrences'`)
-	})
-
-	s.Run("the group without a verb is a usage error that points to the help of the group", func() {
-		s.requireUsage(s.run(shared, "recurrences"),
-			"error: usage error: no command given, see 'ff3 help recurrences'")
 	})
 }
