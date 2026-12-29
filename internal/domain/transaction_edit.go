@@ -40,25 +40,14 @@ const (
 // SplitEdit is the change of one split.
 type SplitEdit struct {
 	State EditState
-	// ID is the ID of the transaction, JournalID the one of the split.
-	ID, JournalID string
-	Description   string
-	// Date and Amount are as Firefly III writes them.
-	Date, Amount string
-	// Tags, Category and Notes are nil if they do not change. All are nil if the transaction could not be read.
-	Tags            *TagsEdit
-	Category, Notes *TextEdit
+	// ID is the ID of the transaction.
+	ID string
+	// Before is the split before the change. If the transaction could not be read, it has only what the search tells.
+	Before port.StoredSplit
+	// Change holds the new values. It has none if the transaction could not be read.
+	Change port.SplitChange
 	// Err is the reason for [EditFailed] and [EditUnknown].
 	Err error
-}
-
-// TagsEdit holds the tags of a split before and after a change.
-type TagsEdit struct{ Old, New []string }
-
-// TextEdit holds a text before and after a change. Old is nil if there was none.
-type TextEdit struct {
-	Old *string
-	New string
 }
 
 // EditTransactions makes the same change in every split that a search finds, and passes the result for each split that
@@ -183,7 +172,7 @@ func (r *editRun) next(ctx context.Context, found *port.FoundTransaction) error 
 func (r *editRun) change(ctx context.Context, found *port.FoundTransaction) ([]SplitEdit, error) {
 	splits := make([]SplitEdit, 0, len(found.Splits))
 	for _, split := range found.Splits {
-		splits = append(splits, splitEdit(found.ID, split))
+		splits = append(splits, SplitEdit{ID: found.ID, Before: port.StoredSplit{Split: split}})
 	}
 	before, err := r.f.api.Transaction(ctx, found.ID)
 	if err == nil {
@@ -205,7 +194,11 @@ func (r *editRun) change(ctx context.Context, found *port.FoundTransaction) ([]S
 		return splits, nil
 	}
 	r.sent = true
-	after, err := r.f.api.UpdateTransaction(ctx, &before, splitChanges(splits))
+	changes := make([]port.SplitChange, 0, len(splits))
+	for i := range splits {
+		changes = append(changes, splits[i].Change)
+	}
+	after, err := r.f.api.UpdateTransaction(ctx, &before, changes)
 	switch {
 	case errors.Is(err, port.ErrTransport), errors.Is(err, port.ErrServer), errors.Is(err, port.ErrUnexpected),
 		errors.Is(err, port.ErrAnswer):

@@ -106,24 +106,24 @@ func optional(values []string) *string {
 // editLine returns the output for a split. It is a map, because its keys follow the names of the API. An error has the
 // keys that it has in the output of a batch, see [editFailure].
 func editLine(spec *cli.OperationSpec, edit *domain.SplitEdit) map[string]any {
-	changes := map[string]any{}
-	if edit.Tags != nil {
-		changes["tags"] = map[string][]string{"old": edit.Tags.Old, "new": edit.Tags.New}
+	before, change, changes := &edit.Before, &edit.Change, map[string]any{}
+	if change.Tags != nil {
+		changes["tags"] = oldNew(before.Tags, change.Tags)
 	}
-	if edit.Category != nil {
-		changes["category"] = textChange(edit.Category)
+	if change.Category != nil {
+		changes["category"] = oldNew(before.Category, change.Category)
 	}
-	if edit.Notes != nil {
-		changes["notes"] = textChange(edit.Notes)
+	if change.Notes != nil {
+		changes["notes"] = oldNew(before.Notes, change.Notes)
 	}
 	line := map[string]any{
 		"command":     spec.Group + " " + spec.Verb,
 		"result":      editResult(edit.State),
 		"id":          edit.ID,
-		"journal_id":  edit.JournalID,
-		"description": edit.Description,
-		"date":        edit.Date,
-		"amount":      edit.Amount,
+		"journal_id":  before.JournalID,
+		"description": before.Description,
+		"date":        before.Date,
+		"amount":      before.Amount,
 		"changes":     changes,
 	}
 	if edit.Err != nil {
@@ -152,9 +152,7 @@ func editFailure(err error) batchLine {
 	return failure
 }
 
-func textChange(edit *domain.TextEdit) map[string]any {
-	return map[string]any{"old": edit.Old, "new": edit.New}
-}
+func oldNew(before, after any) map[string]any { return map[string]any{"old": before, "new": after} }
 
 func editResult(state domain.EditState) string {
 	switch state {

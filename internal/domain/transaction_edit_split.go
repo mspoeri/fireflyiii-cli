@@ -1,6 +1,7 @@
 package domain
 
 import (
+	"cmp"
 	"fmt"
 	"slices"
 	"strconv"
@@ -98,19 +99,17 @@ func (w *edit) checkTags() error {
 func (w *edit) plan(before *port.Transaction, found []SplitEdit) []SplitEdit {
 	var changes []SplitEdit
 	for i := range found {
-		split := findSplit(before, found[i].JournalID)
-		change := splitEdit(before.ID, split.Split)
+		split := findSplit(before, found[i].Before.JournalID)
+		edit := SplitEdit{ID: before.ID, Before: *split, Change: port.SplitChange{JournalID: split.JournalID}}
 		if tags := w.newTags(split.Tags); !slices.Equal(tags, split.Tags) {
-			change.Tags = &TagsEdit{Old: split.Tags, New: tags}
+			edit.Change.Tags = tags
 		}
-		if w.category != "" && !isText(split.Category, w.category) {
-			change.Category = &TextEdit{Old: split.Category, New: w.category}
+		if w.category != "" && (split.Category == nil || *split.Category != w.category) {
+			edit.Change.Category = &w.category
 		}
-		if note, changed := w.newNote(split.Notes); changed {
-			change.Notes = &TextEdit{Old: split.Notes, New: note}
-		}
-		if change.Tags != nil || change.Category != nil || change.Notes != nil {
-			changes = append(changes, change)
+		edit.Change.Notes = w.newNote(split.Notes)
+		if edit.Change.Tags != nil || edit.Change.Category != nil || edit.Change.Notes != nil {
+			changes = append(changes, edit)
 		}
 	}
 
@@ -134,52 +133,23 @@ func (w *edit) newTags(old []string) []string {
 	return tags
 }
 
-// newNote returns the note after the change, and whether it changes. It does not if its last paragraphs are the text.
-func (w *edit) newNote(old *string) (string, bool) {
+// newNote returns the note after the change, or nil if it does not change: its last paragraphs are the text already.
+func (w *edit) newNote(old *string) *string {
 	if w.note == "" {
-		return "", false
+		return nil
 	}
-	text := ""
+	note := w.note
 	if old != nil {
-		text = w.rules.StoredText(port.TextNote, *old)
-	}
-	switch {
-	case text == "":
-		return w.note, true
-	case text == w.note, strings.HasSuffix(text, paragraphBreak+w.note):
-		return "", false
-	default:
-		return text + paragraphBreak + w.note, true
-	}
-}
-
-func isText(value *string, text string) bool { return value != nil && *value == text }
-
-// splitEdit returns which split it is, without a change.
-func splitEdit(id string, split port.Split) SplitEdit {
-	return SplitEdit{
-		ID: id, JournalID: split.JournalID, Description: split.Description, Date: split.Date, Amount: split.Amount,
-	}
-}
-
-// splitChanges returns the new values of the splits. Tags that change are never nil, also if none is left.
-func splitChanges(edits []SplitEdit) []port.SplitChange {
-	changes := make([]port.SplitChange, 0, len(edits))
-	for i := range edits {
-		change := port.SplitChange{JournalID: edits[i].JournalID}
-		if edits[i].Tags != nil {
-			change.Tags = edits[i].Tags.New
+		text := w.rules.StoredText(port.TextNote, *old)
+		if text == w.note || strings.HasSuffix(text, paragraphBreak+w.note) {
+			return nil
 		}
-		if edits[i].Category != nil {
-			change.Category = &edits[i].Category.New
+		if text != "" {
+			note = text + paragraphBreak + w.note
 		}
-		if edits[i].Notes != nil {
-			change.Notes = &edits[i].Notes.New
-		}
-		changes = append(changes, change)
 	}
 
-	return changes
+	return &note
 }
 
 // findSplit returns the split with the journal ID, or nil if there is none.
@@ -196,8 +166,8 @@ func findSplit(t *port.Transaction, journal string) *port.StoredSplit {
 // lacks returns [ErrSplitGone] if one of the splits is not in the transaction.
 func lacks(t *port.Transaction, splits []SplitEdit) error {
 	for i := range splits {
-		if findSplit(t, splits[i].JournalID) == nil {
-			return fmt.Errorf("%w: %w: %s", ErrNotChanged, ErrSplitGone, splits[i].JournalID)
+		if findSplit(t, splits[i].Before.JournalID) == nil {
+			return fmt.Errorf("%w: %w: %s", ErrNotChanged, ErrSplitGone, splits[i].Before.JournalID)
 		}
 	}
 
@@ -216,9 +186,9 @@ func compareStored(before, after *port.Transaction, changes []SplitEdit) error {
 	for i := range changes {
 		change := &changes[i]
 		change.State = EditDone
-		wanted := change.applyTo(findSplit(before, change.JournalID))
+		wanted := change.wanted()
 		planned, unplanned := slices.Clone(title), slices.Clone(others)
-		for _, found := range splitDifferences(&wanted, findSplit(after, change.JournalID)) {
+		for _, found := range splitDifferences(&wanted, findSplit(after, change.Before.JournalID)) {
 			if change.plans(found.field) {
 				planned = append(planned, found.text)
 			} else {
@@ -260,7 +230,7 @@ func otherDifferences(before, after *port.Transaction, changes []SplitEdit) []st
 	}
 	for i := range before.Splits {
 		split := &before.Splits[i]
-		changed := func(change SplitEdit) bool { return change.JournalID == split.JournalID }
+		changed := func(change SplitEdit) bool { return change.Before.JournalID == split.JournalID }
 		if slices.ContainsFunc(changes, changed) {
 			continue
 		}
@@ -295,18 +265,14 @@ func samePointed(a, b *string) bool {
 	return *a == *b
 }
 
-// applyTo returns the split with the new values.
-func (e *SplitEdit) applyTo(split *port.StoredSplit) port.StoredSplit {
-	wanted := *split
-	if e.Tags != nil {
-		wanted.Tags = e.Tags.New
+// wanted returns the split with the new values.
+func (e *SplitEdit) wanted() port.StoredSplit {
+	wanted := e.Before
+	if e.Change.Tags != nil {
+		wanted.Tags = e.Change.Tags
 	}
-	if e.Category != nil {
-		wanted.Category = &e.Category.New
-	}
-	if e.Notes != nil {
-		wanted.Notes = &e.Notes.New
-	}
+	wanted.Category = cmp.Or(e.Change.Category, wanted.Category)
+	wanted.Notes = cmp.Or(e.Change.Notes, wanted.Notes)
 
 	return wanted
 }
@@ -315,11 +281,11 @@ func (e *SplitEdit) applyTo(split *port.StoredSplit) port.StoredSplit {
 func (e *SplitEdit) plans(field string) bool {
 	switch field {
 	case fieldTags:
-		return e.Tags != nil
+		return e.Change.Tags != nil
 	case fieldCategory:
-		return e.Category != nil
+		return e.Change.Category != nil
 	case fieldNotes:
-		return e.Notes != nil
+		return e.Change.Notes != nil
 	default:
 		return false
 	}
