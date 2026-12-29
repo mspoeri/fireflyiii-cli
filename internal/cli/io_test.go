@@ -71,10 +71,13 @@ func streams(stdin string, terminal bool, files map[string]string, log *[]string
 	}
 }
 
-// collect reads the inputs and returns "<name>=<content>" per input, in order.
-func collect(in cli.IO, args []string, opts ...cli.InputOption) ([]string, error) {
+// collect reads the inputs without a limit and returns "<name>=<content>" per input, in order.
+func collect(in cli.IO, args []string) ([]string, error) { return collectMax(in, args, 0) }
+
+// collectMax is collect with a limit for the size of each input.
+func collectMax(in cli.IO, args []string, maxBytes int64) ([]string, error) {
 	var got []string
-	err := cli.ForEachInput(in, args, func(name string, r io.Reader) error {
+	err := cli.ForEachInput(in, args, maxBytes, func(name string, r io.Reader) error {
 		data, readErr := io.ReadAll(r)
 		if readErr != nil {
 			return errors.Join(errors.New("read test input"), readErr)
@@ -82,7 +85,7 @@ func collect(in cli.IO, args []string, opts ...cli.InputOption) ([]string, error
 		got = append(got, name+"="+string(data))
 
 		return nil
-	}, opts...)
+	})
 
 	return got, err
 }
@@ -226,7 +229,7 @@ func (s *InputSuite) TestErrors() {
 		boom := errors.New("boom")
 
 		err := cli.ForEachInput(
-			streams("", false, map[string]string{"pipe": "", "pipe2": ""}, &log), []string{"pipe", "pipe2"},
+			streams("", false, map[string]string{"pipe": "", "pipe2": ""}, &log), []string{"pipe", "pipe2"}, 0,
 			func(string, io.Reader) error {
 				calls++
 
@@ -311,14 +314,14 @@ func (s *InputSuite) TestSizeLimit() {
 	files := map[string]string{"small": "12345", "big": "123456"}
 
 	s.Run("an input within the limit is read completely", func() {
-		got, err := collect(streams("", false, files, nil), []string{"small"}, cli.WithMaxBytes(5))
+		got, err := collectMax(streams("", false, files, nil), []string{"small"}, 5)
 
 		s.Require().NoError(err)
 		s.Equal([]string{"small=12345"}, got)
 	})
 
 	s.Run("an input over the limit fails", func() {
-		_, err := collect(streams("", false, files, nil), []string{"big"}, cli.WithMaxBytes(5))
+		_, err := collectMax(streams("", false, files, nil), []string{"big"}, 5)
 
 		s.Require().ErrorIs(err, cli.ErrInputTooLarge)
 		s.Contains(err.Error(), "big")
@@ -326,20 +329,20 @@ func (s *InputSuite) TestSizeLimit() {
 	})
 
 	s.Run("standard input is limited as well", func() {
-		_, err := collect(streams("123456", false, nil, nil), nil, cli.WithMaxBytes(5))
+		_, err := collectMax(streams("123456", false, nil, nil), nil, 5)
 
 		s.Require().ErrorIs(err, cli.ErrInputTooLarge)
 	})
 
 	s.Run("the limit takes precedence over an error of the callback", func() {
-		err := cli.ForEachInput(streams("", false, files, nil), []string{"big"},
+		err := cli.ForEachInput(streams("", false, files, nil), []string{"big"}, 5,
 			func(_ string, r io.Reader) error {
 				if _, copyErr := io.Copy(io.Discard, r); copyErr != nil {
 					return errors.Join(errors.New("drain input"), copyErr)
 				}
 
 				return errors.New("parse error")
-			}, cli.WithMaxBytes(5))
+			})
 
 		s.Require().ErrorIs(err, cli.ErrInputTooLarge)
 	})

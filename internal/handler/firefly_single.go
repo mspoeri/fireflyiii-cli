@@ -48,7 +48,7 @@ func (r *fireflyRun) singleJSON(ctx context.Context) error {
 		data  []byte
 	}
 	var documents []document
-	err := cli.ForEachInput(r.streams, r.inv.Inputs, func(name string, in io.Reader) error {
+	err := cli.ForEachInput(r.streams, r.inv.Inputs, maxJSONInput, func(name string, in io.Reader) error {
 		data, err := io.ReadAll(in)
 		documents = append(documents, document{input: name, data: data})
 		if err != nil {
@@ -56,7 +56,7 @@ func (r *fireflyRun) singleJSON(ctx context.Context) error {
 		}
 
 		return nil
-	}, cli.WithMaxBytes(maxJSONInput))
+	})
 	if err != nil {
 		return err
 	}
@@ -91,7 +91,7 @@ func (r *fireflyRun) singleBinary(ctx context.Context) error {
 		return r.plan(nil)
 	}
 	var callErr error
-	err := cli.ForEachInput(r.streams, r.inv.Inputs, func(_ string, in io.Reader) error {
+	err := cli.ForEachInput(r.streams, r.inv.Inputs, 0, func(_ string, in io.Reader) error {
 		data := bufio.NewReader(in)
 		if _, err := data.Peek(1); err != nil && !errors.Is(err, io.EOF) {
 			return fmt.Errorf("read input: %w", err)

@@ -17,7 +17,7 @@ const stdinName = "-"
 // errNotOpened stands for an error whose text can show a secret.
 var errNotOpened = errors.New("cannot be opened")
 
-// ErrInputTooLarge is returned when an input exceeds the limit set with WithMaxBytes.
+// ErrInputTooLarge is returned when an input exceeds the limit of [ForEachInput].
 var ErrInputTooLarge = errors.New("input too large")
 
 // IO holds the streams of a command. cmd/ff3 fills it from the process, tests fill it with fakes.
@@ -36,21 +36,6 @@ type IO struct {
 	Stat func(name string) (fs.FileInfo, error)
 }
 
-// InputOption customizes ForEachInput.
-type InputOption func(*inputOptions)
-
-type inputOptions struct {
-	maxBytes int64
-}
-
-// WithMaxBytes limits the size of every single input; an input that is larger fails with ErrInputTooLarge, which
-// takes precedence over an error of the callback. The callback sees at most one byte more than the limit. Use it for
-// commands that hold a whole input in memory, such as parsers of a complete document. Streaming commands that read
-// their input in blocks need no limit.
-func WithMaxBytes(n int64) InputOption {
-	return func(o *inputOptions) { o.maxBytes = n }
-}
-
 // ForEachInput calls fn once per input of a command, in order, like cat: the files named by args, standard input for
 // the argument "-", and standard input alone if there are no arguments. name is the argument ("-" for standard
 // input). The reader is valid during the call only.
@@ -61,11 +46,10 @@ func WithMaxBytes(n int64) InputOption {
 // standard input would be read but is an interactive terminal, ForEachInput fails before it reads anything. The errors
 // for the terminal and for an empty name match [apperror.ErrUsage]. An error returned by fn stops the iteration and is
 // returned with the input name.
-func ForEachInput(streams IO, args []string, fn func(name string, r io.Reader) error, opts ...InputOption) error {
-	var options inputOptions
-	for _, opt := range opts {
-		opt(&options)
-	}
+//
+// maxBytes limits every single input, for a command that holds a whole input in memory; 0 is no limit. A larger input
+// fails with [ErrInputTooLarge], which takes precedence over an error of fn.
+func ForEachInput(streams IO, args []string, maxBytes int64, fn func(name string, r io.Reader) error) error {
 	if len(args) == 0 {
 		args = []string{stdinName}
 	}
@@ -80,7 +64,7 @@ func ForEachInput(streams IO, args []string, fn func(name string, r io.Reader) e
 		}
 	}
 	for _, name := range args {
-		if err := readInput(streams, name, fn, options); err != nil {
+		if err := readInput(streams, name, maxBytes, fn); err != nil {
 			return err
 		}
 	}
@@ -138,15 +122,15 @@ func openError(name string, err error) error {
 }
 
 // readInput passes an input that checkInput has accepted to fn.
-func readInput(streams IO, name string, fn func(string, io.Reader) error, options inputOptions) error {
+func readInput(streams IO, name string, maxBytes int64, fn func(string, io.Reader) error) error {
 	if name == stdinName {
-		return consume(name, streams.In, fn, options)
+		return consume(name, streams.In, maxBytes, fn)
 	}
 	f, err := streams.Open(name)
 	if err != nil {
 		return openError(name, err)
 	}
-	readErr := consume(name, f, fn, options)
+	readErr := consume(name, f, maxBytes, fn)
 	if closeErr := closeInput(name, f); closeErr != nil {
 		return errors.Join(readErr, closeErr)
 	}
@@ -162,16 +146,16 @@ func closeInput(name string, f io.Closer) error {
 	return nil
 }
 
-// consume passes the input to fn, limited if the options ask for it.
-func consume(name string, r io.Reader, fn func(string, io.Reader) error, options inputOptions) error {
+// consume passes the input to fn, limited if maxBytes is not 0.
+func consume(name string, r io.Reader, maxBytes int64, fn func(string, io.Reader) error) error {
 	// Reading one byte more than allowed is enough to detect an input that is too large.
-	limited := &io.LimitedReader{R: r, N: options.maxBytes + 1}
-	if options.maxBytes > 0 {
+	limited := &io.LimitedReader{R: r, N: maxBytes + 1}
+	if maxBytes > 0 {
 		r = limited
 	}
 	fnErr := fn(name, r)
-	if options.maxBytes > 0 && limited.N <= 0 {
-		return fmt.Errorf("read %s: %w (limit %d bytes)", name, ErrInputTooLarge, options.maxBytes)
+	if maxBytes > 0 && limited.N <= 0 {
+		return fmt.Errorf("read %s: %w (limit %d bytes)", name, ErrInputTooLarge, maxBytes)
 	}
 	if fnErr != nil {
 		return fmt.Errorf("read %s: %w", name, fnErr)
