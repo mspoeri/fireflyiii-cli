@@ -152,6 +152,19 @@ func (s *CLISuite) TestHelp() {
 		s.Contains(out, `[usage of "version"]`)
 	})
 
+	s.Run("the usage names only what the command takes", func() {
+		licenses := cli.NewLicensesCommand(cli.IO{Out: io.Discard}, cli.LicensesOptions{})
+		for name, want := range map[string]string{
+			cmdVersion: "version [flags]", "licenses": "licenses", cmdHelp: "help [<command> [<verb>]]",
+		} {
+			f := newFixture(versionCmd, licenses)
+
+			s.Require().NoError(f.dispatcher.Run(s.T().Context(), cmdHelp, []string{name}))
+
+			s.Contains(f.stdout.String(), "Usage: ff3 [global flags] "+want+"\n\n")
+		}
+	})
+
 	s.Run("unknown command is a usage error", func() {
 		err := newFixture(versionCmd).dispatcher.Run(s.T().Context(), cmdHelp, []string{"nope"})
 

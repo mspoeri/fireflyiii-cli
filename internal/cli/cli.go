@@ -28,6 +28,8 @@ const HelpCommand = "help"
 type Command struct {
 	Name    string
 	Summary string
+	// Args is what the help shows behind the name of a command without verbs: its flags and arguments, if it has any.
+	Args string
 	// Verbs are the verbs of a command group. The help command knows them; the group's Run handles its verb itself.
 	Verbs []string
 	// Run executes the command with the arguments left over after flag parsing and the context passed to
@@ -53,6 +55,7 @@ func New(stdout io.Writer, usage Usage, commands ...Command) *Dispatcher {
 	d := &Dispatcher{stdout: stdout, usage: usage, commands: slices.Clone(commands)}
 	d.commands = append(d.commands, Command{
 		Name:    HelpCommand,
+		Args:    "[<command> [<verb>]]",
 		Summary: "Show help for the CLI, a command or a verb of a command",
 		Run:     d.runHelp,
 	})
@@ -154,9 +157,11 @@ func (d *Dispatcher) printHelp() {
 }
 
 func (d *Dispatcher) printCommandHelp(c Command) {
-	synopsis := c.Name + " [flags] [args]"
+	synopsis := c.Name
 	if len(c.Verbs) > 0 {
-		synopsis = c.Name + " <verb> [flags] [args]"
+		synopsis += " <verb> [flags] [args]"
+	} else if c.Args != "" {
+		synopsis += " " + c.Args
 	}
 	fmt.Fprintf(d.stdout, "Usage: %s [global flags] %s\n\n%s\n", program, synopsis, c.Summary)
 	d.usage(d.stdout, c.Name, "")
