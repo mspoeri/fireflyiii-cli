@@ -37,13 +37,10 @@ func (f *Firefly) Call(ctx context.Context, req port.FireflyRequest) (port.Firef
 	return f.api.Call(ctx, req)
 }
 
-// CallAll requests all pages of a list operation and returns one document with their entries, see
-// [port.ListAPI.CallAll]. Like [Firefly.Call], it is refused if [Firefly.Allow] forbids the operation. The caller
-// closes the body of the result.
+// CallAll is [port.ListAPI.CallAll], unless [Firefly.Allow] forbids the operation.
 func (f *Firefly) CallAll(ctx context.Context, req port.FireflyRequest) (port.FireflyResult, error) {
 	return f.api.CallAll(ctx, req)
 }
 
-// ExtentOf returns the extent of the list in an answer of [Firefly.Call]. It is zero for a whole list, and for an
-// answer that is not a page of a list.
+// ExtentOf is [port.ListAPI.ExtentOf].
 func (f *Firefly) ExtentOf(answer []byte) port.ListExtent { return f.api.ExtentOf(answer) }
