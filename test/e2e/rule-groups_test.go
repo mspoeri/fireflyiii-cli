@@ -171,24 +171,8 @@ func (s *RuleGroupsSuite) TestUpdate() {
 	})
 
 	s.Run("update of a get response needs stripping to the update schema", func() {
-		id := s.storeRuleGroup(shared)
-		got := s.requireJSON(s.run(shared, "rule-groups", "get", id))
-		attributes, ok := s.field(got, "data", "attributes").(map[string]any)
-		s.Require().True(ok)
-		title := s.str(attributes, "title")
-		attributes["title"] = newRuleGroupTitle()
-
-		res := s.runWith(shared, cliInput{stdin: s.jsonBody(attributes)}, "rule-groups", "update", id)
-
-		s.requireUsage(res, "error: usage error: -: invalid request: unknown fields: "+
-			s.unknownFields(attributes, ruleGroupUpdateFields()))
-		s.Equal(title, s.str(s.ruleGroupAttributes(shared, id), "title"), "the rule group must be unchanged")
-
-		stripped := s.withoutNulls(attributes, ruleGroupUpdateFields())
-		res = s.runWith(shared, cliInput{stdin: s.jsonBody(stripped)}, "rule-groups", "update", id)
-
-		s.Equal(attributes["title"], s.str(s.requireJSON(res), "data", "attributes", "title"))
-		s.Equal(attributes["title"], s.str(s.ruleGroupAttributes(shared, id), "title"))
+		s.requireStripped(shared, "rule-groups", s.storeRuleGroup(shared), "title", newRuleGroupTitle(),
+			ruleGroupUpdateFields())
 	})
 }
 

@@ -172,27 +172,8 @@ func (s *CategoriesSuite) TestUpdate() {
 	})
 
 	s.Run("update of a get response needs stripping to the update schema", func() {
-		id := s.storeCategory(shared)
-		got := s.requireJSON(s.run(shared, "categories", "get", id))
-		attributes, ok := s.field(got, "data", "attributes").(map[string]any)
-		s.Require().True(ok)
-		name := s.str(attributes, "name")
-		attributes["name"] = newCategoryName()
-
-		res := s.runWith(shared, cliInput{stdin: s.jsonBody(attributes)}, "categories", "update", id)
-
-		s.requireUsage(res, "error: usage error: -: invalid request: unknown fields: "+
-			s.unknownFields(attributes, categoryUpdateFields()))
-		s.Equal(name, s.str(s.category(shared, id), "name"), "the category must be unchanged")
-
-		stripped := map[string]any{}
-		for _, field := range categoryUpdateFields() {
-			stripped[field] = attributes[field]
-		}
-		res = s.runWith(shared, cliInput{stdin: s.jsonBody(withoutNullValues(stripped))}, "categories", "update", id)
-
-		s.Equal(attributes["name"], s.str(s.requireJSON(res), "data", "attributes", "name"))
-		s.Equal(attributes["name"], s.str(s.category(shared, id), "name"))
+		s.requireStripped(shared, "categories", s.storeCategory(shared), "name", newCategoryName(),
+			categoryUpdateFields())
 	})
 }
 

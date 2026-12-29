@@ -189,23 +189,8 @@ func (s *ObjectGroupsSuite) TestUpdate() {
 	})
 
 	s.Run("update of a get response needs stripping to the update schema", func() {
-		id, title, _ := s.storeBillGroup(shared)
-		got := s.requireJSON(s.run(shared, "object-groups", "get", id))
-		attributes, ok := s.field(got, "data", "attributes").(map[string]any)
-		s.Require().True(ok)
-		attributes["title"] = newObjectGroupTitle()
-
-		res := s.runWith(shared, cliInput{stdin: s.jsonBody(attributes)}, "object-groups", "update", id)
-
-		s.requireUsage(res, "error: usage error: -: invalid request: unknown fields: "+
-			s.unknownFields(attributes, objectGroupUpdateFields()))
-		s.Equal(title, s.str(s.objectGroup(shared, id), "title"), "the object group must be unchanged")
-
-		stripped := s.withoutNulls(attributes, objectGroupUpdateFields())
-		res = s.runWith(shared, cliInput{stdin: s.jsonBody(stripped)}, "object-groups", "update", id)
-
-		s.Equal(attributes["title"], s.str(s.requireJSON(res), "data", "attributes", "title"))
-		s.Equal(attributes["title"], s.str(s.objectGroup(shared, id), "title"))
+		id, _, _ := s.storeBillGroup(shared)
+		s.requireStripped(shared, "object-groups", id, "title", newObjectGroupTitle(), objectGroupUpdateFields())
 	})
 
 	s.Run("update to a taken title is rejected with the field message", func() {

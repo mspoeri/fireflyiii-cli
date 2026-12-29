@@ -243,25 +243,7 @@ func (s *BudgetsSuite) TestUpdate() {
 	})
 
 	s.Run("update of a get response needs stripping to the update schema", func() {
-		id := s.storeBudget(shared)
-		got := s.requireJSON(s.run(shared, "budgets", "get", id))
-		attributes, ok := s.field(got, "data", "attributes").(map[string]any)
-		s.Require().True(ok)
-		name := s.str(attributes, "name")
-		attributes["name"] = newBudgetName()
-
-		res := s.runWith(shared, cliInput{stdin: s.jsonBody(attributes)}, "budgets", "update", id)
-
-		unknown := s.unknownFields(attributes, budgetUpdateFields())
-		s.Contains(unknown, "created_at")
-		s.requireUsage(res, "error: usage error: -: invalid request: unknown fields: "+unknown)
-		s.Equal(name, s.str(s.budget(shared, id), "name"), "the budget must be unchanged")
-
-		stripped := s.withoutNulls(attributes, budgetUpdateFields())
-		res = s.runWith(shared, cliInput{stdin: s.jsonBody(stripped)}, "budgets", "update", id)
-
-		s.Equal(attributes["name"], s.str(s.requireJSON(res), "data", "attributes", "name"))
-		s.Equal(attributes["name"], s.str(s.budget(shared, id), "name"))
+		s.requireStripped(shared, "budgets", s.storeBudget(shared), "name", newBudgetName(), budgetUpdateFields())
 	})
 
 	s.Run("update to a taken name is rejected with the field message", func() {

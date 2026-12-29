@@ -161,22 +161,8 @@ func (s *TransactionLinksSuite) TestUpdate() {
 
 	s.Run("update of a get response needs stripping to the update schema", func() {
 		id, _ := s.storeLink(shared)
-		got := s.requireJSON(s.run(shared, "transaction-links", "get", id))
-		attributes, ok := s.field(got, "data", "attributes").(map[string]any)
-		s.Require().True(ok)
-		attributes["notes"] = "e2e notes " + randomSuffix()
-
-		res := s.runWith(shared, cliInput{stdin: s.jsonBody(attributes)}, "transaction-links", "update", id)
-
-		s.requireUsage(res, "error: usage error: -: invalid request: unknown fields: "+
-			s.unknownFields(attributes, transactionLinkFields()))
-		s.Equal("e2e link", s.str(s.linkAttributes(shared, id), "notes"), "the link must be unchanged")
-
-		stripped := s.withoutNulls(attributes, transactionLinkFields())
-		res = s.runWith(shared, cliInput{stdin: s.jsonBody(stripped)}, "transaction-links", "update", id)
-
-		s.Equal(attributes["notes"], s.str(s.requireJSON(res), "data", "attributes", "notes"))
-		s.Equal(attributes["notes"], s.str(s.linkAttributes(shared, id), "notes"))
+		s.requireStripped(shared, "transaction-links", id, "notes", "e2e notes "+randomSuffix(),
+			transactionLinkFields())
 	})
 }
 
