@@ -40,7 +40,7 @@ func (s *RunCLISuite) runIO(
 ) (string, string, error) {
 	s.T().Helper()
 	var stdout, stderr bytes.Buffer
-	err := compose.RunCLI(s.T().Context(), compose.CLIProcess{
+	err := compose.RunCLI(s.T().Context(), &compose.CLIProcess{
 		Args:  args,
 		Stdin: strings.NewReader(stdin),
 		OpenFile: func(name string) (io.ReadCloser, error) {

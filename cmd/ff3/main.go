@@ -10,7 +10,11 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"runtime"
+	"strconv"
 	"syscall"
+
+	"github.com/zalando/go-keyring"
 
 	"github.com/mspoeri/fireflyiii-cli/cmd/internal/compose"
 	"github.com/mspoeri/fireflyiii-cli/cmd/internal/exitcode"
@@ -25,7 +29,7 @@ func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	// After the first signal, restore default handling so a second one terminates the process.
 	context.AfterFunc(ctx, stop)
-	err := compose.RunCLI(ctx, compose.CLIProcess{
+	err := compose.RunCLI(ctx, &compose.CLIProcess{
 		Args:            os.Args[1:],
 		LookupEnv:       os.LookupEnv,
 		ReadFile:        os.ReadFile,
@@ -34,6 +38,8 @@ func main() {
 		StatFile:        statFile,
 		Stdin:           os.Stdin,
 		StdinIsTerminal: stdinIsTerminal(),
+		GetSecret:       keyring.Get,
+		RuntimeDir:      runtimeDir(),
 		Stdout:          os.Stdout,
 		Stderr:          os.Stderr,
 	})
@@ -54,6 +60,16 @@ func stdinIsTerminal() bool {
 	null, err := os.Stat(os.DevNull)
 
 	return err != nil || !os.SameFile(info, null)
+}
+
+// runtimeDir returns the directory in which Linux has the session bus of the user. It is empty on macOS, whose keychain
+// needs none.
+func runtimeDir() string {
+	if runtime.GOOS == "darwin" {
+		return ""
+	}
+
+	return "/run/user/" + strconv.Itoa(os.Getuid())
 }
 
 func openFile(name string) (io.ReadCloser, error) {

@@ -239,7 +239,7 @@ func (s *FireflySuite) runIO(ctx context.Context, streams cli.IO, inv cli.Invoca
 	s.T().Helper()
 	svc := domain.NewFirefly(s.api, domain.FireflyOptions{ReadOnly: s.readOnly})
 	logger := slog.New(slog.NewTextHandler(&s.log, &slog.HandlerOptions{Level: slog.LevelWarn}))
-	commands := handler.NewFireflyCommands(streams, logger, svc, handler.FireflySpecs(svc.Operations()), inv)
+	commands := handler.NewFireflyCommands(streams, logger, svc, handler.FireflySpecs(s.api.Operations()), inv)
 	for _, command := range commands {
 		if command.Name == inv.Group {
 			return command.Run(ctx, []string{"ignored"})
@@ -274,7 +274,7 @@ func (s *FireflySuite) TestCommands() {
 	s.Run("one command per group with its verbs", func() {
 		svc := domain.NewFirefly(s.api, domain.FireflyOptions{})
 		commands := handler.NewFireflyCommands(
-			cli.IO{}, slog.New(slog.DiscardHandler), svc, handler.FireflySpecs(svc.Operations()), cli.Invocation{})
+			cli.IO{}, slog.New(slog.DiscardHandler), svc, handler.FireflySpecs(s.api.Operations()), cli.Invocation{})
 
 		s.Require().Len(commands, 3)
 		s.Equal("accounts", commands[0].Name)
@@ -783,7 +783,7 @@ func (s *FireflySuite) TestAll() {
 		"a list over 64 MiB": {port.ErrListTooLarge, "the list is larger than 64 MiB, read it page by page"},
 		"a refused token": {
 			&port.ResponseError{Kind: port.ErrUnauthorized, Unauthenticated: true},
-			"firefly api: unauthorized; check FIREFLY_TOKEN",
+			"firefly api: unauthorized; check the access token",
 		},
 	} {
 		s.Run(name+" prints nothing", func() {
@@ -967,7 +967,7 @@ func (s *FireflySuite) TestErrors() {
 	}{
 		"unauthorized": {
 			&port.ResponseError{Kind: port.ErrUnauthorized, Message: "Un[token]uth.", Unauthenticated: true},
-			"firefly api: unauthorized: Un[token]uth.; check FIREFLY_TOKEN",
+			"firefly api: unauthorized: Un[token]uth.; check the access token",
 			`"result":"failed","kind":"unauthorized","error":"Un[token]uth."`,
 		},
 		"unauthorized for a lack of rights": {
@@ -1079,14 +1079,14 @@ func (s *FireflySuite) TestUnauthenticatedHint() {
 		err := s.run("", cli.Invocation{Group: "accounts", Verb: "delete", Args: []string{"7"}})
 
 		s.Require().EqualError(err,
-			"firefly api: unauthorized: Unauthenticated.; check FIREFLY_TOKEN, or <id> if FIREFLY_TOKEN is right")
+			"firefly api: unauthorized: Unauthenticated.; check the access token, or <id> if the access token is right")
 	})
 
 	s.Run("a command without an argument names only the token", func() {
 		s.api.respond = unauthenticated
 
 		s.Require().EqualError(s.run("", list()),
-			"firefly api: unauthorized: Unauthenticated.; check FIREFLY_TOKEN")
+			"firefly api: unauthorized: Unauthenticated.; check the access token")
 	})
 
 	s.Run("a batch line has no hint", func() {

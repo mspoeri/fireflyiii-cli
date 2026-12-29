@@ -156,6 +156,8 @@ No test notices these changes:
 
 - A module is no longer compiled in: delete its directory.
 - A new version of Go changes its license or contains code by others: update `third_party/go`.
+- A module has another license in one of its packages, as `github.com/zalando/go-keyring` has: copy that file too, or
+  name the license in `NOTICE`.
 - The API description is replaced: write its file name and commit into `NOTICE`.
 - `third_party/github.com/oapi-codegen/oapi-codegen/v2` belongs to the generator, whose templates are part of the
   generated client. It is not a linked module.

@@ -7,6 +7,7 @@ import (
 
 	"github.com/mspoeri/fireflyiii-cli/cmd/internal/compose/config"
 	"github.com/mspoeri/fireflyiii-cli/internal/adapter/firefly"
+	"github.com/mspoeri/fireflyiii-cli/internal/adapter/keychain"
 	"github.com/mspoeri/fireflyiii-cli/internal/cli"
 	"github.com/mspoeri/fireflyiii-cli/internal/domain"
 	"github.com/mspoeri/fireflyiii-cli/internal/handler"
@@ -14,6 +15,9 @@ import (
 	"github.com/mspoeri/fireflyiii-cli/internal/logging"
 	"github.com/mspoeri/fireflyiii-cli/internal/port"
 )
+
+// envSessionBus is the variable of the system with the address of the D-Bus session bus. It is no setting of ff3.
+const envSessionBus = "DBUS_SESSION_BUS_ADDRESS"
 
 // Logger creates the process logger writing to w.
 func Logger(w io.Writer, cfg config.Logging) (*slog.Logger, error) {
@@ -23,6 +27,15 @@ func Logger(w io.Writer, cfg config.Logging) (*slog.Logger, error) {
 	}
 
 	return logger, nil
+}
+
+// KeychainAdapter creates the keychain of the user. It opens nothing.
+func KeychainAdapter(p *CLIProcess) *keychain.Keychain {
+	bus, _ := p.LookupEnv(envSessionBus)
+
+	return keychain.New(&keychain.Options{
+		Get: p.GetSecret, RuntimeDir: p.RuntimeDir, SessionBus: bus, StatFile: p.StatFile,
+	})
 }
 
 // FireflyAdapter creates the client of the Firefly III API. It cannot fail: unusable settings are reported when a

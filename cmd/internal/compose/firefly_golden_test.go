@@ -10,7 +10,6 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
-	"log/slog"
 	"maps"
 	"net/http"
 	"net/http/httptest"
@@ -26,6 +25,7 @@ import (
 
 	"github.com/mspoeri/fireflyiii-cli/cmd/internal/compose"
 	"github.com/mspoeri/fireflyiii-cli/cmd/internal/compose/config"
+	"github.com/mspoeri/fireflyiii-cli/internal/adapter/firefly"
 	"github.com/mspoeri/fireflyiii-cli/internal/apperror"
 	"github.com/mspoeri/fireflyiii-cli/internal/cli"
 	"github.com/mspoeri/fireflyiii-cli/internal/handler"
@@ -65,8 +65,7 @@ type FireflyCommandsSuite struct {
 }
 
 func (s *FireflyCommandsSuite) SetupSuite() {
-	api := compose.FireflyAdapter(slog.New(slog.DiscardHandler), config.Firefly{})
-	s.specs = handler.FireflySpecs(compose.FireflyDomain(api, config.Firefly{}).Operations())
+	s.specs = handler.FireflySpecs(firefly.Operations())
 
 	var spec struct {
 		Paths pathMap `yaml:"paths"`
@@ -293,7 +292,7 @@ func (s *FireflyCommandsSuite) runBatch(url string, spec *cli.OperationSpec, lin
 		args = append(args, "--dry-run")
 	}
 	var out bytes.Buffer
-	err := compose.RunCLI(s.T().Context(), compose.CLIProcess{
+	err := compose.RunCLI(s.T().Context(), &compose.CLIProcess{
 		Args: args, LookupEnv: func(string) (string, bool) { return "", false },
 		Stdin: strings.NewReader(line), Stdout: &out, Stderr: io.Discard,
 	})

@@ -214,7 +214,7 @@ func (s *ToolsSuite) TestErrors() {
 		}
 
 		s.Require().EqualError(s.run(link("12", "7", true)),
-			"firefly api: transaction 12: unauthorized: Unauthenticated.; check FIREFLY_TOKEN")
+			"firefly api: transaction 12: unauthorized: Unauthenticated.; check the access token")
 	})
 
 	s.Run("a list that is not divided into pages gets no hint at flags that the command does not have", func() {
