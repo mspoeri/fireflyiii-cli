@@ -413,6 +413,10 @@ func TestFirefly(t *testing.T) {
 	t.Run("read-only", func(t *testing.T) {
 		suite.Run(t, &ReadOnlySuite{env: env})
 	})
+	// The connection settings are the same for every group.
+	t.Run("config-file", func(t *testing.T) {
+		suite.Run(t, &ConfigFileSuite{env: env})
+	})
 	t.Run("batch-example", func(t *testing.T) {
 		suite.Run(t, &BatchExampleSuite{env: env})
 	})
