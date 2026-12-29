@@ -80,7 +80,7 @@ func (s *KeychainSuite) TestSessionBus() {
 			s.about(s.T().Context(), runtimeDir, map[string]string{}, runtimeDir+"/bus"),
 		} {
 			s.Require().EqualError(err, "invalid configuration: the keychain has no token for https://firefly.test; "+
-				"set FIREFLY_TOKEN")
+				"run 'ff3 init', or set FIREFLY_TOKEN")
 			s.Equal(2, exitcode.Of(err))
 		}
 		s.Equal([]string{"ff3 https://firefly.test", "ff3 https://firefly.test"}, s.opened)

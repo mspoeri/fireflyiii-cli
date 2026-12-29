@@ -76,9 +76,10 @@ func (s *TokenSuite) TestErrors() {
 
 	s.Run("a missing token is a wrong setting", func() {
 		for want, given := range map[string]error{
-			"url is empty; set FIREFLY_URL or --url":                    port.ErrURLEmpty,
+			"url is empty; run 'ff3 init', or set FIREFLY_URL or --url": port.ErrURLEmpty,
 			"url is not an http or https URL; set FIREFLY_URL or --url": port.ErrURLInvalid,
-			"the keychain has no token for x; set FIREFLY_TOKEN":        fmt.Errorf("%w for x", port.ErrTokenNotStored),
+			"the keychain has no token for x; run 'ff3 init', or set FIREFLY_TOKEN": fmt.Errorf(
+				"%w for x", port.ErrTokenNotStored),
 			"cannot use the keychain: broken; set FIREFLY_TOKEN, or put the token into the config file": fmt.Errorf(
 				"%w: %w", port.ErrKeychain, errors.New("broken")),
 		} {

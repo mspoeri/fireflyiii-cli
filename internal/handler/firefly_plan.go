@@ -2,6 +2,7 @@ package handler
 
 import (
 	"encoding/json"
+	"io"
 
 	"github.com/mspoeri/fireflyiii-cli/internal/cli"
 )
@@ -47,8 +48,10 @@ func (r *fireflyRun) plan(body []byte) error {
 }
 
 // writeLine writes value as one line of JSON to standard output.
-func (r *fireflyRun) writeLine(value any) error {
-	out := json.NewEncoder(r.streams.Out)
+func (r *fireflyRun) writeLine(value any) error { return writeLine(r.streams.Out, value) }
+
+func writeLine(w io.Writer, value any) error {
+	out := json.NewEncoder(w)
 	out.SetEscapeHTML(false)
 	if err := out.Encode(value); err != nil {
 		return outputError(err)

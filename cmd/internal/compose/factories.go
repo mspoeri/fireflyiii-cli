@@ -6,6 +6,7 @@ import (
 	"log/slog"
 
 	"github.com/mspoeri/fireflyiii-cli/cmd/internal/compose/config"
+	"github.com/mspoeri/fireflyiii-cli/internal/adapter/configwriter"
 	"github.com/mspoeri/fireflyiii-cli/internal/adapter/firefly"
 	"github.com/mspoeri/fireflyiii-cli/internal/adapter/keychain"
 	"github.com/mspoeri/fireflyiii-cli/internal/cli"
@@ -57,13 +58,40 @@ func FireflyCommands(
 	return handler.NewFireflyCommands(streams, logger, svc, specs, inv)
 }
 
+// ConfigWriterAdapter creates the writer of the config file at path. It opens nothing.
+func ConfigWriterAdapter(path string) *configwriter.Writer {
+	return configwriter.New(path, config.EditConnection)
+}
+
+// TesterAdapter creates the test of a connection that is not in the settings yet. Of cfg, it uses only the
+// timeout.
+func TesterAdapter(logger *slog.Logger, cfg config.Firefly) *firefly.Tester {
+	return firefly.NewTester(logger, cfg.Timeout)
+}
+
+// SetupDomain creates the service that tests and saves a connection.
+func SetupDomain(tokens port.Keychain, file port.ConfigWriter, tester port.ConnectionTester) *domain.Setup {
+	return domain.NewSetup(tokens, file, tester, domain.SetupOptions{StoredToken: config.KeychainToken})
+}
+
+// InitCommand creates the command init. terminal tells whether prompt can ask questions.
+func InitCommand(
+	streams cli.IO, prompt *cli.Prompt, terminal bool, svc *domain.Setup, cfg *config.CLIConfig,
+) cli.Command {
+	return handler.NewInitCommand(streams, prompt, svc, handler.InitOptions{
+		Terminal: terminal, Path: cfg.Init.Path, PathByFlag: cfg.Init.NamedByFlag, DryRun: cfg.Init.DryRun,
+		Overrides: cfg.Init.Overrides, Address: cfg.Firefly.URL, Token: cfg.Firefly.Token,
+		TokenInKeychain: cfg.Firefly.TokenInKeychain, StoredToken: config.KeychainToken,
+	})
+}
+
 // CLICommands creates the command set of the CLI: the commands without a domain component, set up from the effective
-// configuration, and the given command groups. Add new commands here.
-func CLICommands(streams cli.IO, cfg *config.CLIConfig, groups []cli.Command) []cli.Command {
+// configuration, and the given commands with one. Add new commands here.
+func CLICommands(streams cli.IO, cfg *config.CLIConfig, others []cli.Command) []cli.Command {
 	return append([]cli.Command{
 		cli.NewVersionCommand(streams, cli.VersionOptions{Short: cfg.Version.Short}),
 		cli.NewLicensesCommand(streams, cli.LicensesOptions{
 			Notice: licenses.Notice, License: licenses.License, ThirdParty: licenses.ThirdParty,
 		}),
-	}, groups...)
+	}, others...)
 }

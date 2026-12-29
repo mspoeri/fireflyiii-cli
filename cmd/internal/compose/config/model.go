@@ -17,8 +17,8 @@ type Logging struct {
 	Format string
 }
 
-// keychainToken is the value of the setting token that stands for the token in the keychain of the system.
-const keychainToken = "keychain"
+// KeychainToken is the value of the setting token that stands for the token in the keychain of the system.
+const KeychainToken = "keychain"
 
 // Firefly holds the settings of the connection to Firefly III and of its use. An empty URL or Token is not an error
 // here, because not every command needs them.
@@ -38,6 +38,18 @@ type Version struct {
 	Short bool
 }
 
+// Init holds what the init command needs beside the settings, which it takes for suggestions.
+type Init struct {
+	// Path is the place of the config file, which need not exist. It is empty if there is none to choose.
+	Path string
+	// NamedByFlag tells that Path comes from --config, so the next command needs the flag too.
+	NamedByFlag bool
+	// DryRun leaves out every change. It is no setting.
+	DryRun bool
+	// Overrides are the names of the environment variables that win over the address and the token in the file.
+	Overrides []string
+}
+
 // CLIConfig is the effective configuration of the CLI binary. Command is the name of the command to run and Args
 // the arguments left for it. A request for help (-h or --help, globally or for a command) is reported as the
 // command "help".
@@ -47,4 +59,5 @@ type CLIConfig struct {
 	Command string
 	Args    []string
 	Version Version
+	Init    Init
 }

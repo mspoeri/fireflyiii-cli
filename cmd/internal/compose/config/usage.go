@@ -21,6 +21,9 @@ func CLIUsage(specs []cli.OperationSpec) cli.Usage {
 			cliSet().WriteUsage(w, "Global flags")
 		case command == commandVersion:
 			versionSet().WriteUsage(w, "Flags")
+		case command == commandInit:
+			fmt.Fprintf(w, "\nFlags:\n  --%s\n%s%s\n", dryRunFlag, detailIndent,
+				"ask and test everything, print the planned change as JSON, change nothing and exit")
 		case verb == "":
 			writeVerbs(w, command, specs)
 		default:

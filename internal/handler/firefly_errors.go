@@ -54,8 +54,8 @@ func settingHint(err error) string {
 		err  error
 		hint string
 	}{
-		{port.ErrTokenEmpty, "; set FIREFLY_TOKEN or --token"},
-		{port.ErrURLEmpty, "; set FIREFLY_URL or --url"},
+		{port.ErrTokenEmpty, "; run 'ff3 init', or set FIREFLY_TOKEN or --token"},
+		{port.ErrURLEmpty, "; run 'ff3 init', or set FIREFLY_URL or --url"},
 		{port.ErrURLInvalid, "; set FIREFLY_URL or --url"},
 		{port.ErrURLQuery, "; set FIREFLY_URL or --url without it"},
 		{port.ErrTimeoutNegative, "; set FIREFLY_TIMEOUT or --timeout (0 for no limit)"},

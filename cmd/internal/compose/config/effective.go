@@ -4,6 +4,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"io/fs"
 	"strings"
 
 	"github.com/mspoeri/fireflyiii-cli/cmd/internal/compose/config/internal"
@@ -21,6 +22,7 @@ const programCLI = "ff3"
 const (
 	helpCommand    = "help"
 	commandVersion = "version"
+	commandInit    = "init"
 )
 
 // LookupEnv has the signature of [os.LookupEnv].
@@ -53,7 +55,8 @@ func LoadCLI(args []string, src Sources) (CLIConfig, error) {
 
 		return CLIConfig{}, err
 	}
-	file, err := loadFile(set, src)
+	isInit := len(rest) > 0 && rest[0] == commandInit
+	file, err := loadFile(set, src, isInit)
 	if err != nil {
 		return CLIConfig{}, err
 	}
@@ -64,7 +67,7 @@ func LoadCLI(args []string, src Sources) (CLIConfig, error) {
 	get(l, &cfg.Logging.Format, file.LogFormat, internal.LogFormatCLI())
 	get(l, &cfg.Firefly.URL, file.URL, internal.URL())
 	get(l, &cfg.Firefly.Token, file.Token, internal.Token())
-	if cfg.Firefly.Token == keychainToken {
+	if cfg.Firefly.Token == KeychainToken {
 		cfg.Firefly.Token, cfg.Firefly.TokenInKeychain = "", true
 	}
 	get(l, &cfg.Firefly.Timeout, file.Timeout, internal.Timeout())
@@ -80,6 +83,9 @@ func LoadCLI(args []string, src Sources) (CLIConfig, error) {
 		return cfg, nil
 	}
 	cfg.Command, cfg.Args = rest[0], rest[1:]
+	if isInit {
+		internal.Given(set, &cfg.Init.Path, internal.Config())
+	}
 	if err := loadCommandSettings(&cfg, file, src); err != nil {
 		return CLIConfig{}, err
 	}
@@ -101,11 +107,14 @@ func loadCommandSettings(cfg *CLIConfig, file internal.File, src Sources) error 
 
 		return nil
 	}
-	if cfg.Command == commandVersion {
+	switch cfg.Command {
+	case commandVersion:
 		return loadVersion(cfg, file, src)
+	case commandInit:
+		return loadInit(cfg, src)
+	default:
+		return nil
 	}
-
-	return nil
 }
 
 // loadVersion parses the flags of the version command and resolves its settings. A request for help turns cfg into
@@ -195,8 +204,9 @@ func valueError(given givenFlag, reason error) error {
 		given.name, reason)
 }
 
-// loadFile reads the config file. It returns an empty one if there is none to read.
-func loadFile(set *internal.Set, src Sources) (internal.File, error) {
+// loadFile reads the config file. It returns an empty one if there is none to read. A file that is named must exist,
+// unless mayMiss is set for the command that creates it.
+func loadFile(set *internal.Set, src Sources, mayMiss bool) (internal.File, error) {
 	var byFlag string
 	internal.Given(set, &byFlag, internal.Config())
 	path, err := filePath(byFlag, src)
@@ -204,6 +214,9 @@ func loadFile(set *internal.Set, src Sources) (internal.File, error) {
 		return internal.File{}, err
 	}
 	data, err := src.ReadFile(path)
+	if mayMiss && errors.Is(err, fs.ErrNotExist) {
+		return internal.File{}, nil
+	}
 	if err != nil {
 		return internal.File{}, fmt.Errorf("%w: %w", apperror.ErrConfigFile, err)
 	}
