@@ -232,6 +232,12 @@ func (s *OperationSuite) TestErrors() {
 		"unknown command \"accounts frob\", see 'ff3 help accounts'": {
 			"accounts", "frob", "--x",
 		},
+		"unknown command \"accounts --token=\", see 'ff3 help accounts'": {
+			"accounts", "--token=SECRET", "get", "42",
+		},
+		"unknown command \"accounts --token\", see 'ff3 help accounts'": {
+			"accounts", "--token SECRET", "get", "42",
+		},
 		"accounts update: missing argument <id>, see 'ff3 help accounts update'": {
 			"accounts", "update",
 		},
