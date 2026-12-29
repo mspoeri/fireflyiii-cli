@@ -17,6 +17,8 @@ import (
 
 // fakeKeychain gives the same answer for every address, and counts the questions.
 type fakeKeychain struct {
+	port.Keychain
+
 	token string
 	err   error
 	asked []string

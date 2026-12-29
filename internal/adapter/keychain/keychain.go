@@ -1,4 +1,4 @@
-// Package keychain reads the token for Firefly III from the keychain of the operating system: the login keychain of
+// Package keychain keeps the token for Firefly III in the keychain of the operating system: the login keychain of
 // macOS, or the secret service of a Linux desktop.
 package keychain
 
@@ -39,6 +39,7 @@ var (
 	errNoAnswer      = errors.New("no answer within a minute")
 	errNoInteraction = errors.New("it is locked, and the system cannot ask for the password here")
 	errNoSessionBus  = errors.New("there is no D-Bus session")
+	errNotKept       = errors.New("it did not keep the token")
 	errCancelled     = errors.New("the request of the system was cancelled")
 )
 
@@ -51,13 +52,17 @@ type exitError interface {
 // Get has the signature of [keyring.Get].
 type Get func(service, account string) (string, error)
 
+// Set has the signature of [keyring.Set].
+type Set func(service, account, token string) error
+
 // StatFile has the signature of [os.Stat].
 type StatFile func(name string) (fs.FileInfo, error)
 
 // Options are the parts of the system that the keychain needs.
 type Options struct {
 	Get Get
-	// RuntimeDir is the directory in which the D-Bus session bus of the user can be, through which Get reaches the
+	Set Set
+	// RuntimeDir is the directory in which the D-Bus session bus of the user can be, through which Get and Set reach the
 	// keychain. It is empty on a system whose keychain needs no bus.
 	RuntimeDir string
 	// SessionBus is the address of the bus, empty if the system names none.
@@ -68,8 +73,12 @@ type Options struct {
 
 // Keychain is the keychain of the user who runs the program. It has one entry for each address of Firefly III, and it
 // implements [port.Keychain].
+//
+// The system can ask the user for a permission or a password, so every call waits for up to a minute, or until its
+// context ends. The keychain itself cannot be stopped: it goes on, and its answer is dropped.
 type Keychain struct {
 	get      Get
+	set      Set
 	statFile StatFile
 	// busFiles are the files of which one shows that a session bus runs. It is empty if that need not be checked.
 	busFiles []string
@@ -77,7 +86,7 @@ type Keychain struct {
 
 // New returns the keychain of the system. It opens nothing.
 func New(opts *Options) *Keychain {
-	return &Keychain{get: opts.Get, statFile: opts.StatFile, busFiles: busFiles(opts)}
+	return &Keychain{get: opts.Get, set: opts.Set, statFile: opts.StatFile, busFiles: busFiles(opts)}
 }
 
 func busFiles(opts *Options) []string {
@@ -90,13 +99,46 @@ func busFiles(opts *Options) []string {
 }
 
 // Token returns the token for the Firefly III at address. Another address never gets it, because the address is the
-// name of the entry.
-//
-// The system can ask the user for a permission or a password, so Token waits for up to a minute, or until ctx ends. The
-// keychain itself cannot be stopped: its call goes on, and its answer is dropped. The errors are
-// [port.ErrTokenNotStored], [port.ErrKeychain], [port.ErrInterrupted] if ctx ends, and [port.ErrURLEmpty] or
-// [port.ErrURLInvalid] for the address.
+// name of the entry. The errors are [port.ErrTokenNotStored], [port.ErrKeychain], [port.ErrInterrupted] if ctx ends,
+// and [port.ErrURLEmpty] or [port.ErrURLInvalid] for the address.
 func (k *Keychain) Token(ctx context.Context, address string) (string, error) {
+	return k.ask(ctx, address, func(account string) (string, error) { return k.get(service, account) })
+}
+
+// Store saves the token for the Firefly III at address, in place of the one that is there, and reads it back. The
+// errors are those of [Keychain.Token] but for the missing entry. An error matches [port.ErrMaybeStored] too if Store
+// has stopped waiting, or if the token is not there afterwards.
+func (k *Keychain) Store(ctx context.Context, address, token string) error {
+	if ctx.Err() != nil {
+		return port.ErrInterrupted
+	}
+	_, err := k.ask(ctx, address, func(account string) (string, error) { return "", k.set(service, account, token) })
+	if err == nil {
+		err = k.confirm(ctx, address, token)
+	} else if !errors.Is(err, port.ErrInterrupted) && !errors.Is(err, errNoAnswer) {
+		return err
+	}
+	if err != nil {
+		return fmt.Errorf("%w: %w", port.ErrMaybeStored, err)
+	}
+
+	return nil
+}
+
+// confirm checks that the keychain has the token: some systems report success after the user has refused to save.
+func (k *Keychain) confirm(ctx context.Context, address, token string) error {
+	stored, err := k.Token(ctx, address)
+	if errors.Is(err, port.ErrTokenNotStored) || (err == nil && stored != token) {
+		return &port.KeychainError{Cause: errNotKept}
+	}
+
+	return err
+}
+
+// ask calls the keychain with the name of the entry for address and waits for the answer.
+func (k *Keychain) ask(
+	ctx context.Context, address string, call func(account string) (string, error),
+) (string, error) {
 	account, err := accountName(address)
 	if err != nil {
 		return "", err
@@ -105,7 +147,7 @@ func (k *Keychain) Token(ctx context.Context, address string) (string, error) {
 		return "", port.ErrInterrupted
 	}
 	if !k.hasBus() {
-		return "", fmt.Errorf("%w: %w", port.ErrKeychain, errNoSessionBus)
+		return "", &port.KeychainError{Cause: errNoSessionBus}
 	}
 	type answer struct {
 		token string
@@ -113,7 +155,7 @@ func (k *Keychain) Token(ctx context.Context, address string) (string, error) {
 	}
 	answered := make(chan answer, 1) // so that a late answer does not block
 	go func() {
-		token, err := k.get(service, account)
+		token, err := call(account)
 		answered <- answer{token: token, err: err}
 	}()
 	timer := time.NewTimer(patience)
@@ -121,12 +163,12 @@ func (k *Keychain) Token(ctx context.Context, address string) (string, error) {
 	select {
 	case got := <-answered:
 		if got.err != nil {
-			return "", readError(ctx, account, got.err)
+			return "", callError(ctx, account, got.err)
 		}
 
 		return got.token, nil
 	case <-timer.C:
-		return "", fmt.Errorf("%w: %w", port.ErrKeychain, errNoAnswer)
+		return "", &port.KeychainError{Cause: errNoAnswer}
 	case <-ctx.Done():
 		return "", port.ErrInterrupted
 	}
@@ -142,8 +184,8 @@ func (k *Keychain) hasBus() bool {
 	})
 }
 
-// readError returns the error for err, with which the keychain has answered.
-func readError(ctx context.Context, account string, err error) error {
+// callError returns the error for err, with which the keychain has answered.
+func callError(ctx context.Context, account string, err error) error {
 	code := exitCode(err)
 	switch {
 	case ctx.Err() != nil, code == exitSignal:
@@ -158,7 +200,7 @@ func readError(ctx context.Context, account string, err error) error {
 	default: // the text of the keychain says enough
 	}
 
-	return fmt.Errorf("%w: %w", port.ErrKeychain, err)
+	return &port.KeychainError{Cause: err}
 }
 
 // exitCode returns the exit code of the program that has caused err, or 0 if err comes from no program.

@@ -38,6 +38,8 @@ type Options struct {
 	// Timeout limits, each on its own, connecting, the TLS handshake, the wait for an answer and every pause while the
 	// answer is read. Zero means no limit. Sending a body has no limit.
 	Timeout time.Duration
+	// anonymous leaves the token out of the requests. Only [Tester.Probe] sets it.
+	anonymous bool
 }
 
 // API calls Firefly III over HTTP. It implements [port.FireflyAPI].
@@ -57,11 +59,15 @@ func New(logger *slog.Logger, opts Options) *API {
 func newAPI(
 	logger *slog.Logger, opts Options, transport http.RoundTripper, table map[string]func() client.Binding,
 ) *API {
+	if !opts.anonymous {
+		transport = &authorized{token: opts.Token, send: transport.RoundTrip}
+	}
+
 	return &API{
 		logger: logger,
 		opts:   opts,
 		http: &http.Client{
-			Transport: &authorized{token: opts.Token, send: transport.RoundTrip},
+			Transport: transport,
 			// A redirect is an answer, not a detour: following it could send the token to another host.
 			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 		},
@@ -123,7 +129,7 @@ func (a *API) Check() error {
 // checkSettings returns the first finding.
 func checkSettings(opts *Options) error {
 	switch {
-	case opts.Token == "":
+	case opts.Token == "" && !opts.anonymous:
 		return port.ErrTokenEmpty
 	case opts.URL == "":
 		return port.ErrURLEmpty

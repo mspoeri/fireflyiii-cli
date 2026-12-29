@@ -39,6 +39,7 @@ func main() {
 		Stdin:           os.Stdin,
 		StdinIsTerminal: stdinIsTerminal(),
 		GetSecret:       keyring.Get,
+		SetSecret:       keyring.Set,
 		RuntimeDir:      runtimeDir(),
 		Stdout:          os.Stdout,
 		Stderr:          os.Stderr,

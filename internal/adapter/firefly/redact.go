@@ -37,6 +37,9 @@ type redactor struct {
 func newRedactor(token string, meta *operationMeta, args []string) *redactor {
 	masks := map[string]string{}
 	add := func(secret, mask string) {
+		if secret == "" { // the mask would go between all characters
+			return
+		}
 		// An error of net/http quotes the answer, which writes some characters in another way.
 		quoted := strconv.Quote(secret)
 		masks[secret], masks[quoted[1:len(quoted)-1]] = mask, mask
