@@ -106,10 +106,12 @@ type containerOptions struct {
 	stdin string
 	// entrypoint replaces the entrypoint of the image when not empty.
 	entrypoint string
-	// volumes are the bind mounts of the container, each "host path:container path[:options]".
+	// volumes are the mounts of the container, each "host path or name of a volume:container path[:options]".
 	volumes []string
 	// groupAdd is a supplementary group ID of the container user when not empty, for reading mounted files.
 	groupAdd string
+	// terminal gives the container a terminal. The docker CLI then needs one too, see [startTerminal].
+	terminal bool
 }
 
 // runContainer runs the image ref once with args, configured by opts, removes the container afterwards and returns
@@ -185,6 +187,9 @@ func containerArgs(ref string, opts containerOptions, args []string) []string {
 	}
 	if opts.groupAdd != "" {
 		runArgs = append(runArgs, "--group-add", opts.groupAdd)
+	}
+	if opts.terminal {
+		runArgs = append(runArgs, "--tty")
 	}
 	for _, k := range slices.Sorted(maps.Keys(opts.env)) {
 		runArgs = append(runArgs, "--env", k+"="+opts.env[k])

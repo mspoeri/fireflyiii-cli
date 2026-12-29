@@ -218,7 +218,7 @@ func (s *DataSuite) TestExports() {
 	s.Run("a wrong token is unauthorized and prints nothing on stdout", func() {
 		res := s.runWith(shared, cliInput{env: map[string]string{"FIREFLY_TOKEN": "wrong"}}, "data", "export-tags")
 
-		s.requireFailure(res, 1, `(?m)^error: firefly api: unauthorized: Unauthenticated\.; check FIREFLY_TOKEN$`)
+		s.requireFailure(res, 1, `(?m)^error: firefly api: unauthorized: Unauthenticated\.; check the access token$`)
 	})
 }
 

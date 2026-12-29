@@ -18,10 +18,10 @@ func (s *AboutSuite) TestGet() {
 		s.NotEmpty(s.str(about, "data", "version"))
 	})
 
-	s.Run("a wrong token is unauthorized and hints at FIREFLY_TOKEN", func() {
+	s.Run("a wrong token is unauthorized and hints at the token", func() {
 		res := s.runWith(shared, cliInput{env: map[string]string{"FIREFLY_TOKEN": "wrong"}}, "about", "get")
 
-		s.requireFailure(res, 1, `(?m)^error: firefly api: unauthorized: Unauthenticated\.; check FIREFLY_TOKEN$`)
+		s.requireFailure(res, 1, `(?m)^error: firefly api: unauthorized: Unauthenticated\.; check the access token$`)
 	})
 
 	s.Run("batch runs one request per envelope and reports an invalid envelope without stopping", func() {

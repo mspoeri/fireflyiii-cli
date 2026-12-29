@@ -183,7 +183,7 @@ func (s *UserGroupsSuite) TestUpdate() {
 
 	// The server creates a user group with every user. The owner can read the group of another user but not change it.
 	// The answer has the status 401, but the token is right, so the CLI must not point to it.
-	s.Run("update of the group of another user is unauthorized without a hint at FIREFLY_TOKEN", func() {
+	s.Run("update of the group of another user is unauthorized without a hint at the token", func() {
 		email := "e2e-" + randomSuffix() + "@example.com"
 		s.apiStore(fresh, "/v1/users", `{"email":"`+email+`"}`)
 		number, err := strconv.Atoi(id)
@@ -195,7 +195,7 @@ func (s *UserGroupsSuite) TestUpdate() {
 		res := s.runWith(fresh, cliInput{stdin: `{"title":"x"}`}, "user-groups", "update", other)
 
 		s.requireFailure(res, 1, `(?m)^error: firefly api: unauthorized: This action is unauthorized\.$`)
-		s.NotContains(res.stderr, "FIREFLY_TOKEN")
+		s.NotContains(res.stderr, "access token")
 		s.Equal(email, s.title(fresh, other), "the group must not change")
 	})
 

@@ -55,8 +55,8 @@ func (s *CronSuite) TestGet() {
 
 		res := s.run(fresh, "cron", "get", wrong)
 
-		s.requireFailure(res, 1, `(?m)^error: firefly api: unauthorized: Unauthenticated\.; check FIREFLY_TOKEN, `+
-			`or <cliToken> if FIREFLY_TOKEN is right$`)
+		s.requireFailure(res, 1, `(?m)^error: firefly api: unauthorized: Unauthenticated\.; check the access token, `+
+			`or <cliToken> if the access token is right$`)
 		s.NotContains(res.stderr, wrong)
 	})
 
