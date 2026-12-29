@@ -1,7 +1,6 @@
 package firefly
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -99,7 +98,7 @@ func (a *API) UpdateTransaction(
 		return port.Transaction{}, err
 	}
 	result, err := a.Call(ctx, port.FireflyRequest{
-		OperationID: port.OperationUpdateTransaction, Args: []string{before.ID}, Body: bytes.NewReader(body),
+		OperationID: port.OperationUpdateTransaction, Args: []string{before.ID}, JSON: body,
 	})
 	if err != nil {
 		return port.Transaction{}, err

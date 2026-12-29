@@ -83,11 +83,11 @@ func (f *fakeAPI) Check() error { return f.checkErr }
 
 func (f *fakeAPI) read(req port.FireflyRequest) string {
 	f.last = req
-	f.last.Body = nil
-	if req.Body == nil {
-		return ""
+	f.last.JSON, f.last.Upload = nil, nil
+	if req.Upload == nil {
+		return string(req.JSON)
 	}
-	data, err := io.ReadAll(req.Body)
+	data, err := io.ReadAll(req.Upload)
 	if err != nil {
 		return err.Error()
 	}
@@ -96,7 +96,7 @@ func (f *fakeAPI) read(req port.FireflyRequest) string {
 }
 
 func (f *fakeAPI) Validate(req port.FireflyRequest) error {
-	if req.OperationID == "uploadAttachment" && req.Body != nil {
+	if req.Upload != nil {
 		return errBroken
 	}
 	body := f.read(req)

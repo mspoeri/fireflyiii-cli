@@ -183,9 +183,11 @@ type FireflyRequest struct {
 	Args []string
 	// Query holds the parameter values by API parameter name.
 	Query map[string][]string
-	// Body is one JSON document or raw bytes, depending on the body kind of the operation, and nil without a body. The
-	// caller has checked the text of a document: a duplicate field is not noticed here.
-	Body io.Reader
+	// JSON is the body of an operation with [BodyJSON]. It is sent as it is. The caller has checked its text: a duplicate
+	// field is not noticed here.
+	JSON []byte
+	// Upload is the body of an operation with [BodyBinary]. The caller closes it.
+	Upload io.Reader
 }
 
 // FireflyResult is the answer to a successful call.

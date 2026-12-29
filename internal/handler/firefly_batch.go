@@ -84,18 +84,18 @@ func (r *fireflyRun) batchCall(ctx context.Context, line []byte) batchLine {
 	}
 	req, err := parseEnvelope(r.spec, line)
 	if err == nil && r.spec.Body == cli.BodyJSON {
-		err = checkJSONValue(req.body)
+		err = checkJSONValue(req.JSON)
 	}
 	if err != nil {
 		return batchError(err)
 	}
-	if err = r.svc.Validate(req.build()); err != nil {
+	if err = r.svc.Validate(*req); err != nil {
 		return batchError(err)
 	}
 	if r.inv.DryRun {
 		return batchLine{Result: resultPlanned, Kind: "dry-run"}
 	}
-	result, err := r.svc.Call(ctx, req.build())
+	result, err := r.svc.Call(ctx, *req)
 	if err != nil {
 		return batchError(err)
 	}

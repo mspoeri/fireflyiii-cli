@@ -196,36 +196,22 @@ func (a *API) prepare(req port.FireflyRequest) (binding, io.Reader, error) {
 	}
 	switch b.meta().bodyKind() {
 	case port.BodyJSON:
-		body, err := readBody(req.Body, reflect.TypeOf(b.Body).Elem(), b.Meta.BodyRequired)
+		if err := checkBody(req.JSON, reflect.TypeOf(b.Body).Elem(), b.Meta.BodyRequired); err != nil {
+			return binding{}, nil, err
+		}
 
-		return b, body, err
+		// The original bytes: encoding the typed value again would drop an explicit null.
+		return b, bytes.NewReader(req.JSON), nil
 	case port.BodyBinary:
 		// Only the reading side is passed on: net/http would close a file that belongs to the caller.
-		return b, struct{ io.Reader }{req.Body}, nil
+		return b, struct{ io.Reader }{req.Upload}, nil
 	default:
-		if req.Body != nil {
+		if req.JSON != nil || req.Upload != nil {
 			return binding{}, nil, &port.InvalidRequestError{Reason: "the operation takes no body"}
 		}
 
 		return b, nil, nil
 	}
-}
-
-// readBody reads and checks a JSON body. It returns the original bytes: encoding the typed value again would drop an
-// explicit null.
-func readBody(r io.Reader, t reflect.Type, required []string) (io.Reader, error) {
-	if r == nil {
-		r = http.NoBody
-	}
-	data, err := io.ReadAll(r)
-	if err != nil {
-		return nil, fmt.Errorf("read body: %w", err)
-	}
-	if err := checkBody(data, t, required); err != nil {
-		return nil, err
-	}
-
-	return bytes.NewReader(data), nil
 }
 
 // client returns the generated client. Its server URL ends in a slash, as [client.NewClient] would make it.

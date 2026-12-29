@@ -1,7 +1,6 @@
 package handler
 
 import (
-	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -16,31 +15,14 @@ import (
 
 var errNotScalar = errors.New("no string, number or boolean")
 
-// batchRequest is the request of one line. Its body is read twice: by the check and by the call.
-type batchRequest struct {
-	operationID string
-	args        []string
-	query       map[string][]string
-	body        json.RawMessage // nil without a body
-}
-
-func (r *batchRequest) build() port.FireflyRequest {
-	req := port.FireflyRequest{OperationID: r.operationID, Args: r.args, Query: r.query}
-	if r.body != nil {
-		req.Body = bytes.NewReader(r.body)
-	}
-
-	return req
-}
-
 // parseEnvelope reads {"path": {...}, "query": {...}, "body": ...}; every key is optional. The errors are
 // [*port.InvalidRequestError] values.
-func parseEnvelope(spec *cli.OperationSpec, line []byte) (*batchRequest, error) {
+func parseEnvelope(spec *cli.OperationSpec, line []byte) (*port.FireflyRequest, error) {
 	keys, err := envelopeKeys(line)
 	if err != nil {
 		return nil, err
 	}
-	req := &batchRequest{operationID: spec.OperationID, query: map[string][]string{}}
+	req := &port.FireflyRequest{OperationID: spec.OperationID, Query: map[string][]string{}}
 	path := map[string][]string{}
 	var unknown []string
 	for _, key := range slices.Sorted(maps.Keys(keys)) {
@@ -48,9 +30,9 @@ func parseEnvelope(spec *cli.OperationSpec, line []byte) (*batchRequest, error) 
 		case "path":
 			err = decodeValues(keys[key], "path", path)
 		case "query":
-			err = decodeValues(keys[key], "query", req.query)
+			err = decodeValues(keys[key], "query", req.Query)
 		case "body":
-			req.body = keys[key]
+			req.JSON = keys[key]
 		default:
 			unknown = append(unknown, key)
 		}
@@ -61,7 +43,7 @@ func parseEnvelope(spec *cli.OperationSpec, line []byte) (*batchRequest, error) 
 	if len(unknown) > 0 {
 		return nil, badNames("unknown envelope key", unknown)
 	}
-	req.args, err = pathArgs(spec.Args, path)
+	req.Args, err = pathArgs(spec.Args, path)
 	if err != nil {
 		return nil, err
 	}
