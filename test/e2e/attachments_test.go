@@ -262,7 +262,7 @@ func (s *AttachmentsSuite) TestUpload() {
 		payload := s.binaryPayload()
 		in := cliInput{files: map[string]string{"payload.bin": string(payload)}}
 
-		res := s.runWith(shared, in, "attachments", "upload", id, inputPath("payload.bin"))
+		res := s.runWith(shared, in, "attachments", "upload", id, s.inputPath("payload.bin"))
 
 		s.Require().Zero(res.exitCode, res.stderr)
 		s.Empty(res.stdout)

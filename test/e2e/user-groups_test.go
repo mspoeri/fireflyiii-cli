@@ -130,7 +130,7 @@ func (s *UserGroupsSuite) TestUpdate() {
 		files := map[string]string{"group.json": `{"title":"` + title + `","primary_currency_code":"USD"}`}
 
 		updated := s.requireJSON(s.runWith(fresh, cliInput{files: files}, "user-groups", "update", id,
-			inputPath("group.json")))
+			s.inputPath("group.json")))
 
 		s.Equal("USD", s.str(updated, "data", "attributes", "primary_currency_code"))
 		s.Equal(title, s.title(fresh, id))

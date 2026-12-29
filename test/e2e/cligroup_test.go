@@ -13,8 +13,6 @@ import (
 	"math/big"
 	"net/http"
 	"net/url"
-	"os"
-	"path/filepath"
 	"regexp"
 	"slices"
 	"strconv"
@@ -26,8 +24,6 @@ import (
 const (
 	// pageLimit is the page size of [groupSuite.allPages].
 	pageLimit = "100"
-	// inputDir is the directory in the CLI container where the files of [cliInput] are mounted, read-only.
-	inputDir = "/in"
 	// dryRun is the flag of every operation that changes something: it prints the request instead of sending it.
 	dryRun = "--dry-run"
 	// confirmFlag is the flag without which `data destroy`, `data purge` and `users delete` refuse to run.
@@ -47,14 +43,9 @@ type cliInput struct {
 	stdin string
 	// env overrides or adds variables of the CLI environment of the instance, for example a wrong FIREFLY_TOKEN.
 	env map[string]string
-	// files maps file names to contents. They are written to a temporary directory mounted at inputDir; the CLI
-	// arguments name them by [inputPath].
+	// files maps file names to contents. They are written to a temporary directory; the CLI arguments name them by
+	// [groupSuite.inputPath].
 	files map[string]string
-}
-
-// inputPath returns the path in the CLI container of the file name of [cliInput.files].
-func inputPath(name string) string {
-	return inputDir + "/" + name
 }
 
 // batchLine is one line of the output of a `--batch` run (docs/reference.md, "Batch output"). Unknown keys fail the
@@ -69,8 +60,8 @@ type batchLine struct {
 	Fields map[string][]string `json:"fields"`
 }
 
-// groupSuite is embedded by the suite of every command group. It runs the CLI image against an instance of env and
-// reads its JSON output.
+// groupSuite is embedded by the suite of every command group. It runs ff3 against an instance of env, in the form that
+// env names, and reads its JSON output.
 type groupSuite struct {
 	suite.Suite
 
@@ -79,7 +70,6 @@ type groupSuite struct {
 }
 
 func (s *groupSuite) SetupSuite() {
-	requireImage(s.T(), envCLIImage)
 	s.client = &http.Client{Timeout: httpTimeout}
 }
 
@@ -90,40 +80,20 @@ func (s *groupSuite) run(f *firefly, args ...string) dockerResult {
 	return s.runWith(f, cliInput{}, args...)
 }
 
-// runWith runs `ff3 args...` in the CLI image on the test network against f, with the input in.
+// runWith runs `ff3 args...` against f with the input in.
 func (s *groupSuite) runWith(f *firefly, in cliInput, args ...string) dockerResult {
 	s.T().Helper()
 
-	env := f.cliEnv()
+	env := f.cliEnv(s.env.program.url(f))
 	maps.Copy(env, in.env)
-	opts := containerOptions{network: s.env.network, env: env, stdin: in.stdin}
-	if len(in.files) > 0 {
-		opts.volumes = []string{s.writeInputs(in.files) + ":" + inputDir + ":ro"}
-		// The directory is not readable by others; the CLI user reads it through the group of the test process.
-		opts.groupAdd = strconv.Itoa(os.Getgid())
-	}
+	in.env = env
 
-	return runContainer(s.T(), image(s.T(), envCLIImage), opts, args...)
+	return s.env.program.run(s.T(), s.env.network, in, args...)
 }
 
-// writeInputs writes files into a new directory of the test, readable by owner and group, and returns its path.
-func (s *groupSuite) writeInputs(files map[string]string) string {
-	s.T().Helper()
-
-	dir := filepath.Join(s.T().TempDir(), "in")
-	s.Require().NoError(os.Mkdir(dir, 0o750))
-	root, err := os.OpenRoot(dir)
-	s.Require().NoError(err)
-	for name, content := range files {
-		file, err := root.Create(name)
-		s.Require().NoError(err)
-		_, err = file.WriteString(content)
-		s.Require().NoError(err)
-		s.Require().NoError(file.Close())
-	}
-	s.Require().NoError(root.Close())
-
-	return dir
+// inputPath returns the path under which ff3 reads the file name of [cliInput.files].
+func (s *groupSuite) inputPath(name string) string {
+	return s.env.program.inputPath(name)
 }
 
 // requireJSON requires exit code 0 and exactly one JSON value on stdout, and returns it decoded.

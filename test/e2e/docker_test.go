@@ -70,8 +70,12 @@ func execute(ctx context.Context, timeout time.Duration, stdin, name string, arg
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 
+	return capture(exec.CommandContext(ctx, name, args...), stdin)
+}
+
+// capture runs cmd with stdin as standard input and returns its output, see [execute].
+func capture(cmd *exec.Cmd, stdin string) (dockerResult, error) {
 	var stdout, stderr bytes.Buffer
-	cmd := exec.CommandContext(ctx, name, args...)
 	cmd.Stdin = strings.NewReader(stdin)
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
 
@@ -83,7 +87,7 @@ func execute(ctx context.Context, timeout time.Duration, stdin, name string, arg
 	case errors.As(err, &exitErr):
 		res.exitCode = exitErr.ExitCode()
 	default:
-		return res, fmt.Errorf("run %s %s: %w", name, strings.Join(args, " "), err)
+		return res, fmt.Errorf("run %s: %w", strings.Join(cmd.Args, " "), err)
 	}
 
 	return res, nil

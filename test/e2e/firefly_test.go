@@ -58,9 +58,9 @@ type firefly struct {
 	cronToken string
 }
 
-// cliEnv returns the environment variables that point the CLI container at the instance.
-func (f *firefly) cliEnv() map[string]string {
-	return map[string]string{"FIREFLY_URL": f.networkURL, "FIREFLY_TOKEN": f.token}
+// cliEnv returns the environment variables that point ff3 at the instance under url, one of its two base URLs.
+func (f *firefly) cliEnv(url string) map[string]string {
+	return map[string]string{"FIREFLY_URL": url, "FIREFLY_TOKEN": f.token}
 }
 
 // routes returns the API routes the instance serves, one "METHOD /v1/path" per route, sorted in byte order and with
@@ -133,17 +133,21 @@ func (f *firefly) page(t *testing.T, path string) string {
 	return res.stdout
 }
 
-// fireflyEnv is the Firefly III setup of one test run: a docker network and the instance that the suites share.
+// fireflyEnv is the Firefly III setup of one test run: a docker network, the instance that the suites share, and the
+// form of ff3 that they run.
 type fireflyEnv struct {
 	network string
 	shared  *firefly
+	program program
 }
 
-// newFireflyEnv creates the test network and starts the shared instance on it; both are removed when t ends.
-func newFireflyEnv(t *testing.T) *fireflyEnv {
+// newFireflyEnv creates the test network and starts the shared instance on it; both are removed when t ends. The suites
+// run ff3 as prog. It fails before the start if there is no ff3 to test.
+func newFireflyEnv(t *testing.T, prog program) *fireflyEnv {
 	t.Helper()
 
-	env := &fireflyEnv{network: "fireflyiii-cli-e2e-" + randomSuffix()}
+	prog.requireThere(t)
+	env := &fireflyEnv{network: "fireflyiii-cli-e2e-" + randomSuffix(), program: prog}
 	mustDocker(t, "network", "create", "--label", e2eLabel, env.network)
 	t.Cleanup(func() {
 		res, err := docker(context.WithoutCancel(t.Context()), "network", "rm", env.network)
@@ -278,7 +282,7 @@ func (s *FireflySuite) TestNetwork() {
 		// The Firefly III image brings curl; it reads the Accept header from standard input.
 		res := runContainer(s.T(), image(s.T(), envFireflyImage), containerOptions{
 			network:    s.env.network,
-			env:        s.env.shared.cliEnv(),
+			env:        s.env.shared.cliEnv(s.env.shared.networkURL),
 			stdin:      "Accept: " + fireflyMediaType + "\n",
 			entrypoint: "sh",
 		}, "-c", `curl -fsS -H @- -H "Authorization: Bearer ${FIREFLY_TOKEN}" "${FIREFLY_URL}/api/v1/about/user"`)
@@ -379,7 +383,7 @@ func (s *FireflySuite) TestFresh() {
 // TestFirefly starts one Firefly III instance for the whole run and runs every suite that needs one against it.
 // A suite that needs Firefly III gets the environment here.
 func TestFirefly(t *testing.T) {
-	env := newFireflyEnv(t)
+	env := newFireflyEnv(t, imageProgram{})
 
 	t.Run("Setup", func(t *testing.T) {
 		suite.Run(t, &FireflySuite{env: env})

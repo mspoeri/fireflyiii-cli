@@ -64,7 +64,7 @@ type PrintFieldsSuite struct {
 func (s *PrintFieldsSuite) shape(group, verb string) string {
 	s.T().Helper()
 
-	res := runContainer(s.T(), image(s.T(), envCLIImage), containerOptions{}, group, verb, printFields)
+	res := s.env.program.run(s.T(), s.env.network, cliInput{}, group, verb, printFields)
 	s.Require().Zero(res.exitCode, "exit code; stderr:\n%s", res.stderr)
 
 	return res.stdout
@@ -325,7 +325,7 @@ func (s *PrintFieldsSuite) follow(recipe string, replace ...string) {
 	s.Empty(res.stderr)
 }
 
-// runRecipe runs a recipe of docs/scripting.md in bash, with the CLI image as ff3 on the shared instance and in a new
+// runRecipe runs a recipe of docs/scripting.md in bash, with the ff3 of the run on the shared instance and in a new
 // directory, and returns its result. The pairs of replace are texts of the recipe and what stands there instead. The
 // exit code is not zero if any command of the recipe fails.
 func (s *PrintFieldsSuite) runRecipe(recipe string, replace ...string) dockerResult {
@@ -337,12 +337,12 @@ func (s *PrintFieldsSuite) runRecipe(recipe string, replace ...string) dockerRes
 	script := `set -euo pipefail
 cd "$1"
 shift
-docker_args=("$@")
-ff3() { docker "${docker_args[@]}" "$@"; }
+command=("$@")
+ff3() { "${command[@]}" "$@"; }
 ` + strings.NewReplacer(replace...).Replace(recipe)
 	f := s.env.shared
-	docker := containerArgs(image(s.T(), envCLIImage), containerOptions{network: s.env.network, env: f.cliEnv()}, nil)
-	args := append([]string{"-c", script, "bash", s.T().TempDir()}, docker...)
+	command := s.env.program.command(s.T(), s.env.network, f.cliEnv(s.env.program.url(f)))
+	args := append([]string{"-c", script, "bash", s.T().TempDir()}, command...)
 
 	res, err := execute(s.T().Context(), dockerTimeout, "", "bash", args...)
 	s.Require().NoError(err)

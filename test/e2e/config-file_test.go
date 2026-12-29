@@ -28,7 +28,7 @@ func (s *ConfigFileSuite) TestDefaultPlace() {
 
 		about := s.requireJSON(runContainer(s.T(), image(s.T(), envCLIImage), containerOptions{
 			network:  s.env.network,
-			volumes:  []string{s.writeInputs(map[string]string{configFileName: content}) + ":" + homeConfigDir + ":ro"},
+			volumes:  []string{writeInputs(s.T(), map[string]string{configFileName: content}) + ":" + homeConfigDir + ":ro"},
 			groupAdd: strconv.Itoa(os.Getgid()),
 		}, "about", "get"))
 
