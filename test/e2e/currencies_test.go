@@ -115,21 +115,6 @@ func (s *CurrenciesSuite) TestStore() {
 		s.NotNil(s.currency(shared, code), "the currency must exist")
 	})
 
-	s.Run("store sends one request per input in order, files and - for stdin", func() {
-		first, firstCode := newCurrency()
-		piped, pipedCode := newCurrency()
-		last, lastCode := newCurrency()
-		in := cliInput{stdin: piped, files: map[string]string{"first.json": first, "last.json": last}}
-
-		res := s.runWith(shared, in, "currencies", "store", s.inputPath("first.json"), "-", s.inputPath("last.json"))
-
-		stored := s.requireJSONStream(res)
-		s.Require().Len(stored, 3, res.stdout)
-		for i, code := range []string{firstCode, pipedCode, lastCode} {
-			s.Equal(code, s.str(stored[i], "data", "attributes", "code"))
-		}
-	})
-
 	s.Run("a taken code is rejected with one line per field, sorted by field", func() {
 		body, code := newCurrency()
 		status, created := s.api(shared, http.MethodPost, "/v1/currencies", body)

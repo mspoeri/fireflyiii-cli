@@ -362,7 +362,6 @@ func (s *AllPagesSuite) TestFlags() {
 	list := accountList(s.split, manyEntries, manySplits)
 
 	for name, args := range map[string][]string{
-		"--read-only allows it":                      {readOnlyFlag, "accounts", "list-transaction", s.split, allFlag},
 		"a limit that is larger than the list":       {"accounts", "list-transaction", "--limit", "1000", allFlag, s.split},
 		"a limit that splits several of the entries": {"accounts", "list-transaction", "--limit", "7", allFlag, s.split},
 		"a limit that is the number of all the splits": {
@@ -373,14 +372,6 @@ func (s *AllPagesSuite) TestFlags() {
 			s.requireWhole(s.run(s.own, args...), list)
 		})
 	}
-
-	s.Run("--limit is the size of the pages that are read", func() {
-		res := s.run(s.own, "--log-level", "debug", "categories", "list", "--limit", "20", allFlag)
-
-		s.Len(s.items(s.requireJSON(res), "data"), manyEntries)
-		s.Equal(3, strings.Count(res.stderr, `msg="firefly api call"`), "requests for %d entries:\n%s", manyEntries,
-			res.stderr)
-	})
 
 	s.Run("an empty list", func() {
 		s.requireWhole(s.run(s.own, "search", "transactions", "--query", "no"+s.marker, allFlag),

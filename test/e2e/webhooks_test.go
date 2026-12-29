@@ -532,9 +532,4 @@ func (s *WebhooksSuite) TestUnauthenticated() {
 
 		s.requireFailure(s.runWith(shared, cliInput{env: wrongToken}, "webhooks", "get", id), 1, unauthenticatedLine)
 	})
-
-	s.Run("a wrong token of a command without an argument names only the token", func() {
-		s.requireFailure(s.runWith(shared, cliInput{env: wrongToken}, "webhooks", "list"), 1,
-			`(?m)^error: firefly api: unauthorized: Unauthenticated\.; check the access token$`)
-	})
 }

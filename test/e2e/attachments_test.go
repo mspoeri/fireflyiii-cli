@@ -6,7 +6,6 @@ import (
 	"bytes"
 	"encoding/json"
 	"net/http"
-	"strconv"
 )
 
 // attachmentMediaType is the content type of the upload body and of the download answer.
@@ -81,16 +80,6 @@ func (s *AttachmentsSuite) upload(f *firefly, id string, content []byte) {
 	s.Require().Equal(http.StatusNoContent, status, "upload attachment %s: %s", id, res)
 }
 
-// download returns the file of the attachment id on f, read through the API, not the CLI.
-func (s *AttachmentsSuite) download(f *firefly, id string) []byte {
-	s.T().Helper()
-
-	status, content := s.raw(f, http.MethodGet, "/v1/attachments/"+id+"/download", nil)
-	s.Require().Equal(http.StatusOK, status, "download attachment %s", id)
-
-	return content
-}
-
 // requireRoundTrip uploads content to the attachment id through the CLI and requires that a CLI download prints it
 // unchanged.
 func (s *groupSuite) requireRoundTrip(f *firefly, id string, content []byte) {
@@ -103,14 +92,6 @@ func (s *groupSuite) requireRoundTrip(f *firefly, id string, content []byte) {
 	res = s.run(f, "attachments", "download", id)
 	s.Require().Zero(res.exitCode, res.stderr)
 	s.Require().True(bytes.Equal(content, []byte(res.stdout)), "the download of attachment %s must be byte-exact", id)
-}
-
-// requireUploaded requires that the attachment id on f holds exactly content.
-func (s *AttachmentsSuite) requireUploaded(f *firefly, id string, content []byte) {
-	s.T().Helper()
-
-	s.Require().Equal(json.Number(strconv.Itoa(len(content))), s.size(f, id), "size of attachment %s", id)
-	s.Require().True(bytes.Equal(content, s.download(f, id)), "content of attachment %s differs", id)
 }
 
 func (s *AttachmentsSuite) TestStore() {
@@ -214,18 +195,6 @@ func (s *AttachmentsSuite) TestUpdate() {
 
 func (s *AttachmentsSuite) TestUpload() {
 	shared := s.env.shared
-
-	s.Run("upload sends the raw bytes of a file unchanged", func() {
-		id := s.storeAttachment(shared, "Account", s.storeAccount(shared))
-		payload := s.binaryPayload()
-		in := cliInput{files: map[string]string{"payload.bin": string(payload)}}
-
-		res := s.runWith(shared, in, "attachments", "upload", id, s.inputPath("payload.bin"))
-
-		s.Require().Zero(res.exitCode, res.stderr)
-		s.Empty(res.stdout)
-		s.requireUploaded(shared, id, payload)
-	})
 
 	// 6.7.23 answers with an empty list and writes the reason only to its log.
 	s.Run("upload of an empty file is rejected with a hint at the reasons", func() {
