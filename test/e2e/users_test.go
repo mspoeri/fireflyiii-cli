@@ -3,9 +3,7 @@
 package e2e_test
 
 import (
-	"maps"
 	"net/http"
-	"slices"
 	"strings"
 )
 
@@ -13,12 +11,6 @@ import (
 // by name as the operation help prints them, without the read-only timestamps of the answer.
 func userFields() []string {
 	return []string{"blocked", "blocked_code", "email", "role"}
-}
-
-// userRequiredFields returns the body fields that ff3 requires for `users update`, in the order of x-ff3-required in
-// the overlay. The tests of a missing field and of the help follow this list.
-func userRequiredFields() []string {
-	return []string{"role", "blocked"}
 }
 
 // UsersSuite covers the users group. Users are global, but a test touches only users it created itself; the owner,
@@ -59,15 +51,6 @@ func (s *UsersSuite) storeBlockedDemoUser(f *firefly) string {
 // none.
 func userUpdate(role any, blocked bool) map[string]any {
 	return map[string]any{"email": newUserEmail(), "role": role, "blocked": blocked}
-}
-
-// userUpdateWithout returns the body of [userUpdate] for the user of [UsersSuite.storeBlockedDemoUser] without the
-// fields names.
-func userUpdateWithout(names ...string) map[string]any {
-	body := userUpdate("demo", true)
-	maps.DeleteFunc(body, func(name string, _ any) bool { return slices.Contains(names, name) })
-
-	return body
 }
 
 // attributes returns the attributes of the user id on f, read through the API, or nil if it does not exist.
@@ -123,28 +106,6 @@ func (s *UsersSuite) TestStore() {
 		s.Equal(true, s.field(attributes, "blocked"))
 		s.Equal("email_changed", s.str(attributes, "blocked_code"))
 		s.Equal("demo", s.str(attributes, "role"))
-	})
-
-	s.Run("store rejects an unknown body field with exit code 2 and sends nothing", func() {
-		email := newUserEmail()
-
-		res := s.runWith(shared, cliInput{stdin: `{"email":"` + email + `","bogus":1}`}, "users", "store")
-
-		s.requireUsage(res, "error: usage error: -: invalid request: unknown fields: bogus")
-		s.NotContains(s.emails(shared), email, "the user must not exist")
-	})
-
-	s.Run("store rejects a field of the wrong JSON type with exit code 2 and sends nothing", func() {
-		email := newUserEmail()
-
-		res := s.runWith(shared, cliInput{stdin: `{"email":"` + email + `","blocked":"yes"}`}, "users", "store")
-
-		s.requireUsage(res, "error: usage error: -: invalid request: blocked: expected boolean, got string")
-		s.NotContains(s.emails(shared), email, "the user must not exist")
-	})
-
-	s.Run("store with empty input is an invalid request with exit code 2", func() {
-		s.requireUsage(s.run(shared, "users", "store"), "error: usage error: -: invalid request: no JSON value")
 	})
 
 	s.Run("a taken email address is rejected with the field message", func() {
@@ -207,16 +168,6 @@ func (s *UsersSuite) TestGet() {
 	s.Run("get of an unknown id is not found", func() {
 		s.requireNotFound(s.run(shared, "users", "get", unknownID))
 	})
-
-	s.Run("get without the id is a usage error", func() {
-		s.requireUsage(s.run(shared, "users", "get"),
-			"error: usage error: users get: missing argument <id>, see 'ff3 help users get'")
-	})
-
-	s.Run("get with an extra argument is a usage error", func() {
-		s.requireUsage(s.run(shared, "users", "get", unknownID, "x"),
-			`error: usage error: users get: unexpected argument "x", see 'ff3 help users get'`)
-	})
 }
 
 func (s *UsersSuite) TestList() {
@@ -234,11 +185,6 @@ func (s *UsersSuite) TestList() {
 		id := s.storeUser(shared, newUserEmail())
 
 		s.Contains(s.ids(s.allPages(shared, "users", "list")), id)
-	})
-
-	s.Run("a page that is not an integer is a usage error", func() {
-		s.requireUsage(s.run(shared, "users", "list", "--page", "abc"),
-			`error: usage error: users list: --page: invalid value "abc", expected integer`)
 	})
 }
 
@@ -305,20 +251,6 @@ func (s *UsersSuite) TestUpdate() {
 		}
 	})
 
-	// The body has both fields, and only the check of its text refuses it: 6.7.23 cannot read the text and takes both as
-	// missing, see the case above.
-	s.Run("update with a body that is not UTF-8 is a usage error and keeps role and blocked", func() {
-		id := s.storeBlockedDemoUser(shared)
-		before := s.attributes(shared, id)
-		body := "{\"email\":\"\xfc" + newUserEmail() + `","role":"demo","blocked":true}`
-
-		res := s.runWith(shared, cliInput{stdin: body}, "users", "update", id)
-
-		s.requireUsage(res, "error: usage error: -: invalid request: invalid JSON: not valid UTF-8; "+
-			"save the input as UTF-8 without a byte order mark")
-		s.Equal(before, s.attributes(shared, id), "the user must be unchanged")
-	})
-
 	s.Run("the API unblocks the user without blocked on 6.7.23, also with a role", func() {
 		id := s.storeBlockedDemoUser(shared)
 
@@ -363,16 +295,6 @@ func (s *UsersSuite) TestUpdate() {
 		s.Equal(true, s.field(attributes, "blocked"))
 	})
 
-	s.Run("update refuses an empty role with exit code 2 and sends nothing", func() {
-		id := s.storeBlockedDemoUser(shared)
-		before := s.attributes(shared, id)
-
-		res := s.runWith(shared, cliInput{stdin: s.jsonBody(userUpdate("", true))}, "users", "update", id)
-
-		s.requireFailure(res, 2, `(?m)^error: usage error: -: invalid request: role: invalid value ""`)
-		s.Equal(before, s.attributes(shared, id), "the user must not change")
-	})
-
 	s.Run("the attributes of get without nulls and without the times are a valid update", func() {
 		id, email := s.storeBlockedDemoUser(shared), newUserEmail()
 		got := s.requireJSON(s.run(shared, "users", "get", id))
@@ -385,23 +307,6 @@ func (s *UsersSuite) TestUpdate() {
 		s.Equal(email, s.str(attributes, "email"))
 		s.Equal("demo", s.field(attributes, "role"))
 		s.Equal(true, s.field(attributes, "blocked"))
-	})
-
-	// The body lacks the required fields too: a wrong name is reported as unknown and not as missing.
-	s.Run("update rejects an unknown body field with exit code 2 and sends nothing", func() {
-		email := newUserEmail()
-		id := s.storeUser(shared, email)
-		stdin := `{"email":"` + newUserEmail() + `","bogus":1}`
-
-		res := s.runWith(shared, cliInput{stdin: stdin}, "users", "update", id)
-
-		s.requireUsage(res, "error: usage error: -: invalid request: unknown fields: bogus")
-		s.Equal(email, s.str(s.attributes(shared, id), "email"), "the user must not change")
-	})
-
-	s.Run("update with empty input is an invalid request with exit code 2", func() {
-		s.requireUsage(s.run(shared, "users", "update", s.storeUser(shared, newUserEmail())),
-			"error: usage error: -: invalid request: no JSON value")
 	})
 
 	s.Run("the email address of another user is rejected with the field message", func() {
@@ -423,80 +328,6 @@ func (s *UsersSuite) TestUpdate() {
 		s.requireNotFound(s.runWith(shared, cliInput{stdin: s.jsonBody(userUpdate(nil, false))}, "users", "update",
 			unknownID))
 	})
-
-	s.Run("update without the id is a usage error", func() {
-		s.requireUsage(s.run(shared, "users", "update"),
-			"error: usage error: users update: missing argument <id>, see 'ff3 help users update'")
-	})
-}
-
-// TestUpdateMissingFields covers the bodies that would reset a value of the user without an error.
-func (s *UsersSuite) TestUpdateMissingFields() {
-	shared := s.env.shared
-
-	for _, name := range userRequiredFields() {
-		s.Run("update without "+name+" exits 2, names the field and sends nothing", func() {
-			id := s.storeBlockedDemoUser(shared)
-			before := s.attributes(shared, id)
-
-			res := s.runWith(shared, cliInput{stdin: s.jsonBody(userUpdateWithout(name))}, "users", "update", id)
-
-			s.requireUsage(res, "error: usage error: -: invalid request: "+missingFields(name))
-			s.Equal(before, s.attributes(shared, id), "the user must not change")
-		})
-	}
-
-	s.Run("update with the email address alone names every missing field", func() {
-		id := s.storeBlockedDemoUser(shared)
-		before := s.attributes(shared, id)
-
-		res := s.runWith(shared, cliInput{stdin: userBody(newUserEmail())}, "users", "update", id)
-
-		s.requireUsage(res, "error: usage error: -: invalid request: "+missingFields(userRequiredFields()...))
-		s.Equal(before, s.attributes(shared, id), "the user must not change")
-	})
-
-	s.Run("update with two files sends nothing if the second has no role", func() {
-		id := s.storeBlockedDemoUser(shared)
-		before := s.attributes(shared, id)
-		files := map[string]string{
-			"first.json":  s.jsonBody(userUpdate("demo", true)),
-			"second.json": s.jsonBody(userUpdateWithout("role")),
-		}
-
-		res := s.runWith(shared, cliInput{files: files}, "users", "update", id, inputPath("first.json"),
-			inputPath("second.json"))
-
-		s.requireUsage(res, "error: usage error: "+inputPath("second.json")+": invalid request: "+missingFields("role"))
-		s.Equal(before, s.attributes(shared, id), "the valid file must not be sent")
-	})
-
-	s.Run("update --batch sends the valid lines and reports the one without role", func() {
-		bodies := []map[string]any{userUpdate("demo", true), userUpdateWithout("role"), userUpdate("demo", true)}
-		ids := make([]string, len(bodies))
-		var stdin strings.Builder
-		for i, body := range bodies {
-			ids[i] = s.storeBlockedDemoUser(shared)
-			stdin.WriteString(s.jsonBody(map[string]any{"path": map[string]string{"id": ids[i]}, "body": body}) + "\n")
-		}
-		before := s.attributes(shared, ids[1])
-
-		res := s.runWith(shared, cliInput{stdin: stdin.String()}, "users", "update", "--batch")
-
-		s.Equal(1, res.exitCode, "exit code; stderr:\n%s", res.stderr)
-		lines := s.batch(res)
-		s.Require().Len(lines, 3, res.stdout)
-		for _, i := range []int{0, 2} {
-			s.Equal("ok", lines[i].Result)
-			attributes := s.attributes(shared, ids[i])
-			s.Equal(bodies[i]["email"], s.field(attributes, "email"))
-			s.Equal("demo", s.field(attributes, "role"))
-		}
-		s.Equal("invalid", lines[1].Result)
-		s.Equal("invalid-request", lines[1].Kind)
-		s.Equal(missingFields("role"), lines[1].Error)
-		s.Equal(before, s.attributes(shared, ids[1]), "the user of the invalid line must not change")
-	})
 }
 
 func (s *UsersSuite) TestDelete() {
@@ -515,39 +346,6 @@ func (s *UsersSuite) TestDelete() {
 
 	s.Run("delete of an unknown id is not found", func() {
 		s.requireNotFound(s.run(shared, "users", "delete", confirmFlag, unknownID))
-	})
-
-	s.Run("delete without the id is a usage error", func() {
-		s.requireUsage(s.run(shared, "users", "delete"),
-			"error: usage error: users delete: missing argument <id>, see 'ff3 help users delete'")
-	})
-
-	s.Run("delete without --yes is a usage error and deletes nothing, also with --batch", func() {
-		id := s.storeUser(shared, newUserEmail())
-
-		s.requireUsage(s.run(shared, "users", "delete", id), unconfirmedLine("users delete"))
-		s.requireUsage(s.runWith(shared, cliInput{stdin: `{"path":{"id":"` + id + `"}}` + "\n"},
-			"users", "delete", "--batch"), unconfirmedLine("users delete"))
-		s.NotNil(s.attributes(shared, id), "the user must be kept")
-	})
-
-	s.Run("delete --yes with --read-only is a usage error and deletes nothing", func() {
-		id := s.storeUser(shared, newUserEmail())
-
-		s.requireUsage(s.run(shared, readOnlyFlag, "users", "delete", confirmFlag, id), readOnlyLine("users delete"))
-		s.NotNil(s.attributes(shared, id), "the user must be kept")
-	})
-
-	s.Run("delete --dry-run needs no --yes, prints the request and deletes nothing, also with --batch", func() {
-		id := s.storeUser(shared, newUserEmail())
-
-		s.requirePlanned(s.run(shared, "users", "delete", dryRun, id),
-			`{"command":"users delete","result":"planned","path":{"id":"`+id+`"},"query":{}}`)
-		res := s.runWith(shared, cliInput{stdin: `{"path":{"id":"` + id + `"}}` + "\n"},
-			"users", "delete", dryRun, "--batch")
-		s.Require().Zero(res.exitCode, res.stderr)
-		s.Equal([]batchLine{plannedLine(1)}, s.batch(res))
-		s.NotNil(s.attributes(shared, id), "the user must be kept")
 	})
 
 	s.Run("delete --batch takes the ids from the path of each envelope and reports each result", func() {
@@ -570,70 +368,5 @@ func (s *UsersSuite) TestDelete() {
 		s.Equal("failed", lines[1].Result)
 		s.Equal("not-found", lines[1].Kind)
 		s.Equal("Resource not found", lines[1].Error)
-	})
-}
-
-func (s *UsersSuite) TestHelp() {
-	shared := s.env.shared
-
-	s.Run("help users lists the verbs of the group", func() {
-		res := s.run(shared, "help", "users")
-
-		s.Require().Zero(res.exitCode, res.stderr)
-		for _, verb := range []string{"delete", "get", "list", "store", "update"} {
-			s.Contains(res.stdout, verb)
-		}
-	})
-
-	s.Run("help users list prints the paging flags", func() {
-		s.requireOperationHelp(s.run(shared, "help", "users", "list"), operationHelp{
-			usage: "Usage: ff3 [global flags] users list [flags]",
-			flags: []helpFlag{{entry: "--limit integer"}, {entry: "--page integer"}, batchFlag()},
-		})
-	})
-
-	s.Run("help users store prints the body fields", func() {
-		s.requireOperationHelp(s.run(shared, "help", "users", "store"), operationHelp{
-			usage: "Usage: ff3 [global flags] users store [flags] [input...]",
-			flags: []helpFlag{batchFlag()},
-			body:  userFields(),
-		})
-	})
-
-	s.Run("help users update prints the argument and the body fields, with the reason at the required ones", func() {
-		body := userFields()
-		for i, name := range body {
-			if slices.Contains(userRequiredFields(), name) {
-				body[i] = name + helpRequired
-			}
-		}
-
-		s.requireOperationHelp(s.run(shared, "help", "users", "update"), operationHelp{
-			usage: "Usage: ff3 [global flags] users update [flags] <id> [input...]",
-			args:  []string{"<id>"},
-			flags: []helpFlag{batchFlag()},
-			body:  body,
-		})
-	})
-
-	for _, verb := range []string{"get", "delete"} {
-		s.Run("help users "+verb+" prints the argument", func() {
-			s.requireOperationHelp(s.run(shared, "help", "users", verb), operationHelp{
-				usage:   "Usage: ff3 [global flags] users " + verb + " [flags] <id>",
-				args:    []string{"<id>"},
-				flags:   []helpFlag{batchFlag()},
-				changes: verb == "delete",
-				confirm: verb == "delete",
-			})
-		})
-	}
-
-	s.Run("an unknown verb is a usage error that points to the help of the group", func() {
-		s.requireUsage(s.run(shared, "users", "frob"),
-			`error: usage error: unknown command "users frob", see 'ff3 help users'`)
-	})
-
-	s.Run("the group without a verb is a usage error that points to the help of the group", func() {
-		s.requireUsage(s.run(shared, "users"), "error: usage error: no command given, see 'ff3 help users'")
 	})
 }

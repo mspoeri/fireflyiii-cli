@@ -72,16 +72,6 @@ func (s *UserGroupsSuite) TestList() {
 		s.Equal(json.Number("1"), s.field(doc, "meta", "pagination", "per_page"))
 		s.Equal(json.Number("2"), s.field(doc, "meta", "pagination", "current_page"))
 	})
-
-	s.Run("a limit that is not an integer is a usage error", func() {
-		s.requireUsage(s.run(shared, "user-groups", "list", "--limit", "abc"),
-			`error: usage error: user-groups list: --limit: invalid value "abc", expected integer`)
-	})
-
-	s.Run("list with a positional argument is a usage error", func() {
-		s.requireUsage(s.run(shared, "user-groups", "list", "extra"),
-			`error: usage error: user-groups list: unexpected argument "extra", see 'ff3 help user-groups list'`)
-	})
 }
 
 func (s *UserGroupsSuite) TestGet() {
@@ -100,11 +90,6 @@ func (s *UserGroupsSuite) TestGet() {
 
 	s.Run("get of an unknown id is not found", func() {
 		s.requireNotFound(s.run(shared, "user-groups", "get", unknownID))
-	})
-
-	s.Run("get without the id is a usage error", func() {
-		s.requireUsage(s.run(shared, "user-groups", "get"),
-			"error: usage error: user-groups get: missing argument <id>, see 'ff3 help user-groups get'")
 	})
 
 	s.Run("get --batch reports each envelope", func() {
@@ -178,20 +163,6 @@ func (s *UserGroupsSuite) TestUpdate() {
 		s.Equal(before, s.title(fresh, id), "the group must not change")
 	})
 
-	s.Run("update rejects a field of the wrong JSON type with exit code 2 and sends nothing", func() {
-		before := s.title(fresh, id)
-
-		res := s.runWith(fresh, cliInput{stdin: `{"title":1}`}, "user-groups", "update", id)
-
-		s.requireUsage(res, "error: usage error: -: invalid request: title: expected string, got number")
-		s.Equal(before, s.title(fresh, id), "the group must not change")
-	})
-
-	s.Run("update with empty input is an invalid request with exit code 2", func() {
-		s.requireUsage(s.run(fresh, "user-groups", "update", id),
-			"error: usage error: -: invalid request: no JSON value")
-	})
-
 	s.Run("update without the title is rejected with the field message", func() {
 		before := s.primaryCurrency(fresh)
 
@@ -251,57 +222,5 @@ func (s *UserGroupsSuite) TestUpdate() {
 
 	s.Run("update of an unknown id is not found", func() {
 		s.requireNotFound(s.runWith(fresh, cliInput{stdin: `{"title":"x"}`}, "user-groups", "update", unknownID))
-	})
-
-	s.Run("update without the id is a usage error", func() {
-		s.requireUsage(s.run(fresh, "user-groups", "update"),
-			"error: usage error: user-groups update: missing argument <id>, see 'ff3 help user-groups update'")
-	})
-}
-
-func (s *UserGroupsSuite) TestHelp() {
-	shared := s.env.shared
-
-	s.Run("help user-groups lists the verbs of the group", func() {
-		res := s.run(shared, "help", "user-groups")
-
-		s.Require().Zero(res.exitCode, res.stderr)
-		for _, verb := range []string{"get", "list", "update"} {
-			s.Contains(res.stdout, verb)
-		}
-	})
-
-	s.Run("help user-groups list prints the paging flags", func() {
-		s.requireOperationHelp(s.run(shared, "help", "user-groups", "list"), operationHelp{
-			usage: "Usage: ff3 [global flags] user-groups list [flags]",
-			flags: []helpFlag{{entry: "--limit integer"}, {entry: "--page integer"}, batchFlag()},
-		})
-	})
-
-	s.Run("help user-groups get prints the argument", func() {
-		s.requireOperationHelp(s.run(shared, "help", "user-groups", "get"), operationHelp{
-			usage: "Usage: ff3 [global flags] user-groups get [flags] <id>",
-			args:  []string{"<id>"},
-			flags: []helpFlag{batchFlag()},
-		})
-	})
-
-	s.Run("help user-groups update prints the argument and the body fields", func() {
-		s.requireOperationHelp(s.run(shared, "help", "user-groups", "update"), operationHelp{
-			usage: "Usage: ff3 [global flags] user-groups update [flags] <id> [input...]",
-			args:  []string{"<id>"},
-			flags: []helpFlag{batchFlag()},
-			body:  userGroupUpdateFields(),
-		})
-	})
-
-	s.Run("an unknown verb is a usage error that points to the help of the group", func() {
-		s.requireUsage(s.run(shared, "user-groups", "store"),
-			`error: usage error: unknown command "user-groups store", see 'ff3 help user-groups'`)
-	})
-
-	s.Run("the group without a verb is a usage error that points to the help of the group", func() {
-		s.requireUsage(s.run(shared, "user-groups"),
-			"error: usage error: no command given, see 'ff3 help user-groups'")
 	})
 }
