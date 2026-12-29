@@ -34,7 +34,7 @@ func (b *binding) bindPath(values []string) error {
 				return &port.InvalidRequestError{Arg: name, Reason: reason}
 			}
 		}
-		// An empty or dot segment would address another resource: "tags/.." is the list of tags.
+		// An empty or dot segment would address another resource: "tags/." is the list of tags.
 		if value == "" || value == "." || value == ".." {
 			return &port.InvalidRequestError{Arg: name, Reason: fmt.Sprintf("invalid value %q", value)}
 		}

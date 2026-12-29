@@ -78,7 +78,7 @@ func invalidQueryID(name, value string) string {
 
 // invalidBodyID returns the reason to refuse value in the body field with this name, or an empty string. An empty text
 // and 0 remove a link to another object. For the ID of the object itself, 0 means a new one, and an empty text is a
-// mistake that would delete the object.
+// mistake that can delete the object.
 func invalidBodyID(name, value string) string {
 	if !isBodyID(name) || value == "" && name != ownID || isNumber(value, 0, math.MaxInt64) {
 		return ""
