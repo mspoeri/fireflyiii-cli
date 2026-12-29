@@ -208,7 +208,7 @@ func (s *TransactionEditSuite) results() []string {
 	}
 	results := make([]string, 0, len(s.edits))
 	for i := range s.edits {
-		results = append(results, s.edits[i].JournalID+" "+words[s.edits[i].State])
+		results = append(results, s.edits[i].Before.JournalID+" "+words[s.edits[i].State])
 	}
 
 	return results
@@ -222,13 +222,10 @@ func (s *TransactionEditSuite) TestRequests() {
 
 		s.Equal(append(slices.Clone(reads), getOne, putOne, getTwo, putTwo), s.api.got)
 		s.Equal([]string{"13 done", "11 done", "21 done"}, s.results())
-		s.Equal(&domain.TagsEdit{Old: []string{"a"}, New: []string{"a", "x"}}, s.edits[0].Tags)
-		s.Equal("1", s.edits[0].ID)
-		s.Equal("split 13", s.edits[0].Description)
-		s.Equal(splitDate, s.edits[0].Date)
-		s.Equal("1.00", s.edits[0].Amount)
-		s.Nil(s.edits[0].Category)
-		s.Nil(s.edits[0].Notes)
+		s.Equal(domain.SplitEdit{
+			State: domain.EditDone, ID: "1", Before: split("13", `["a"]`, `null`, `null`),
+			Change: port.SplitChange{JournalID: "13", Tags: []string{"a", "x"}},
+		}, s.edits[0])
 		one, two := newEditAPI().transactions[getOne], newEditAPI().transactions[getTwo]
 		tags := []string{"a", "x"}
 		s.Equal([]sentUpdate{
@@ -321,17 +318,17 @@ func (s *TransactionEditSuite) TestDryRun() {
 				s.Equal(domain.EditDone, s.edits[i].State)
 				announced[i].State = domain.EditDone
 
-				s.Equal(announced[i].JournalID, sent[i].JournalID)
+				s.Equal(announced[i].Before.JournalID, sent[i].JournalID)
 				s.Require().NotNil(sent[i].Tags, "nil would leave the old tags")
-				s.Equal(announced[i].Tags.New, sent[i].Tags)
-				if announced[i].Category == nil {
+				s.Equal(announced[i].Change.Tags, sent[i].Tags)
+				if announced[i].Change.Category == nil {
 					s.Nil(sent[i].Category)
 					s.Nil(sent[i].Notes)
 
 					continue
 				}
-				s.Equal(announced[i].Category.New, *sent[i].Category)
-				s.Equal(announced[i].Notes.New, *sent[i].Notes)
+				s.Equal(announced[i].Change.Category, sent[i].Category)
+				s.Equal(announced[i].Change.Notes, sent[i].Notes)
 			}
 			s.Equal(announced, s.edits)
 		})
@@ -356,61 +353,61 @@ func (s *TransactionEditSuite) TestPlan() {
 	for name, tc := range map[string]*struct {
 		tags, category, notes string
 		req                   domain.EditRequest
-		want                  *domain.SplitEdit // nil without a change
+		want                  *port.SplitChange // nil without a change
 	}{
 		"tags are compared exactly, and a repeated one is added once": {
 			`["b","A"]`, none, none,
 			domain.EditRequest{AddTags: []string{"a", " a"}, RemoveTags: []string{"B", "b "}},
-			&domain.SplitEdit{Tags: &domain.TagsEdit{Old: []string{"b", "A"}, New: []string{"A", "a"}}},
+			&port.SplitChange{Tags: []string{"A", "a"}},
 		},
 		"the only tag": {
 			`["b"]`, none, none,
 			domain.EditRequest{RemoveTags: []string{"b"}},
-			&domain.SplitEdit{Tags: &domain.TagsEdit{Old: []string{"b"}, New: []string{}}},
+			&port.SplitChange{Tags: []string{}},
 		},
 		"a tag with a tab inside": {
 			`["a\tb","ab"]`, none, none,
 			domain.EditRequest{RemoveTags: []string{" a\tb "}},
-			&domain.SplitEdit{Tags: &domain.TagsEdit{Old: []string{"a\tb", "ab"}, New: []string{"ab"}}},
+			&port.SplitChange{Tags: []string{"ab"}},
 		},
 		"a tag that is not there": {`["b"]`, none, none, domain.EditRequest{RemoveTags: []string{"c"}}, nil},
 		"a tab inside a tag stays": {
 			`[]`, none, none,
 			domain.EditRequest{AddTags: []string{"a\tb\u00a0c\u200e"}},
-			&domain.SplitEdit{Tags: &domain.TagsEdit{Old: []string{}, New: []string{"a\tb\u00a0c"}}},
+			&port.SplitChange{Tags: []string{"a\tb\u00a0c"}},
 		},
 		"category": {
 			`[]`, `"FOOD"`, none,
 			domain.EditRequest{Category: text(" Fo\tod\n")},
-			&domain.SplitEdit{Category: &domain.TextEdit{Old: text("FOOD"), New: "Food"}},
+			&port.SplitChange{Category: text("Food")},
 		},
 		"first category": {
 			`[]`, none, none,
 			domain.EditRequest{Category: text("Food")},
-			&domain.SplitEdit{Category: &domain.TextEdit{New: "Food"}},
+			&port.SplitChange{Category: text("Food")},
 		},
 		"the same category": {`[]`, `"Food"`, none, domain.EditRequest{Category: text("Food")}, nil},
 		"first note": {
 			`[]`, none, none,
 			domain.EditRequest{AppendNote: text("a\r\nb\u00a0c ")},
-			&domain.SplitEdit{Notes: &domain.TextEdit{New: "a \nb c"}},
+			&port.SplitChange{Notes: text("a \nb c")},
 		},
 		"note": {
 			`[]`, none, `"x\r\ny\n"`,
 			domain.EditRequest{AppendNote: text(checked)},
-			&domain.SplitEdit{Notes: &domain.TextEdit{Old: text("x\r\ny\n"), New: "x \ny\n\nchecked"}},
+			&port.SplitChange{Notes: text("x \ny\n\nchecked")},
 		},
 		"a note of white space": {
 			`[]`, none, `" \n"`,
 			domain.EditRequest{AppendNote: text(checked)},
-			&domain.SplitEdit{Notes: &domain.TextEdit{Old: text(" \n"), New: checked}},
+			&port.SplitChange{Notes: text(checked)},
 		},
 		"the note is the text":           {`[]`, none, `"checked"`, domain.EditRequest{AppendNote: text(checked)}, nil},
 		"the text is the last paragraph": {`[]`, none, `"x\n\nchecked"`, domain.EditRequest{AppendNote: text(checked)}, nil},
 		"the note only ends with the text": {
 			`[]`, none, `"unchecked"`,
 			domain.EditRequest{AppendNote: text(checked)},
-			&domain.SplitEdit{Notes: &domain.TextEdit{Old: text("unchecked"), New: "unchecked\n\nchecked"}},
+			&port.SplitChange{Notes: text("unchecked\n\nchecked")},
 		},
 	} {
 		s.Run(name, func() {
@@ -425,9 +422,10 @@ func (s *TransactionEditSuite) TestPlan() {
 
 				return
 			}
-			tc.want.ID, tc.want.JournalID, tc.want.Description = "2", "21", "split 21"
-			tc.want.Date, tc.want.Amount = splitDate, "1.00"
-			s.Equal([]domain.SplitEdit{*tc.want}, s.edits)
+			tc.want.JournalID = "21"
+			s.Equal([]domain.SplitEdit{{
+				ID: "2", Before: split("21", tc.tags, tc.category, tc.notes), Change: *tc.want,
+			}}, s.edits)
 		})
 	}
 }
@@ -602,8 +600,8 @@ func (s *TransactionEditSuite) TestReadFailures() {
 			s.Require().ErrorIs(s.edits[0].Err, tc.err)
 			s.Require().ErrorContains(s.edits[0].Err, tc.text)
 			s.Equal(tc.answer.ID != "", errors.Is(s.edits[0].Err, domain.ErrNotChanged))
-			s.Equal("split 13", s.edits[0].Description)
-			s.Nil(s.edits[0].Tags)
+			s.Equal("split 13", s.edits[0].Before.Description)
+			s.Nil(s.edits[0].Change.Tags)
 			s.NotContains(s.api.got, putOne)
 		})
 	}
@@ -647,7 +645,7 @@ func (s *TransactionEditSuite) TestNotUpdatable() {
 				s.Require().ErrorIs(s.edits[0].Err, reason)
 				s.Require().ErrorIs(s.edits[0].Err, domain.ErrNotChanged)
 				s.Require().EqualError(s.edits[0].Err, "not changed: "+reason.Error())
-				s.NotNil(s.edits[0].Tags)
+				s.NotNil(s.edits[0].Change.Tags)
 				s.Len(s.edits, 3, "the next transaction is changed")
 				s.NotContains(s.api.got, putOne)
 			}
@@ -666,7 +664,7 @@ func (s *TransactionEditSuite) TestChangeFailures() {
 			s.Require().ErrorIs(s.edit(addX()), domain.ErrEditFailed)
 
 			s.Equal([]string{"13 failed", "11 failed", "21 done"}, s.results())
-			s.NotNil(s.edits[0].Tags)
+			s.NotNil(s.edits[0].Change.Tags)
 		})
 	}
 
