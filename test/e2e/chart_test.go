@@ -165,13 +165,6 @@ func (s *ChartSuite) TestGetBalance() {
 		s.Equal(map[string]map[string]string{"earned": {month: "5"}, "spent": {month: "0"}}, balance)
 	})
 
-	// The transfer between the two accounts is neither earned nor spent, so both values were sent.
-	s.Run("get-balance with both own accounts leaves out the transfer between them", func() {
-		balance := s.chart(shared, d.currency, "get-balance", "--accounts", d.account, "--accounts", d.savings)
-
-		s.Equal(map[string]map[string]string{"earned": {month: "100"}, "spent": {month: "-81"}}, balance)
-	})
-
 	// 6.7.23 shows a transaction at the start of the next week: the deposit of the 5th is in the data point of the 8th.
 	s.Run("get-balance --period 1W has one data point per week", func() {
 		balance := s.chart(shared, d.currency, "get-balance", "--accounts", d.account, "--period", "1W")

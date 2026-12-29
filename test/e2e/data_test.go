@@ -12,6 +12,8 @@ import (
 )
 
 const (
+	// accountsExport is the export that [ReportsSuite.TestExport] covers.
+	accountsExport = "export-accounts"
 	// destroyObjects is the value list of the query enum DataDestroyObject, the --objects flag of `data destroy`, in
 	// spec order.
 	destroyObjects = "not_assets_liabilities, budgets, bills, piggy_banks, rules, recurring, categories, tags, " +
@@ -62,7 +64,7 @@ func (s *groupSuite) exports() []export {
 
 	return []export{
 		{
-			verb: "export-accounts", path: "accounts",
+			verb: accountsExport, path: "accounts",
 			header: "user_id,account_id,created_at,updated_at,type,name,virtual_balance,iban,number,active," +
 				"currency_code,role,cc_type,cc_payment_date,in_net_worth,interest,interest_period",
 			// The name needs CSV quoting and holds characters outside ASCII.
@@ -194,6 +196,14 @@ func (s *DataSuite) TestExports() {
 	shared := s.env.shared
 
 	for _, export := range s.exports() {
+		s.Run(export.verb+" --type csv prints the same file", func() {
+			s.requireSameBytes(shared, export.path, s.run(shared, "data", export.verb, "--type", "csv"))
+		})
+
+		if export.verb == accountsExport {
+			continue // see [ReportsSuite.TestExport]
+		}
+
 		s.Run(export.verb+" prints the CSV file unchanged, with the own object", func() {
 			id, want := export.store(shared)
 
@@ -208,10 +218,6 @@ func (s *DataSuite) TestExports() {
 			}
 			s.Equal(want, got)
 			s.requireSameBytes(shared, export.path, res)
-		})
-
-		s.Run(export.verb+" --type csv prints the same file", func() {
-			s.requireSameBytes(shared, export.path, s.run(shared, "data", export.verb, "--type", "csv"))
 		})
 	}
 

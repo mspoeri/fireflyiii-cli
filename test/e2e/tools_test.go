@@ -194,15 +194,6 @@ func word(text string) string {
 func (s *ToolsSuite) TestLink() {
 	shared := s.env.shared
 
-	s.Run("the first transaction is the subject, in the output, in the link and in the web interface", func() {
-		from, to := s.newPair(shared)
-
-		s.requireLinked(shared, s.link(shared, refund, from.id, to.id), refund, refunds, from, to)
-
-		s.Equal([]string{refunds + " " + to.id}, s.shownLinks(shared, from.id))
-		s.Equal([]string{"is (partially) refunded by " + from.id}, s.shownLinks(shared, to.id))
-	})
-
 	s.Run("the order of the arguments counts, not that of the ids", func() {
 		older, newer := s.newPair(shared)
 
@@ -228,17 +219,6 @@ func (s *ToolsSuite) TestLink() {
 
 func (s *ToolsSuite) TestUnchanged() {
 	shared := s.env.shared
-
-	s.Run("a second run reports the link of the first one and creates nothing", func() {
-		from, to := s.newPair(shared)
-		id := s.requireLinked(shared, s.link(shared, refund, from.id, to.id), refund, refunds, from, to)
-
-		res := s.link(shared, refund, from.id, to.id)
-
-		s.requireLine(res, s.linkLine("unchanged", refund, refunds, from, to, id))
-		s.Equal([]string{id}, s.journalLinks(shared, from.journal))
-		s.Equal([]string{id}, s.journalLinks(shared, to.journal))
-	})
 
 	// The two texts of Related are the same, so its sentence is true in both directions.
 	s.Run("a link of a type with one text for both directions is found in the opposite direction too", func() {

@@ -167,18 +167,21 @@ func (s *billSuite) TestGet() {
 		s.Equal(name, s.str(got, "data", "attributes", "name"))
 	})
 
-	// The pay dates are those of the range after the last payment in it.
-	s.Run("get --start --end lists the pay dates still open and the payments of the range", func() {
-		id, _ := s.store(shared, "02-05")
-		group := s.storeBillPayment(shared, id, s.date("02-05"), "15")
+	// [PlanningSuite.TestBill] covers this for bills.
+	if s.group == "subscriptions" {
+		// The pay dates are those of the range after the last payment in it.
+		s.Run("get --start --end lists the pay dates still open and the payments of the range", func() {
+			id, _ := s.store(shared, "02-05")
+			group := s.storeBillPayment(shared, id, s.date("02-05"), "15")
 
-		got := s.requireJSON(s.run(shared, s.group, "get", "--start", s.date("02-01"), "--end", s.date("03-31"), id))
+			got := s.requireJSON(s.run(shared, s.group, "get", "--start", s.date("02-01"), "--end", s.date("03-31"), id))
 
-		s.Equal([]any{s.dateTime("03-05")}, s.items(got, "data", "attributes", "pay_dates"))
-		paid := s.items(got, "data", "attributes", "paid_dates")
-		s.Require().Len(paid, 1)
-		s.Equal(group, s.str(paid[0], "transaction_group_id"))
-	})
+			s.Equal([]any{s.dateTime("03-05")}, s.items(got, "data", "attributes", "pay_dates"))
+			paid := s.items(got, "data", "attributes", "paid_dates")
+			s.Require().Len(paid, 1)
+			s.Equal(group, s.str(paid[0], "transaction_group_id"))
+		})
+	}
 
 	s.Run("get of an unknown id is not found", func() {
 		s.requireNotFound(s.run(shared, s.group, "get", unknownID))

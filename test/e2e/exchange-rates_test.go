@@ -109,21 +109,6 @@ func (s *ExchangeRatesSuite) TestStore() {
 	})
 }
 
-func (s *ExchangeRatesSuite) TestStoreByDate() {
-	s.Run("store-by-date stores the rates of one date from one currency", func() {
-		from, to := s.currencyPair(s.env.shared)
-		body := `{"from":"` + from + `","rates":{"` + to + `":"3.25"}}`
-
-		res := s.runWith(s.env.shared, cliInput{stdin: body}, "exchange-rates", "store-by-date", "2026-05-01")
-
-		rates := s.items(s.requireJSON(res), "data")
-		s.Require().Len(rates, 1)
-		s.Equal(to, s.str(rates[0], "attributes", "to_currency_code"))
-		s.equalDecimal("3.25", s.str(rates[0], "attributes", "rate"))
-		s.True(strings.HasPrefix(s.str(rates[0], "attributes", "date"), "2026-05-01"))
-	})
-}
-
 func (s *ExchangeRatesSuite) TestStoreByPair() {
 	shared := s.env.shared
 

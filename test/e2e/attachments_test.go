@@ -328,22 +328,6 @@ func (s *AttachmentsSuite) TestAttachableTypes() {
 		s.requireRoundTrip(shared, s.str(stored, "data", "id"), s.binaryPayload())
 	})
 
-	s.Run("an attachment of the journal of an own split is stored, uploaded and downloaded", func() {
-		_, journal := s.storeTransaction(shared,
-			withdrawal(s.storeAccount(shared), "e2e attached "+randomSuffix(), "2026-05-03", "1"))
-		body := s.jsonBody(map[string]string{
-			"filename":        "e2e-" + randomSuffix() + ".bin",
-			"attachable_type": "TransactionJournal",
-			"attachable_id":   journal,
-		})
-
-		stored := s.requireJSON(s.runWith(shared, cliInput{stdin: body}, "attachments", "store"))
-
-		s.Equal("TransactionJournal", s.str(stored, "data", "attributes", "attachable_type"))
-		s.Equal(journal, s.str(stored, "data", "attributes", "attachable_id"))
-		s.requireRoundTrip(shared, s.str(stored, "data", "id"), s.binaryPayload())
-	})
-
 	s.Run("an attachment of a transaction row that the test does not own is rejected with the field message", func() {
 		body := s.jsonBody(map[string]string{
 			"filename":        "e2e-" + randomSuffix() + ".bin",

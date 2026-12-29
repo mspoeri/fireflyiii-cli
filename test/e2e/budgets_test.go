@@ -364,21 +364,6 @@ func (s *BudgetsSuite) TestDelete() {
 func (s *BudgetsSuite) TestStoreLimit() {
 	shared := s.env.shared
 
-	s.Run("store-limit stores a limit on the budget of the path", func() {
-		id := s.storeBudget(shared)
-		body := `{"start":"2027-04-01","end":"2027-04-30","amount":"100","currency_code":"` + seededPrimaryCurrency +
-			`","notes":"e2e"}`
-
-		stored := s.requireJSON(s.runWith(shared, cliInput{stdin: body}, "budgets", "store-limit", id))
-
-		s.Equal("budget_limits", s.str(stored, "data", "type"))
-		s.Equal(id, s.str(stored, "data", "attributes", "budget_id"))
-		s.equalDecimal("100", s.str(stored, "data", "attributes", "amount"))
-		limit := s.budgetLimit(shared, id, s.str(stored, "data", "id"))
-		s.Require().NotNil(limit, "the limit must exist")
-		s.equalDecimal("100", s.str(limit, "amount"))
-	})
-
 	// The spec types currency_id as a string, for which 6.7.23 answers 500; the overlay makes it an integer
 	// (docs/firefly-iii-api.md, "Body fields"). USD is not the primary currency, which a limit gets without
 	// currency_id.

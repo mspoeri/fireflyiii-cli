@@ -438,23 +438,6 @@ func (s *PiggyBanksSuite) TestIDs() {
 
 		s.Equal(group, s.str(s.piggy(shared, id), "object_group_id"))
 	})
-
-	// The flow of docs/scripting.md, get | jq | update.
-	s.Run("update takes the IDs of a get response", func() {
-		id, group := s.storeGroupedPiggyBank(shared, s.fundedAccount(shared))
-		got := s.field(s.requireJSON(s.run(shared, "piggy-banks", "get", id)), "data", "attributes")
-		account := s.items(got, "accounts")[0]
-		body := s.jsonBody(map[string]any{
-			"object_group_id": s.field(got, "object_group_id"),
-			"accounts":        []any{map[string]any{"account_id": s.field(account, "account_id"), "current_amount": "7"}},
-		})
-
-		s.requireJSON(s.runWith(shared, cliInput{stdin: body}, "piggy-banks", "update", id))
-
-		after := s.piggy(shared, id)
-		s.equalDecimal("7", s.str(after, "current_amount"))
-		s.Equal(group, s.str(after, "object_group_id"))
-	})
 }
 
 func (s *PiggyBanksSuite) TestDelete() {

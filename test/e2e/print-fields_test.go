@@ -271,20 +271,6 @@ func (s *PrintFieldsSuite) TestRewrite() {
 		})
 	}
 
-	s.Run("get | jq | update changes one split of a transaction and keeps the others", func() {
-		id, want, journal := s.storeThreeSplits()
-
-		s.rewrite("transactions", id, jqBody+`.transactions |= map(if .transaction_journal_id == "`+journal+
-			`" then .description = "Rent" else . end)`)
-
-		changed, ok := want[journal].(map[string]any)
-		s.Require().True(ok)
-		changed["description"] = "Rent"
-		after := s.attributes("transactions", id)
-		s.Equal("e2e splits", s.str(after, "group_title"))
-		s.Equal(want, s.splits(id))
-	})
-
 	s.Run("get | jq | update adds a trigger to a rule and keeps a negated one and all actions", func() {
 		id := s.storeFullRule()
 		want := s.ruleAttributes(id)

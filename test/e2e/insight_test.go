@@ -14,6 +14,9 @@ import (
 // insightTotal is the key of the single row of an insight without groups, which has no id.
 const insightTotal = "total"
 
+// categoryExpenses is the insight whose two filters [ReportsSuite.TestInsight] combines.
+const categoryExpenses = "expense-category"
+
 // InsightSuite covers the insight group: 26 commands that sum expenses, income or transfers, each by another object.
 type InsightSuite struct {
 	insightBase
@@ -161,7 +164,7 @@ func (s *insightBase) expenseCases() []insightCase {
 			account: d.source, filtered: sums(d.budgets, "-20", "-3", "-2"), labels: "--budgets", values: d.budgets,
 		},
 		{
-			verb: "expense-category", all: sums(d.categories, "-45", "-3", "-2"),
+			verb: categoryExpenses, all: sums(d.categories, "-45", "-3", "-2"),
 			account: d.source, filtered: sums(d.categories, "-40", "-3", "-2"),
 			labels: "--categories", values: d.categories,
 		},
@@ -295,6 +298,10 @@ func (s *InsightSuite) TestLabels() {
 			s.Equal(map[string]string{first: c.all[first], second: c.all[second]},
 				s.differences(s.insight(c.verb, c.labels, first, c.labels, second)))
 		})
+
+		if c.verb == categoryExpenses {
+			continue // see [ReportsSuite.TestInsight]
+		}
 
 		s.Run(c.verb+" "+c.labels+" and --accounts filter together", func() {
 			id := c.values[0]

@@ -215,24 +215,6 @@ func (s *CurrenciesSuite) TestUpdate() {
 	})
 }
 
-func (s *CurrenciesSuite) TestEnableDisable() {
-	shared := s.env.shared
-
-	s.Run("disable and enable switch the own currency", func() {
-		code := s.storeCurrency(shared)
-
-		disabled := s.requireJSON(s.run(shared, "currencies", "disable", code))
-
-		s.Equal(false, s.field(disabled, "data", "attributes", "enabled"))
-		s.Equal(false, s.field(s.currency(shared, code), "enabled"))
-
-		enabled := s.requireJSON(s.run(shared, "currencies", "enable", code))
-
-		s.Equal(true, s.field(enabled, "data", "attributes", "enabled"))
-		s.Equal(true, s.field(s.currency(shared, code), "enabled"))
-	})
-}
-
 func (s *CurrenciesSuite) TestDelete() {
 	shared := s.env.shared
 

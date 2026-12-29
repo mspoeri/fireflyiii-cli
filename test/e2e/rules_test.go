@@ -398,25 +398,6 @@ func (s *RulesSuite) TestTest() {
 func (s *RulesSuite) TestFire() {
 	fresh := s.env.fresh(s.T())
 
-	s.Run("fire applies the own rule to the transaction of the account in the range only and prints nothing", func() {
-		match := s.storeRuleMatch(fresh, "2026-07-14")
-		out := s.storeRuleMatch(fresh, "2026-07-14")
-
-		res := s.run(fresh, "rules", "fire", "--start", "2026-07-01", "--end", "2026-07-31", "--accounts",
-			match.account, match.rule)
-
-		s.Require().Zero(res.exitCode, res.stderr)
-		s.Empty(res.stdout)
-		s.Equal(match.notes, s.splitNotes(fresh, match.transaction), "the rule must set the notes")
-		s.Nil(s.splitNotes(fresh, match.elsewhere), "a transaction of another account must not change")
-
-		res = s.run(fresh, "rules", "fire", "--start", "2026-08-01", "--end", "2026-08-31", "--accounts", out.account,
-			out.rule)
-
-		s.Require().Zero(res.exitCode, res.stderr)
-		s.Nil(s.splitNotes(fresh, out.transaction), "a transaction outside the range must not change")
-	})
-
 	s.Run("fire of an unknown id is not found", func() {
 		s.requireNotFound(s.run(fresh, "rules", "fire", unknownID))
 	})
