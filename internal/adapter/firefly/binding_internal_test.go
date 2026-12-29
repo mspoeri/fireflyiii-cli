@@ -283,7 +283,9 @@ func (s *BodySuite) TestCheckBody() {
 	currency := reflect.TypeFor[client.CurrencyUpdate]()
 	webhook := reflect.TypeFor[client.WebhookStore]()
 	rates := reflect.TypeFor[client.CurrencyExchangeRateStoreByPair]()
+	ratesByDate := reflect.TypeFor[client.CurrencyExchangeRateStoreByDate]()
 	recurrence := reflect.TypeFor[client.RecurrenceStore]()
+	user := reflect.TypeFor[client.User]()
 	for name, in := range map[string]struct {
 		t    reflect.Type
 		body string
@@ -333,13 +335,20 @@ func (s *BodySuite) TestCheckBody() {
 			transaction, `{"transactions":[{"description":1}]}`, "transactions[0].description: expected string, got number",
 		},
 		"object for a list":       {transaction, `{"transactions":{}}`, "transactions: expected array, got object"},
+		"text for an integer":     {account, `{"order":"1"}`, "order: expected number, got string"},
 		"fraction for an integer": {account, `{"order":1.5}`, "order: expected integer, got number 1.5"},
 		"wrong type in a map":     {rates, `{"2026-04-01":1}`, "2026-04-01: expected string, got number"},
-		"array as body":           {account, `[]`, "expected object, got array"},
-		"null as body":            {account, `null`, "expected object, got null"},
+		"wrong type in a map below a field": {
+			ratesByDate, `{"from":"EUR","rates":{"USD":3.25}}`, "rates.USD: expected string, got number",
+		},
+		"array as body": {account, `[]`, "expected object, got array"},
+		"null as body":  {account, `null`, "expected object, got null"},
 		"enum": {
 			account, `{"account_role":"boss"}`, `account_role: invalid value "boss", expected one of ` +
 				"cashWalletAsset, ccAsset, defaultAsset, savingAsset, sharedAsset",
+		},
+		"empty text for an enum": {
+			user, `{"role":"","blocked":true}`, `role: invalid value "", expected one of demo, owner`,
 		},
 		"text that the generator writes for null in an enum": {
 			account, `{"liability_direction":"<nil>"}`,
