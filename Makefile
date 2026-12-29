@@ -37,6 +37,11 @@ MUTATION_EFFICACY_MIN := 90
 # Fewest mutants that `make mutation-test` must have tested. Gremlins also succeeds if it finds none, for example
 # because a pattern excludes too much. The limit is well below the real number, which changes with the code.
 MUTATION_TESTED_MIN := 300
+# The check of that number in the report. It is a variable, because make joins its lines: in a recipe, jq would get the
+# backslashes and refuse them.
+MUTATION_CHECK = input.verdict.tested | if type == "number" and . >= $(MUTATION_TESTED_MIN) \
+	then "Tested mutants: \(.) (minimum $(MUTATION_TESTED_MIN))" \
+	else "Error: only \(. // 0) mutants were tested, the minimum is $(MUTATION_TESTED_MIN)\n" | halt_error(1) end
 # Mutants tested at the same time, each on one CPU. Half of the CPUs, so that a developer can go on working and no
 # mutant times out only because the machine is busy. CI uses all CPUs, because its runner does nothing else.
 MUTATION_WORKERS ?= $(shell echo $$((($$(getconf _NPROCESSORS_ONLN) + 1) / 2)))
@@ -130,17 +135,12 @@ unit-test: ## Run unit tests with race detector, write reports to build/reports 
 	@# written only after a run without failed tests.
 	@grep -v '\.gen\.go:' $(BUILD_DIR)/unit-coverage.raw > $(REPORTS_DIR)/unit-coverage.out || \
 		{ echo "Error: the coverage profile $(BUILD_DIR)/unit-coverage.raw is missing or empty" >&2; exit 1; }
-	@total=$$(go tool cover -func=$(REPORTS_DIR)/unit-coverage.out | awk '/^total:/ { print $$NF }'); \
-	case "$$total" in \
-		[0-9]*%) ;; \
-		*) echo "Error: no coverage figure in $(REPORTS_DIR)/unit-coverage.out" >&2; exit 1 ;; \
-	esac; \
-	if awk -v total="$$total" -v min="$(COVERAGE_MIN)" 'BEGIN { exit !(total + 0 < min + 0) }'; then \
-		echo "Error: unit test coverage is $$total, the threshold is $(COVERAGE_MIN)%;" \
-			"'make coverage' shows the gaps" >&2; \
-		exit 1; \
-	fi; \
-	echo "Unit test coverage: $$total (threshold $(COVERAGE_MIN)%)"
+	@go tool cover -func=$(REPORTS_DIR)/unit-coverage.out > $(REPORTS_DIR)/unit-coverage.txt
+	@awk -v min=$(COVERAGE_MIN) '/^total:/ { total = $$NF } END { \
+		if (total + 0 >= min) { print "Unit test coverage: " total " (threshold " min "%)"; exit } \
+		print "Error: unit test coverage is " total ", the threshold is " min "%; \047make coverage\047 shows the gaps" \
+			> "/dev/stderr"; \
+		exit 1 }' $(REPORTS_DIR)/unit-coverage.txt
 
 .PHONY: coverage
 coverage: ## Print the unit test coverage per function (run unit-test first).
@@ -158,15 +158,8 @@ mutation-test: ## Change the code in small ways, check that the unit tests notic
 		--workers $(MUTATION_WORKERS) --test-cpu 1 --test-memory-limit 1G --timeout-max 30s \
 		--threshold-efficacy $(MUTATION_EFFICACY_MIN) \
 		--output-statuses lctvsref --output-diff-statuses l --output $(REPORTS_DIR)/mutation.json
-	@tested=$$(jq -r '.verdict.tested' $(REPORTS_DIR)/mutation.json) || exit 1; \
-	case "$$tested" in \
-		''|*[!0-9]*) echo "Error: no count of tested mutants in $(REPORTS_DIR)/mutation.json" >&2; exit 1 ;; \
-	esac; \
-	if [ "$$tested" -lt "$(MUTATION_TESTED_MIN)" ]; then \
-		echo "Error: only $$tested mutants were tested, the minimum is $(MUTATION_TESTED_MIN)" >&2; \
-		exit 1; \
-	fi; \
-	echo "Tested mutants: $$tested (minimum $(MUTATION_TESTED_MIN))"
+	@# With -n and input, an empty file is an error.
+	@jq -rn '$(MUTATION_CHECK)' $(REPORTS_DIR)/mutation.json
 
 .PHONY: integration-test
 integration-test: ## Run integration tests with race detector and write the report to build/reports.
