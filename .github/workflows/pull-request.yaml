@@ -173,6 +173,9 @@ jobs:
     permissions:
       contents: read   # Required to check out the scripts and the test sources that the summary links to
     needs: [files, code, commits, version, dist, e2e, container]
+    env:
+      CODE_RESULT: ${{ needs.code.result }}
+      E2E_RESULT: ${{ needs.e2e.result }}
     steps:
       - name: Verify all needed jobs succeeded
         env:
@@ -211,12 +214,12 @@ jobs:
         if: ${{ !cancelled() }}
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          pattern: "*-test-reports"
+          pattern: "*-report*"    # Also mutation-report
           path: build/reports
           merge-multiple: true
       - name: Write Badge Values
         run: |
-          bash .github/scripts/badges.sh > build/badges.json
+          python3 .github/scripts/test-summary.py badges > build/badges.json
           cat build/badges.json
       - name: Upload Badge Values
         # Default retention, like the release artifact: the release needs both
@@ -228,58 +231,35 @@ jobs:
           overwrite: true   # Re-runs of the pull request run replace the artifact
       # The summary of the tests only informs: whatever happens in these steps, the result of the job stays the same.
       # Their limits add up to less than the one of the job, which would fail it. GitHub limits the size of the summary
-      # and the number of annotations per step, so each suite has a step of its own.
-      - name: Download Mutation Report
-        if: ${{ !cancelled() }}
-        continue-on-error: true
-        timeout-minutes: 1
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          pattern: mutation-report    # Not name, because a missing artifact would then show an error in the run
-          merge-multiple: true
-          path: build/mutation    # Not build/reports, which the badges are made from
+      # and the number of annotations per step, so each part has a step of its own.
       - name: Summarize Tests
         if: ${{ !cancelled() }}
         continue-on-error: true
         timeout-minutes: 1
-        env:
-          CODE_RESULT: ${{ needs.code.result }}
-          E2E_RESULT: ${{ needs.e2e.result }}
-        run: bash .github/scripts/test-summary.sh table >> "${GITHUB_STEP_SUMMARY}"
+        run: python3 .github/scripts/test-summary.py table >> "${GITHUB_STEP_SUMMARY}"
       - name: Summarize Unit Tests
         if: ${{ !cancelled() }}
         continue-on-error: true
         timeout-minutes: 1
-        env:
-          CODE_RESULT: ${{ needs.code.result }}
-          MUTATION_REPORT: build/mutation/mutation.json
         run: |
-          bash .github/scripts/test-summary.sh list unit >> "${GITHUB_STEP_SUMMARY}"
-          bash .github/scripts/test-summary.sh errors unit
+          python3 .github/scripts/test-summary.py list unit >> "${GITHUB_STEP_SUMMARY}"
+          python3 .github/scripts/test-summary.py errors unit
       - name: Summarize Coverage and Mutation Tests
         if: ${{ !cancelled() }}
         continue-on-error: true
         timeout-minutes: 1
-        env:
-          MUTATION_REPORT: build/mutation/mutation.json
-        run: |
-          bash .github/scripts/test-summary.sh coverage >> "${GITHUB_STEP_SUMMARY}"
-          bash .github/scripts/test-summary.sh mutation >> "${GITHUB_STEP_SUMMARY}"
+        run: python3 .github/scripts/test-summary.py details >> "${GITHUB_STEP_SUMMARY}"
       - name: Summarize Integration Tests
         if: ${{ !cancelled() }}
         continue-on-error: true
         timeout-minutes: 1
-        env:
-          CODE_RESULT: ${{ needs.code.result }}
         run: |
-          bash .github/scripts/test-summary.sh list integration >> "${GITHUB_STEP_SUMMARY}"
-          bash .github/scripts/test-summary.sh errors integration
+          python3 .github/scripts/test-summary.py list integration >> "${GITHUB_STEP_SUMMARY}"
+          python3 .github/scripts/test-summary.py errors integration
       - name: Summarize E2E Tests
         if: ${{ !cancelled() }}
         continue-on-error: true
         timeout-minutes: 1
-        env:
-          E2E_RESULT: ${{ needs.e2e.result }}
         run: |
-          bash .github/scripts/test-summary.sh list e2e >> "${GITHUB_STEP_SUMMARY}"
-          bash .github/scripts/test-summary.sh errors e2e
+          python3 .github/scripts/test-summary.py list e2e >> "${GITHUB_STEP_SUMMARY}"
+          python3 .github/scripts/test-summary.py errors e2e

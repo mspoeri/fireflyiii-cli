@@ -52,7 +52,7 @@ jobs:
             artifact: unit-test-reports
           - name: Mutation Tests
             command: make mutation-test MUTATION_WORKERS="$(nproc)"
-            artifact: mutation-report   # Not "*-test-reports": "PR Passed" merges those for the badges
+            artifact: mutation-report
           - name: Integration Tests
             command: make integration-test
             artifact: integration-test-reports
