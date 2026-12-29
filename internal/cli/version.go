@@ -18,6 +18,7 @@ type VersionOptions struct {
 func NewVersionCommand(streams IO, opts VersionOptions) Command {
 	return Command{
 		Name:    "version",
+		Args:    "[flags]",
 		Summary: "Print the version of this build",
 		Run: func(_ context.Context, _ []string) error {
 			if opts.Short {
