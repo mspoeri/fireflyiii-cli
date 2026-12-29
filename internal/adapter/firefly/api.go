@@ -155,6 +155,10 @@ func (a *API) send(ctx context.Context, req port.FireflyRequest, warn bool) (por
 	if warn {
 		a.warnIgnoredOperators(ctx, req.OperationID, req.Query)
 	}
+	err = a.checkReportIDs(ctx, b.meta(), req.Query)
+	if err != nil {
+		return port.FireflyResult{}, err
+	}
 	secrets := newRedactor(a.opts.Token, b.meta(), req.Args)
 	ctx, cancel := context.WithCancelCause(ctx)
 	started := time.Now()
@@ -302,7 +306,8 @@ func describe(b *binding) port.FireflyOperation {
 		elem, list := elemType(b.paramField(param.Name).Type())
 		operation.Params = append(operation.Params, port.FireflyParam{
 			Name: param.Name, Kind: valueKind(elem), List: list, Required: param.Required,
-			Usage: oneLine(param.Usage), Enum: param.Enum, Example: paramExample(param, valueKind(elem), operation.Changes),
+			Usage: b.meta().paramUsage(param), Enum: param.Enum,
+			Example: paramExample(param, valueKind(elem), operation.Changes),
 		})
 	}
 	keepExampleParams(operation.Params)

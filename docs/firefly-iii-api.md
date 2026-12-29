@@ -74,7 +74,11 @@ only the server is new, start at step 3 below.
    `operatorsWithoutEffect` in the same file lists the operators that the server knows but never applies. The `search`
    tests fail if it starts to apply one. To find new ones, look in `updateCollector` of `OperatorQuerySearch.php` for a
    branch that does nothing.
-10. Compare the rules in `text.go` and `transactions.go` of the adapter with the sources that their comments name.
+10. Compare the rules in `report.go`, `text.go` and `transactions.go` of the adapter with the sources that their comments
+    name. `reportAccounts` in `report.go` has the types of accounts that each report accepts. A new `insight` command
+    gets asset accounts and liabilities, and `TestReportIDs` fails until you have looked up whether that is right. If
+    `TestUsage` fails, the spec has a new wording for ignored accounts: add it to `paramUsage` in the same file and to
+    `refusedAccounts` in `cmd/internal/compose/help_integration_test.go`.
     `notUpdatable` in `transactions.go` prevents that an update moves money. If the server starts to give the same account
     to the splits of further transaction types, `tools edit-transactions` stops only after the first such transaction,
     and no test finds it before.
@@ -137,6 +141,7 @@ An operation that the overlay adds probably gets another ID when upstream adds i
 | `TestSometimesRequired` (unit) | An entry of `sometimesRequired` without effect, see [Required fields](#required-fields) |
 | `TestStoreRequired` (unit) | A field that the spec newly requires, or no longer requires, in one of the commands it lists, see [Required fields](#required-fields) |
 | `WireSuite` (integration) | A request, a help text, an output of `--print-fields`, or an error for a missing flag or a value outside an enum that does not match the spec with the overlay; an overlay target of a form it does not know |
+| `TestReportIDs` (integration) | A new or removed `insight` command, see step 10 of [Upgrading](#upgrading-to-a-new-version) |
 | `spec-routes` (e2e) | Routes that the server has and the spec with the overlay lacks, and the reverse |
 | `spec-params` (e2e) | Flags that the server does not read. It does not report parameters that the spec lacks |
 | `search-operators` (e2e) | Search operators that the server has and `ff3` does not know, and the reverse |
@@ -356,6 +361,7 @@ yourself among the new fields of an upgrade.
 | `rule_group_id`, `account_id`, `attachable_id`, `link_type_id`, `inward_id`, `outward_id`, `piggy_bank_id`, `currency_id` and the other fields for currencies | Converted with `(int)` (source). On MariaDB, `12abc` is found as 12 in many of them |
 | `--accounts` of `data export-transactions` | `abc` exports the transactions of all accounts. Spaces around an ID and empty entries are skipped |
 | `--accounts` and the other lists of `insight` | 0 and negative values are dropped. Without another one, there is no filter |
+| The same filters, but for `--tags` | An ID that does not exist, or an account of a type that the report does not take, is dropped in the same way. `ff3` [looks them up](architecture.md#ids-in-reports) |
 
 ## Differences without a correction
 

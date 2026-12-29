@@ -26,6 +26,10 @@ type OperationAPI interface {
 	Validate(req FireflyRequest) error
 	// Call checks the request and sends it. The caller closes the body of the result. The error matches
 	// [ErrInvalidRequest], [ErrTransport] or, as a [*ResponseError], the kind of the API's answer.
+	//
+	// For a report, it first looks up the IDs in the query that the API would ignore. A wrong one is an
+	// [*InvalidRequestError], which also matches [ErrNotFound] if the ID does not exist. A lookup can fail like any call,
+	// and with [ErrAnswer].
 	Call(ctx context.Context, req FireflyRequest) (FireflyResult, error)
 }
 

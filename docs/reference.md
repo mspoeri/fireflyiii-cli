@@ -114,6 +114,23 @@ $ ff3 categories list --all | jq -c '.meta.pagination'
 
 Commands that return a single entry have neither `--page` nor `--all`.
 
+### IDs in reports
+
+Firefly III ignores a wrong ID in a filter of the `insight` commands and of `data export-transactions`, and can then
+return the data of everything. Before the report, `ff3` therefore requests the entry of every ID in `--accounts`,
+`--budgets`, `--categories` and `--bills`, one after the other. It does not request the report, and ends with exit code
+1, if an entry does not exist or an account has a type that the command ignores:
+
+| Command | Accepted types of accounts |
+| --- | --- |
+| `data export-transactions` | `asset` |
+| `insight expense-expense` | `asset`, `liabilities`, `expense` |
+| `insight income-revenue` | `asset`, `liabilities`, `revenue` |
+| All other `insight` commands | `asset`, `liabilities` |
+
+`liabilities` are loans, debts and mortgages. `accounts get` shows the type of an account. IDs in `--tags` are
+[not checked](known-limits.md#ignored-filters).
+
 ### Dry run
 
 Every command that changes something accepts `--dry-run`. It checks the input and prints the request instead of sending
@@ -376,6 +393,7 @@ Only the messages that need an explanation:
 | `unauthorized: Unauthenticated.; check FIREFLY_TOKEN` | `FIREFLY_TOKEN` is wrong or has expired. If the message also names an argument, such as `<id>`, that can be wrong instead: a [webhook ID that does not exist](known-limits.md#misleading-checks), or the token of `cron get`, which does not depend on `FIREFLY_TOKEN` |
 | `unauthorized: This action is unauthorized.` or `forbidden` | The token is valid, but your user may not do this |
 | `not found: Resource not found` | The ID does not exist. If it happens with every command, the address has a path too many, such as `/api` |
+| `invalid request: ...: --accounts: the ID 9 does not exist`, or `... has the type ...` | A report would ignore this ID, see [IDs in reports](#ids-in-reports). If it says that every ID does not exist, the address has a path too many, such as `/api` |
 | `redirected; check FIREFLY_URL` | Often `http` instead of `https` in the address |
 | `unexpected response: the server answered in a format this command does not return` | Something other than Firefly III answered, often with a web page: the wrong address, or a login page in front of Firefly III |
 | `rejected; the server gives no reason` | Only for uploads: the file is empty, or Firefly III does not accept its type |
@@ -400,7 +418,7 @@ To see each request with its route, status and duration, use `ff3 --log-level de
 | Code | Meaning |
 | --- | --- |
 | 0 | Success. With `--batch`: every line is `ok`, or `planned` in a dry run, and has no `error` |
-| 1 | Firefly III refused a request or did not answer, a command of `tools` found a reason not to make the change, something else answered in its place, an answer cannot be shown, a file cannot be read, a batch line is neither `ok` nor `planned`, or a batch was interrupted |
+| 1 | Firefly III refused a request or did not answer, a [report](#ids-in-reports) would ignore an ID, a command of `tools` found a reason not to make the change, something else answered in its place, an answer cannot be shown, a file cannot be read, a batch line is neither `ok` nor `planned`, or a batch was interrupted |
 | 2 | Wrong command, flag, input or setting. Nothing was sent |
 
 After code 1, earlier requests of the same call may have been carried out, and the failed request too:

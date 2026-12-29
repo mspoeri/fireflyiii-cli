@@ -1043,6 +1043,28 @@ func (s *FireflySuite) TestErrors() {
 	}
 }
 
+// TestIgnoredID covers the errors that only a request can find. They are about a flag, but are no usage errors.
+func (s *FireflySuite) TestIgnoredID() {
+	ignored := &port.InvalidRequestError{Param: "accounts[]", Reason: "no account"}
+	for _, tc := range []struct {
+		err  error
+		line string
+	}{
+		{ignored, `"result":"invalid","kind":"invalid-request"`},
+		{errors.Join(port.ErrNotFound, ignored), `"result":"failed","kind":"not-found"`},
+	} {
+		s.api.respond = func(int, string) (port.FireflyResult, error) { return port.FireflyResult{}, tc.err }
+
+		err := s.run("", list())
+		s.Require().EqualError(err, "invalid request: accounts list: --accounts: no account")
+		s.Require().NotErrorIs(err, apperror.ErrUsage)
+
+		s.out.Reset()
+		s.Require().Error(s.run("{}", batch("list")))
+		s.Equal(`{"input":"-","line":1,`+tc.line+`,"error":"query accounts[]: no account"}`+"\n", s.out.String())
+	}
+}
+
 // TestUnauthenticatedHint covers the hint of a 401 that Firefly III gives to a wrong token and to some unknown ids.
 func (s *FireflySuite) TestUnauthenticatedHint() {
 	unauthenticated := func(int, string) (port.FireflyResult, error) {

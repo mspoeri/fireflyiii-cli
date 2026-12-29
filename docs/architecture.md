@@ -54,7 +54,8 @@ command line, and adapters connect it to Firefly III.
   through `guardedAPI` (`firefly_guard.go`), which refuses the change, so that no command can bypass the rule. A method
   of the port that can change something needs a method of `guardedAPI`; two tests fail without it. `Allow` gives the
   same answer before a handler reads any input. An operation that the domain does not know as reading is refused.
-- `Validate` of the port does everything that `Call` does except sending. The handler needs it to check all inputs
+- `Validate` of the port does everything that `Call` does except sending, so also except the
+  [lookup of IDs](#ids-in-reports). The handler needs it to check all inputs
   before the first request, and a dry run ends there.
 - The adapter marks every operation that changes something (`Changes`): all but the GET requests, and two GET requests
   that make the server act, `getCron` and `testNotification`. Exactly these have `--dry-run` and are refused in
@@ -256,11 +257,23 @@ Not checked:
 - Operators in the query of `search transactions`. One that the server ignores only gives a warning, because a newer
   server can know more of them. To find them, `search.go` cleans and splits a copy of the query as the server does.
   `tools edit-transactions` refuses such a query, because it changes what the search finds.
-- Whether an ID exists. The server reports most unknown ones, [but not all](known-limits.md#answers-that-mislead).
+- Whether an ID exists. The server reports most unknown ones, [but not all](known-limits.md#answers-that-mislead). The
+  IDs in reports are the exception, see below.
 - Whether a tag or preference has the name in the path. Without it, the server reads the number at the start as an ID,
   see [Known limits](known-limits.md#commands-that-can-lose-data).
 - Path values against their enum. The server knows names that the description lacks, for example
   `configuration.enable_exchange_rates` for `configuration get-single`.
+
+### IDs in reports
+
+Firefly III ignores wrong IDs in the [filters of a report](reference.md#ids-in-reports). `report.go` of the adapter looks
+them up before it sends the report. `send` calls it, so a single call and every line of a batch pass it. Which
+operations are reports follows from the path `/v1/insight/`, plus the export of transactions; which parameters are
+looked up follows from their names.
+
+- A wrong ID gives an `InvalidRequestError`, which also matches `ErrNotFound` if the entry does not exist. The exit code
+  is 1 and not 2, because requests were sent.
+- Nothing is remembered between the lines of a batch: an entry can be deleted while the batch runs.
 
 ## Connection
 
