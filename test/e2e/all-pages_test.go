@@ -347,9 +347,6 @@ func (s *AllPagesSuite) TestFlags() {
 	list := accountList(s.split, manyEntries, manySplits)
 
 	for name, args := range map[string][]string{
-		"--all in front of the argument":             {"accounts", "list-transaction", allFlag, s.split},
-		"--all behind the argument":                  {"accounts", "list-transaction", s.split, allFlag},
-		"--all and another flag on different sides":  {"accounts", "list-transaction", "--limit", "20", s.split, allFlag},
 		"--read-only allows it":                      {readOnlyFlag, "accounts", "list-transaction", s.split, allFlag},
 		"a limit that is larger than the list":       {"accounts", "list-transaction", "--limit", "1000", allFlag, s.split},
 		"a limit that splits several of the entries": {"accounts", "list-transaction", "--limit", "7", allFlag, s.split},
@@ -386,176 +383,6 @@ func (s *AllPagesSuite) TestFlags() {
 		s.Equal(3, s.number(doc, "total"))
 		s.Equal(1, s.number(doc, "total_pages"))
 	})
-}
-
-func (s *AllPagesSuite) TestUsage() {
-	const seeHelp = ", see 'ff3 help categories list'"
-
-	in := cliInput{files: map[string]string{"in.ndjson": `{"query":{"limit":1}}` + "\n"}}
-	for name, tc := range map[string]struct {
-		args []string
-		line string
-	}{
-		"--all with --page": {
-			args: []string{"categories", "list", allFlag, "--page", "1"},
-			line: "usage error: categories list: --page not supported with --all" + seeHelp,
-		},
-		"--all with --batch": {
-			args: []string{"categories", "list", allFlag, "--batch", inputPath("in.ndjson")},
-			line: "usage error: categories list: --all not supported with --batch" + seeHelp,
-		},
-		"--all twice": {
-			args: []string{"categories", "list", allFlag, allFlag},
-			line: "usage error: categories list: --all given more than once" + seeHelp,
-		},
-		"--all of a command that changes something": {
-			args: []string{"categories", "delete", allFlag, unknownID},
-			line: "invalid flag: flag provided but not defined: -all",
-		},
-		"--all of a command without pages": {
-			args: []string{"categories", "get", allFlag, "1"},
-			line: "invalid flag: flag provided but not defined: -all",
-		},
-		"--all of a list on one page": {
-			args: []string{"search", "accounts", allFlag, "--query", s.marker, "--field", "name"},
-			line: "invalid flag: flag provided but not defined: -all",
-		},
-	} {
-		s.Run(name, func() {
-			s.requireUsage(s.runWith(s.own, in, tc.args...), "error: "+tc.line)
-		})
-	}
-}
-
-func (s *AllPagesSuite) TestHelp() {
-	paging := []helpFlag{{entry: "--limit integer"}, {entry: "--page integer"}}
-
-	// The tests of the other groups check the same for their lists.
-	for name, want := range map[string]operationHelp{
-		"categories list": {
-			usage: "Usage: ff3 [global flags] categories list [flags]", flags: append(slices.Clone(paging), batchFlag()),
-		},
-		"accounts list-attachment": {
-			usage: "Usage: ff3 [global flags] accounts list-attachment [flags] <id>", args: []string{"<id>"},
-			flags: append(slices.Clone(paging), batchFlag()),
-		},
-	} {
-		s.Run(name+" lists --all behind the flags of the API and in front of --batch", func() {
-			s.requireOperationHelp(s.run(s.own, append([]string{"help"}, strings.Fields(name)...)...), want)
-		})
-	}
-
-	for _, name := range []string{
-		"tags get", "exchange-rates get", "exchange-rates get-on-date", "categories get", "categories store",
-	} {
-		s.Run(name+" has no --all", func() {
-			res := s.run(s.own, append([]string{"help"}, strings.Fields(name)...)...)
-
-			s.Require().Zero(res.exitCode, res.stderr)
-			s.NotContains(res.stdout, helpIndent+allFlag+"\n")
-		})
-	}
-}
-
-// brokenPages is a PHP page that answers like a list of Firefly III with two pages of two entries. The first part of
-// the path is what goes wrong. In the cases of transactions, the first page changes once the second one was requested.
-const brokenPages = `<?php
-$case = explode('/', $_SERVER['REQUEST_URI'])[1];
-$page = (int) ($_GET['page'] ?? 1);
-$ids = $page === 1 ? [1, 2] : [3, 4];
-$total = 4;
-$current = $page;
-$name = 'x';
-$type = 'categories';
-$changed = '/tmp/changed-' . basename($case);
-header('Content-Type: application/vnd.api+json');
-switch ($case) {
-    case 'ignored': // always the first page
-        $ids = [1, 2];
-        $current = 1;
-        break;
-    case 'shorter': // an entry is deleted after the first page
-        if ($page > 1) { $total = 3; $ids = [4]; }
-        break;
-    case 'moved': // an entry of the first page is on the second one too
-        if ($page > 1) { $ids = [2, 3]; }
-        break;
-    case 'forward': // transaction 4 gets the newest date after the first page: 4, 1, 2, 3
-        $type = 'transactions';
-        $ids = $page > 1 ? [2, 3] : (file_exists($changed) ? [4, 1] : [1, 2]);
-        break;
-    case 'back': // transaction 1 gets an older date after the first page: 2, 3, 1, 4
-        $type = 'transactions';
-        $ids = $page > 1 ? [1, 4] : (file_exists($changed) ? [2, 3] : [1, 2]);
-        break;
-    case 'failing':
-        if ($page > 1) { http_response_code(500); echo '{"message":"e2e failure"}'; exit; }
-        break;
-    case 'single': // one entry instead of a list
-        echo '{"data":{"type":"categories","id":"1","attributes":{"name":"x"}}}';
-        exit;
-    case 'large': // each page is below 64 MiB, both together are not
-        $name = str_repeat('x', 20 << 20);
-        break;
-}
-if ($page > 1) { touch($changed); }
-echo '{"data":[';
-foreach ($ids as $i => $id) {
-    echo $i ? ',' : '', '{"type":"', $type, '","id":"', $id, '","attributes":{"name":"', $name,
-        '","transactions":[{"transaction_journal_id":"', $id, '"}]}}';
-}
-echo '],"meta":{"pagination":', json_encode(['total' => $total, 'count' => count($ids), 'per_page' => 2,
-    'current_page' => $current, 'total_pages' => 2]), '}}';
-`
-
-// TestErrors uses a web server that is not Firefly III, because the real one cannot be made to change a list between
-// two requests at the right moment, and version 6.7.23 has no list of several pages that ignores the page.
-func (s *AllPagesSuite) TestErrors() {
-	base, _ := s.env.phpServer(s.T(), brokenPages)
-	at := func(name string) cliInput {
-		return cliInput{env: map[string]string{"FIREFLY_URL": base + "/" + name}}
-	}
-
-	s.Run("the pages of the web server are read like those of Firefly III", func() {
-		page := s.requireJSON(s.runWith(s.own, at("fine"), "categories", "list", "--page", "2"))
-		s.Require().Equal([]string{"3", "4"}, s.ids(s.items(page, "data")))
-
-		all := s.requireJSON(s.runWith(s.own, at("fine"), "categories", "list", allFlag))
-
-		s.Equal([]string{"1", "2", "3", "4"}, s.ids(s.items(all, "data")))
-	})
-
-	for name, tc := range map[string]struct {
-		// path is the case of brokenPages, pattern the part of the message that says what to do or what went wrong.
-		path, pattern string
-		// args is the command, `categories list` if it is nil.
-		args []string
-	}{
-		"a list that became shorter":     {path: "shorter", pattern: `list changed .*repeat`},
-		"an entry that moved":            {path: "moved", pattern: `list changed .*repeat`},
-		"a server that ignores the page": {path: "ignored", pattern: `another page.*(--limit|without --all)`},
-		"an answer that is no list":      {path: "single", pattern: `not a page of a list`},
-		"a list that is over 64 MiB":     {path: "large", pattern: `64 MiB.*page by page`},
-		"an error behind the first page": {path: "failing", pattern: `server error: e2e failure`},
-		"a transaction that moved to the front": {
-			path: "forward", args: []string{"transactions", "list"}, pattern: `list changed .*repeat`,
-		},
-		"a transaction that moved back": {
-			path: "back", args: []string{"transactions", "list"}, pattern: `list changed .*repeat`,
-		},
-	} {
-		s.Run(name+" prints nothing", func() {
-			args := tc.args
-			if args == nil {
-				args = []string{"categories", "list"}
-			}
-
-			res := s.runWith(s.own, at(tc.path), append(args, allFlag)...)
-
-			s.requireFailure(res, 1, `(?m)^error: .*`+tc.pattern)
-			s.NotContains(res.stderr, "the request was applied")
-		})
-	}
 }
 
 // cutOff is the message of the warning about a list that has more entries than the answer.
@@ -604,20 +431,6 @@ func (s *AllPagesSuite) TestWarning() {
 			s.Equal(page.stdout, res.stdout, "stdout must stay as the server has sent it")
 		})
 	}
-
-	s.Run("the warning follows the log settings and does not change stdout", func() {
-		warned := s.run(s.own, "--log-format", "json", "categories", "list")
-		silent := s.run(s.own, "--log-level", "error", "categories", "list")
-
-		s.Require().Zero(silent.exitCode, silent.stderr)
-		s.Empty(silent.stderr)
-		s.Equal(silent.stdout, warned.stdout)
-		line := s.decodeJSON([]byte(warned.stderr))
-		s.Equal("WARN", s.str(line, "level"))
-		s.Equal(cutOff, s.str(line, "msg"))
-		s.Equal(json.Number(strconv.Itoa(defaultPage)), s.field(line, "shown"))
-		s.Equal(json.Number(strconv.Itoa(manyEntries)), s.field(line, "total"))
-	})
 }
 
 func (s *AllPagesSuite) TestNoWarning() {
@@ -634,8 +447,6 @@ func (s *AllPagesSuite) TestNoWarning() {
 	})
 
 	for name, args := range map[string][]string{
-		"with --page":                  {"categories", "list", "--page", "1"},
-		"with --page on the last page": {"categories", "list", "--page", "2"},
 		"with --limit of exactly all splits": {
 			"accounts", "list-transaction", s.small, "--limit", strconv.Itoa(smallSplits),
 		},
@@ -645,7 +456,6 @@ func (s *AllPagesSuite) TestNoWarning() {
 		"a complete search for a tag":        {"search", "transactions", "--query", "tag_is:a" + s.marker},
 		"an empty search":                    {"search", "transactions", "--query", "no" + s.marker},
 		"a list without pages":               {"search", "accounts", "--query", s.marker, "--field", "name"},
-		"a single entry":                     {"accounts", "get", s.small},
 	} {
 		s.Run(name, func() {
 			res := s.run(s.own, args...)

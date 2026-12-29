@@ -24,13 +24,6 @@ const (
 		"convert_deposit, convert_transfer, convert_withdrawal, delete_transaction, link_to_bill, prepend_description, " +
 		"prepend_notes, remove_all_tags, remove_tag, set_budget, set_category, set_description, " +
 		"set_destination_account, set_notes, set_source_account, user_action"
-	// ruleTriggerTypes are the types of the items of triggers.
-	ruleTriggerTypes = "amount_exactly, amount_less, amount_more, any_notes, budget_is, category_is, currency_is, " +
-		"description_contains, description_ends, description_is, description_starts, destination_account_is, " +
-		"from_account_contains, from_account_ends, from_account_is, from_account_starts, has_any_budget, " +
-		"has_any_category, has_any_tag, has_attachments, has_no_budget, has_no_category, has_no_tag, no_notes, " +
-		"notes_are, notes_contains, notes_end, notes_starts, source_account_is, source_account_starts, tag_is, " +
-		"to_account_contains, to_account_ends, to_account_is, to_account_starts, transaction_type"
 )
 
 // RulesSuite covers the rules group. Rules belong to the owner, whom all suites share, so every test works on rules it

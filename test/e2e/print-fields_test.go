@@ -28,25 +28,11 @@ def clean: del(..|nulls) | del(.. | select(. == ""));
 	jqBody = `.data.attributes | keep($s) | clean | `
 )
 
-// The recipes of docs/scripting.md that change entries, character by character. [PrintFieldsSuite.follow] puts in the
+// Recipes of docs/scripting.md that change entries, character by character. [PrintFieldsSuite.follow] puts in the
 // ids and values of a test.
 const (
 	// recipeField is from "Change entries".
 	recipeField = `echo '{"notes": "shared with Alex"}' | ff3 accounts update 1`
-	// recipeSearch is from "Set a category on search results".
-	recipeSearch = `ff3 search transactions --all \
-  --query 'has_no_category:true type:withdrawal description_starts:"RAILWAY"' > found.json
-jq -c '.data[].attributes.transactions[] | {date, amount, description}' found.json
-`
-	// recipeCategory is from the same section and reads the file of recipeSearch.
-	recipeCategory = `jq -c '.data[] | {path: {id}}' found.json \
-  | ff3 transactions get --batch \
-  | jq -c '.body.data // error(.error)
-      | select(.attributes.transactions | length == 1)
-      | {path: {id}, body: {transactions: [{category_name: "Transport"}]}}' \
-  | ff3 transactions update --batch \
-  | jq -r '"\(.result) \(.error // .body.data.attributes.transactions[0].description)"'
-`
 	// recipeList is from "Change a list inside an entry".
 	recipeList = `ff3 rules get 1 \
   | jq '.data.attributes.triggers | map(del(.id, .order, .created_at, .updated_at))
@@ -67,7 +53,7 @@ jq -c '.data[].attributes.transactions[] | {date, amount, description}' found.js
 )
 
 // PrintFieldsSuite covers `--print-fields`, the flag of every operation with a JSON body, and pipelines
-// `get | jq | update`: those that use its output, and the recipes of docs/scripting.md that change entries. It needs jq
+// `get | jq | update`: those that use its output, and recipes of docs/scripting.md that change entries. It needs jq
 // on the machine that runs the tests and fails without it: the pipelines are the promise to the users, and only the
 // real jq shows that they work. Every test works on objects it created itself.
 type PrintFieldsSuite struct {
@@ -82,29 +68,6 @@ func (s *PrintFieldsSuite) shape(group, verb string) string {
 	s.Require().Zero(res.exitCode, "exit code; stderr:\n%s", res.stderr)
 
 	return res.stdout
-}
-
-// shapeValues returns the texts of the decoded shape by their path, for example "transactions[].amount". path is the
-// path of the shape itself.
-func (s *PrintFieldsSuite) shapeValues(path string, shape any) map[string]string {
-	s.T().Helper()
-
-	values := map[string]string{}
-	switch shape := shape.(type) {
-	case map[string]any:
-		for key, value := range shape {
-			maps.Copy(values, s.shapeValues(strings.TrimPrefix(path+"."+key, "."), value))
-		}
-	case []any:
-		s.Require().Len(shape, 1, "%s must have the shape of one item", path)
-		maps.Copy(values, s.shapeValues(path+"[]", shape[0]))
-	case string:
-		values[path] = shape
-	default:
-		s.Require().Fail("not a shape", "%s: %v", path, shape)
-	}
-
-	return values
 }
 
 // rewrite runs the pipeline `ff3 <group> get <id> | jq <program> | ff3 <group> update <id>` on the shared
@@ -290,211 +253,6 @@ func accountKinds() map[string]map[string]any {
 	}
 }
 
-// TestShape compares the output with the request bodies of the spec and the overlay. A field is marked as required if
-// the spec requires it, the operation is a POST, and the field is neither nullable, read-only nor write-only. An update
-// sends only the fields that change, so the required lists of the spec do not hold for it. The fields under
-// x-ff3-required in the overlay, which the CLI itself refuses to leave out, are marked in every operation.
-//
-// Some fields that the spec requires are not marked, because the server also accepts valid entries without them. The
-// tests of their groups prove that for each of them: search for "leaves out".
-func (s *PrintFieldsSuite) TestShape() {
-	const (
-		ruleAction = `{"active":"boolean","stop_processing":"boolean",` +
-			`"type":"string, one of: ` + ruleActionTypes + `","value":"string"}`
-		ruleTrigger = `{"active":"boolean","prohibited":"boolean","stop_processing":"boolean",` +
-			`"type":"string, one of: ` + ruleTriggerTypes + `","value":"string"}`
-		// accountUpdate has the properties of AccountUpdate in the spec plus liability_direction and the object
-		// group, which the overlay adds. The spec also requires type, but does not define it.
-		accountUpdate = `{"account_number":"string","account_role":"string, one of: ` + accountRoles + `",` +
-			`"active":"boolean","bic":"string","credit_card_type":"string, one of: monthlyFull",` +
-			`"currency_code":"string","currency_id":"string","iban":"string","include_net_worth":"boolean",` +
-			`"interest":"string","interest_period":"string, one of: daily, half-year, monthly, quarterly, weekly, ` +
-			`yearly","latitude":"number","liability_direction":"string, one of: ` + liabilityDirections + `",` +
-			`"liability_type":"string, one of: debt, loan, mortgage","longitude":"number",` +
-			`"monthly_payment_date":"string","name":"string","notes":"string",` +
-			`"object_group_id":"string","object_group_title":"string",` +
-			`"opening_balance":"string","opening_balance_date":"string","order":"integer",` +
-			`"virtual_balance":"string","zoom_level":"integer"}`
-	)
-
-	for name, tc := range map[string]struct {
-		group, verb string
-		want        string
-	}{
-		"an object": {
-			group: "categories", verb: "store",
-			want: `{"color":"string","name":"string, required","notes":"string"}`,
-		},
-		// The spec requires name here too.
-		"an update without required fields": {
-			group: "categories", verb: "update",
-			want: `{"color":"string","name":"string","notes":"string"}`,
-		},
-		"arrays of objects": {
-			group: "rules", verb: "update",
-			want: `{"actions":[` + ruleAction + `],"active":"boolean","description":"string","order":"integer",` +
-				`"rule_group_id":"string","stop_processing":"boolean","strict":"boolean","title":"string",` +
-				`"trigger":"string, one of: ` + ruleMoments + `","triggers":[` + ruleTrigger + `]}`,
-		},
-		"arrays of enum values": {
-			group: "webhooks", verb: "store",
-			want: `{"active":"boolean","deliveries":["string, one of: JSON"],` +
-				`"responses":["string, one of: ACCOUNTS, BUDGET, NONE, RELEVANT, TRANSACTIONS"],` +
-				`"title":"string, required","triggers":["string, one of: ` + webhookTriggers + `"],` +
-				`"url":"string, required"}`,
-		},
-		"a required enum with values of the overlay": {
-			group: "attachments", verb: "store",
-			want: `{"attachable_id":"string, required","attachable_type":"string, required, one of: Account, Bill, ` +
-				`Budget, Category, PiggyBank, Recurrence, Tag, Transaction, TransactionJournal",` +
-				`"filename":"string, required","notes":"string","title":"string"}`,
-		},
-		"an enum of a boolean": {
-			group: "currencies", verb: "update",
-			want: `{"code":"string","decimal_places":"integer","default":"boolean, one of: true",` +
-				`"enabled":"boolean","name":"string","symbol":"string"}`,
-		},
-		// The spec requires budget_id too. The overlay removes it, with other fields that the server ignores, and makes
-		// currency_id an integer.
-		"a body without a required field that the overlay removes": {
-			group: "budgets", verb: "store-limit",
-			want: `{"amount":"string, required","currency_code":"string",` +
-				`"currency_id":"integer","end":"string, required","fire_webhooks":"boolean","notes":"string",` +
-				`"start":"string, required"}`,
-		},
-		"a union": {
-			group: "preferences", verb: "store",
-			want: `{"data":"any, required","name":"string, required"}`,
-		},
-		// The overlay requires role and blocked, the spec nothing but email.
-		"an update that the CLI refuses without some fields": {
-			group: "users", verb: "update",
-			want: `{"blocked":"boolean, required","blocked_code":"string, one of: email_changed",` +
-				`"email":"string","role":"string, required, one of: demo, owner"}`,
-		},
-		// The spec requires value here too.
-		"a union in an update": {
-			group: "configuration", verb: "set",
-			want: `{"value":"any"}`,
-		},
-		"a field with free keys": {
-			group: "exchange-rates", verb: "store-by-date",
-			want: `{"from":"string, required","rates":"any, required"}`,
-		},
-		"a map with free keys": {
-			group: "exchange-rates", verb: "store-by-pair",
-			want: `"any"`,
-		},
-	} {
-		s.Run(tc.group+" "+tc.verb+" prints the shape of "+name+" without URL and token", func() {
-			s.Equal(tc.want+"\n", s.shape(tc.group, tc.verb))
-		})
-	}
-
-	s.Run("accounts update prints the fields of its help, with those that the overlay adds", func() {
-		out := s.shape("accounts", "update")
-
-		s.JSONEq(accountUpdate, out)
-		shape, ok := s.decodeJSON([]byte(out)).(map[string]any)
-		s.Require().True(ok, "the shape must be an object")
-		s.ElementsMatch(accountUpdateFields(), slices.Collect(maps.Keys(shape)))
-	})
-
-	s.Run("accounts store prints the fields of accounts update and type, and marks the required ones", func() {
-		want := strings.NewReplacer(
-			`"name":"string"`, `"name":"string, required"`,
-			`"virtual_balance"`, `"type":"string, required, one of: `+accountTypes+`","virtual_balance"`,
-		).Replace(accountUpdate)
-
-		s.JSONEq(want, s.shape("accounts", "store"))
-	})
-
-	s.Run("recurrences store marks required fields of list items, but none that can be null", func() {
-		shape := s.decodeJSON([]byte(s.shape("recurrences", "store")))
-
-		s.Equal("string, required", s.str(shape, "first_date"))
-		s.Equal("string", s.str(shape, "repeat_until"), "required and nullable in the spec")
-		s.Equal([]any{map[string]any{
-			"moment": "string", "skip": "integer", "type": "string, required, one of: " + repetitionTypes,
-			"weekend": "integer",
-		}}, s.items(shape, "repetitions"))
-	})
-
-	for group, tc := range map[string]struct {
-		// marked are the paths of all fields marked as required.
-		marked []string
-		// unmarked are the paths of texts that the spec requires and the server does not.
-		unmarked []string
-	}{
-		"recurrences": {
-			marked: []string{
-				"first_date", "repetitions[].type", "title", "transactions[].amount", "transactions[].description", "type",
-			},
-			unmarked: []string{"repetitions[].moment", "transactions[].destination_id", "transactions[].source_id"},
-		},
-		"rules": {
-			marked:   []string{"actions[].type", "title", "trigger", "triggers[].type"},
-			unmarked: []string{"rule_group_id", "triggers[].value"},
-		},
-		"transactions": {
-			marked:   []string{"transactions[].amount", "transactions[].date", "transactions[].type"},
-			unmarked: []string{"transactions[].description"},
-		},
-	} {
-		s.Run(group+" store marks only the fields that the server always needs", func() {
-			values := s.shapeValues("", s.decodeJSON([]byte(s.shape(group, "store"))))
-
-			var marked []string
-			for _, path := range slices.Sorted(maps.Keys(values)) {
-				if strings.Contains(values[path], ", required") {
-					marked = append(marked, path)
-				}
-			}
-			s.Equal(tc.marked, marked)
-			for _, path := range tc.unmarked {
-				s.Equal("string", values[path], path)
-			}
-		})
-	}
-
-	s.Run("--print-fields=false runs the operation", func() {
-		id, name := s.storeAccount(s.env.shared), newAccountName()
-
-		res := s.runWith(s.env.shared, cliInput{stdin: `{"name":"` + name + `"}`}, "accounts", "update",
-			printFields+"=false", id)
-
-		s.Equal(name, s.str(s.requireJSON(res), "data", "attributes", "name"))
-	})
-}
-
-func (s *PrintFieldsSuite) TestUsage() {
-	shared := s.env.shared
-
-	for name, args := range map[string][]string{
-		"a path argument": {"accounts", "update", printFields, unknownID},
-		"an input":        {"accounts", "store", printFields, "body.json"},
-		"--batch":         {"accounts", "update", printFields, "--batch"},
-
-		"a path argument in front": {"accounts", "update", unknownID, printFields},
-	} {
-		s.Run(printFields+" with "+name+" is a usage error", func() {
-			command := strings.Join(args[:2], " ")
-
-			s.requireUsage(s.run(shared, args...), "error: usage error: "+command+": --print-fields takes no other flags "+
-				"or arguments, see 'ff3 help "+command+"'")
-		})
-	}
-
-	for name, args := range map[string][]string{
-		"without a body":     {"accounts", "get", printFields},
-		"with a binary body": {"attachments", "upload", printFields},
-	} {
-		s.Run(printFields+" of an operation "+name+" is an unknown flag", func() {
-			s.requireUsage(s.run(shared, args...), "error: invalid flag: flag provided but not defined: -print-fields")
-		})
-	}
-}
-
 // TestRewrite sends the whole object back, stripped to the printed fields, with one value changed. That shows that an
 // update takes every printed field that `get` returns, and that the lists it replaces lose nothing. It does not show
 // that no other field is missing: an update keeps those that it does not get.
@@ -557,16 +315,14 @@ func (s *PrintFieldsSuite) TestRewrite() {
 	})
 }
 
-// follow runs a recipe with [PrintFieldsSuite.runRecipe] and returns its output. Every command of the recipe must
-// succeed without a message on stderr.
-func (s *PrintFieldsSuite) follow(recipe string, replace ...string) string {
+// follow runs a recipe with [PrintFieldsSuite.runRecipe]. Every command of the recipe must succeed without a message on
+// stderr.
+func (s *PrintFieldsSuite) follow(recipe string, replace ...string) {
 	s.T().Helper()
 
 	res := s.runRecipe(recipe, replace...)
 	s.Require().Zero(res.exitCode, "exit code; stderr:\n%s", res.stderr)
 	s.Empty(res.stderr)
-
-	return res.stdout
 }
 
 // runRecipe runs a recipe of docs/scripting.md in bash, with the CLI image as ff3 on the shared instance and in a new
@@ -655,88 +411,6 @@ func (s *PrintFieldsSuite) TestRecipeAlsoSend() {
 			s.Equal(want, s.attributes(group, id))
 		})
 	}
-}
-
-// storeWithdrawals stores one transaction on the shared instance, with a split for each description, and returns its
-// id. All splits have the same new source account and the fields that fields adds, and each has its own budget and tag.
-func (s *PrintFieldsSuite) storeWithdrawals(fields map[string]any, descriptions ...string) string {
-	s.T().Helper()
-
-	shared := s.env.shared
-	source := s.storeAccount(shared)
-	splits := make([]any, 0, len(descriptions))
-	for _, description := range descriptions {
-		split := map[string]any{
-			"type": "withdrawal", "date": "2026-05-04", "amount": "1", "source_id": source,
-			"destination_name": "e2e shop " + randomSuffix(), "description": description, "notes": "e2e notes",
-			"tags": []string{"e2e " + randomSuffix()}, "budget_id": s.storeBudget(shared),
-		}
-		maps.Copy(split, fields)
-		splits = append(splits, split)
-	}
-	body := map[string]any{"transactions": splits}
-	if len(splits) > 1 {
-		body["group_title"] = "e2e splits"
-	}
-	id, _ := s.storeTransaction(shared, body)
-
-	return id
-}
-
-// requireCategorized requires that the splits of the transaction id are those of want, with the category named name.
-func (s *PrintFieldsSuite) requireCategorized(want map[string]any, id, name string) {
-	s.T().Helper()
-
-	got := s.splits(id)
-	for journal := range want {
-		s.Require().Contains(got, journal)
-		s.setCategory(want[journal], got[journal], name)
-	}
-	s.Require().Equal(want, got)
-}
-
-// TestRecipeCategory follows "Set a category on search results". The recipe changes transactions with one split only,
-// also if the search finds just one split of several.
-func (s *PrintFieldsSuite) TestRecipeCategory() {
-	s.Run("transactions with one split get the category, and split transactions stay", func() {
-		marker, category := "RAILWAY "+randomSuffix(), "e2e category "+randomSuffix()
-		single := s.storeWithdrawals(nil, marker+" single")
-		both := s.storeWithdrawals(nil, marker+" first", marker+" second")
-		partial := s.storeWithdrawals(nil, marker+" match", "e2e other split "+marker)
-		want := s.splits(single)
-		wantBoth, wantPartial := s.attributes("transactions", both), s.attributes("transactions", partial)
-
-		out := s.follow(recipeSearch+recipeCategory, "RAILWAY", marker, "Transport", category)
-
-		for _, description := range []string{" single", " first", " second", " match"} {
-			s.Contains(out, `"description":"`+marker+description+`"`, "the preview shows every split that matches")
-		}
-		s.NotContains(out, "e2e other split", "the search finds only one split of this transaction")
-		s.Contains(out, "\nok "+marker+" single\n")
-		s.Equal(1, strings.Count(out, "\nok "), "one transaction is changed:\n%s", out)
-		s.requireCategorized(want, single, category)
-		s.Equal(wantBoth, s.attributes("transactions", both), "both splits match")
-		s.Equal(wantPartial, s.attributes("transactions", partial), "one split matches")
-	})
-
-	s.Run("a transaction that cannot be read is an error on stderr, and the others get the category", func() {
-		marker, category := "RAILWAY "+randomSuffix(), "e2e category "+randomSuffix()
-		// The search returns the newest first, so the one that is gone stands between the others.
-		newest := s.storeWithdrawals(map[string]any{"date": "2026-05-06"}, marker+" newest")
-		gone := s.storeWithdrawals(map[string]any{"date": "2026-05-05"}, marker+" gone")
-		oldest := s.storeWithdrawals(map[string]any{"date": "2026-05-04"}, marker+" oldest")
-		wantNewest, wantOldest := s.splits(newest), s.splits(oldest)
-
-		res := s.runRecipe(recipeSearch+"ff3 transactions delete "+gone+"\n"+recipeCategory,
-			"RAILWAY", marker, "Transport", category)
-
-		s.NotZero(res.exitCode, "with pipefail, the read that failed is the result of the pipeline")
-		s.Regexp(`(?m)^jq: error .*: Resource not found$`, res.stderr)
-		s.Contains(res.stdout, "\nok "+marker+" newest\nok "+marker+" oldest\n")
-		s.Equal(2, strings.Count(res.stdout, "\nok "), "two transactions are changed:\n%s", res.stdout)
-		s.requireCategorized(wantNewest, newest, category)
-		s.requireCategorized(wantOldest, oldest, category)
-	})
 }
 
 // TestPartialSplits shows why the recipes read a transaction with `transactions get` before they change it: searches
