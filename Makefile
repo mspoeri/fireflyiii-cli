@@ -17,15 +17,19 @@ IMAGE_PREFIX ?= $(notdir $(MODULE))
 PLATFORM     ?= linux/$(shell go env GOARCH)
 DOCKER_FLAGS ?= --load
 
-# Firefly III for the e2e tests and `make firefly-up`, in CI and locally. The digest pins the image; the tag
-# documents it (fireflyiii/core:version-6.7.23).
+# Firefly III for the e2e and contract tests and `make firefly-up`, in CI and locally. The digest pins the image; the
+# tag documents it (fireflyiii/core:version-6.7.23).
 E2E_FIREFLY_IMAGE ?= fireflyiii/core:version-6.7.23@sha256:7dcdf25e2cbed5370c4e42ddd641835f04e30fd11818befc88a3831b08214613
 # PostgreSQL of every Firefly III instance, one container per instance; pinned the same way (postgres:18.7-alpine).
 E2E_POSTGRES_IMAGE ?= postgres:18.7-alpine@sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5
-# `go test -timeout` of the e2e run; Go's default of 10m is too short on a slow runner, because the run covers every
-# command group and starts several Firefly III instances. 30m leaves room for slow runners and for more tests.
-# Keep it below `timeout-minutes` of the e2e job in .github/workflows/pull-request.yaml, so that the test binary panics
-# with a goroutine dump and the reports are uploaded before the job is cancelled.
+# The tests of test/e2e that are end-to-end tests. `make contract-test` runs all others, so no test is left out.
+E2E_TESTS := ^(TestCLISuite|TestFirefly)$$
+# `go test -timeout` of the contract tests; Go's default of 10m is too short on a slow runner, because the run covers
+# every command group and starts several Firefly III instances. 30m leaves room for slow runners and for more tests.
+# Keep both limits below `timeout-minutes` of their jobs in .github/workflows/pull-request.yaml, so that the test binary
+# panics with a goroutine dump and the reports are uploaded before the job is cancelled.
+CONTRACT_TIMEOUT ?= 30m
+# The same for the e2e tests.
 E2E_TIMEOUT ?= 30m
 # Lowest unit test coverage in percent that `make unit-test` accepts. It is compared with the figure that
 # `make coverage` shows, which is rounded to one decimal: 94.95 is shown as 95.0% and passes.
@@ -163,16 +167,28 @@ integration-test: ## Run integration tests with race detector and write the repo
 	$(GOTESTSUM) --junitfile $(REPORTS_DIR)/integration-tests.xml -- \
 		-tags integration -race -count=1 ./...
 
+e2e-test contract-test: export E2E_POSTGRES_IMAGE := $(E2E_POSTGRES_IMAGE)
+e2e-test contract-test: export E2E_FIREFLY_IMAGE := $(E2E_FIREFLY_IMAGE)
+# The pkgname format hides the log of passing tests, so the Firefly III start-up times are taken from the events.
+START_TIMES = sed -n 's/.*"Output":"[^"]*: \(Firefly III [^"]* ready at [^"]*\)\\n".*/\1/p'
+
 .PHONY: e2e-test
 e2e-test: export E2E_CLI_IMAGE ?= $(IMAGE_PREFIX)/ff3:local
-e2e-test: export E2E_POSTGRES_IMAGE := $(E2E_POSTGRES_IMAGE)
-e2e-test: export E2E_FIREFLY_IMAGE := $(E2E_FIREFLY_IMAGE)
 e2e-test: ## Run end-to-end tests against the existing container image (does not build it, see `make docker`).
 	@mkdir -p $(REPORTS_DIR)
 	$(GOTESTSUM) --junitfile $(REPORTS_DIR)/e2e-tests.xml --jsonfile $(REPORTS_DIR)/e2e-tests.json -- \
-		-tags e2e -count=1 -timeout $(E2E_TIMEOUT) ./test/e2e/...
-	@# The pkgname format hides the log of passing tests, so the Firefly III start-up times are taken from the events.
-	@sed -n 's/.*"Output":"[^"]*: \(Firefly III [^"]* ready at [^"]*\)\\n".*/\1/p' $(REPORTS_DIR)/e2e-tests.json
+		-tags e2e -count=1 -timeout $(E2E_TIMEOUT) -run '$(E2E_TESTS)' ./test/e2e/...
+	@$(START_TIMES) $(REPORTS_DIR)/e2e-tests.json
+
+# The program that `make build` writes is always built first, also when E2E_CLI_BINARY names it, so that no old one is
+# tested. Any other binary is tested as it is.
+.PHONY: contract-test
+contract-test: $(if $(filter-out $(abspath $(BIN_DIR)/$(APP)),$(abspath $(E2E_CLI_BINARY))),,build) ## Run the contract tests: ff3 as a program against a real Firefly III.
+	@mkdir -p $(REPORTS_DIR)
+	E2E_CLI_BINARY='$(abspath $(or $(E2E_CLI_BINARY),$(BIN_DIR)/$(APP)))' \
+		$(GOTESTSUM) --junitfile $(REPORTS_DIR)/contract-tests.xml --jsonfile $(REPORTS_DIR)/contract-tests.json -- \
+		-tags e2e -count=1 -timeout $(CONTRACT_TIMEOUT) -skip '$(E2E_TESTS)' ./test/e2e/...
+	@$(START_TIMES) $(REPORTS_DIR)/contract-tests.json
 
 .PHONY: firefly-up
 firefly-up: ## Start the e2e Firefly III on FIREFLY_PORT and print its FIREFLY_* exports.
