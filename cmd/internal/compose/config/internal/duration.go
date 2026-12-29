@@ -16,8 +16,6 @@ import (
 // it, as in the errors of the flag package.
 var ErrMissingUnit = errors.New("missing unit; give a unit, for example 30s or 2m")
 
-var errParse = errors.New("parse error") // the text of the flag package for its own types
-
 // MissesUnit tells whether raw is a duration but for the unit of its last number, such as "5" or "1m30". A bare 0 needs
 // no unit.
 func MissesUnit(raw string) bool {
@@ -28,29 +26,6 @@ func MissesUnit(raw string) bool {
 
 	return err == nil
 }
-
-// durationValue is the value of a duration flag. Unlike the one of the flag package, it explains a missing unit.
-type durationValue time.Duration
-
-// Set parses the value of the flag.
-func (d *durationValue) Set(raw string) error {
-	if MissesUnit(raw) {
-		return ErrMissingUnit
-	}
-	value, err := time.ParseDuration(raw)
-	if err != nil {
-		return errParse
-	}
-	*d = durationValue(value)
-
-	return nil
-}
-
-// Get returns the [time.Duration].
-func (d *durationValue) Get() any { return time.Duration(*d) }
-
-// String returns the value as the flag package prints it.
-func (d *durationValue) String() string { return time.Duration(*d).String() }
 
 // checkDurations checks every duration of a config file and returns the first error. node is the YAML value for the
 // struct t, prefix the path of its key.

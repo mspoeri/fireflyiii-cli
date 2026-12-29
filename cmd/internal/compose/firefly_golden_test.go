@@ -477,7 +477,7 @@ func (s *FireflyCommandsSuite) TestSwitchesAreNoValues() {
 }
 
 // TestGlobalFlags keeps the names of the global flags free: behind the command, a global flag gets a hint of its own.
-// The parser knows its name there, and panics if a flag of the operation has the same one.
+// The parser knows its name there, and a flag of the operation with the same one would replace it without an error.
 func (s *FireflyCommandsSuite) TestGlobalFlags() {
 	global := config.GlobalFlags()
 	s.Equal([]string{"config", "log-level", "log-format", "url", "token", "timeout", "read-only"}, global)

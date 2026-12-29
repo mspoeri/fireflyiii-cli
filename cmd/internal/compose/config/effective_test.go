@@ -95,7 +95,7 @@ func (s *CLISuite) TestGlobalSettings() {
 		_, err := s.load(inputs{args: []string{"version"}, vars: map[string]string{internal.EnvVersionShort: "maybe"}})
 
 		s.Require().ErrorIs(err, apperror.ErrInvalidValue)
-		s.Contains(err.Error(), internal.EnvVersionShort)
+		s.Require().EqualError(err, `invalid value: env FIREFLY_VERSION_SHORT: parse "maybe": expected true or false`)
 	})
 
 	s.Run("global flag after the command name belongs to the command", func() {
@@ -313,7 +313,7 @@ func (s *CLISuite) TestEverySettingThroughEverySource() {
 	// check runs every setting of register through all sources. Global flags precede the command name, command
 	// flags follow it.
 	check := func(register func(*internal.Set), cases map[string]cliCase, flagsFirst bool) {
-		set := internal.NewSet("test")
+		set := internal.NewSet()
 		register(set)
 		for _, setting := range set.Docs() {
 			if setting.Flag == internal.Config().Flag {

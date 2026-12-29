@@ -98,6 +98,7 @@ it needs as a parameter.
 | `config/model.go` | `CLIConfig`, the configuration that the factories receive |
 | `config/effective.go` | `LoadCLI`: finds the value of each setting |
 | `config/operation.go` | `LoadOperation`: parses the verb, flags and arguments of a Firefly III command |
+| `config/parse.go` | The flags at the start of a list of arguments, for `LoadCLI` and `LoadOperation` |
 | `config/usage.go` | The flags and verbs in the help |
 
 `RunCLI` is the best place to start reading. It starts the program in this order:
@@ -187,13 +188,14 @@ the server.
 `LoadOperation` checks the command line first and reports the first mistake in this order: unknown verb, flag syntax,
 `--print-fields` with other arguments, a flag given twice, a flag inside an argument or a value, `--batch` where it is
 not supported, flags that exclude each other, arguments, required flags, a missing `--yes`. The flag package stops at
-the first argument, so `LoadOperation` starts it again behind each one. It also knows the global flags there, only to
-refuse them: `accounts get 1 --token ...` has to fail before the token counts as an argument, which an error message
-would show. A flag does not take the name of a switch or a global flag for its value: `recurrences trigger 1 --date
---dry-run`, with a forgotten date, would send the request. An argument with such a name behind white space, as in `"1
---dry-run"`, is refused for the same reason. So is a value of a flag with such a name anywhere in it, as in `--query
-"--dry-run {}"`, but only if the operation changes something: a search can look for any text, except for one that begins
-with such a name and `=`, as in `search transactions --query "--url=x foo"`. Behind `=`, no value is searched for flags.
+the first argument, so `LoadOperation` calls it once for the flags in front of each one (`parse.go`). It also knows the
+global flags there, only to refuse them: `accounts get 1 --token ...` has to fail before the token counts as an
+argument, which an error message would show. A flag does not take the name of a switch or a global flag for its value:
+`recurrences trigger 1 --date --dry-run`, with a forgotten date, would send the request. An argument with such a name
+behind white space, as in `"1 --dry-run"`, is refused for the same reason. So is a value of a flag with such a name
+anywhere in it, as in `--query "--dry-run {}"`, but only if the operation changes something: a search can look for any
+text, except for one that begins with such a name and `=`, as in `search transactions --query "--url=x foo"`. Behind
+`=`, no value is searched for flags.
 
 The handler goes on with the read-only mode, and after it the address and the token. It reads no input before that. A
 dry run skips these two steps, and `--yes`. The dry run of a command of the group `tools` reads from the server, so it
@@ -461,11 +463,11 @@ example, `--user-agent`. The paths are relative to `cmd/internal/compose`:
 10. The documentation: the settings table in the [reference](reference.md#settings), and every page that describes the
     behaviour that the setting changes.
 
-Text that has no valid form, such as a duration without a unit, is refused where it is parsed (`parseEnv`, and
-`config/internal/duration.go`). A value that the component cannot use, such as a negative timeout, is refused by the
-component: `Check` in `internal/adapter/firefly/api.go`. The error has a sentinel in `internal/port/firefly_errors.go`,
-and `settingHint` in `internal/handler/firefly_errors.go` adds which variable and flag to set, where that
-helps. Both give exit code 2.
+Text that has no valid form, such as a duration without a unit, is refused where it is parsed (`Parse` in
+`config/internal/flags.go`, and `config/internal/duration.go`). A value that the component cannot use, such as a
+negative timeout, is refused by the component: `Check` in `internal/adapter/firefly/api.go`. The error has a sentinel in
+`internal/port/firefly_errors.go`, and `settingHint` in `internal/handler/firefly_errors.go` adds which variable and
+flag to set, where that helps. Both give exit code 2.
 
 To check, run `make lint unit-test`, and `make run-ff3 ARGS=help`, which must show the flag. These tests find a
 missing step:
@@ -479,7 +481,7 @@ missing step:
 | `TestGlobalFlags` | The list of names in that test |
 
 A setting can be a `string`, a `bool` or a `time.Duration`. Another type needs a member of `SettingValue` and a case in
-`Define` (both in `flags.go`) and a case in `parseEnv` (`effective.go`).
+`Define` and in `Parse`, all in `flags.go`.
 
 ### Adding a constant
 
