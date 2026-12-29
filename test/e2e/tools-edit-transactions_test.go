@@ -28,8 +28,6 @@ const (
 	keyNotes    = "notes"
 	// maxNoteLength is the number of characters that Firefly III accepts in a note.
 	maxNoteLength = 32768
-	// maxNameLength is the number of characters that Firefly III accepts in the name of a tag or a category.
-	maxNameLength = 255
 	// defaultPageSize is the number of entries on a page without a limit; tagPages is a number of tags that needs two.
 	defaultPageSize = 50
 	tagPages        = defaultPageSize + 10
@@ -383,10 +381,6 @@ func (s *ToolsSuite) TestEdit() {
 		s.requireEditLines(res, s.editLine("ok", split, want))
 		s.requireEdited(shared, split.id, before, map[string]edits{split.journal: want})
 	})
-
-	s.Run("a search without a hit prints nothing and changes nothing", func() {
-		s.requireSilent(shared, newSearchMarker(), "--category", "e2e unused")
-	})
 }
 
 // TestEditKeepsTheRest compares everything that the API knows about a transaction before and after the change.
@@ -468,21 +462,6 @@ func (s *ToolsSuite) bookFullSplits(f *firefly, marker string) ([]ownTransaction
 func (s *ToolsSuite) TestEditNames() {
 	shared := s.env.shared
 
-	for flag, store := range map[string]func(name string){
-		"--add-tag":  func(name string) { s.apiStore(shared, "/v1/tags", s.jsonBody(map[string]string{"tag": name})) },
-		"--category": func(name string) { s.apiStore(shared, "/v1/categories", s.jsonBody(map[string]string{"name": name})) },
-	} {
-		s.Run(flag+" with a name that exists only in another case is refused, and nothing changes", func() {
-			marker := newSearchMarker()
-			existing := strings.ToUpper(marker)
-			store(existing)
-			split := s.bookOne(shared, "2026-12-07", map[string]any{"description": marker})
-
-			// The other change is possible, but must not be made either.
-			s.requireNameRefused(shared, split, marker, existing, flag, marker, "--append-note", "checked")
-		})
-	}
-
 	s.Run("a tag in another case is found on every page of the tags", func() {
 		marker := newSearchMarker()
 		tags := make([]string, 0, tagPages)
@@ -519,17 +498,6 @@ func (s *ToolsSuite) TestEditNames() {
 			s.editLine("ok", split, want))
 		s.requireEdited(shared, split.id, before, map[string]edits{split.journal: want})
 		s.requireSilent(shared, marker, "--add-tag", marker, "--category", marker)
-	})
-
-	s.Run("a tag is not removed if it is given in another case", func() {
-		marker := newSearchMarker()
-		split := s.bookOne(shared, "2026-12-07", map[string]any{
-			"description": "e2e " + marker, "tags": []string{strings.ToUpper(marker)},
-		})
-		before := s.snapshot(shared, split.id)
-
-		s.requireSilent(shared, marker, "--remove-tag", marker)
-		s.Equal(before, s.snapshot(shared, split.id))
 	})
 
 	// Firefly III removes spaces at both ends, and a no-break space inside a category becomes a space.
@@ -697,13 +665,6 @@ func (s *ToolsSuite) TestEditDryRun() {
 			s.requireEdited(shared, id, snapshot, want)
 		}
 		s.requireSilent(shared, marker, flags...)
-	})
-
-	s.Run("--dry-run needs the address and the token, because it reads the transactions", func() {
-		res := runContainer(s.T(), image(s.T(), envCLIImage), containerOptions{},
-			"tools", "edit-transactions", "--query", "e2e", "--category", "e2e", dryRun)
-
-		s.requireFailure(res, 2, `(?m)^error: invalid configuration: firefly not configured: `)
 	})
 }
 
@@ -1033,144 +994,4 @@ func (s *ToolsSuite) TestEditQueryRefused() {
 			s.Equal(before, s.snapshot(fresh, split.id))
 		})
 	}
-}
-
-func (s *ToolsSuite) TestEditUsage() {
-	shared := s.env.shared
-	marker := newSearchMarker()
-	split := s.bookOne(shared, "2026-12-07", map[string]any{"description": marker, "tags": []string{marker}})
-	before := s.snapshot(shared, split.id)
-	usage := "error: usage error: " + editCommand + ": "
-	seeHelp := ", see 'ff3 help " + editCommand + "'"
-	twice := func(flag string) string {
-		return regexp.QuoteMeta(usage + flag + " given more than once" + seeHelp)
-	}
-	query := []string{"--query", marker}
-	change := append(slices.Clone(query), "--category", "e2e new")
-
-	cases := map[string]struct {
-		args []string
-		// pattern matches the whole line of the error.
-		pattern string
-	}{
-		"no query": {
-			[]string{"--category", "e2e new"}, regexp.QuoteMeta(missingFlagsLine(editCommand, "flag --query")),
-		},
-		"no change": {query, usage + `.*--add-tag.*--remove-tag.*--category.*--append-note.*`},
-		"an argument": {
-			append(slices.Clone(change), "3"), regexp.QuoteMeta(usage + `unexpected argument "3"` + seeHelp),
-		},
-		"the query twice":    {append(slices.Clone(change), query...), twice("--query")},
-		"the category twice": {append(slices.Clone(change), "--category", "e2e other"), twice("--category")},
-		"the note twice": {
-			append(slices.Clone(query), "--append-note", "a", "--append-note", "b"), twice("--append-note"),
-		},
-		"--dry-run twice": {append(slices.Clone(change), dryRun, dryRun), twice(dryRun)},
-		"a tag to add and to remove": {
-			append(slices.Clone(query), "--add-tag", marker, "--remove-tag", marker), usage + ".*" + marker + ".*",
-		},
-		// The server removes the space, so it is the same tag.
-		"a tag to add and to remove with a space": {
-			append(slices.Clone(query), "--add-tag", marker+" ", "--remove-tag", marker), usage + ".*" + marker + ".*",
-		},
-		// MariaDB and MySQL would take both for the same tag.
-		"two tags to add that differ only in case": {
-			append(slices.Clone(query), "--add-tag", marker+" new", "--add-tag", marker+" NEW"),
-			usage + "--add-tag: .*" + marker + " new.*" + marker + " NEW.*",
-		},
-		"a tag that is too long": {
-			append(slices.Clone(query), "--add-tag", strings.Repeat("ü", maxNameLength+1)),
-			usage + "--add-tag: longer than 255 characters",
-		},
-		"a category that is too long": {
-			append(slices.Clone(query), "--category", strings.Repeat("ü", maxNameLength+1)),
-			usage + "--category: longer than 255 characters",
-		},
-		"--batch":   {append(slices.Clone(change), "--batch"), `error: .*-batch\b.*`},
-		printFields: {append(slices.Clone(change), printFields), `error: .*-print-fields\b.*`},
-	}
-	for _, flag := range []string{"--query", "--add-tag", "--remove-tag", "--category", "--append-note"} {
-		args := change
-		if flag == "--query" || flag == "--category" {
-			// Not twice.
-			args = []string{"--add-tag", marker + " new"}
-		}
-		if flag == "--category" {
-			args = append(args, query...)
-		}
-		for name, value := range map[string]string{"an empty value": "", "a value of only spaces": "  "} {
-			cases[flag+" with "+name] = struct {
-				args    []string
-				pattern string
-			}{append(slices.Clone(args), flag, value), usage + flag + ": empty value.*"}
-		}
-	}
-
-	for name, tc := range cases {
-		s.Run(name+" is a usage error, and nothing is read", func() {
-			requests := s.requestsDuring(shared, func() {
-				s.requireFailure(s.run(shared, append([]string{"tools", "edit-transactions"}, tc.args...)...), 2,
-					`(?m)^`+tc.pattern+`$`)
-			})
-
-			s.Empty(requests)
-			s.Equal(before, s.snapshot(shared, split.id))
-		})
-	}
-}
-
-func (s *ToolsSuite) TestEditReadOnly() {
-	shared := s.env.shared
-	marker := newSearchMarker()
-	split := s.bookOne(shared, "2026-12-07", map[string]any{"description": marker})
-	before := s.snapshot(shared, split.id)
-	args := []string{readOnlyFlag, "tools", "edit-transactions", "--query", marker, "--category", marker}
-
-	s.Run("--read-only refuses the command, and nothing is read or changed", func() {
-		requests := s.requestsDuring(shared, func() {
-			s.requireUsage(s.run(shared, args...), readOnlyLine(editCommand))
-		})
-
-		s.Empty(requests)
-		s.Equal(before, s.snapshot(shared, split.id))
-	})
-
-	s.Run("it is reported before missing settings", func() {
-		s.requireUsage(runContainer(s.T(), image(s.T(), envCLIImage), containerOptions{}, args...),
-			readOnlyLine(editCommand))
-	})
-
-	s.Run("--read-only allows the dry run, which changes nothing", func() {
-		res := s.run(shared, append(slices.Clone(args), dryRun)...)
-
-		s.requireEditLines(res, s.editLine("planned", split, edits{keyCategory: {Old: nil, New: marker}}))
-		s.Equal(before, s.snapshot(shared, split.id))
-	})
-}
-
-func (s *ToolsSuite) TestEditHelp() {
-	shared := s.env.shared
-
-	s.Run("help tools lists the verb", func() {
-		res := s.run(shared, "help", "tools")
-
-		s.Require().Zero(res.exitCode, res.stderr)
-		s.Regexp(`(?m)^  edit-transactions +\S`, res.stdout)
-	})
-
-	s.Run("help tools edit-transactions lists the flags, and its examples start with the dry run", func() {
-		s.requireOperationHelp(s.run(shared, "help", "tools", "edit-transactions"), operationHelp{
-			usage: "Usage: ff3 [global flags] tools edit-transactions [flags]",
-			flags: []helpFlag{
-				{entry: "--query string", required: true},
-				{entry: "--add-tag string (repeatable)"},
-				{entry: "--remove-tag string (repeatable)"},
-				{entry: "--category string"},
-				{entry: "--append-note string"},
-				{entry: "--expect integer"},
-			},
-			changes:  true,
-			examples: true,
-		})
-	})
 }

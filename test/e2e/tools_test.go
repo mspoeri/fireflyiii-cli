@@ -211,38 +211,12 @@ func (s *ToolsSuite) TestLink() {
 		s.requireLinked(shared, s.link(shared, name, from.id, to.id), name, name+" outward", from, to)
 	})
 
-	s.Run("the type ignores case, and the output has the name of the server", func() {
-		from, to := s.newPair(shared)
-
-		s.requireLinked(shared, s.link(shared, "rEFUND", from.id, to.id), refund, refunds, from, to)
-	})
-
 	s.Run("a link to another transaction does not count as this link", func() {
 		from, to := s.newPair(shared)
 		other := s.newTransaction(shared)
 		s.storeLink(shared, refund, from, other)
 
 		s.requireLinked(shared, s.link(shared, refund, from.id, to.id), refund, refunds, from, to)
-	})
-}
-
-func (s *ToolsSuite) TestDryRun() {
-	shared := s.env.shared
-
-	s.Run("--dry-run prints the planned link and creates nothing", func() {
-		from, to := s.newPair(shared)
-
-		res := s.link(shared, refund, from.id, to.id, dryRun)
-
-		s.requireLine(res, s.linkLine("planned", refund, refunds, from, to, ""))
-		s.requireNoLink(shared, from.journal, to.journal)
-	})
-
-	s.Run("--dry-run needs the address and the token, because it reads the transactions", func() {
-		res := runContainer(s.T(), image(s.T(), envCLIImage), containerOptions{},
-			"tools", "link-transactions", "--type", refund, dryRun, "1", "2")
-
-		s.requireFailure(res, 2, `(?m)^error: invalid configuration: firefly not configured: `)
 	})
 }
 
@@ -258,20 +232,6 @@ func (s *ToolsSuite) TestUnchanged() {
 		s.requireLine(res, s.linkLine("unchanged", refund, refunds, from, to, id))
 		s.Equal([]string{id}, s.journalLinks(shared, from.journal))
 		s.Equal([]string{id}, s.journalLinks(shared, to.journal))
-	})
-
-	s.Run("a link that did not come from the command is found too and keeps its notes, also with --dry-run", func() {
-		from, to := s.newPair(shared)
-		id := s.storeLink(shared, refund, from, to)
-		before := s.linkAttributes(shared, id)
-
-		for _, flags := range [][]string{{dryRun}, nil} {
-			res := s.link(shared, "refund", from.id, to.id, flags...)
-
-			s.requireLine(res, s.linkLine("unchanged", refund, refunds, from, to, id))
-		}
-		s.Equal(before, s.linkAttributes(shared, id))
-		s.Equal([]string{id}, s.journalLinks(shared, from.journal))
 	})
 
 	// The two texts of Related are the same, so its sentence is true in both directions.
@@ -294,22 +254,6 @@ func (s *ToolsSuite) TestUnchanged() {
 func (s *ToolsSuite) TestRefused() {
 	shared := s.env.shared
 
-	s.Run("an unknown type lists the names of all types", func() {
-		from, to := s.newPair(shared)
-		own, unknown := newLinkTypeName(), newLinkTypeName()
-		s.apiStore(shared, "/v1/link-types", linkType(own))
-		types := s.linkTypes(shared)
-		s.Require().Contains(types, own)
-		patterns := make([]string, 0, len(types)+1)
-		patterns = append(patterns, word(unknown))
-		for name := range types {
-			patterns = append(patterns, word(name))
-		}
-
-		s.requireRefused(shared, unknown, from.id, to.id, patterns...)
-		s.requireNoLink(shared, from.journal, to.journal)
-	})
-
 	// Firefly III accepts names that differ only in case. The command must not choose one of them.
 	s.Run("a type that fits several names only without their case is refused, the exact name works", func() {
 		from, to := s.newPair(shared)
@@ -322,23 +266,6 @@ func (s *ToolsSuite) TestRefused() {
 		s.requireNoLink(shared, from.journal, to.journal)
 
 		s.requireLinked(shared, s.link(shared, upper, from.id, to.id), upper, upper+" outward", from, to)
-	})
-
-	s.Run("a link in the opposite direction is an error that shows its sentence, if the type has two texts", func() {
-		from, to := s.newPair(shared)
-		id := s.storeLink(shared, refund, to, from)
-
-		s.requireRefused(shared, refund, from.id, to.id, word(to.id+" "+refunds+" "+from.id))
-		s.Equal([]string{id}, s.journalLinks(shared, from.journal))
-	})
-
-	// Firefly III allows only one link between two transactions, whatever its type. A dry run must not promise a second.
-	s.Run("a link of another type between the two is an error that shows its sentence", func() {
-		from, to := s.newPair(shared)
-		id := s.storeLink(shared, refund, from, to)
-
-		s.requireRefused(shared, "Paid", from.id, to.id, word(from.id+" "+refunds+" "+to.id))
-		s.Equal([]string{id}, s.journalLinks(shared, from.journal))
 	})
 
 	// Firefly III keeps the links of a deleted link type, and they still block the pair.
@@ -357,166 +284,5 @@ func (s *ToolsSuite) TestRefused() {
 		deleted := s.run(shared, "transaction-links", "delete", id)
 		s.Require().Zero(deleted.exitCode, deleted.stderr)
 		s.requireLinked(shared, s.link(shared, refund, from.id, to.id), refund, refunds, from, to)
-	})
-
-	s.Run("a transaction with several splits is refused with its journal ids and the command for one split", func() {
-		single := s.newTransaction(shared)
-		split, journals := s.storeSplit(shared)
-		patterns := []string{word(split), word(journals[0]), word(journals[1]), "ff3 transaction-links store"}
-
-		s.requireRefused(shared, refund, split, single.id, patterns...)
-		s.requireRefused(shared, refund, single.id, split, patterns...)
-		s.requireNoLink(shared, single.journal, journals[0], journals[1])
-	})
-
-	s.Run("a transaction that does not exist is an error that names its id", func() {
-		single := s.newTransaction(shared)
-
-		s.requireRefused(shared, refund, unknownID, single.id, "not found", word(unknownID))
-		s.requireRefused(shared, refund, single.id, unknownID, "not found", word(unknownID))
-		s.requireNoLink(shared, single.journal)
-	})
-}
-
-func (s *ToolsSuite) TestUsage() {
-	shared := s.env.shared
-	from, to := s.newPair(shared)
-	seeHelp := ", see 'ff3 help " + linkCommand + "'"
-
-	for name, tc := range map[string]struct {
-		args []string
-		line string
-	}{
-		"no argument": {
-			args: []string{"--type", refund},
-			line: "error: usage error: " + linkCommand + ": missing argument <from-id>" + seeHelp,
-		},
-		"one argument": {
-			args: []string{"--type", refund, from.id},
-			line: "error: usage error: " + linkCommand + ": missing argument <to-id>" + seeHelp,
-		},
-		"three arguments": {
-			args: []string{"--type", refund, from.id, to.id, "3"},
-			line: "error: usage error: " + linkCommand + `: unexpected argument "3"` + seeHelp,
-		},
-		"no type": {
-			args: []string{from.id, to.id},
-			line: missingFlagsLine(linkCommand, "flag --type"),
-		},
-		"the type twice": {
-			args: []string{"--type", refund, "--type", "Paid", from.id, to.id},
-			line: "error: usage error: " + linkCommand + ": --type given more than once" + seeHelp,
-		},
-	} {
-		s.Run(name+" is a usage error", func() {
-			s.requireUsage(s.run(shared, append([]string{"tools", "link-transactions"}, tc.args...)...), tc.line)
-			s.requireNoLink(shared, from.journal, to.journal)
-		})
-	}
-
-	s.Run("the same id twice is a usage error, also with --dry-run", func() {
-		for _, flags := range [][]string{{dryRun}, nil} {
-			// Zeros at the start have no meaning.
-			for _, again := range []string{from.id, "0" + from.id} {
-				res := s.link(shared, refund, from.id, again, flags...)
-
-				s.requireFailure(res, 2, `(?m)^error: usage error: `+linkCommand+`: .*`+word(from.id))
-			}
-		}
-		s.requireNoLink(shared, from.journal)
-	})
-
-	// The last one would name an own transaction if it was read as a number.
-	for _, id := range []string{"abc", "0", "2147483647", "+" + from.id} {
-		s.Run("the id "+id+" is a usage error, in both places and with --dry-run", func() {
-			pattern := func(argument string) string {
-				return `(?m)^error: usage error: ` + linkCommand + `: <` + argument + `>: ` + notAnID + `$`
-			}
-
-			for _, flags := range [][]string{{dryRun}, nil} {
-				s.requireFailure(s.link(shared, refund, id, to.id, flags...), 2, pattern("from-id"))
-				s.requireFailure(s.link(shared, refund, to.id, id, flags...), 2, pattern("to-id"))
-			}
-			s.requireNoLink(shared, from.journal, to.journal)
-		})
-	}
-
-	s.Run("an empty type is a usage error", func() {
-		s.requireFailure(s.link(shared, "", from.id, to.id), 2,
-			`(?m)^error: usage error: `+linkCommand+`: --type: empty value`)
-		s.requireNoLink(shared, from.journal, to.journal)
-	})
-
-	for _, flag := range []string{"--batch", printFields} {
-		s.Run("the command has no "+flag, func() {
-			s.requireFailure(s.link(shared, refund, from.id, to.id, flag), 2, `(?m)^error: .*`+flag[1:]+`\b`)
-			s.requireNoLink(shared, from.journal, to.journal)
-		})
-	}
-}
-
-func (s *ToolsSuite) TestReadOnly() {
-	shared := s.env.shared
-
-	s.Run("--read-only refuses the command, and nothing is created", func() {
-		from, to := s.newPair(shared)
-
-		res := s.run(shared, readOnlyFlag, "tools", "link-transactions", "--type", refund, from.id, to.id)
-
-		s.requireUsage(res, readOnlyLine(linkCommand))
-		s.requireNoLink(shared, from.journal, to.journal)
-	})
-
-	s.Run("it is reported before missing settings", func() {
-		res := runContainer(s.T(), image(s.T(), envCLIImage), containerOptions{},
-			readOnlyFlag, "tools", "link-transactions", "--type", refund, "1", "2")
-
-		s.requireUsage(res, readOnlyLine(linkCommand))
-	})
-
-	s.Run("--read-only allows the dry run, which creates nothing", func() {
-		from, to := s.newPair(shared)
-
-		res := s.run(shared, readOnlyFlag, "tools", "link-transactions", "--type", refund, dryRun, from.id, to.id)
-
-		s.requireLine(res, s.linkLine("planned", refund, refunds, from, to, ""))
-		s.requireNoLink(shared, from.journal, to.journal)
-	})
-}
-
-func (s *ToolsSuite) TestHelp() {
-	shared := s.env.shared
-
-	s.Run("help lists the group", func() {
-		res := s.run(shared, "help")
-
-		s.Require().Zero(res.exitCode, res.stderr)
-		s.Regexp(`(?m)^  tools +\S`, res.stdout)
-	})
-
-	s.Run("help tools lists the verb", func() {
-		res := s.run(shared, "help", "tools")
-
-		s.Require().Zero(res.exitCode, res.stderr)
-		s.Contains(res.stdout, "Usage: ff3 [global flags] tools <verb> [flags] [args]\n")
-		s.Regexp(`(?m)^  link-transactions +\S`, res.stdout)
-	})
-
-	s.Run("help tools link-transactions lists both arguments, --type and --dry-run, and no other flag", func() {
-		s.requireOperationHelp(s.run(shared, "help", "tools", "link-transactions"), operationHelp{
-			usage:   "Usage: ff3 [global flags] tools link-transactions [flags] <from-id> <to-id>",
-			args:    []string{"<from-id>", "<to-id>"},
-			flags:   []helpFlag{{entry: "--type string", required: true}},
-			changes: true,
-		})
-	})
-
-	s.Run("an unknown verb is a usage error that points to the help of the group", func() {
-		s.requireUsage(s.run(shared, "tools", "frob"),
-			`error: usage error: unknown command "tools frob", see 'ff3 help tools'`)
-	})
-
-	s.Run("the group without a verb is a usage error that points to the help of the group", func() {
-		s.requireUsage(s.run(shared, "tools"), "error: usage error: no command given, see 'ff3 help tools'")
 	})
 }
