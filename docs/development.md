@@ -37,7 +37,7 @@ make firefly-down                 # removes it with all its data
 | Tests | Run | Prove |
 | --- | --- | --- |
 | Unit | Single packages against fakes | Every rule and every error text; the names of the commands; the effect of every overlay action |
-| Integration | The program or `RunCLI` against local servers that the test controls | The request of every operation; signals, pipes, exit codes; servers that fail or stall |
+| Integration | The program or `RunCLI` against local servers that the test controls | The request, the help and `--print-fields` of every operation; signals, pipes, exit codes; servers that fail or stall |
 | End-to-end | The container image against a real Firefly III | That the commands work, and that the server still behaves as expected |
 
 ### Mutation tests
@@ -58,9 +58,10 @@ summary of "PR Passed".
 
 ### Integration tests
 
-`WireSuite` in `cmd/internal/compose` compares the request of every operation with the API description. It reads the
-description itself and shares no code with the generated client, so it finds what the generator or the adapter gets
-wrong.
+`WireSuite` in `cmd/internal/compose` compares every operation with the API description: the request, the help, the
+output of `--print-fields`, and the errors for a missing flag and for a value outside an enum. It reads the description
+itself and shares no code with the generated client, so it finds what the generator or the adapter gets wrong. What the
+description does not say is listed in `help_integration_test.go`, for example which operations need `--yes`.
 
 `ProcessSuite` in `cmd/ff3` runs the program as a process. It builds the program itself, so the test cache of Go does
 not notice changed production code. Always run it with `-count=1`:
