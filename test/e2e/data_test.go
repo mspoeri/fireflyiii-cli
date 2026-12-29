@@ -308,6 +308,25 @@ func (s *DataSuite) TestExportTransactions() {
 			`  start: The start must be a date before end\.$`)
 	})
 
+	s.Run("--accounts refuses what the server ignores: other types than asset accounts and missing IDs", func() {
+		const path = "/v1/data/export/transactions?start=2041-03-01&end=2041-03-31"
+		_, all := s.raw(shared, http.MethodGet, path, nil)
+		for id, reason := range map[string]string{
+			s.storeLiability(shared, "loan", s.storeOwnCurrency(shared)): "liabilities",
+			shop:                          "expense",
+			s.storeRevenueAccount(shared): "revenue",
+			unknownID:                     "does not exist",
+		} {
+			status, got := s.raw(shared, http.MethodGet, path+"&accounts="+id, nil)
+			s.Equal(http.StatusOK, status)
+			s.Equal(string(all), string(got), "the server exports all accounts")
+
+			res := export("2041-03-01", "2041-03-31", "--accounts", first+","+id)
+
+			s.requireFailure(res, 1, `(?m)^error: .*--accounts\b.*\b`+id+`\b.*`+reason)
+		}
+	})
+
 	s.Run("--accounts takes IDs with leading zeros", func() {
 		s.Equal([]string{"e2e export, first"}, descriptions(export("2041-03-01", "2041-03-31", "--accounts", "0"+first)))
 	})
