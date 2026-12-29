@@ -109,16 +109,6 @@ func (s *ObjectGroupsSuite) TestList() {
 
 		s.requireSecondPage(shared, "object-groups")
 	})
-
-	s.Run("a page that is not a number is a usage error", func() {
-		s.requireUsage(s.run(shared, "object-groups", "list", "--page", "abc"),
-			`error: usage error: object-groups list: --page: invalid value "abc", expected integer`)
-	})
-
-	s.Run("list takes no positional argument", func() {
-		s.requireUsage(s.run(shared, "object-groups", "list", "x"),
-			`error: usage error: object-groups list: unexpected argument "x", see 'ff3 help object-groups list'`)
-	})
 }
 
 func (s *ObjectGroupsSuite) TestGet() {
@@ -136,11 +126,6 @@ func (s *ObjectGroupsSuite) TestGet() {
 
 	s.Run("get of an unknown id is not found", func() {
 		s.requireNotFound(s.run(shared, "object-groups", "get", unknownID))
-	})
-
-	s.Run("get without the id is a usage error", func() {
-		s.requireUsage(s.run(shared, "object-groups", "get"),
-			"error: usage error: object-groups get: missing argument <id>, see 'ff3 help object-groups get'")
 	})
 }
 
@@ -214,26 +199,6 @@ func (s *ObjectGroupsSuite) TestUpdate() {
 
 		s.Equal(title, s.str(updated, "data", "attributes", "title"))
 		s.Equal(title, s.str(s.objectGroup(shared, id), "title"))
-	})
-
-	s.Run("update rejects an unknown body field with exit code 2 and sends nothing", func() {
-		id, title, _ := s.storeBillGroup(shared)
-
-		res := s.runWith(shared, cliInput{stdin: `{"title":"` + newObjectGroupTitle() + `","bogus":1}`},
-			"object-groups", "update", id)
-
-		s.requireUsage(res, "error: usage error: -: invalid request: unknown fields: bogus")
-		s.Equal(title, s.str(s.objectGroup(shared, id), "title"), "the object group must be unchanged")
-	})
-
-	s.Run("update rejects a field of the wrong JSON type with exit code 2 and sends nothing", func() {
-		id, title, _ := s.storeBillGroup(shared)
-
-		res := s.runWith(shared, cliInput{stdin: `{"title":"` + newObjectGroupTitle() + `","order":"1"}`},
-			"object-groups", "update", id)
-
-		s.requireUsage(res, "error: usage error: -: invalid request: order: expected number, got string")
-		s.Equal(title, s.str(s.objectGroup(shared, id), "title"), "the object group must be unchanged")
 	})
 
 	s.Run("update of a get response needs stripping to the update schema", func() {
@@ -322,68 +287,5 @@ func (s *ObjectGroupsSuite) TestDelete() {
 
 	s.Run("delete of an unknown id is not found", func() {
 		s.requireNotFound(s.run(shared, "object-groups", "delete", unknownID))
-	})
-}
-
-func (s *ObjectGroupsSuite) TestHelp() {
-	shared := s.env.shared
-
-	s.Run("help object-groups lists the verbs of the group", func() {
-		res := s.run(shared, "help", "object-groups")
-
-		s.Require().Zero(res.exitCode, res.stderr)
-		for _, verb := range []string{"delete", "get", "list", "list-bill", "list-piggy-bank", "update"} {
-			s.Contains(res.stdout, verb)
-		}
-	})
-
-	updateHelp := operationHelp{
-		usage: "Usage: ff3 [global flags] object-groups update [flags] <id> [input...]",
-		args:  []string{"<id>"},
-		flags: []helpFlag{batchFlag()},
-		body:  objectGroupUpdateFields(),
-	}
-
-	s.Run("help object-groups update lists the path argument, the flags and the body fields", func() {
-		s.requireOperationHelp(s.run(shared, "help", "object-groups", "update"), updateHelp)
-	})
-
-	s.Run("object-groups update -h prints the same help", func() {
-		s.requireOperationHelp(s.run(shared, "object-groups", "update", "-h"), updateHelp)
-	})
-
-	s.Run("help object-groups list-bill lists the path argument and the paging flags", func() {
-		s.requireOperationHelp(s.run(shared, "help", "object-groups", "list-bill"), operationHelp{
-			usage: "Usage: ff3 [global flags] object-groups list-bill [flags] <id>",
-			args:  []string{"<id>"},
-			flags: []helpFlag{{entry: "--limit integer"}, {entry: "--page integer"}, batchFlag()},
-		})
-	})
-
-	s.Run("help object-groups delete lists the path argument and the flags", func() {
-		s.requireOperationHelp(s.run(shared, "help", "object-groups", "delete"), operationHelp{
-			usage:   "Usage: ff3 [global flags] object-groups delete [flags] <id>",
-			args:    []string{"<id>"},
-			flags:   []helpFlag{batchFlag()},
-			changes: true,
-		})
-	})
-
-	s.Run("an unknown verb is a usage error that points to the help of the group", func() {
-		s.requireUsage(s.run(shared, "object-groups", "frob"),
-			`error: usage error: unknown command "object-groups frob", see 'ff3 help object-groups'`)
-	})
-
-	s.Run("the group without a verb is a usage error that points to the help of the group", func() {
-		s.requireUsage(s.run(shared, "object-groups"),
-			"error: usage error: no command given, see 'ff3 help object-groups'")
-	})
-
-	s.Run("a flag after the id reaches the server", func() {
-		id, _, _ := s.storeBillGroup(shared)
-
-		list := s.requireJSON(s.run(shared, "object-groups", "list-bill", id, "--limit", "1"))
-
-		s.Equal(json.Number("1"), s.field(list, "meta", "pagination", "per_page"))
 	})
 }

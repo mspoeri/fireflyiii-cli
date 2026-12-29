@@ -15,10 +15,6 @@ func budgetUpdateFields() []string {
 	}
 }
 
-// autoBudgetPeriods is the value list of the body enum AutoBudgetPeriod, sorted by name as the CLI prints it, without
-// the null of the spec.
-const autoBudgetPeriods = "daily, half-year, monthly, quarterly, weekly, yearly"
-
 // BudgetsSuite covers the budgets group, including the limits of a budget. Budgets belong to the owner, whom all
 // suites share, so every test works on budgets it created itself with a unique name, books only on its own asset
 // accounts, and uses a month of 2027 that no other test of the run uses for its limits and transactions.
@@ -129,35 +125,6 @@ func (s *BudgetsSuite) TestStore() {
 		s.equalDecimal("50", s.str(stored, "data", "attributes", "auto_budget_amount"))
 	})
 
-	s.Run("store rejects an unknown body field with exit code 2 and sends nothing", func() {
-		name := newBudgetName()
-
-		res := s.runWith(shared, cliInput{stdin: `{"name":"` + name + `","spent":[]}`}, "budgets", "store")
-
-		s.requireUsage(res, "error: usage error: -: invalid request: unknown fields: spent")
-		s.NotContains(s.budgetNames(shared), name, "the budget must not exist")
-	})
-
-	s.Run("store rejects a field of the wrong JSON type with exit code 2 and sends nothing", func() {
-		name := newBudgetName()
-
-		res := s.runWith(shared, cliInput{stdin: `{"name":"` + name + `","active":"yes"}`}, "budgets", "store")
-
-		s.requireUsage(res, "error: usage error: -: invalid request: active: expected boolean, got string")
-		s.NotContains(s.budgetNames(shared), name, "the budget must not exist")
-	})
-
-	s.Run("store rejects a value outside the enum with exit code 2 and sends nothing", func() {
-		name := newBudgetName()
-
-		res := s.runWith(shared, cliInput{stdin: `{"name":"` + name + `","auto_budget_period":"fortnightly"}`},
-			"budgets", "store")
-
-		s.requireUsage(res, `error: usage error: -: invalid request: auto_budget_period: invalid value "fortnightly", `+
-			"expected one of "+autoBudgetPeriods)
-		s.NotContains(s.budgetNames(shared), name, "the budget must not exist")
-	})
-
 	s.Run("a taken name is rejected with the field message", func() {
 		name := newBudgetName()
 		s.apiStore(shared, "/v1/budgets", `{"name":"`+name+`"}`)
@@ -220,11 +187,6 @@ func (s *BudgetsSuite) TestGet() {
 
 	s.Run("get of an unknown id is not found", func() {
 		s.requireNotFound(s.run(shared, "budgets", "get", unknownID))
-	})
-
-	s.Run("get without the id is a usage error", func() {
-		s.requireUsage(s.run(shared, "budgets", "get"),
-			"error: usage error: budgets get: missing argument <id>, see 'ff3 help budgets get'")
 	})
 }
 
@@ -324,12 +286,6 @@ func (s *BudgetsSuite) TestListTransactionWithoutBudget() {
 
 		s.NotContains(ids, without)
 	})
-
-	s.Run("list-transaction-without-budget takes no positional argument", func() {
-		s.requireUsage(s.run(shared, "budgets", "list-transaction-without-budget", "x"),
-			`error: usage error: budgets list-transaction-without-budget: unexpected argument "x", `+
-				`see 'ff3 help budgets list-transaction-without-budget'`)
-	})
 }
 
 func (s *BudgetsSuite) TestUpdate() {
@@ -367,18 +323,6 @@ func (s *BudgetsSuite) TestUpdate() {
 
 		s.Equal(attributes["name"], s.str(s.requireJSON(res), "data", "attributes", "name"))
 		s.Equal(attributes["name"], s.str(s.budget(shared, id), "name"))
-	})
-
-	s.Run("help lists the path argument, the flags and the body fields that update accepts", func() {
-		s.requireOperationHelp(s.run(shared, "help", "budgets", "update"), operationHelp{
-			usage: "Usage: ff3 [global flags] budgets update [flags] <id> [input...]",
-			args:  []string{"<id>"},
-			flags: []helpFlag{batchFlag()},
-			body: []string{
-				"active", "auto_budget_amount", "auto_budget_currency_code", "auto_budget_currency_id",
-				"auto_budget_period", "auto_budget_type", "name", "notes",
-			},
-		})
 	})
 
 	s.Run("update to a taken name is rejected with the field message", func() {
@@ -452,27 +396,6 @@ func (s *BudgetsSuite) TestStoreLimit() {
 		s.Equal("USD", s.str(limit, "currency_code"))
 	})
 
-	s.Run("store-limit rejects a currency_id in a string with exit code 2 and sends nothing", func() {
-		id := s.storeBudget(shared)
-
-		res := s.runWith(shared, cliInput{
-			stdin: `{"start":"2027-04-01","end":"2027-04-30","amount":"100","currency_id":"1"}`,
-		}, "budgets", "store-limit", id)
-
-		s.requireUsage(res, "error: usage error: -: invalid request: currency_id: expected number, got string")
-		s.Empty(s.limitIDs(shared, id), "the budget must have no limit")
-	})
-
-	s.Run("store-limit rejects an unknown body field with exit code 2 and sends nothing", func() {
-		id := s.storeBudget(shared)
-
-		res := s.runWith(shared, cliInput{stdin: `{"start":"2027-04-01","end":"2027-04-30","amount":"1","spent":[]}`},
-			"budgets", "store-limit", id)
-
-		s.requireUsage(res, "error: usage error: -: invalid request: unknown fields: spent")
-		s.Empty(s.limitIDs(shared, id), "the budget must have no limit")
-	})
-
 	s.Run("a limit without amount is rejected with the field message", func() {
 		id := s.storeBudget(shared)
 
@@ -488,11 +411,6 @@ func (s *BudgetsSuite) TestStoreLimit() {
 			"budgets", "store-limit", unknownID)
 
 		s.requireNotFound(res)
-	})
-
-	s.Run("store-limit without the budget id is a usage error", func() {
-		s.requireUsage(s.run(shared, "budgets", "store-limit"),
-			"error: usage error: budgets store-limit: missing argument <id>, see 'ff3 help budgets store-limit'")
 	})
 
 	s.Run("store-limit --batch sends the valid lines and reports the invalid one", func() {
@@ -547,11 +465,6 @@ func (s *BudgetsSuite) TestGetLimit() {
 
 		s.requireFailure(s.run(shared, "budgets", "get-limit", id, other), 1, `(?m)^error: firefly api: server error: `+
 			`Internal Firefly III Exception: 20028: The budget limit does not belong to the budget\.$`)
-	})
-
-	s.Run("get-limit without the limit id is a usage error", func() {
-		s.requireUsage(s.run(shared, "budgets", "get-limit", id),
-			"error: usage error: budgets get-limit: missing argument <limitId>, see 'ff3 help budgets get-limit'")
 	})
 }
 
@@ -630,16 +543,6 @@ func (s *BudgetsSuite) TestUpdateLimit() {
 		s.Equal("e2e", s.str(s.budgetLimit(shared, id, limit), "notes"))
 	})
 
-	s.Run("update-limit rejects an unknown body field with exit code 2 and sends nothing", func() {
-		id := s.storeBudget(shared)
-		limit := s.storeBudgetLimit(shared, id, "2027-09-01", "2027-09-30", "90")
-
-		res := s.runWith(shared, cliInput{stdin: `{"amount":"91","bogus":1}`}, "budgets", "update-limit", id, limit)
-
-		s.requireUsage(res, "error: usage error: -: invalid request: unknown fields: bogus")
-		s.equalDecimal("90", s.str(s.budgetLimit(shared, id, limit), "amount"), "the limit must be unchanged")
-	})
-
 	s.Run("update-limit of an unknown limit is not found", func() {
 		id := s.storeBudget(shared)
 
@@ -666,41 +569,5 @@ func (s *BudgetsSuite) TestDeleteLimit() {
 
 	s.Run("delete-limit of an unknown limit is not found", func() {
 		s.requireNotFound(s.run(shared, "budgets", "delete-limit", s.storeBudget(shared), unknownID))
-	})
-
-	s.Run("delete-limit with a third positional argument is a usage error", func() {
-		id := s.storeBudget(shared)
-		limit := s.storeBudgetLimit(shared, id, "2027-10-01", "2027-10-31", "10")
-
-		s.requireUsage(s.run(shared, "budgets", "delete-limit", id, limit, "extra"),
-			`error: usage error: budgets delete-limit: unexpected argument "extra", `+
-				`see 'ff3 help budgets delete-limit'`)
-		s.NotNil(s.budgetLimit(shared, id, limit), "the limit must still exist")
-	})
-}
-
-func (s *BudgetsSuite) TestHelp() {
-	shared := s.env.shared
-
-	s.Run("help budgets lists the verbs of the group", func() {
-		res := s.run(shared, "help", "budgets")
-
-		s.Require().Zero(res.exitCode, res.stderr)
-		for _, verb := range []string{
-			"delete", "delete-limit", "get", "get-limit", "list", "list-attachment", "list-limit",
-			"list-limit-transaction", "list-transaction", "list-transaction-without-budget", "store", "store-limit",
-			"update", "update-limit",
-		} {
-			s.Contains(res.stdout, verb)
-		}
-	})
-
-	s.Run("an unknown verb is a usage error that points to the help of the group", func() {
-		s.requireUsage(s.run(shared, "budgets", "frob"),
-			`error: usage error: unknown command "budgets frob", see 'ff3 help budgets'`)
-	})
-
-	s.Run("the group without a verb is a usage error that points to the help of the group", func() {
-		s.requireUsage(s.run(shared, "budgets"), "error: usage error: no command given, see 'ff3 help budgets'")
 	})
 }

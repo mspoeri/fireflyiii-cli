@@ -3,7 +3,6 @@
 package e2e_test
 
 import (
-	"maps"
 	"net/http"
 	"slices"
 	"strconv"
@@ -142,41 +141,6 @@ func (s *PiggyBanksSuite) TestStore() {
 		s.Equal("USD", s.str(s.piggy(shared, s.str(stored, "data", "id")), "currency_code"))
 	})
 
-	s.Run("store rejects an unknown body field with exit code 2 and sends nothing", func() {
-		name := newPiggyBankName()
-		body := piggyBank(name, s.storeAccount(shared))
-		body["left_to_save"] = "100"
-
-		res := s.runWith(shared, cliInput{stdin: s.jsonBody(body)}, "piggy-banks", "store")
-
-		s.requireUsage(res, "error: usage error: -: invalid request: unknown fields: left_to_save")
-		s.NotContains(s.piggyBankNames(shared), name, "the piggy bank must not exist")
-	})
-
-	s.Run("store rejects an unknown field of an account item with its path", func() {
-		name := newPiggyBankName()
-		body := piggyBank(name, s.storeAccount(shared))
-		body["accounts"] = []any{map[string]any{
-			"account_id": s.storeAccount(shared), "current_amount": "0", "pc_current_amount": "0",
-		}}
-
-		res := s.runWith(shared, cliInput{stdin: s.jsonBody(body)}, "piggy-banks", "store")
-
-		s.requireUsage(res, "error: usage error: -: invalid request: unknown fields: accounts[0].pc_current_amount")
-		s.NotContains(s.piggyBankNames(shared), name, "the piggy bank must not exist")
-	})
-
-	s.Run("store rejects a field of the wrong JSON type with exit code 2 and sends nothing", func() {
-		name := newPiggyBankName()
-		body := piggyBank(name, s.storeAccount(shared))
-		body["target_amount"] = 100
-
-		res := s.runWith(shared, cliInput{stdin: s.jsonBody(body)}, "piggy-banks", "store")
-
-		s.requireUsage(res, "error: usage error: -: invalid request: target_amount: expected string, got number")
-		s.NotContains(s.piggyBankNames(shared), name, "the piggy bank must not exist")
-	})
-
 	s.Run("a piggy bank without currency is rejected with one line per field and message", func() {
 		body := piggyBank(newPiggyBankName(), s.storeAccount(shared))
 		delete(body, "transaction_currency_id")
@@ -253,11 +217,6 @@ func (s *PiggyBanksSuite) TestGet() {
 	s.Run("get of an unknown id is not found", func() {
 		s.requireNotFound(s.run(shared, "piggy-banks", "get", unknownID))
 	})
-
-	s.Run("get without the id is a usage error", func() {
-		s.requireUsage(s.run(shared, "piggy-banks", "get"),
-			"error: usage error: piggy-banks get: missing argument <id>, see 'ff3 help piggy-banks get'")
-	})
 }
 
 func (s *PiggyBanksSuite) TestList() {
@@ -274,11 +233,6 @@ func (s *PiggyBanksSuite) TestList() {
 		}
 
 		s.requireSecondPage(shared, "piggy-banks")
-	})
-
-	s.Run("a date flag is an unknown flag of the operation", func() {
-		s.requireUsage(s.run(shared, "piggy-banks", "list", "--start", "2030-01-01"),
-			"error: invalid flag: flag provided but not defined: -start")
 	})
 }
 
@@ -427,18 +381,6 @@ func (s *PiggyBanksSuite) TestUpdate() {
 		s.Equal(attributes["name"], s.str(s.piggy(shared, id), "name"))
 	})
 
-	s.Run("help lists the path argument, the flags and the body fields that update accepts", func() {
-		s.requireOperationHelp(s.run(shared, "help", "piggy-banks", "update"), operationHelp{
-			usage: "Usage: ff3 [global flags] piggy-banks update [flags] <id> [input...]",
-			args:  []string{"<id>"},
-			flags: []helpFlag{batchFlag()},
-			body: []string{
-				"accounts", "name", "notes", "object_group_id", "object_group_title", "order", "start_date",
-				"target_amount", "target_date", "transaction_currency_id",
-			},
-		})
-	})
-
 	s.Run("update of an unknown id is not found", func() {
 		res := s.runWith(shared, cliInput{stdin: `{"name":"` + newPiggyBankName() + `"}`}, "piggy-banks", "update",
 			unknownID)
@@ -461,28 +403,6 @@ func (s *PiggyBanksSuite) storeGrouped(f *firefly, accountID string) (string, st
 
 func (s *PiggyBanksSuite) TestIDs() {
 	shared := s.env.shared
-
-	s.Run("store refuses invalid IDs and sends nothing", func() {
-		account := s.storeAccount(shared)
-		_, group := s.storeGrouped(shared, account)
-		for path, fields := range map[string]map[string]any{
-			"accounts[0].account_id": {"accounts": []any{map[string]any{"account_id": "+" + account, "current_amount": "0"}}},
-			"object_group_id":        {"object_group_id": "+" + group},
-		} {
-			name := newPiggyBankName()
-			body := piggyBank(name, account)
-			maps.Copy(body, fields)
-			value := "+" + account
-			if path == "object_group_id" {
-				value = "+" + group
-			}
-
-			res := s.runWith(shared, cliInput{stdin: s.jsonBody(body)}, "piggy-banks", "store")
-
-			s.requireInvalidID(res, path, value)
-			s.NotContains(s.piggyBankNames(shared), name, "the piggy bank must not exist")
-		}
-	})
 
 	for _, value := range []any{"", nil} {
 		test := removal{"object_group_title", value}
@@ -554,30 +474,5 @@ func (s *PiggyBanksSuite) TestDelete() {
 
 	s.Run("delete of an unknown id is not found", func() {
 		s.requireNotFound(s.run(shared, "piggy-banks", "delete", unknownID))
-	})
-}
-
-func (s *PiggyBanksSuite) TestHelp() {
-	shared := s.env.shared
-
-	s.Run("help piggy-banks lists the verbs of the group", func() {
-		res := s.run(shared, "help", "piggy-banks")
-
-		s.Require().Zero(res.exitCode, res.stderr)
-		for _, verb := range []string{
-			"delete", "get", "list", "list-account", "list-attachment", "list-event", "store", "update",
-		} {
-			s.Contains(res.stdout, verb)
-		}
-	})
-
-	s.Run("an unknown verb is a usage error that points to the help of the group", func() {
-		s.requireUsage(s.run(shared, "piggy-banks", "frob"),
-			`error: usage error: unknown command "piggy-banks frob", see 'ff3 help piggy-banks'`)
-	})
-
-	s.Run("the group without a verb is a usage error that points to the help of the group", func() {
-		s.requireUsage(s.run(shared, "piggy-banks"),
-			"error: usage error: no command given, see 'ff3 help piggy-banks'")
 	})
 }

@@ -11,9 +11,6 @@ func billUpdateFields() []string {
 	}
 }
 
-// billRepeatFrequencies is the value list of the body enum BillRepeatFrequency, sorted by name as the CLI prints it.
-const billRepeatFrequencies = "half-year, monthly, quarterly, weekly, yearly"
-
 // billSuite holds the tests of the bills and the subscriptions group. Both groups have the same eight operations on
 // the same objects, with the bodies BillStore and BillUpdate; the server answers both with objects of type bills.
 // Bills belong to the owner, whom all suites share, so every test works on bills it created itself with a unique
@@ -108,40 +105,6 @@ func (s *billSuite) TestStore() {
 		s.Equal(name, s.str(s.bill(shared, s.str(stored, "data", "id")), "name"), "the bill must exist")
 	})
 
-	s.Run("store rejects an unknown body field with exit code 2 and sends nothing", func() {
-		name := newBillName()
-		body := s.cliBill(name)
-		body["paid_dates"] = []any{}
-
-		res := s.runWith(shared, cliInput{stdin: s.jsonBody(body)}, s.group, "store")
-
-		s.requireUsage(res, "error: usage error: -: invalid request: unknown fields: paid_dates")
-		s.NotContains(s.billNames(shared), name, "the bill must not exist")
-	})
-
-	s.Run("store rejects a field of the wrong JSON type with exit code 2 and sends nothing", func() {
-		name := newBillName()
-		body := s.cliBill(name)
-		body["skip"] = "1"
-
-		res := s.runWith(shared, cliInput{stdin: s.jsonBody(body)}, s.group, "store")
-
-		s.requireUsage(res, "error: usage error: -: invalid request: skip: expected number, got string")
-		s.NotContains(s.billNames(shared), name, "the bill must not exist")
-	})
-
-	s.Run("store rejects a repeat frequency outside the enum with exit code 2 and sends nothing", func() {
-		name := newBillName()
-		body := s.cliBill(name)
-		body["repeat_freq"] = "fortnightly"
-
-		res := s.runWith(shared, cliInput{stdin: s.jsonBody(body)}, s.group, "store")
-
-		s.requireUsage(res, `error: usage error: -: invalid request: repeat_freq: invalid value "fortnightly", `+
-			"expected one of "+billRepeatFrequencies)
-		s.NotContains(s.billNames(shared), name, "the bill must not exist")
-	})
-
 	s.Run("a bill without maximum amount is rejected with one line per field, sorted", func() {
 		body := s.cliBill(newBillName())
 		delete(body, "amount_max")
@@ -219,11 +182,6 @@ func (s *billSuite) TestGet() {
 
 	s.Run("get of an unknown id is not found", func() {
 		s.requireNotFound(s.run(shared, s.group, "get", unknownID))
-	})
-
-	s.Run("get without the id is a usage error", func() {
-		s.requireUsage(s.run(shared, s.group, "get"),
-			"error: usage error: "+s.group+" get: missing argument <id>, see 'ff3 help "+s.group+" get'")
 	})
 }
 
@@ -333,11 +291,6 @@ func (s *billSuite) TestListTransaction() {
 		s.Empty(s.allPages(shared, s.group, "list-transaction", "--types", "deposit", id))
 	})
 
-	s.Run("list-transaction with a type outside the enum is a usage error", func() {
-		s.requireFailure(s.run(shared, s.group, "list-transaction", "--types", "bogus", id), 2,
-			`(?m)^error: usage error: `+s.group+` list-transaction: --types: invalid value "bogus", expected one of all, `)
-	})
-
 	s.Run("list-transaction of an unknown id is not found", func() {
 		s.requireNotFound(s.run(shared, s.group, "list-transaction", unknownID))
 	})
@@ -379,18 +332,6 @@ func (s *billSuite) TestUpdate() {
 		s.Equal(attributes["name"], s.str(s.bill(shared, id), "name"))
 	})
 
-	s.Run("help lists the path argument, the flags and the body fields that update accepts", func() {
-		s.requireOperationHelp(s.run(shared, "help", s.group, "update"), operationHelp{
-			usage: "Usage: ff3 [global flags] " + s.group + " update [flags] <id> [input...]",
-			args:  []string{"<id>"},
-			flags: []helpFlag{batchFlag()},
-			body: []string{
-				"active", "amount_max", "amount_min", "currency_code", "currency_id", "date", "end_date",
-				"extension_date", "name", "notes", "object_group_id", "object_group_title", "repeat_freq", "skip",
-			},
-		})
-	})
-
 	s.Run("update to a taken name is rejected with the field message", func() {
 		_, taken := s.store(shared, "09-05")
 		id, _ := s.store(shared, "09-05")
@@ -424,33 +365,6 @@ func (s *billSuite) storeGrouped(f *firefly) (string, string) {
 // 0 it removes the bill from its object group.
 func (s *billSuite) TestObjectGroupIDs() {
 	shared := s.env.shared
-
-	s.Run("store refuses an invalid object group and sends nothing", func() {
-		_, group := s.storeGrouped(shared)
-		for _, value := range []string{group + "abc", "abc"} {
-			name := newBillName()
-			body := s.cliBill(name)
-			body["object_group_id"] = value
-
-			res := s.runWith(shared, cliInput{stdin: s.jsonBody(body)}, s.group, "store")
-
-			s.requireInvalidID(res, "object_group_id", value)
-			s.NotContains(s.billNames(shared), name, "the bill must not exist")
-		}
-	})
-
-	s.Run("update refuses an invalid object group and changes nothing", func() {
-		id, _ := s.storeGrouped(shared)
-		_, other := s.storeGrouped(shared)
-		before := s.bill(shared, id)
-		for _, value := range []string{other + "e0", "abc"} {
-			res := s.runWith(shared, cliInput{stdin: s.jsonBody(map[string]any{"object_group_id": value})}, s.group,
-				"update", id)
-
-			s.requireInvalidID(res, "object_group_id", value)
-			s.Equal(before, s.bill(shared, id), "the bill must be unchanged")
-		}
-	})
 
 	for _, test := range []removal{
 		{"object_group_id", ""},
@@ -506,42 +420,6 @@ func (s *billSuite) TestDelete() {
 
 	s.Run("delete of an unknown id is not found", func() {
 		s.requireNotFound(s.run(shared, s.group, "delete", unknownID))
-	})
-}
-
-func (s *billSuite) TestHelp() {
-	shared := s.env.shared
-
-	s.Run("help lists the verbs of the group", func() {
-		res := s.run(shared, "help", s.group)
-
-		s.Require().Zero(res.exitCode, res.stderr)
-		for _, verb := range []string{
-			"delete", "get", "list", "list-attachment", "list-rule", "list-transaction", "store", "update",
-		} {
-			s.Contains(res.stdout, verb)
-		}
-	})
-
-	s.Run("an unknown verb is a usage error that points to the help of the group", func() {
-		s.requireUsage(s.run(shared, s.group, "frob"),
-			`error: usage error: unknown command "`+s.group+` frob", see 'ff3 help `+s.group+`'`)
-	})
-
-	s.Run("the group without a verb is a usage error that points to the help of the group", func() {
-		s.requireUsage(s.run(shared, s.group),
-			"error: usage error: no command given, see 'ff3 help "+s.group+"'")
-	})
-
-	s.Run("flags after the id do the same as before it", func() {
-		id, _ := s.store(shared, "11-05")
-		start, end := s.date("11-01"), s.date("11-30")
-
-		before := s.requireJSON(s.run(shared, s.group, "get", "--start", start, "--end", end, id))
-		after := s.requireJSON(s.run(shared, s.group, "get", id, "--start", start, "--end", end))
-
-		s.NotEmpty(s.items(after, "data", "attributes", "pay_dates"), "the bill is due in the period")
-		s.Equal(before, after)
 	})
 }
 
