@@ -137,6 +137,30 @@ func (s *WireSuite) operations(d *spec) iter.Seq2[*cli.OperationSpec, *route] {
 	}
 }
 
+// afterLookups returns the last request since the last call. The ones before it must be lookups of single entries;
+// ReportIDSuite covers which ones.
+func (s *WireSuite) afterLookups(command string) request {
+	s.T().Helper()
+	s.Require().NotEmpty(s.got, command)
+	last := len(s.got) - 1
+	for _, lookup := range s.got[:last] {
+		s.Equal(http.MethodGet, lookup.method, command)
+		s.Regexp(`^/api/v1/(accounts|bills|budgets|categories)/\d+$`, lookup.path, command)
+	}
+	s.got = s.got[last:]
+
+	return s.only(command)
+}
+
+// answerAssets answers every request for an account with an asset account, which every report accepts.
+func (s *WireSuite) answerAssets(n int) string {
+	if strings.HasPrefix(s.got[n-1].path, "/api/v1/accounts/") {
+		return `{"data":{"type":"accounts","id":"7","attributes":{"type":"asset"}}}`
+	}
+
+	return "{}"
+}
+
 // call is one call of an operation, for the command line and for a batch.
 type call struct {
 	args     []string // without --yes, see confirmed
@@ -257,12 +281,17 @@ func (s *WireSuite) TestEveryOperation() {
 	for operation, r := range s.operations(d) {
 		c := s.call(d, operation, r)
 		command := strings.Join(c.args, " ")
+		sent := s.only
+		s.answer = nil
+		if isReport(operation) {
+			sent, s.answer = s.afterLookups, s.answerAssets
+		}
 
 		stdout, err := s.run(s.T().Context(), strings.NewReader(c.body), confirmed(operation, c.args)...)
 
 		s.Require().NoError(err, command)
 		s.Equal("{}\n", stdout, command)
-		single := s.only(command)
+		single := sent(command)
 		s.compare(&c, r, &single, command)
 
 		if !operation.Batch() {
@@ -280,7 +309,7 @@ func (s *WireSuite) TestEveryOperation() {
 			confirmed(operation, []string{operation.Group, operation.Verb, "--batch"})...)
 		s.Require().NoError(err, "%s", line)
 		s.JSONEq(`{"input":"-","line":1,"result":"ok","kind":"json","body":{}}`, stdout, "%s", line)
-		s.Equal(single, s.only(command), "the batch line %s must give the same request", line)
+		s.Equal(single, sent(command), "the batch line %s must give the same request", line)
 	}
 }
 
