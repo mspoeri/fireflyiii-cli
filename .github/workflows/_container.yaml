@@ -22,12 +22,18 @@ on:
         description: Commit the image is built from
         type: string
         required: true
+    outputs:
+      image:
+        description: Pushed image by digest, ghcr.io/<repository>/ff3@sha256:<digest>; empty if nothing was pushed
+        value: ${{ jobs.image.outputs.reference }}
 
 jobs:
   image:
     name: Image (ff3)
     runs-on: ubuntu-26.04
     timeout-minutes: 30
+    outputs:
+      reference: ${{ steps.reference.outputs.reference }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -63,6 +69,7 @@ jobs:
             org.opencontainers.image.version=${{ inputs.version }}
             org.opencontainers.image.revision=${{ inputs.commit }}
       - name: Build Image
+        id: build
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
@@ -70,3 +77,14 @@ jobs:
           push: ${{ inputs.push }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
+      - name: Determine Image Reference
+        id: reference
+        if: ${{ inputs.push }}
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: |
+          if ! [[ "${DIGEST}" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+            echo "::error::The image was pushed, but the build reported no valid digest: '${DIGEST}'"
+            exit 1
+          fi
+          echo "reference=ghcr.io/${GITHUB_REPOSITORY,,}/ff3@${DIGEST}" >> "${GITHUB_OUTPUT}"
