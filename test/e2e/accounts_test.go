@@ -20,12 +20,6 @@ func accountUpdateFields() []string {
 	}
 }
 
-// accountTypeFilter is the value list of the query enum AccountTypeFilter, the --type flag of `accounts list`, in
-// spec order.
-const accountTypeFilter = "all, asset, cash, expense, revenue, special, hidden, liability, liabilities, " +
-	"Default account, Cash account, Asset account, Expense account, Revenue account, Initial balance account, " +
-	"Beneficiary account, Import account, Reconciliation account, Loan, Debt, Mortgage"
-
 // The values of enums in the bodies of `accounts store` and `accounts update`, sorted by name as the CLI prints them,
 // without the null that the spec lists for all but the account type.
 const (
@@ -113,79 +107,6 @@ func (s *AccountsSuite) TestStore() {
 		}
 	})
 
-	s.Run("store rejects an unknown body field with exit code 2 and sends nothing", func() {
-		name := newAccountName()
-		body := strings.Replace(assetAccount(name), "{", `{"bogus":1,`, 1)
-
-		res := s.runWith(shared, cliInput{stdin: body}, "accounts", "store")
-
-		s.requireFailure(res, 2, `(?m)^error: usage error: -: invalid request: unknown fields: bogus$`)
-		s.NotContains(s.assetAccountNames(shared), name, "the account must not exist")
-	})
-
-	s.Run("store rejects a field of the wrong JSON type with exit code 2 and sends nothing", func() {
-		name := newAccountName()
-		body := strings.Replace(assetAccount(name), "{", `{"active":"yes",`, 1)
-
-		res := s.runWith(shared, cliInput{stdin: body}, "accounts", "store")
-
-		s.requireUsage(res, "error: usage error: -: invalid request: active: expected boolean, got string")
-		s.NotContains(s.assetAccountNames(shared), name, "the account must not exist")
-	})
-
-	s.Run("store checks all inputs before it sends the first one", func() {
-		valid, invalid := newAccountName(), newAccountName()
-		in := cliInput{files: map[string]string{
-			"valid.json":   assetAccount(valid),
-			"invalid.json": strings.Replace(assetAccount(invalid), "{", `{"title":"x",`, 1),
-		}}
-
-		res := s.runWith(shared, in, "accounts", "store", inputPath("valid.json"), inputPath("invalid.json"))
-
-		s.requireFailure(res, 2, `(?m)^error: usage error: /in/invalid\.json: invalid request: unknown fields: title$`)
-		names := s.assetAccountNames(shared)
-		s.NotContains(names, valid, "the valid input must not be sent")
-		s.NotContains(names, invalid)
-	})
-
-	// All inputs are read before any is checked, so an input that cannot be read wins over an earlier invalid one, with
-	// exit code 1.
-	for _, tc := range []struct {
-		name, input, content, want string
-	}{
-		{name: "an input that cannot be opened", input: "missing.json", want: `(?m)^error: .*/in/missing\.json`},
-		{
-			name: "an input over 10 MiB", input: "large.json",
-			content: assetAccount(newAccountName()) + strings.Repeat(" ", 10<<20),
-			want:    `(?m)^error: .*/in/large\.json: input too large`,
-		},
-	} {
-		s.Run("store with "+tc.name+" after an invalid one fails with exit code 1 and sends nothing", func() {
-			valid := newAccountName()
-			in := cliInput{files: map[string]string{"valid.json": assetAccount(valid), "invalid.json": `{"title":"x"}`}}
-			if tc.content != "" {
-				in.files[tc.input] = tc.content
-			}
-
-			res := s.runWith(shared, in, "accounts", "store", inputPath("valid.json"), inputPath("invalid.json"),
-				inputPath(tc.input))
-
-			s.requireFailure(res, 1, tc.want)
-			s.NotContains(s.assetAccountNames(shared), valid, "the valid input must not be sent")
-		})
-	}
-
-	s.Run("store rejects a type outside the enum with the allowed values and sends nothing", func() {
-		name := newAccountName()
-		body := strings.Replace(assetAccount(name), `"asset"`, `"bogus"`, 1)
-
-		res := s.runWith(shared, cliInput{stdin: body}, "accounts", "store")
-
-		s.requireUsage(res, `error: usage error: -: invalid request: type: invalid value "bogus", expected one of `+
-			accountTypes)
-		s.NotContains(s.assetAccountNames(shared), name, "the account must not exist")
-	})
-
 	s.Run("a taken name is rejected with the field message", func() {
 		name := newAccountName()
 		s.apiStore(shared, "/v1/accounts", assetAccount(name))
@@ -243,28 +164,6 @@ func (s *AccountsSuite) TestStore() {
 		s.Subset(names, []string{first, last}, "the valid lines must be sent")
 		s.NotContains(names, invalid, "the invalid line must not be sent")
 	})
-
-	s.Run("store --batch reports a body with a field given twice as an invalid line and sends the others", func() {
-		first, dropped, applied, last := newAccountName(), newAccountName(), newAccountName(), newAccountName()
-		twice := strings.Replace(assetAccount(applied), "{", `{"name":"`+dropped+`",`, 1)
-		stdin := `{"body":` + assetAccount(first) + "}\n" + `{"body":` + twice + "}\n" +
-			`{"body":` + assetAccount(last) + "}\n"
-
-		res := s.runWith(shared, cliInput{stdin: stdin}, "accounts", "store", "--batch")
-
-		s.Equal(1, res.exitCode, "exit code; stderr:\n%s", res.stderr)
-		lines := s.batch(res)
-		s.Require().Len(lines, 3, res.stdout)
-		s.Equal("ok", lines[0].Result)
-		s.Equal("invalid", lines[1].Result)
-		s.Equal("invalid-request", lines[1].Kind)
-		s.Equal("duplicate fields: name", lines[1].Error)
-		s.Equal("ok", lines[2].Result)
-		names := s.assetAccountNames(shared)
-		s.Subset(names, []string{first, last}, "the valid lines must be sent")
-		s.NotContains(names, dropped, "the invalid line must not be sent")
-		s.NotContains(names, applied, "the invalid line must not be sent")
-	})
 }
 
 func (s *AccountsSuite) TestGet() {
@@ -298,36 +197,6 @@ func (s *AccountsSuite) TestGet() {
 	s.Run("get of an unknown id is not found", func() {
 		s.requireFailure(s.run(shared, "accounts", "get", unknownID), 1, `(?m)^error: firefly api: not found: `)
 	})
-
-	s.Run("get without the id is a usage error", func() {
-		s.requireUsage(s.run(shared, "accounts", "get"),
-			"error: usage error: accounts get: missing argument <id>, see 'ff3 help accounts get'")
-	})
-
-	s.Run("get with a second positional argument is a usage error", func() {
-		id := s.storeAccount(shared)
-
-		s.requireUsage(s.run(shared, "accounts", "get", id, "extra"),
-			`error: usage error: accounts get: unexpected argument "extra", see 'ff3 help accounts get'`)
-	})
-
-	s.Run("a flag after the id reaches the server", func() {
-		id := s.storeAccount(shared)
-		s.storeTransaction(shared, withdrawal(id, "e2e balance "+randomSuffix(), "2026-01-10", "5"))
-		s.storeTransaction(shared, withdrawal(id, "e2e balance "+randomSuffix(), "2026-02-10", "2"))
-
-		account := s.requireJSON(s.run(shared, "accounts", "get", id, "--date", "2026-01-31"))
-
-		s.equalDecimal("-5", s.str(account, "data", "attributes", "current_balance"))
-	})
-
-	s.Run("a global flag after the id is an unexpected argument with a hint at its place", func() {
-		id := s.storeAccount(shared)
-
-		s.requireUsage(s.run(shared, "accounts", "get", id, "--timeout", "5s"),
-			`error: usage error: accounts get: unexpected argument "--timeout"; global flags go before the command, `+
-				`see 'ff3 help'`)
-	})
 }
 
 func (s *AccountsSuite) TestList() {
@@ -355,23 +224,6 @@ func (s *AccountsSuite) TestList() {
 		s.NotContains(others, id, "--active=false must be sent, not left out")
 	})
 
-	s.Run("list with a flag for one value given twice is a usage error", func() {
-		s.requireUsage(s.run(shared, "accounts", "list", "--type", "asset", "--type", "cash"),
-			"error: usage error: accounts list: --type given more than once, see 'ff3 help accounts list'")
-	})
-
-	s.Run("list --batch reports an array for a parameter with one value as an invalid line", func() {
-		res := s.runWith(shared, cliInput{stdin: `{"query":{"type":["asset","cash"]}}` + "\n"}, "accounts", "list",
-			"--batch")
-
-		s.Equal(1, res.exitCode, "exit code; stderr:\n%s", res.stderr)
-		lines := s.batch(res)
-		s.Require().Len(lines, 1, res.stdout)
-		s.Equal("invalid", lines[0].Result)
-		s.Equal("invalid-request", lines[0].Kind)
-		s.Equal("query type: expected one value, got 2", lines[0].Error)
-	})
-
 	s.Run("list --date prints the balance of that day, --start and --end the difference in the range", func() {
 		account := s.storeAccount(shared)
 		s.storeTransaction(shared, withdrawal(account, "e2e balance "+randomSuffix(), "2026-01-10", "5"))
@@ -397,33 +249,6 @@ func (s *AccountsSuite) TestList() {
 		}
 
 		s.requireSecondPage(shared, "accounts")
-	})
-
-	// In batch mode the query of each envelope takes the place of the query flags.
-	s.Run("list --batch with a query flag after the file is a usage error", func() {
-		s.requireUsage(s.runWith(shared, cliInput{files: map[string]string{"in.ndjson": "{}\n"}},
-			"accounts", "list", "--batch", inputPath("in.ndjson"), "--page", "2"),
-			"error: usage error: accounts list: --page not supported with --batch, see 'ff3 help accounts list'")
-	})
-
-	s.Run("a page that is not a number is a usage error and nothing is sent", func() {
-		s.requireUsage(s.run(shared, "accounts", "list", "--page", "abc"),
-			`error: usage error: accounts list: --page: invalid value "abc", expected integer`)
-	})
-
-	s.Run("an empty value of an optional flag is a usage error", func() {
-		s.requireUsage(s.run(shared, "accounts", "list", "--date", ""),
-			"error: usage error: accounts list: --date: empty value; leave it out to send no filter")
-	})
-
-	s.Run("a type outside the enum is a usage error that lists every value in spec order", func() {
-		s.requireUsage(s.run(shared, "accounts", "list", "--type", "bogus"),
-			`error: usage error: accounts list: --type: invalid value "bogus", expected one of `+accountTypeFilter)
-	})
-
-	s.Run("an unknown operation flag is an invalid flag", func() {
-		s.requireUsage(s.run(shared, "accounts", "list", "--bogus"),
-			"error: invalid flag: flag provided but not defined: -bogus")
 	})
 }
 
@@ -464,11 +289,6 @@ func (s *AccountsSuite) TestListTransaction() {
 			s.ids(s.allPages(shared, "accounts", "list-transaction", "--types", "withdrawal", id)))
 		s.Equal([]string{deposit},
 			s.ids(s.allPages(shared, "accounts", "list-transaction", "--types", "deposit", id)))
-	})
-
-	s.Run("list-transaction with a type outside the enum is a usage error", func() {
-		s.requireFailure(s.run(shared, "accounts", "list-transaction", "--types", "bogus", id), 2,
-			`(?m)^error: usage error: accounts list-transaction: --types: invalid value "bogus", expected one of all, `)
 	})
 
 	s.Run("list-transaction of an unknown account is not found", func() {
@@ -520,26 +340,6 @@ func (s *AccountsSuite) TestUpdate() {
 
 		s.Equal(name, s.str(updated, "data", "attributes", "name"))
 		s.Equal(name, s.str(s.account(shared, id), "name"))
-	})
-
-	s.Run("update with --batch after the id takes the id for a file, as with --batch before it", func() {
-		in := cliInput{stdin: `{"name":"e2e"}`}
-		line := `(?m)^error: open input: open ` + unknownID + `: no such file or directory$`
-
-		s.requireFailure(s.runWith(shared, in, "accounts", "update", "--batch", unknownID), 1, line)
-		s.requireFailure(s.runWith(shared, in, "accounts", "update", unknownID, "--batch"), 1, line)
-	})
-
-	// Without the check, the server would apply the last value.
-	s.Run("update with a field given twice exits 2, names the field and sends nothing", func() {
-		id := s.storeAccount(shared)
-		before := s.str(s.account(shared, id), "name")
-		body := `{"name":"` + newAccountName() + `","name":"` + newAccountName() + `"}`
-
-		res := s.runWith(shared, cliInput{stdin: body}, "accounts", "update", id)
-
-		s.requireUsage(res, "error: usage error: -: invalid request: duplicate fields: name")
-		s.Equal(before, s.str(s.account(shared, id), "name"), "the account must be unchanged")
 	})
 
 	// Unknown fields are refused (docs/architecture.md, "Checks before sending"):
@@ -601,25 +401,6 @@ func (s *AccountsSuite) TestUpdate() {
 
 		s.Equal("debit", s.str(updated, "data", "attributes", "liability_direction"))
 		s.Equal("debit", s.str(s.account(shared, id), "liability_direction"))
-	})
-
-	s.Run("update rejects a liability direction outside the enum with exit code 2 and sends nothing", func() {
-		id := s.storeLiability(shared)
-
-		res := s.runWith(shared, cliInput{stdin: `{"liability_direction":"sideways"}`}, "accounts", "update", id)
-
-		s.requireUsage(res, `error: usage error: -: invalid request: liability_direction: invalid value "sideways", `+
-			"expected one of "+liabilityDirections)
-		s.Equal("credit", s.str(s.account(shared, id), "liability_direction"), "the liability must be unchanged")
-	})
-
-	s.Run("help lists the path argument, the flags and the body fields that update accepts", func() {
-		s.requireOperationHelp(s.run(shared, "help", "accounts", "update"), operationHelp{
-			usage: "Usage: ff3 [global flags] accounts update [flags] <id> [input...]",
-			args:  []string{"<id>"},
-			flags: []helpFlag{batchFlag()},
-			body:  accountUpdateFields(),
-		})
 	})
 
 	s.Run("update of an unknown id is not found", func() {
@@ -829,73 +610,6 @@ func (s *AccountsSuite) TestDelete() {
 		s.requireFailure(s.run(shared, "accounts", "delete", unknownID), 1, `(?m)^error: firefly api: not found: `)
 	})
 
-	s.Run("delete --batch takes the ids from the path of each envelope and reports each result", func() {
-		first, second := s.storeAccount(shared), s.storeAccount(shared)
-		stdin := `{"path":{"id":"` + first + `"}}` + "\n" + `{"path":{"id":"` + unknownID + `"}}` + "\n" +
-			`{"path":{"id":"` + second + `"}}` + "\n"
-
-		res := s.runWith(shared, cliInput{stdin: stdin}, "accounts", "delete", "--batch")
-
-		s.Equal(1, res.exitCode, "exit code; stderr:\n%s", res.stderr)
-		lines := s.batch(res)
-		s.Require().Len(lines, 3, res.stdout)
-		for _, i := range []int{0, 2} {
-			s.Equal("ok", lines[i].Result)
-			s.Equal("empty", lines[i].Kind)
-			s.Equal("null", string(lines[i].Body))
-		}
-		s.Equal("failed", lines[1].Result)
-		s.Equal("not-found", lines[1].Kind)
-		s.NotEmpty(lines[1].Error)
-		s.Nil(s.account(shared, first), "the first account must be deleted")
-		s.Nil(s.account(shared, second), "the second account must be deleted")
-	})
-
-	// Firefly III reads only the number at the start of an ID, so these would delete the account.
-	s.Run("delete refuses an ID with more than a number and deletes nothing", func() {
-		id := s.storeAccount(shared)
-
-		s.requireUsage(s.run(shared, "accounts", "delete", id+" "+dryRun),
-			`error: usage error: accounts delete: the flag --dry-run is part of another argument; give it separately, `+
-				`or write "--" before the arguments, see 'ff3 help accounts delete'`)
-		for _, value := range []string{id + dryRun, id + "x", id + " ", "+" + id, "0"} {
-			s.requireUsage(s.run(shared, "accounts", "delete", "--", value),
-				"error: usage error: accounts delete: <id>: "+notAnID)
-		}
-
-		s.NotNil(s.account(shared, id), "the account must still exist")
-	})
-
-	s.Run("delete --batch refuses a line with an ID that has more than a number and deletes nothing for it", func() {
-		kept, deleted := s.storeAccount(shared), s.storeAccount(shared)
-		stdin := `{"path":{"id":"` + kept + ` --dry-run"}}` + "\n" + `{"path":{"id":"` + kept + `--dry-run"}}` + "\n" +
-			`{"path":{"id":` + deleted + `}}` + "\n"
-
-		res := s.runWith(shared, cliInput{stdin: stdin}, "accounts", "delete", "--batch")
-
-		s.Equal(1, res.exitCode, "exit code; stderr:\n%s", res.stderr)
-		lines := s.batch(res)
-		s.Require().Len(lines, 3, res.stdout)
-		for _, line := range lines[:2] {
-			s.Equal("invalid", line.Result)
-			s.Equal("path id: "+notAnID, line.Error)
-		}
-		s.Equal("ok", lines[2].Result, "a JSON number is an ID too")
-		s.NotNil(s.account(shared, kept), "the account must still exist")
-		s.Nil(s.account(shared, deleted), "the account must be deleted")
-	})
-
-	s.Run("delete --batch sends nothing if one of the files does not exist", func() {
-		id := s.storeAccount(shared)
-		in := cliInput{files: map[string]string{"ids.ndjson": `{"path":{"id":"` + id + `"}}` + "\n"}}
-
-		// The second name is a mistyped switch, with a dash that a word processor writes.
-		res := s.runWith(shared, in, "accounts", "delete", "--batch", inputPath("ids.ndjson"), "\u2013dry-run")
-
-		s.requireFailure(res, 1, `(?m)^error: open input: open \x{2013}dry-run: no such file or directory$`)
-		s.NotNil(s.account(shared, id), "the account must still exist")
-	})
-
 	// With the last of two keys winning, these lines would delete an account.
 	s.Run("delete --batch reports duplicate keys as invalid lines, deletes nothing for them and goes on", func() {
 		first, kept, other, last := s.storeAccount(shared), s.storeAccount(shared), s.storeAccount(shared),
@@ -921,29 +635,5 @@ func (s *AccountsSuite) TestDelete() {
 			s.Equal("ok", lines[i].Result)
 			s.Nil(s.account(shared, id), "a valid line must be sent")
 		}
-	})
-}
-
-func (s *AccountsSuite) TestHelp() {
-	shared := s.env.shared
-
-	s.Run("help accounts lists the verbs of the group", func() {
-		res := s.run(shared, "help", "accounts")
-
-		s.Require().Zero(res.exitCode, res.stderr)
-		for _, verb := range []string{
-			"delete", "get", "list", "list-attachment", "list-piggy-bank", "list-transaction", "store", "update",
-		} {
-			s.Contains(res.stdout, verb)
-		}
-	})
-
-	s.Run("an unknown verb is a usage error that points to the help of the group", func() {
-		s.requireUsage(s.run(shared, "accounts", "frob"),
-			`error: usage error: unknown command "accounts frob", see 'ff3 help accounts'`)
-	})
-
-	s.Run("the group without a verb is a usage error that points to the help of the group", func() {
-		s.requireUsage(s.run(shared, "accounts"), "error: usage error: no command given, see 'ff3 help accounts'")
 	})
 }

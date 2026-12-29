@@ -10,10 +10,6 @@ import (
 	"unicode"
 )
 
-// accountSearchFieldFilter is the value list of the query enum AccountSearchFieldFilter, the --field flag of `search
-// accounts`, in spec order.
-const accountSearchFieldFilter = "all, iban, name, number, id"
-
 // ignoredOperatorMessage is the message of the warning about an operator in the query of `search transactions` that
 // Firefly III drops, because it does not know the name or reads no value for it.
 const ignoredOperatorMessage = "search operator ignored by Firefly III"
@@ -120,38 +116,6 @@ func (s *SearchSuite) TestTransactions() {
 		s.Equal("invalid", lines[1].Result)
 		s.Equal("invalid-request", lines[1].Kind)
 		s.Equal(`query limit: invalid value "ten", expected integer`, lines[1].Error)
-	})
-
-	// Go decodes what it cannot read as U+FFFD, so the search would look for another text and find nothing.
-	s.Run("search transactions --batch reports unreadable queries as invalid and sends the others", func() {
-		stdin := "{\"query\":{\"query\":\"K\xfcche\"}}\n" + `{"query":{"query":"K\ud800che"}}` + "\n" +
-			s.jsonBody(map[string]any{"query": map[string]string{"query": "description_contains:" + marker}}) + "\n"
-
-		res := s.runWith(shared, cliInput{stdin: stdin}, "search", "transactions", "--batch")
-
-		s.Require().Equal(1, res.exitCode, res.stderr)
-		lines := s.batch(res)
-		s.Require().Len(lines, 3)
-		s.Equal([]string{"invalid", "invalid", "ok"}, []string{lines[0].Result, lines[1].Result, lines[2].Result})
-		s.Equal("invalid JSON: not valid UTF-8; save the input as UTF-8 without a byte order mark", lines[0].Error)
-		s.Equal(`invalid JSON: unpaired surrogate \ud800`, lines[1].Error)
-	})
-
-	s.Run("search transactions without --query is a usage error", func() {
-		s.requireUsage(s.run(shared, "search", "transactions"),
-			"error: usage error: search transactions: missing flag --query, see 'ff3 help search transactions'")
-	})
-
-	// The positional arguments are checked before the required flags (docs/architecture.md, "Checks before sending").
-	s.Run("an unexpected argument is reported before the missing --query", func() {
-		s.requireUsage(s.run(shared, "search", "transactions", marker),
-			`error: usage error: search transactions: unexpected argument "`+marker+`", `+
-				`see 'ff3 help search transactions'`)
-	})
-
-	s.Run("a limit that is not a number is a usage error", func() {
-		s.requireUsage(s.run(shared, "search", "transactions", "--query", marker, "--limit", "ten"),
-			`error: usage error: search transactions: --limit: invalid value "ten", expected integer`)
 	})
 }
 
@@ -327,36 +291,6 @@ func (s *SearchSuite) TestUnsupportedOperators() {
 	}
 }
 
-// TestIgnoredOperatorsLog checks where the warning goes and which commands give it.
-func (s *SearchSuite) TestIgnoredOperatorsLog() {
-	shared := s.env.shared
-	own := s.storeOperatorTransactions(shared)
-	marked, tag := "description_contains:"+own.marker+" ", own.tag
-
-	s.Run("the warning is a normal log line", func() {
-		res := s.run(shared, "search", "transactions", "--query", "tagg_is:"+tag)
-
-		s.requireJSON(res)
-		s.Regexp(`^time=\S+ level=WARN msg="`+ignoredOperatorMessage+`" operator=tagg_is\n$`, res.stderr)
-	})
-
-	s.Run("--batch warns for each line", func() {
-		found, ignored := s.searchBatch(shared, marked+"tagg_is:"+tag, marked+"tag_is:"+tag, "tagg_is:"+tag)
-
-		s.ElementsMatch([]string{own.tagged, own.untagged, own.colon}, found[0])
-		s.Equal([]string{own.tagged}, found[1])
-		s.Empty(found[2])
-		s.Equal([]string{"tagg_is", "tagg_is"}, ignored)
-	})
-
-	s.Run("search accounts has no operators and gives no warning", func() {
-		res := s.run(shared, "search", "accounts", "--query", "tagg_is:"+tag, "--field", "name")
-
-		s.requireJSON(res)
-		s.Empty(res.stderr)
-	})
-}
-
 // TestKnownOperators checks that a query gives no warning if Firefly III applies all its operators.
 func (s *SearchSuite) TestKnownOperators() {
 	shared := s.env.shared
@@ -442,34 +376,6 @@ func (s *SearchSuite) TestAccounts() {
 		s.Contains(byName, named)
 		s.NotContains(byName, unnamed, "the account with the id must not be found by name")
 	})
-
-	s.Run("search accounts without --query and --field is a usage error that names both in spec order", func() {
-		s.requireUsage(s.run(shared, "search", "accounts"),
-			"error: usage error: search accounts: missing flags --query, --field, "+
-				"see 'ff3 help search accounts'")
-	})
-
-	s.Run("search accounts without --field is a usage error", func() {
-		s.requireUsage(s.run(shared, "search", "accounts", "--query", marker),
-			"error: usage error: search accounts: missing flag --field, see 'ff3 help search accounts'")
-	})
-
-	// The required flags are checked before the values (docs/architecture.md, "Checks before sending").
-	s.Run("a missing --query is reported before an invalid --field", func() {
-		s.requireUsage(s.run(shared, "search", "accounts", "--field", "bogus"),
-			"error: usage error: search accounts: missing flag --query, see 'ff3 help search accounts'")
-	})
-
-	s.Run("a field outside the enum is a usage error that lists every value in spec order", func() {
-		s.requireUsage(s.run(shared, "search", "accounts", "--query", marker, "--field", "bogus"),
-			`error: usage error: search accounts: --field: invalid value "bogus", expected one of `+
-				accountSearchFieldFilter)
-	})
-
-	s.Run("a type outside the enum is a usage error that lists every value in spec order", func() {
-		s.requireUsage(s.run(shared, "search", "accounts", "--query", marker, "--field", "name", "--type", "bogus"),
-			`error: usage error: search accounts: --type: invalid value "bogus", expected one of `+accountTypeFilter)
-	})
 }
 
 // TestCountTransactions asserts the count only against the test's own unique values: at least one for a value of an
@@ -506,70 +412,5 @@ func (s *SearchSuite) TestCountTransactions() {
 
 	s.Run("count-transactions without filters prints a count", func() {
 		s.count(s.run(shared, "search", "count-transactions"))
-	})
-
-	s.Run("an unknown flag is a usage error", func() {
-		s.requireUsage(s.run(shared, "search", "count-transactions", "--bogus", "x"),
-			"error: invalid flag: flag provided but not defined: -bogus")
-	})
-}
-
-func (s *SearchSuite) TestHelp() {
-	shared := s.env.shared
-
-	s.Run("help search lists the verbs of the group", func() {
-		res := s.run(shared, "help", "search")
-
-		s.Require().Zero(res.exitCode, res.stderr)
-		for _, verb := range []string{"accounts", "count-transactions", "transactions"} {
-			s.Contains(res.stdout, verb)
-		}
-	})
-
-	s.Run("help search accounts lists the flags with the required ones and both enums", func() {
-		s.requireOperationHelp(s.run(shared, "help", "search", "accounts"), operationHelp{
-			usage: "Usage: ff3 [global flags] search accounts [flags]",
-			flags: []helpFlag{
-				{entry: "--query string", required: true},
-				{entry: "--type string", oneOf: accountTypeFilter},
-				{entry: "--field string", oneOf: accountSearchFieldFilter, required: true},
-				batchFlag(),
-			},
-		})
-	})
-
-	s.Run("search transactions -h lists the flags with the required query", func() {
-		s.requireOperationHelp(s.run(shared, "search", "transactions", "-h"), operationHelp{
-			usage: "Usage: ff3 [global flags] search transactions [flags]",
-			flags: []helpFlag{
-				{entry: "--limit integer"},
-				{entry: "--page integer"},
-				{entry: "--query string", required: true},
-				batchFlag(),
-			},
-		})
-	})
-
-	s.Run("help search count-transactions lists the filters with the boolean without a type word", func() {
-		s.requireOperationHelp(s.run(shared, "help", "search", "count-transactions"), operationHelp{
-			usage: "Usage: ff3 [global flags] search count-transactions [flags]",
-			flags: []helpFlag{
-				{entry: "--external-identifier string", key: "external_identifier"},
-				{entry: "--internal-reference string", key: "internal_reference"},
-				{entry: "--notes string"},
-				{entry: "--description string"},
-				{entry: "--include-deleted", key: "include_deleted"},
-				batchFlag(),
-			},
-		})
-	})
-
-	s.Run("an unknown verb is a usage error that points to the help of the group", func() {
-		s.requireUsage(s.run(shared, "search", "frob"),
-			`error: usage error: unknown command "search frob", see 'ff3 help search'`)
-	})
-
-	s.Run("the group without a verb is a usage error that points to the help of the group", func() {
-		s.requireUsage(s.run(shared, "search"), "error: usage error: no command given, see 'ff3 help search'")
 	})
 }

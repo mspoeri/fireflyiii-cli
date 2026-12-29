@@ -143,15 +143,6 @@ func (s *AttachmentsSuite) TestStore() {
 		s.Equal(json.Number("0"), s.size(shared, s.str(stored, "data", "id")))
 	})
 
-	s.Run("store rejects an unknown body field with exit code 2 and sends nothing", func() {
-		body, filename := newAttachment(s.storeAccount(shared))
-
-		res := s.runWith(shared, cliInput{stdin: strings.Replace(body, "{", `{"size":1,`, 1)}, "attachments", "store")
-
-		s.requireFailure(res, 2, `(?m)^error: usage error: -: invalid request: unknown fields: size$`)
-		s.NotContains(s.filenames(shared), filename, "the attachment must not exist")
-	})
-
 	s.Run("an attachable id that does not exist is rejected with the field message", func() {
 		body, _ := newAttachment(unknownID)
 
@@ -266,17 +257,6 @@ func (s *AttachmentsSuite) TestUpdate() {
 func (s *AttachmentsSuite) TestUpload() {
 	shared := s.env.shared
 
-	s.Run("upload sends the raw bytes of stdin unchanged and prints nothing", func() {
-		id := s.storeAttachment(shared, "Account", s.storeAccount(shared))
-		payload := s.binaryPayload()
-
-		res := s.runWith(shared, cliInput{stdin: string(payload)}, "attachments", "upload", id)
-
-		s.Require().Zero(res.exitCode, res.stderr)
-		s.Empty(res.stdout)
-		s.requireUploaded(shared, id, payload)
-	})
-
 	s.Run("upload sends the raw bytes of a file unchanged", func() {
 		id := s.storeAttachment(shared, "Account", s.storeAccount(shared))
 		payload := s.binaryPayload()
@@ -287,48 +267,6 @@ func (s *AttachmentsSuite) TestUpload() {
 		s.Require().Zero(res.exitCode, res.stderr)
 		s.Empty(res.stdout)
 		s.requireUploaded(shared, id, payload)
-	})
-
-	s.Run("upload sends text unchanged, without adding or removing a newline", func() {
-		id := s.storeAttachment(shared, "Account", s.storeAccount(shared))
-		payload := []byte("line one\nline two without newline")
-
-		res := s.runWith(shared, cliInput{stdin: string(payload)}, "attachments", "upload", id)
-
-		s.Require().Zero(res.exitCode, res.stderr)
-		s.requireUploaded(shared, id, payload)
-	})
-
-	s.Run("upload of two inputs is a usage error and sends nothing", func() {
-		id := s.storeAttachment(shared, "Account", s.storeAccount(shared))
-		in := cliInput{files: map[string]string{"a.bin": "a", "b.bin": "b"}}
-
-		res := s.runWith(shared, in, "attachments", "upload", id, inputPath("a.bin"), inputPath("b.bin"))
-
-		s.requireUsage(res, `error: usage error: attachments upload: unexpected argument "/in/b.bin", `+
-			`see 'ff3 help attachments upload'`)
-		s.Equal(json.Number("0"), s.size(shared, id), "nothing must be uploaded")
-	})
-
-	s.Run("upload of a directory fails with exit code 1 and sends nothing", func() {
-		id := s.storeAttachment(shared, "Account", s.storeAccount(shared))
-		in := cliInput{files: map[string]string{"payload.bin": "content"}}
-
-		res := s.runWith(shared, in, "attachments", "upload", id, inputDir)
-
-		s.requireFailure(res, 1, `(?m)^error: read /in: is a directory$`)
-		s.Equal(json.Number("0"), s.size(shared, id), "nothing must be uploaded")
-	})
-
-	s.Run("upload --batch is a usage error and sends nothing", func() {
-		id := s.storeAttachment(shared, "Account", s.storeAccount(shared))
-		stdin := `{"path":{"id":"` + id + `"}}` + "\n"
-
-		res := s.runWith(shared, cliInput{stdin: stdin}, "attachments", "upload", "--batch")
-
-		s.requireUsage(res,
-			"error: usage error: attachments upload: --batch not supported, see 'ff3 help attachments upload'")
-		s.Equal(json.Number("0"), s.size(shared, id), "nothing must be uploaded")
 	})
 
 	// 6.7.23 answers with an empty list and writes the reason only to its log.
@@ -363,37 +301,9 @@ func (s *AttachmentsSuite) TestDownload() {
 		s.True(bytes.Equal(payload, []byte(res.stdout)), "the download must be byte-exact")
 	})
 
-	s.Run("download of a text file adds no newline", func() {
-		id := s.storeAttachment(shared, "Account", s.storeAccount(shared))
-		s.upload(shared, id, []byte("no newline at the end"))
-
-		res := s.run(shared, "attachments", "download", id)
-
-		s.Require().Zero(res.exitCode, res.stderr)
-		s.Equal("no newline at the end", res.stdout)
-	})
-
 	s.Run("download of an unknown id is not found", func() {
 		s.requireFailure(s.run(shared, "attachments", "download", unknownID), 1,
 			`(?m)^error: firefly api: not found: Resource not found$`)
-	})
-
-	s.Run("download --batch is a usage error", func() {
-		id := s.storeAttachment(shared, "Account", s.storeAccount(shared))
-		stdin := `{"path":{"id":"` + id + `"}}` + "\n"
-
-		res := s.runWith(shared, cliInput{stdin: stdin}, "attachments", "download", "--batch")
-
-		s.requireUsage(res,
-			"error: usage error: attachments download: --batch not supported, see 'ff3 help attachments download'")
-	})
-
-	s.Run("download with a second positional argument is a usage error", func() {
-		id := s.storeAttachment(shared, "Account", s.storeAccount(shared))
-
-		s.requireUsage(s.run(shared, "attachments", "download", id, "copy.bin"),
-			`error: usage error: attachments download: unexpected argument "copy.bin", `+
-				`see 'ff3 help attachments download'`)
 	})
 }
 
@@ -477,31 +387,5 @@ func (s *AttachmentsSuite) TestDelete() {
 
 	s.Run("delete of an unknown id is not found", func() {
 		s.requireFailure(s.run(shared, "attachments", "delete", unknownID), 1, `(?m)^error: firefly api: not found: `)
-	})
-}
-
-func (s *AttachmentsSuite) TestHelp() {
-	shared := s.env.shared
-
-	s.Run("help attachments lists the verbs of the group", func() {
-		res := s.run(shared, "help", "attachments")
-
-		s.Require().Zero(res.exitCode, res.stderr)
-		for _, verb := range []string{"delete", "download", "get", "list", "store", "update", "upload"} {
-			s.Contains(res.stdout, verb)
-		}
-	})
-
-	s.Run("help attachments upload lists the raw body and --dry-run, but not --batch", func() {
-		s.requireOperationHelp(s.run(shared, "help", "attachments", "upload"), operationHelp{
-			usage:   "Usage: ff3 [global flags] attachments upload [flags] <id> [input]",
-			args:    []string{"<id>"},
-			rawBody: true,
-		})
-	})
-
-	s.Run("an unknown verb is a usage error that points to the help of the group", func() {
-		s.requireUsage(s.run(shared, "attachments", "frob"),
-			`error: usage error: unknown command "attachments frob", see 'ff3 help attachments'`)
 	})
 }

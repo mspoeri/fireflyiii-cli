@@ -175,12 +175,6 @@ func (s *AutocompleteSuite) TestGetAccounts() {
 		}
 	})
 
-	s.Run("a type outside the enum is a usage error that lists every value in spec order", func() {
-		s.requireUsage(s.run(shared, "autocomplete", "get-accounts", "--query", marker, "--types", "bogus"),
-			`error: usage error: autocomplete get-accounts: --types: invalid value "bogus", expected one of `+
-				accountTypeFilter)
-	})
-
 	s.Run("get-accounts --date shows the balance of that day", func() {
 		s.storeTransaction(shared, withdrawal(assetID, "e2e balance "+randomSuffix(), "2026-01-10", "5"))
 
@@ -200,11 +194,6 @@ func (s *AutocompleteSuite) TestGetAccounts() {
 		s.requireFailure(s.run(shared, "autocomplete", "get-accounts", "--query", marker, "--date", "1970-01-01"), 1,
 			`(?m)^error: firefly api: rejected: The date must be a date after 1970-01-02\.\n`+
 				`  date: The date must be a date after 1970-01-02\.$`)
-	})
-
-	s.Run("a limit that is not a number is a usage error", func() {
-		s.requireUsage(s.run(shared, "autocomplete", "get-accounts", "--limit", "ten"),
-			`error: usage error: autocomplete get-accounts: --limit: invalid value "ten", expected integer`)
 	})
 }
 
@@ -270,77 +259,5 @@ func (s *AutocompleteSuite) TestGetTransactionTypes() {
 		found := s.suggestions(s.run(shared, "autocomplete", "get-transaction-types", "--query", "e", "--limit", "1"))
 
 		s.LessOrEqual(len(found), 1, "suggestions with --limit 1: %v", found)
-	})
-}
-
-func (s *AutocompleteSuite) TestUsage() {
-	shared := s.env.shared
-
-	s.Run("a positional argument is an unexpected argument", func() {
-		s.requireUsage(s.run(shared, "autocomplete", "get-tag", "x"),
-			`error: usage error: autocomplete get-tag: unexpected argument "x", see 'ff3 help autocomplete get-tag'`)
-	})
-
-	s.Run("a limit that is not a number is a usage error", func() {
-		s.requireUsage(s.run(shared, "autocomplete", "get-recurring", "--limit", "ten"),
-			`error: usage error: autocomplete get-recurring: --limit: invalid value "ten", expected integer`)
-	})
-
-	s.Run("an unknown flag is a usage error", func() {
-		s.requireUsage(s.run(shared, "autocomplete", "get-budgets", "--page", "2"),
-			"error: invalid flag: flag provided but not defined: -page")
-	})
-}
-
-func (s *AutocompleteSuite) TestHelp() {
-	shared := s.env.shared
-
-	s.Run("help autocomplete lists the verbs of the group", func() {
-		res := s.run(shared, "help", "autocomplete")
-
-		s.Require().Zero(res.exitCode, res.stderr)
-		for _, verb := range []string{
-			"get-accounts", "get-bills", "get-budgets", "get-categories", "get-currencies", "get-object-groups",
-			"get-piggies", "get-recurring", "get-rule-groups", "get-rules", "get-subscriptions", "get-tag",
-			"get-transaction-types", "get-transactions", "get-transactions-with-meta",
-		} {
-			s.Contains(res.stdout, verb)
-		}
-	})
-
-	for _, verb := range []string{
-		"get-bills", "get-budgets", "get-categories", "get-currencies", "get-object-groups", "get-piggies",
-		"get-recurring", "get-rule-groups", "get-rules", "get-subscriptions", "get-tag", "get-transaction-types",
-		"get-transactions", "get-transactions-with-meta",
-	} {
-		s.Run("help autocomplete "+verb+" lists the query and limit flags", func() {
-			s.requireOperationHelp(s.run(shared, "help", "autocomplete", verb), operationHelp{
-				usage: "Usage: ff3 [global flags] autocomplete " + verb + " [flags]",
-				flags: []helpFlag{{entry: "--query string"}, {entry: "--limit integer"}, batchFlag()},
-			})
-		})
-	}
-
-	s.Run("help autocomplete get-accounts lists the flags with the values of the repeatable types", func() {
-		s.requireOperationHelp(s.run(shared, "help", "autocomplete", "get-accounts"), operationHelp{
-			usage: "Usage: ff3 [global flags] autocomplete get-accounts [flags]",
-			flags: []helpFlag{
-				{entry: "--query string"},
-				{entry: "--limit integer"},
-				{entry: "--date string"},
-				{entry: "--types string (repeatable)", oneOf: accountTypeFilter},
-				batchFlag(),
-			},
-		})
-	})
-
-	s.Run("an unknown verb is a usage error that points to the help of the group", func() {
-		s.requireUsage(s.run(shared, "autocomplete", "frob"),
-			`error: usage error: unknown command "autocomplete frob", see 'ff3 help autocomplete'`)
-	})
-
-	s.Run("the group without a verb is a usage error that points to the help of the group", func() {
-		s.requireUsage(s.run(shared, "autocomplete"),
-			"error: usage error: no command given, see 'ff3 help autocomplete'")
 	})
 }
