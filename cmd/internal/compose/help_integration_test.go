@@ -37,8 +37,21 @@ func (s *WireSuite) TestHelp() {
 
 		s.Require().NoError(err, command)
 		s.Empty(stderr, command)
-		s.Equal(d.help(command, r), withoutFixedTexts(help), "help %s", command)
+		want := d.help(command, r)
+		if isReport(operation) {
+			want = refusedAccounts(want)
+		}
+		s.Equal(want, withoutFixedTexts(help), "help %s", command)
 	}
+}
+
+// refusedAccounts returns the help of a report. The spec says that Firefly III ignores wrong accounts, but ff3 refuses
+// them. If the spec gets another wording, TestUsage of the adapter fails.
+func refusedAccounts(help string) string {
+	return strings.NewReplacer(
+		"Other account ID's will be ignored.", "Other account ID's are refused.",
+		"Other types will be silently dropped.", "Other types are refused.",
+	).Replace(help)
 }
 
 var (
