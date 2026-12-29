@@ -220,13 +220,13 @@ func (s *OutcomeSuite) TestBrokenAnswers() {
 	s.Run("an error answer over the limit keeps its kind", func() {
 		_, err := s.call(http.StatusNotFound, "", text(`{"message":"`+strings.Repeat("x", maxErrorBody)+`"}`))
 
-		s.Require().EqualError(err, "not found")
+		s.Equal("not found", fullText(err))
 	})
 
 	s.Run("an error answer that breaks off keeps its kind", func() {
 		_, err := s.call(http.StatusNotFound, "", brokenBody{failingReader{}})
 
-		s.Require().EqualError(err, "not found")
+		s.Equal("not found", fullText(err))
 	})
 
 	s.Run("a result reports a failed close", func() {

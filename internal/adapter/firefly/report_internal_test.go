@@ -94,8 +94,8 @@ func (s *ReportSuite) TestIgnoredType() {
 	got, err := s.call("insightExpenseTotal", accountsParam, "4", accountOf(typeExpense))
 
 	s.Equal([]string{"accounts/4"}, got)
-	s.Require().EqualError(err, "invalid request: query accounts[]: the account 4 has the type expense, "+
-		"which Firefly III ignores here; accepted: asset, liabilities")
+	s.Equal("invalid request: query accounts[]: the account 4 has the type expense, "+
+		"which Firefly III ignores here; accepted: asset, liabilities", fullText(err))
 	s.Require().NotErrorIs(err, port.ErrNotFound)
 }
 

@@ -131,7 +131,7 @@ func (s *APISuite) TestBrokenAnswers() {
 			return "HTTP/1.1 500 Error\r\nTransfer-Encoding: chunked\r\n\r\n0\r\n " + cronToken + " " + testToken + "\r\n\r\n"
 		})
 
-		s.Require().EqualError(err, "server error")
+		s.Equal("server error", fullText(err))
 		s.Contains(s.logs.String(), "read error answer")
 		s.Contains(s.logs.String(), "[cron token] [token]")
 		s.NotContains(s.logs.String(), cronToken)

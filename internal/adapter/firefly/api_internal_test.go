@@ -365,8 +365,8 @@ func (s *APISuite) TestValidate() {
 			validated := api.Validate(in.req)
 			_, called := api.Call(s.T().Context(), in.req)
 
-			s.Require().EqualError(validated, in.want, name)
-			s.Require().EqualError(called, in.want, name)
+			s.Equal(in.want, fullText(validated), name)
+			s.Equal(in.want, fullText(called), name)
 		}
 	})
 
@@ -412,6 +412,31 @@ func (s *APISuite) TestMissingFields() {
 }
 
 var errRead = errors.New("broken input")
+
+// fullText returns the text of err with the facts that the errors of the port leave to the caller. For an error without
+// them, it is the text itself, and empty for nil.
+func fullText(err error) string {
+	if err == nil {
+		return ""
+	}
+	text := err.Error()
+	if invalid, ok := errors.AsType[*port.InvalidRequestError](err); ok {
+		text = port.ErrInvalidRequest.Error()
+		if invalid.Arg != "" {
+			text += ": path " + invalid.Arg
+		}
+		if invalid.Param != "" {
+			text += ": query " + invalid.Param
+		}
+
+		return text + ": " + invalid.Reason
+	}
+	if answer, ok := errors.AsType[*port.ResponseError](err); ok && answer.Message != "" {
+		text += ": " + answer.Message
+	}
+
+	return text
+}
 
 type failingReader struct{}
 
@@ -463,7 +488,7 @@ func (s *APISuite) TestToken() {
 		s.T().Helper()
 		s.Require().Error(err)
 		for _, secret := range secrets {
-			s.NotContains(err.Error(), secret)
+			s.NotContains(fullText(err), secret)
 			s.NotContains(s.logs.String(), secret)
 		}
 	}
@@ -491,7 +516,7 @@ func (s *APISuite) TestToken() {
 			return answer(http.StatusUnprocessableEntity, typeJSON, body), nil
 		}))).Call(s.T().Context(), port.FireflyRequest{OperationID: "getCron", Args: []string{"cron-s3cret/x"}})
 
-		s.Require().EqualError(err, "rejected: [cron token], [cron token], [cron token], [token]")
+		s.Equal("rejected: [cron token], [cron token], [cron token], [token]", fullText(err))
 		respErr, ok := errors.AsType[*port.ResponseError](err)
 		s.Require().True(ok)
 		s.Equal(map[string][]string{"[cron token]": {"[token]", "[cron token]"}}, respErr.Fields)
@@ -509,7 +534,7 @@ func (s *APISuite) TestToken() {
 			api.opts.Token = in.token
 			_, err := api.Call(s.T().Context(), port.FireflyRequest{OperationID: "getCron", Args: []string{in.cron}})
 
-			s.Require().EqualError(err, "unauthorized: "+in.want, name)
+			s.Equal("unauthorized: "+in.want, fullText(err), name)
 			respErr, ok := errors.AsType[*port.ResponseError](err)
 			s.Require().True(ok, name)
 			s.True(respErr.Unauthenticated, name)
@@ -523,7 +548,7 @@ func (s *APISuite) TestToken() {
 		api.opts.Token = "a"
 		_, err := api.Call(s.T().Context(), port.FireflyRequest{OperationID: "getCron", Args: []string{"abc7"}})
 
-		s.Require().EqualError(err, "not found: no [cron token], [token]")
+		s.Equal("not found: no [cron token], [token]", fullText(err))
 	})
 
 	s.Run("the value of another argument stays", func() {
@@ -531,7 +556,7 @@ func (s *APISuite) TestToken() {
 			return answer(http.StatusNotFound, typeJSON, `{"message":"no account 42"}`), nil
 		})).Call(s.T().Context(), port.FireflyRequest{OperationID: "deleteAccount", Args: []string{"42"}})
 
-		s.Require().EqualError(err, "not found: no account 42")
+		s.Equal("not found: no account 42", fullText(err))
 	})
 
 	s.Run("not in the log of an answer, which names the operation only", func() {
@@ -539,7 +564,7 @@ func (s *APISuite) TestToken() {
 			return answer(http.StatusUnauthorized, typeJSON, `{"message":"Token `+testToken+` is wrong"}`), nil
 		}))).Call(s.T().Context(), request)
 
-		s.Require().EqualError(err, "unauthorized: Token [token] is wrong")
+		s.Equal("unauthorized: Token [token] is wrong", fullText(err))
 		s.Contains(s.logs.String(), "method=GET path=/v1/cron/{cliToken} status=401")
 		hidden(err)
 	})
@@ -584,7 +609,7 @@ func (s *APISuite) TestToken() {
 		}))).Call(s.T().Context(), request)
 
 		s.Require().ErrorIs(err, port.ErrRedirected)
-		s.Require().EqualError(err, "redirected")
+		s.Equal("redirected", fullText(err))
 		s.Equal(1, calls)
 		s.NotContains(s.logs.String(), "elsewhere")
 		hidden(err)
@@ -604,7 +629,7 @@ func (s *APISuite) TestBinaryError() {
 		})).Call(s.T().Context(), port.FireflyRequest{OperationID: "downloadAttachment", Args: []string{"1"}})
 
 		s.Require().ErrorIs(err, port.ErrRejected)
-		s.Require().EqualError(err, "rejected: bad value")
+		s.Equal("rejected: bad value", fullText(err))
 	})
 }
 
@@ -622,7 +647,7 @@ func (s *APISuite) TestUnexpectedFormatIsLogged() {
 			api.opts.Token = token
 			_, err := api.Call(s.T().Context(), port.FireflyRequest{OperationID: "downloadAttachment", Args: []string{"1"}})
 
-			s.Require().EqualError(err, "unexpected response")
+			s.Equal("unexpected response", fullText(err))
 			s.Contains(s.logs.String(), "status=200")
 			s.Contains(s.logs.String(), html)
 			s.NotContains(strings.ToLower(s.logs.String()), strings.ToLower(token))

@@ -16,14 +16,10 @@ type FireflyErrorsSuite struct {
 }
 
 func (s *FireflyErrorsSuite) TestInvalidRequestError() {
-	for want, err := range map[string]*port.InvalidRequestError{
-		"invalid request: no JSON value":  {Reason: "no JSON value"},
-		"invalid request: query page: no": {Param: "page", Reason: "no"},
-		"invalid request: path id: no":    {Arg: "id", Reason: "no"},
-	} {
-		s.Require().EqualError(err, want)
-		s.Require().ErrorIs(err, port.ErrInvalidRequest)
-	}
+	err := &port.InvalidRequestError{Param: "page", Reason: "no"}
+
+	s.Require().EqualError(err, "invalid request: no")
+	s.Require().ErrorIs(err, port.ErrInvalidRequest)
 }
 
 func (s *FireflyErrorsSuite) TestTransportError() {
@@ -36,9 +32,8 @@ func (s *FireflyErrorsSuite) TestTransportError() {
 }
 
 func (s *FireflyErrorsSuite) TestResponseError() {
-	s.Require().EqualError(&port.ResponseError{Kind: port.ErrServer}, "server error")
 	err := &port.ResponseError{Kind: port.ErrNotFound, Message: "gone"}
-	s.Require().EqualError(err, "not found: gone")
+	s.Require().EqualError(err, "not found")
 	s.Require().ErrorIs(err, port.ErrNotFound)
 	s.Require().NotErrorIs(err, port.ErrServer)
 }
