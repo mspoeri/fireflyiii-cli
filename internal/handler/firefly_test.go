@@ -822,6 +822,18 @@ func (s *FireflySuite) TestCutOff() {
 			s.log.String())
 	})
 
+	s.Run("a list that --limit cuts off has the same warning", func() {
+		respond(cut)
+		inv := list()
+		inv.Query = map[string][]string{"limit": {"1"}}
+
+		s.Require().NoError(s.run("", inv))
+
+		s.Equal(answer+"\n", s.out.String())
+		s.Regexp(`^time=\S+ level=WARN msg="list is cut off" shown=1 total=2 hint="use --all for the whole list"\n$`,
+			s.log.String())
+	})
+
 	s.Run("a list that was not printed has no warning", func() {
 		respond(cut)
 		streams := s.streams("")
