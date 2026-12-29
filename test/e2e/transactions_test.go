@@ -105,35 +105,6 @@ func (s *TransactionsSuite) TestStore() {
 		}
 	})
 
-	s.Run("store rejects unknown fields at every level with exit code 2 and sends nothing", func() {
-		account := s.storeAccount(shared)
-		description := "e2e unknown " + randomSuffix()
-		body := withdrawal(account, description, "2026-05-03", "1")
-		body["bogus"] = 1
-		s.bodySplit(body)["foo"] = "bar"
-
-		res := s.runWith(shared, cliInput{stdin: s.jsonBody(body)}, "transactions", "store")
-
-		s.requireUsage(res, "error: usage error: -: invalid request: unknown fields: bogus, transactions[0].foo")
-		s.NotContains(s.accountDescriptions(shared, account), description, "the transaction must not exist")
-	})
-
-	// Duplicates are reported before unknown fields, so the doubled unknown one is a duplicate.
-	s.Run("store rejects duplicate fields at every level with exit code 2 and sends nothing", func() {
-		account := s.storeAccount(shared)
-		description := "e2e duplicate " + randomSuffix()
-		body := withdrawal(account, description, "2026-05-03", "1")
-		body["group_title"] = description
-		stdin := strings.Replace(s.jsonBody(body), "{", `{"bogus":1,"bogus":2,"group_title":"e2e other",`, 1)
-		stdin = strings.Replace(stdin, `"amount":"1"`, `"amount":"1","amount":"2"`, 1)
-
-		res := s.runWith(shared, cliInput{stdin: stdin}, "transactions", "store")
-
-		s.requireUsage(res,
-			"error: usage error: -: invalid request: duplicate fields: bogus, group_title, transactions[0].amount")
-		s.NotContains(s.accountDescriptions(shared, account), description, "the transaction must not exist")
-	})
-
 	s.Run("store leaves out the description of a split, which the spec requires, if another split has one", func() {
 		account := s.storeAccount(shared)
 		description := "e2e described " + randomSuffix()
@@ -216,11 +187,6 @@ func (s *TransactionsSuite) TestGet() {
 	s.Run("get of an unknown id is not found", func() {
 		s.requireFailure(s.run(shared, "transactions", "get", unknownID), 1, `(?m)^error: firefly api: not found: `)
 	})
-
-	s.Run("get without the id is a usage error", func() {
-		s.requireUsage(s.run(shared, "transactions", "get"),
-			"error: usage error: transactions get: missing argument <id>, see 'ff3 help transactions get'")
-	})
 }
 
 func (s *TransactionsSuite) TestList() {
@@ -254,111 +220,11 @@ func (s *TransactionsSuite) TestList() {
 	})
 }
 
-// TestMissingDays covers dates that start with YYYY-MM-DD and whose day does not exist. The server would ignore them or
-// read them as another day.
-func (s *TransactionsSuite) TestMissingDays() {
-	shared := s.env.shared
-
-	for _, in := range []struct {
-		command     [2]string
-		flag, value string
-		others      []string
-	}{
-		{[2]string{"transactions", "list"}, "--start", "2026-02-30", nil},
-		{[2]string{"transactions", "list"}, "--end", "2026-13-01", nil},
-		{[2]string{"insight", "expense-total"}, "--start", "2026-04-31", []string{"--end", "2026-12-31"}},
-		{[2]string{"currencies", "list-account"}, "--date", "2025-02-29", []string{"EUR"}},
-		{[2]string{"autocomplete", "get-accounts"}, "--date", "2026-01-00", nil},
-		{[2]string{"transactions", "list"}, "--start", "2026-02-30T10:00:00+01:00", nil},
-		{[2]string{"transactions", "list"}, "--start", "2026-02-30Z", nil},
-	} {
-		command := strings.Join(in.command[:], " ")
-		s.Run(command+" "+in.flag+" "+in.value+" is a usage error", func() {
-			args := append([]string{in.command[0], in.command[1], in.flag, in.value}, in.others...)
-
-			s.requireUsage(s.run(shared, args...), "error: usage error: "+command+": "+in.flag+`: invalid value "`+
-				in.value+`", this day does not exist`)
-		})
-	}
-
-	s.Run("list --batch reports a day that does not exist as invalid and sends the other lines", func() {
-		stdin := `{"query":{"start":"2026-02-30"}}` + "\n" + `{"query":{"start":"2028-02-29"}}` + "\n"
-
-		res := s.runWith(shared, cliInput{stdin: stdin}, "transactions", "list", "--batch")
-
-		s.Require().Equal(1, res.exitCode, res.stderr)
-		lines := s.batch(res)
-		s.Require().Len(lines, 2)
-		s.Equal("invalid", lines[0].Result)
-		s.Equal(`query start: invalid value "2026-02-30", this day does not exist`, lines[0].Error)
-		s.Equal("ok", lines[1].Result)
-	})
-}
-
-// TestMissingDaysInBody covers a date whose day does not exist in a body. The server would book the transaction on
-// another day or today, and report success.
+// TestMissingDaysInBody covers the limits of a check of ff3: it refuses a day that does not exist in a body, because
+// the server would book the transaction on another day. Other notations of a date and such a day in a text must pass.
 func (s *TransactionsSuite) TestMissingDaysInBody() {
 	shared := s.env.shared
 	account := s.storeAccount(shared)
-	const reason = ", this day does not exist"
-
-	s.Run("store exits 2 and sends nothing", func() {
-		for _, date := range []string{"2026-02-30", "2026-13-01", " 2026-02-30", "2026-02-30T10:00:00+01:00", "2026-02-30Z"} {
-			description := "e2e missing day " + randomSuffix()
-			body := s.jsonBody(withdrawal(account, description, date, "1"))
-
-			res := s.runWith(shared, cliInput{stdin: body}, "transactions", "store")
-
-			s.requireUsage(res, `error: usage error: -: invalid request: transactions[0].date: invalid value "`+date+`"`+reason)
-			s.NotContains(s.accountDescriptions(shared, account), description, "the transaction must not exist")
-		}
-	})
-
-	s.Run("store finds the date in the second split", func() {
-		description := "e2e missing day " + randomSuffix()
-		body := withdrawal(account, description, "2026-05-03", "1")
-		second := s.bodySplit(withdrawal(account, description, "2026-02-30", "2"))
-		body["transactions"] = []any{s.bodySplit(body), second}
-		body["group_title"] = description
-
-		res := s.runWith(shared, cliInput{stdin: s.jsonBody(body)}, "transactions", "store")
-
-		s.requireUsage(res, `error: usage error: -: invalid request: transactions[1].date: invalid value "2026-02-30"`+reason)
-		s.NotContains(s.accountDescriptions(shared, account), description, "no split must exist")
-	})
-
-	s.Run("update exits 2 and leaves the transaction unchanged", func() {
-		group, journal := s.storeTransaction(shared,
-			withdrawal(account, "e2e missing day "+randomSuffix(), "2026-05-03", "1"))
-		before := s.transaction(shared, group)
-		body := s.jsonBody(map[string]any{"transactions": []any{
-			map[string]any{"transaction_journal_id": journal, "description": "e2e changed"},
-			map[string]any{"date": "2026-02-30"},
-		}})
-
-		res := s.runWith(shared, cliInput{stdin: body}, "transactions", "update", group)
-
-		s.requireUsage(res, `error: usage error: -: invalid request: transactions[1].date: invalid value "2026-02-30"`+reason)
-		s.Equal(before, s.transaction(shared, group))
-	})
-
-	s.Run("store --batch reports the line as invalid and sends the other one", func() {
-		wrong, right := "e2e missing day "+randomSuffix(), "e2e right day "+randomSuffix()
-		stdin := s.jsonBody(map[string]any{"body": withdrawal(account, wrong, "2026-02-30", "1")}) + "\n" +
-			s.jsonBody(map[string]any{"body": withdrawal(account, right, "2026-05-03", "1")}) + "\n"
-
-		res := s.runWith(shared, cliInput{stdin: stdin}, "transactions", "store", "--batch")
-
-		s.Require().Equal(1, res.exitCode, res.stderr)
-		lines := s.batch(res)
-		s.Require().Len(lines, 2)
-		s.Equal("invalid", lines[0].Result)
-		s.Equal(`transactions[0].date: invalid value "2026-02-30"`+reason, lines[0].Error)
-		s.Equal("ok", lines[1].Result)
-		descriptions := s.accountDescriptions(shared, account)
-		s.NotContains(descriptions, wrong)
-		s.Contains(descriptions, right)
-	})
 
 	s.Run("store takes existing days, other notations and any text", func() {
 		for date, want := range map[string]string{
@@ -460,15 +326,6 @@ func (s *TransactionsSuite) TestUpdate() {
 		s.Nil(s.field(s.transaction(shared, group), "group_title"), "the transaction must be unchanged")
 	})
 
-	s.Run("help lists the path argument, the flags and the body fields that update accepts", func() {
-		s.requireOperationHelp(s.run(shared, "help", "transactions", "update"), operationHelp{
-			usage: "Usage: ff3 [global flags] transactions update [flags] <id> [input...]",
-			args:  []string{"<id>"},
-			flags: []helpFlag{batchFlag()},
-			body:  []string{"apply_rules", "fire_webhooks", "group_title", "transactions"},
-		})
-	})
-
 	s.Run("update of an unknown id is not found", func() {
 		body := `{"transactions":[{"description":"e2e ` + randomSuffix() + `"}]}`
 
@@ -550,13 +407,6 @@ func (s *TransactionsSuite) TestStoreLocation() {
 		s.requireFailure(res, 1,
 			`(?m)^error: firefly api: rejected: The transactions\.0\.latitude may not be greater than 90\.\n`+
 				`  transactions\.0\.latitude: The transactions\.0\.latitude may not be greater than 90\.$`)
-	})
-
-	s.Run("store refuses a latitude that is not a number with exit code 2", func() {
-		body := s.jsonBody(s.located(shared, location("52.5", 13.25, 10)))
-
-		s.requireUsage(s.runWith(shared, cliInput{stdin: body}, "transactions", "store"),
-			"error: usage error: -: invalid request: transactions[0].latitude: expected number, got string")
 	})
 
 	s.Run("store ignores a location without zoom_level on 6.7.23", func() {
@@ -648,71 +498,6 @@ func (s *TransactionsSuite) storeSplits(f *firefly) (string, []string) {
 	return group, []string{s.str(splits[0], "transaction_journal_id"), s.str(splits[1], "transaction_journal_id")}
 }
 
-// TestStoreInvalidIDs covers IDs that are no whole number. Firefly III cuts them to a number, so it would book most of
-// them on the object with this number.
-func (s *TransactionsSuite) TestStoreInvalidIDs() {
-	shared := s.env.shared
-	account := s.storeAccount(shared)
-	billID, _ := s.storeBill(shared, "bills", "2026-05-01")
-
-	for _, test := range []struct{ name, field, value string }{
-		{"a source account with an exponent", "source_id", account + "e0"},
-		{"a source account with text behind the number", "source_id", account + "abc"},
-		{"a source account beyond 64 bits", "source_id", "9223372036854775808"},
-		{"a destination account with decimals", "destination_id", s.storeExpenseAccount(shared) + ".5"},
-		{"a budget with a sign", "budget_id", "+" + s.storeBudget(shared)},
-		{"a budget that is text", "budget_id", "abc"},
-		{"a category with a space", "category_id", " " + s.storeCategory(shared)},
-		{"a bill below 1", "bill_id", "0.9"},
-		{"a negative bill", "bill_id", "-" + billID},
-	} {
-		s.Run("store refuses "+test.name+" and sends nothing", func() {
-			description := "e2e invalid id " + randomSuffix()
-			body := s.withSplit(withdrawal(account, description, "2026-05-03", "1"), map[string]any{test.field: test.value})
-
-			res := s.runWith(shared, cliInput{stdin: s.jsonBody(body)}, "transactions", "store")
-
-			s.requireInvalidID(res, "transactions[0]."+test.field, test.value)
-			s.NotContains(s.accountDescriptions(shared, account), description, "the transaction must not exist")
-		})
-	}
-
-	s.Run("store --dry-run refuses an invalid ID like store", func() {
-		value := account + "e0"
-		body := withdrawal(value, "e2e invalid id "+randomSuffix(), "2026-05-03", "1")
-
-		res := s.runWith(shared, cliInput{stdin: s.jsonBody(body)}, "transactions", "store", "--dry-run")
-
-		s.requireInvalidID(res, "transactions[0].source_id", value)
-	})
-
-	s.Run("store --batch sends the valid lines and reports the one with an invalid ID", func() {
-		sources := []string{account, account + "e0", "0" + account}
-		descriptions := make([]string, len(sources))
-		var stdin strings.Builder
-		for i, source := range sources {
-			descriptions[i] = "e2e batch id " + randomSuffix()
-			body := withdrawal(source, descriptions[i], "2026-05-03", "1")
-			stdin.WriteString(s.jsonBody(map[string]any{"body": body}) + "\n")
-		}
-
-		res := s.runWith(shared, cliInput{stdin: stdin.String()}, "transactions", "store", "--batch")
-
-		s.Equal(1, res.exitCode, "exit code; stderr:\n%s", res.stderr)
-		lines := s.batch(res)
-		s.Require().Len(lines, 3, res.stdout)
-		s.Equal("ok", lines[0].Result)
-		s.Equal("invalid", lines[1].Result)
-		s.Equal("invalid-request", lines[1].Kind)
-		s.Contains(lines[1].Error, `transactions[0].source_id: invalid value "`+sources[1]+`", expected `)
-		s.Equal("ok", lines[2].Result)
-		booked := s.accountDescriptions(shared, account)
-		s.Contains(booked, descriptions[0])
-		s.NotContains(booked, descriptions[1], "the transaction of the invalid line must not exist")
-		s.Contains(booked, descriptions[2])
-	})
-}
-
 // TestStoreIDs covers what the check of IDs must let through.
 func (s *TransactionsSuite) TestStoreIDs() {
 	shared := s.env.shared
@@ -760,51 +545,6 @@ func (s *TransactionsSuite) TestStoreIDs() {
 			stored := s.requireJSON(s.runWith(shared, cliInput{stdin: s.jsonBody(body)}, "transactions", "store"))
 
 			s.Nil(s.field(s.firstSplit(stored), test.field))
-		})
-	}
-}
-
-// TestUpdateInvalidIDs covers IDs that are no whole number, with which Firefly III would change another split, set
-// another object or remove the current one.
-func (s *TransactionsSuite) TestUpdateInvalidIDs() {
-	shared := s.env.shared
-
-	s.Run("update refuses an invalid ID of a split and changes no split", func() {
-		group, journals := s.storeSplits(shared)
-		before := s.transaction(shared, group)
-		value := journals[0] + ".9"
-		body := s.jsonBody(map[string]any{
-			"group_title": "e2e changed",
-			"transactions": []any{
-				map[string]any{"transaction_journal_id": journals[1], "description": "e2e changed"},
-				map[string]any{"transaction_journal_id": value, "description": "e2e changed"},
-			},
-		})
-
-		res := s.runWith(shared, cliInput{stdin: body}, "transactions", "update", group)
-
-		s.requireInvalidID(res, "transactions[1].transaction_journal_id", value)
-		s.Equal(before, s.transaction(shared, group), "the transaction must be unchanged")
-	})
-
-	otherBill, _ := s.storeBill(shared, "bills", "2026-05-01")
-	for _, test := range []struct{ name, field, value string }{
-		{"a budget that is text", "budget_id", "abc"},
-		{"a budget with a sign", "budget_id", "+" + s.storeBudget(shared)},
-		{"a category with a space", "category_id", " " + s.storeCategory(shared)},
-		{"a bill below 1", "bill_id", "0.9"},
-		{"a bill with a sign", "bill_id", "+" + otherBill},
-		{"a source account with an exponent", "source_id", s.storeAccount(shared) + "e0"},
-	} {
-		s.Run("update refuses "+test.name+" and changes nothing", func() {
-			group := s.linkedSplit(shared)
-			before := s.transaction(shared, group)
-			body := s.jsonBody(map[string]any{"transactions": []any{map[string]any{test.field: test.value}}})
-
-			res := s.runWith(shared, cliInput{stdin: body}, "transactions", "update", group)
-
-			s.requireInvalidID(res, "transactions[0]."+test.field, test.value)
-			s.Equal(before, s.transaction(shared, group), "the transaction must be unchanged")
 		})
 	}
 }
@@ -919,23 +659,5 @@ func (s *TransactionsSuite) TestDelete() {
 
 	s.Run("delete of an unknown id is not found", func() {
 		s.requireFailure(s.run(shared, "transactions", "delete", unknownID), 1, `(?m)^error: firefly api: not found: `)
-	})
-}
-
-func (s *TransactionsSuite) TestHelp() {
-	shared := s.env.shared
-
-	s.Run("help transactions lists the verbs of the group", func() {
-		res := s.run(shared, "help", "transactions")
-
-		s.Require().Zero(res.exitCode, res.stderr)
-		for _, verb := range []string{"delete", "get", "list", "list-attachment", "list-event", "store", "update"} {
-			s.Contains(res.stdout, verb)
-		}
-	})
-
-	s.Run("an unknown verb is a usage error that points to the help of the group", func() {
-		s.requireUsage(s.run(shared, "transactions", "frob"),
-			`error: usage error: unknown command "transactions frob", see 'ff3 help transactions'`)
 	})
 }

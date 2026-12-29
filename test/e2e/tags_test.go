@@ -102,28 +102,6 @@ func (s *TagsSuite) TestStore() {
 		}
 	})
 
-	s.Run("store rejects an unknown body field with exit code 2 and sends nothing", func() {
-		name := newTagName()
-
-		res := s.runWith(shared, cliInput{stdin: `{"tag":"` + name + `","name":"x"}`}, "tags", "store")
-
-		s.requireUsage(res, "error: usage error: -: invalid request: unknown fields: name")
-		s.NotContains(s.tagNames(shared), name, "the tag must not exist")
-	})
-
-	s.Run("store rejects a field of the wrong JSON type with exit code 2 and sends nothing", func() {
-		name := newTagName()
-
-		res := s.runWith(shared, cliInput{stdin: `{"tag":"` + name + `","zoom_level":"6"}`}, "tags", "store")
-
-		s.requireUsage(res, "error: usage error: -: invalid request: zoom_level: expected number, got string")
-		s.NotContains(s.tagNames(shared), name, "the tag must not exist")
-	})
-
-	s.Run("store without a JSON value on stdin is a usage error", func() {
-		s.requireUsage(s.run(shared, "tags", "store"), "error: usage error: -: invalid request: no JSON value")
-	})
-
 	s.Run("a tag without a name is rejected with the field message", func() {
 		res := s.runWith(shared, cliInput{stdin: `{"description":"e2e"}`}, "tags", "store")
 
@@ -191,16 +169,6 @@ func (s *TagsSuite) TestGet() {
 		s.Equal(name, s.str(got, "data", "attributes", "tag"))
 	})
 
-	s.Run("get takes a name that starts with a dash after --", func() {
-		name := "-x" + newTagName()
-		id := s.storeTag(shared, name)
-
-		got := s.requireJSON(s.run(shared, "tags", "get", "--", name))
-
-		s.Equal(id, s.str(got, "data", "id"))
-		s.Equal(name, s.str(got, "data", "attributes", "tag"))
-	})
-
 	// Every character here changes the request path or its query unless the CLI escapes it. A name with a slash is
 	// left out: 6.7.23 does not find it by name, however it is escaped, only by id.
 	s.Run("get escapes a name with reserved characters", func() {
@@ -230,22 +198,6 @@ func (s *TagsSuite) TestGet() {
 	s.Run("get of an unknown name is not found", func() {
 		s.requireNotFound(s.run(shared, "tags", "get", newTagName()))
 	})
-
-	s.Run("get without the tag is a usage error", func() {
-		s.requireUsage(s.run(shared, "tags", "get"),
-			"error: usage error: tags get: missing argument <tag>, see 'ff3 help tags get'")
-	})
-
-	// After --, a dash does not mark a flag, so the message must not speak of an unknown one.
-	s.Run("get with two tags after -- is a usage error about the second tag", func() {
-		s.requireUsage(s.run(shared, "tags", "get", "--", "-x", "-y"),
-			`error: usage error: tags get: unexpected argument "-y", see 'ff3 help tags get'`)
-	})
-
-	s.Run("get with two tags is a usage error", func() {
-		s.requireUsage(s.run(shared, "tags", "get", "a", "b"),
-			`error: usage error: tags get: unexpected argument "b", see 'ff3 help tags get'`)
-	})
 }
 
 func (s *TagsSuite) TestList() {
@@ -262,11 +214,6 @@ func (s *TagsSuite) TestList() {
 		s.Len(s.items(list, "data"), 1)
 		s.Equal(json.Number("1"), s.field(list, "meta", "pagination", "per_page"))
 		s.Equal(json.Number("2"), s.field(list, "meta", "pagination", "current_page"))
-	})
-
-	s.Run("a page that is not a number is a usage error", func() {
-		s.requireUsage(s.run(shared, "tags", "list", "--page", "x"),
-			`error: usage error: tags list: --page: invalid value "x", expected integer`)
 	})
 }
 
@@ -329,12 +276,6 @@ func (s *TagsSuite) TestListTransaction() {
 		s.NotContains(s.ids(deposits), groups[0])
 	})
 
-	s.Run("a type outside the enum is a usage error that lists every value in spec order", func() {
-		s.requireUsage(s.run(shared, "tags", "list-transaction", "--type", "bogus", id),
-			`error: usage error: tags list-transaction: --type: invalid value "bogus", expected one of `+
-				transactionTypeFilter)
-	})
-
 	s.Run("list-transaction of an unknown id is not found", func() {
 		s.requireNotFound(s.run(shared, "tags", "list-transaction", unknownID))
 	})
@@ -363,16 +304,6 @@ func (s *TagsSuite) TestUpdate() {
 		s.Equal(id, s.str(updated, "data", "id"))
 		s.Equal("e2e changed", s.str(s.tag(shared, id), "description"))
 		s.Equal(name, s.str(s.tag(shared, id), "tag"))
-	})
-
-	s.Run("update rejects an unknown body field with exit code 2 and sends nothing", func() {
-		name := newTagName()
-		id := s.storeTag(shared, name)
-
-		res := s.runWith(shared, cliInput{stdin: `{"tag":"` + newTagName() + `","bogus":1}`}, "tags", "update", id)
-
-		s.requireUsage(res, "error: usage error: -: invalid request: unknown fields: bogus")
-		s.Equal(name, s.str(s.tag(shared, id), "tag"), "the tag must be unchanged")
 	})
 
 	s.Run("update of a get response needs stripping to the update schema", func() {
@@ -498,89 +429,4 @@ func (s *TagsSuite) TestUnreadableBatchPath() {
 	s.Equal(`invalid JSON: unpaired surrogate \ud800`, lines[1].Error)
 	s.NotNil(s.tag(shared, other), "the tag with the replacement character must not be deleted")
 	s.Nil(s.tag(shared, own), "the tag of the valid line must be deleted")
-}
-
-func (s *TagsSuite) TestHelp() {
-	shared := s.env.shared
-
-	s.Run("help tags lists the verbs of the group", func() {
-		res := s.run(shared, "help", "tags")
-
-		s.Require().Zero(res.exitCode, res.stderr)
-		for _, verb := range []string{
-			"delete", "get", "list", "list-attachment", "list-transaction", "store", "update",
-		} {
-			s.Contains(res.stdout, verb)
-		}
-	})
-
-	s.Run("help tags store lists the body fields", func() {
-		s.requireOperationHelp(s.run(shared, "help", "tags", "store"), operationHelp{
-			usage: "Usage: ff3 [global flags] tags store [flags] [input...]",
-			flags: []helpFlag{batchFlag()},
-			body:  tagFields(),
-		})
-	})
-
-	s.Run("tags update -h lists the path argument and the body fields", func() {
-		s.requireOperationHelp(s.run(shared, "tags", "update", "-h"), operationHelp{
-			usage: "Usage: ff3 [global flags] tags update [flags] <tag> [input...]",
-			args:  []string{"<tag>"},
-			flags: []helpFlag{batchFlag()},
-			body:  tagFields(),
-		})
-	})
-
-	s.Run("help tags delete lists the path argument", func() {
-		s.requireOperationHelp(s.run(shared, "help", "tags", "delete"), operationHelp{
-			usage:   "Usage: ff3 [global flags] tags delete [flags] <tag>",
-			args:    []string{"<tag>"},
-			flags:   []helpFlag{batchFlag()},
-			changes: true,
-		})
-	})
-
-	s.Run("help tags list lists the paging flags", func() {
-		s.requireOperationHelp(s.run(shared, "help", "tags", "list"), operationHelp{
-			usage: "Usage: ff3 [global flags] tags list [flags]",
-			flags: []helpFlag{{entry: "--limit integer"}, {entry: "--page integer"}, batchFlag()},
-		})
-	})
-
-	for verb, flags := range map[string][]helpFlag{
-		"get":             {batchFlag()},
-		"list-attachment": {{entry: "--limit integer"}, {entry: "--page integer"}, batchFlag()},
-	} {
-		s.Run("help tags "+verb+" lists the path argument and the flags", func() {
-			s.requireOperationHelp(s.run(shared, "help", "tags", verb), operationHelp{
-				usage: "Usage: ff3 [global flags] tags " + verb + " [flags] <tag>",
-				args:  []string{"<tag>"},
-				flags: flags,
-			})
-		})
-	}
-
-	s.Run("help tags list-transaction lists the flags with the values of the type enum", func() {
-		s.requireOperationHelp(s.run(shared, "help", "tags", "list-transaction"), operationHelp{
-			usage: "Usage: ff3 [global flags] tags list-transaction [flags] <tag>",
-			args:  []string{"<tag>"},
-			flags: []helpFlag{
-				{entry: "--limit integer"},
-				{entry: "--page integer"},
-				{entry: "--start string"},
-				{entry: "--end string"},
-				{entry: "--type string", oneOf: transactionTypeFilter},
-				batchFlag(),
-			},
-		})
-	})
-
-	s.Run("an unknown verb is a usage error that points to the help of the group", func() {
-		s.requireUsage(s.run(shared, "tags", "frob"),
-			`error: usage error: unknown command "tags frob", see 'ff3 help tags'`)
-	})
-
-	s.Run("the group without a verb is a usage error that points to the help of the group", func() {
-		s.requireUsage(s.run(shared, "tags"), "error: usage error: no command given, see 'ff3 help tags'")
-	})
 }

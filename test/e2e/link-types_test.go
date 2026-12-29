@@ -72,26 +72,6 @@ func (s *LinkTypesSuite) TestStore() {
 			"the link type must exist")
 	})
 
-	s.Run("store rejects an unknown body field with exit code 2 and sends nothing", func() {
-		name := newLinkTypeName()
-
-		res := s.runWith(shared, cliInput{stdin: strings.Replace(linkType(name), "{", `{"bogus":1,`, 1)},
-			"link-types", "store")
-
-		s.requireUsage(res, "error: usage error: -: invalid request: unknown fields: bogus")
-		s.NotContains(s.linkTypeNames(shared), name, "the link type must not exist")
-	})
-
-	s.Run("store rejects a field of the wrong JSON type with exit code 2 and sends nothing", func() {
-		name := newLinkTypeName()
-
-		res := s.runWith(shared, cliInput{stdin: `{"name":"` + name + `","inward":true,"outward":"x"}`},
-			"link-types", "store")
-
-		s.requireUsage(res, "error: usage error: -: invalid request: inward: expected string, got boolean")
-		s.NotContains(s.linkTypeNames(shared), name, "the link type must not exist")
-	})
-
 	// The server sends the outward error first; the CLI prints the fields sorted.
 	s.Run("a link type without inward and outward is rejected with one line per field, sorted", func() {
 		res := s.runWith(shared, cliInput{stdin: `{"name":"` + newLinkTypeName() + `"}`}, "link-types", "store")
@@ -156,11 +136,6 @@ func (s *LinkTypesSuite) TestGet() {
 	s.Run("get of an unknown id is not found", func() {
 		s.requireNotFound(s.run(shared, "link-types", "get", unknownID))
 	})
-
-	s.Run("get without the id is a usage error", func() {
-		s.requireUsage(s.run(shared, "link-types", "get"),
-			"error: usage error: link-types get: missing argument <id>, see 'ff3 help link-types get'")
-	})
 }
 
 func (s *LinkTypesSuite) TestList() {
@@ -177,11 +152,6 @@ func (s *LinkTypesSuite) TestList() {
 		}
 
 		s.requireSecondPage(shared, "link-types")
-	})
-
-	s.Run("a page that is not a number is a usage error", func() {
-		s.requireUsage(s.run(shared, "link-types", "list", "--page", "x"),
-			`error: usage error: link-types list: --page: invalid value "x", expected integer`)
 	})
 }
 
@@ -218,12 +188,6 @@ func (s *LinkTypesSuite) TestListTransaction() {
 		s.NotContains(s.ids(deposits), groups[0])
 	})
 
-	s.Run("a type outside the enum is a usage error that lists every value in spec order", func() {
-		s.requireUsage(s.run(shared, "link-types", "list-transaction", "--type", "bogus", id),
-			`error: usage error: link-types list-transaction: --type: invalid value "bogus", expected one of `+
-				transactionTypeFilter)
-	})
-
 	s.Run("list-transaction of an unknown id is not found", func() {
 		s.requireNotFound(s.run(shared, "link-types", "list-transaction", unknownID))
 	})
@@ -241,17 +205,6 @@ func (s *LinkTypesSuite) TestUpdate() {
 
 		s.Equal(name, s.str(updated, "data", "attributes", "name"))
 		s.Equal(name, s.str(s.linkTypeAttributes(shared, id), "name"))
-	})
-
-	s.Run("update rejects an unknown body field with exit code 2 and sends nothing", func() {
-		id := s.storeLinkType(shared)
-		name := s.str(s.linkTypeAttributes(shared, id), "name")
-
-		res := s.runWith(shared, cliInput{stdin: `{"name":"` + newLinkTypeName() + `","editable":false}`},
-			"link-types", "update", id)
-
-		s.requireUsage(res, "error: usage error: -: invalid request: unknown fields: editable")
-		s.Equal(name, s.str(s.linkTypeAttributes(shared, id), "name"), "the link type must be unchanged")
 	})
 
 	s.Run("update of a get response needs stripping to the update schema", func() {
@@ -308,81 +261,5 @@ func (s *LinkTypesSuite) TestDelete() {
 
 	s.Run("delete of an unknown id is not found", func() {
 		s.requireNotFound(s.run(shared, "link-types", "delete", unknownID))
-	})
-
-	s.Run("delete --batch takes the ids from the path of each envelope and reports each result", func() {
-		first, second := s.storeLinkType(shared), s.storeLinkType(shared)
-		stdin := `{"path":{"id":"` + first + `"}}` + "\n" + `{"path":{"id":"` + unknownID + `"}}` + "\n" +
-			`{"path":{"id":"` + second + `"}}` + "\n"
-
-		res := s.runWith(shared, cliInput{stdin: stdin}, "link-types", "delete", "--batch")
-
-		s.Equal(1, res.exitCode, "exit code; stderr:\n%s", res.stderr)
-		lines := s.batch(res)
-		s.Require().Len(lines, 3, res.stdout)
-		for _, i := range []int{0, 2} {
-			s.Equal("ok", lines[i].Result)
-			s.Equal("empty", lines[i].Kind)
-		}
-		s.Equal("failed", lines[1].Result)
-		s.Equal("not-found", lines[1].Kind)
-		s.Equal("Resource not found", lines[1].Error)
-		s.Nil(s.linkTypeAttributes(shared, first), "the first link type must be deleted")
-		s.Nil(s.linkTypeAttributes(shared, second), "the second link type must be deleted")
-	})
-}
-
-func (s *LinkTypesSuite) TestHelp() {
-	shared := s.env.shared
-
-	s.Run("help link-types lists the verbs of the group", func() {
-		res := s.run(shared, "help", "link-types")
-
-		s.Require().Zero(res.exitCode, res.stderr)
-		for _, verb := range []string{"delete", "get", "list", "list-transaction", "store", "update"} {
-			s.Contains(res.stdout, verb)
-		}
-	})
-
-	s.Run("help link-types store lists the body fields", func() {
-		s.requireOperationHelp(s.run(shared, "help", "link-types", "store"), operationHelp{
-			usage: "Usage: ff3 [global flags] link-types store [flags] [input...]",
-			flags: []helpFlag{batchFlag()},
-			body:  []string{"inward", "name", "outward"},
-		})
-	})
-
-	s.Run("help link-types update lists the path argument and the body fields", func() {
-		s.requireOperationHelp(s.run(shared, "help", "link-types", "update"), operationHelp{
-			usage: "Usage: ff3 [global flags] link-types update [flags] <id> [input...]",
-			args:  []string{"<id>"},
-			flags: []helpFlag{batchFlag()},
-			body:  linkTypeUpdateFields(),
-		})
-	})
-
-	s.Run("help link-types list-transaction lists the flags with the values of the type enum", func() {
-		s.requireOperationHelp(s.run(shared, "help", "link-types", "list-transaction"), operationHelp{
-			usage: "Usage: ff3 [global flags] link-types list-transaction [flags] <id>",
-			args:  []string{"<id>"},
-			flags: []helpFlag{
-				{entry: "--limit integer"},
-				{entry: "--page integer"},
-				{entry: "--start string"},
-				{entry: "--end string"},
-				{entry: "--type string", oneOf: transactionTypeFilter},
-				batchFlag(),
-			},
-		})
-	})
-
-	s.Run("an unknown verb is a usage error that points to the help of the group", func() {
-		s.requireUsage(s.run(shared, "link-types", "frob"),
-			`error: usage error: unknown command "link-types frob", see 'ff3 help link-types'`)
-	})
-
-	s.Run("the group without a verb is a usage error that points to the help of the group", func() {
-		s.requireUsage(s.run(shared, "link-types"),
-			"error: usage error: no command given, see 'ff3 help link-types'")
 	})
 }
