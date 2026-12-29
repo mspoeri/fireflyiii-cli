@@ -211,26 +211,12 @@ func (s *CLISuite) TestGroupHelp() {
 	})
 }
 
-func (s *CLISuite) TestOperationSpec() {
-	for name, in := range map[string]struct {
-		body    cli.BodyKind
-		results []cli.ResultKind
-		want    bool
-	}{
-		"JSON in and out":   {cli.BodyJSON, []cli.ResultKind{cli.ResultJSON}, true},
-		"nothing":           {cli.BodyNone, []cli.ResultKind{cli.ResultEmpty}, true},
-		"upload":            {cli.BodyBinary, []cli.ResultKind{cli.ResultEmpty}, false},
-		"download":          {cli.BodyNone, []cli.ResultKind{cli.ResultBinary}, false},
-		"JSON or form text": {cli.BodyNone, []cli.ResultKind{cli.ResultBinary, cli.ResultJSON}, true},
-	} {
-		s.Run("batch mode: "+name, func() {
-			s.Equal(in.want, (&cli.OperationSpec{Body: in.body, Results: in.results}).Batch())
-		})
-	}
-}
-
-func (s *CLISuite) TestTool() {
-	s.False((&cli.OperationSpec{Tool: true, Results: []cli.ResultKind{cli.ResultJSON}}).Batch(), "no batch mode")
+func (s *CLISuite) TestBatch() {
+	s.True((&cli.OperationSpec{}).Batch())
+	s.True((&cli.OperationSpec{Body: cli.BodyJSON}).Batch())
+	s.False((&cli.OperationSpec{Body: cli.BodyBinary}).Batch(), "an upload")
+	s.False((&cli.OperationSpec{BytesOnly: true}).Batch(), "a download")
+	s.False((&cli.OperationSpec{Tool: true}).Batch())
 }
 
 func (s *CLISuite) TestShownArg() {

@@ -1,7 +1,5 @@
 package cli
 
-import "slices"
-
 // The types of this file carry the operations of a command group, `ff3 <group> <verb>`, between the packages that
 // describe them, parse their arguments and run them. They hold data only; flags are parsed in the configuration
 // package.
@@ -30,16 +28,6 @@ const (
 	BodyJSON
 	// BodyBinary takes one input of raw bytes.
 	BodyBinary
-)
-
-// ResultKind says what an operation writes to standard output.
-type ResultKind int
-
-// The result kinds.
-const (
-	ResultEmpty ResultKind = iota
-	ResultJSON
-	ResultBinary
 )
 
 // ArgSpec describes a mandatory positional argument.
@@ -84,7 +72,8 @@ type OperationSpec struct {
 	BodyShape string
 	// BatchExample is an input line for the batch mode, for the help; empty without a batch mode.
 	BatchExample string
-	Results      []ResultKind
+	// BytesOnly tells that the answer is raw bytes, which do not fit into a line of JSON.
+	BytesOnly bool
 	// Changes tells whether the operation changes something, so that it has a dry run.
 	Changes bool
 	// Paged tells whether the operation answers with one page of a list, so that it can read all of them.
@@ -97,12 +86,9 @@ type OperationSpec struct {
 	Tool bool
 }
 
-// Batch reports whether the operation has a batch mode: it is no tool, and its body and its results fit into lines of
+// Batch reports whether the operation has a batch mode: it is no tool, and its body and its answer fit into lines of
 // JSON.
-func (s *OperationSpec) Batch() bool {
-	return !s.Tool && s.Body != BodyBinary &&
-		(!slices.Contains(s.Results, ResultBinary) || slices.Contains(s.Results, ResultJSON))
-}
+func (s *OperationSpec) Batch() bool { return !s.Tool && s.Body != BodyBinary && !s.BytesOnly }
 
 // Invocation is one run of an operation as given on the command line.
 type Invocation struct {

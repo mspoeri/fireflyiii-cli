@@ -26,23 +26,22 @@ func operationSpecs() []cli.OperationSpec {
 				{Flag: "type", Name: "type", Kind: cli.ParamString, Type: "string", Enum: []string{"all", "asset"}},
 			},
 			BatchExample: `{"query":{"limit":10}}`,
-			Results:      []cli.ResultKind{cli.ResultJSON},
 		},
 		{
 			Group: "accounts", Verb: "update", Summary: "Update existing account.",
 			Args: []cli.ArgSpec{{Name: "id", Usage: "The ID of the account."}},
 			Body: cli.BodyJSON, BodyFields: []string{"active", "name"},
 			BodyRequired: []string{"name"}, BatchExample: `{"path":{"id":"1"},"body":{"name":"x"}}`,
-			Results: []cli.ResultKind{cli.ResultJSON}, Changes: true,
+			Changes: true,
 		},
 		{
 			Group: "accounts", Verb: "write", Summary: "No real operation: a JSON body, a flag and bytes as its answer.",
 			Params: []cli.ParamSpec{{Flag: "limit", Name: "limit", Type: "integer", Required: true}},
-			Body:   cli.BodyJSON, Results: []cli.ResultKind{cli.ResultBinary},
+			Body:   cli.BodyJSON, BytesOnly: true,
 		},
 		{
 			Group: "attachments", Verb: "upload", Summary: "Upload an attachment.",
-			Args: []cli.ArgSpec{{Name: "id"}}, Body: cli.BodyBinary, Results: []cli.ResultKind{cli.ResultEmpty},
+			Args: []cli.ArgSpec{{Name: "id"}}, Body: cli.BodyBinary,
 			Changes: true,
 		},
 		{
@@ -54,14 +53,13 @@ func operationSpecs() []cli.OperationSpec {
 				{Flag: "search-limit", Name: "search_limit", Type: "string", Enum: []string{"a", "b"}},
 			},
 			BatchExample: `{"query":{"start":"a<b","end":"c"}}`,
-			Results:      []cli.ResultKind{cli.ResultJSON},
 		},
 		{
 			Group: "tags", Verb: "list", Summary: "List all tags.", Args: []cli.ArgSpec{{Name: "id"}},
 			Params: []cli.ParamSpec{
 				{Flag: "limit", Name: "limit", Type: "integer"}, {Flag: "page", Name: "page", Type: "integer"},
 			},
-			Results: []cli.ResultKind{cli.ResultJSON}, Paged: true,
+			Paged: true,
 		},
 		{
 			Group: "data", Verb: "destroy", Summary: "Destroy data.",
@@ -69,7 +67,7 @@ func operationSpecs() []cli.OperationSpec {
 				Flag: "objects", Name: "objects", Type: "string", Required: true, Usage: "What.",
 			}},
 			BatchExample: `{"query":{"objects":"tags"}}`,
-			Results:      []cli.ResultKind{cli.ResultEmpty}, Changes: true, Confirm: true,
+			Changes:      true, Confirm: true,
 		},
 		{
 			Group: "tools", Verb: "join", Summary: "Join two things.",

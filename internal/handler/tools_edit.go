@@ -51,7 +51,6 @@ func editTransactionsSpec() cli.OperationSpec {
 			text(flagAppendNote, "A text to add to the note as a new paragraph, unless it is the last one already.",
 				cli.ParamString),
 		},
-		Results: []cli.ResultKind{cli.ResultJSON},
 		Changes: true,
 	}
 }

@@ -35,6 +35,8 @@ func fireflySpec(operation *port.FireflyOperation) cli.OperationSpec {
 		Changes:      operation.Changes,
 		Paged:        operation.Paged,
 		Confirm:      slices.Contains(confirmedOperations(), operation.ID),
+		BytesOnly: slices.Contains(operation.Results, port.ResultBinary) &&
+			!slices.Contains(operation.Results, port.ResultJSON),
 	}
 	if operation.Body == port.BodyJSON {
 		spec.BodyFields, spec.BodyShape = fieldNames(operation.BodyFields), bodyShape(operation.BodyFields)
@@ -44,9 +46,6 @@ func fireflySpec(operation *port.FireflyOperation) cli.OperationSpec {
 	}
 	for i := range operation.Params {
 		spec.Params = append(spec.Params, paramSpec(&operation.Params[i]))
-	}
-	for _, kind := range operation.Results {
-		spec.Results = append(spec.Results, resultKind(kind))
 	}
 	if spec.Batch() {
 		spec.BatchExample = exampleLine(operation, spec.Confirm)
@@ -99,17 +98,6 @@ func bodyKind(kind port.BodyKind) cli.BodyKind {
 		return cli.BodyBinary
 	default:
 		return cli.BodyNone
-	}
-}
-
-func resultKind(kind port.ResultKind) cli.ResultKind {
-	switch kind {
-	case port.ResultJSON:
-		return cli.ResultJSON
-	case port.ResultBinary:
-		return cli.ResultBinary
-	default:
-		return cli.ResultEmpty
 	}
 }
 
