@@ -15,7 +15,7 @@ make hooks                        # once per clone: activates the pre-commit hoo
 make build                        # build/bin/ff3
 make unit-test integration-test   # fast, without Docker
 make lint
-make docker e2e-test              # builds the image and tests it against a real Firefly III, about 20 minutes
+make docker e2e-test              # builds the image and tests it against a real Firefly III, takes several minutes
 ```
 
 `make help` lists all targets.
@@ -38,7 +38,15 @@ make firefly-down                 # removes it with all its data
 | --- | --- | --- |
 | Unit | Single packages against fakes | Every rule and every error text; the names of the commands; the effect of every overlay action |
 | Integration | The program or `RunCLI` against local servers that the test controls | The request, the help and `--print-fields` of every operation; signals, pipes, exit codes; servers that fail or stall |
-| End-to-end | The container image against a real Firefly III | That the commands work, and that the server still behaves as expected |
+| End-to-end | The container image against a real Firefly III | That the main journeys work, and that the server behaves as `ff3` expects |
+
+A new test belongs in the lowest of these classes in which it can still fail for its reason:
+
+- Unit: the reason lies in one package. Everything else is a fake.
+- Integration: the reason lies in how the layers work together, or in the process itself: signals, pipes, exit codes.
+- End-to-end: a main journey, or a reason that only the container image or the real server can show. Examples are the
+  text of an error of the server, a filter that it applies, or a field that it ignores. A usage error, a help text or a
+  refused input needs no end-to-end test, because `ff3` ends there without the server.
 
 ### Mutation tests
 
@@ -110,8 +118,7 @@ All suites share one instance and one user, so a test must not notice the others
 - Create webhooks as inactive, or with a local address that refuses the connection. Firefly III really sends them.
 
 A test of a command that changes the whole instance, such as `data destroy`, `cron get` or `currencies set-primary`,
-needs an instance of its own: `fresh(t)`. Search for `fresh(` to see which ones do. The usage errors of such a command
-are tested there too, because a command that wrongly sends a request must not hurt another test.
+needs an instance of its own: `fresh(t)`. Search for `fresh(` to see which ones do.
 
 Some objects have no `store` command in a group of their own:
 
