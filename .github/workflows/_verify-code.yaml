@@ -54,10 +54,6 @@ jobs:
           cache: test
       - name: Run Unit Tests
         run: make unit-test
-      - name: Coverage per Function
-        # Also if the coverage is below the threshold; the profile does not exist if a test failed
-        if: ${{ !cancelled() && hashFiles('build/reports/unit-coverage.out') != '' }}
-        run: make --silent coverage > build/reports/unit-coverage.txt
       - name: Upload Unit Test Reports
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
