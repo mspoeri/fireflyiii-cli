@@ -142,10 +142,11 @@ $ echo '{"nmae": "Food"}' | ff3 categories store
 error: usage error: -: invalid request: unknown fields: nmae
 ```
 
-A date whose day does not exist, such as `2026-02-30`, is also reported by `ff3` before anything is sent. Missing fields
-and duplicate names are reported by Firefly III, except for a missing `role` or `blocked` in [`users update`](#users) and
-a missing `data` in `preferences store`, which `ff3` reports. If Firefly III refuses one of several files, `ff3` stops
-there: the files before it have been created, the files after it have not been sent.
+A date whose day does not exist, such as `2026-02-30`, is also reported by `ff3` before anything is sent. Firefly III
+reports duplicate names and most missing fields. `ff3` itself reports a few
+[missing fields](reference.md#accepted-fields), such as `role` and `blocked` in [`users update`](#users). If Firefly III
+refuses one of several files, `ff3` stops there: the files before it have been created, the files after it have not been
+sent.
 
 ## Change entries
 

@@ -3,6 +3,8 @@
 package firefly
 
 import (
+	"slices"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/suite"
@@ -127,4 +129,43 @@ func (s *ContentSuite) TestFailingSearch() {
 		fullText(search("type:x created_on:2026-01-31")))
 	s.Require().NoError(search("type:x created_at_on:2026-01-31"))
 	s.Require().NoError(validate("searchAccounts", "created_on:2026-01-31"), "text without operators")
+}
+
+func (s *ContentSuite) TestRuleValues() {
+	const (
+		action  = `value is missing, and Firefly III fails without it; send "value": "" if the action needs none`
+		trigger = `value is missing, and Firefly III fails without it; send "value": "true" if the trigger needs none`
+	)
+	update := []string{"1"}
+
+	body := `{"actions":[{"type":"set_category","value":"x"},{"type":"clear_category"}]}`
+	s.check("storeRule", nil, body, "actions[1]: "+action)
+	s.check("updateRule", update, body, "actions[1]: "+action)
+	// The server reports the missing value of the other types, and a missing type.
+	for _, item := range []string{
+		`{"type":"clear_category","value":""}`, `{"type":"clear_category","value":null}`, `{"type":"set_category"}`, `{}`,
+	} {
+		s.check("storeRule", nil, `{"actions":[`+item+`]}`, "")
+		s.check("updateRule", update, `{"actions":[`+item+`]}`, "")
+	}
+
+	body = `{"triggers":[{"type":"has_no_category","value":"true"},{"type":"has_no_category"}]}`
+	s.check("storeRule", nil, body, "")
+	s.check("updateRule", update, body, "triggers[1]: "+trigger)
+	for _, triggers := range []string{`[{"type":"has_no_category","value":null}]`, `[{}]`, `[]`, `null`} {
+		s.check("updateRule", update, `{"triggers":`+triggers+`}`, "")
+	}
+}
+
+func (s *ContentSuite) TestUncheckedActions() {
+	types := strings.Fields(uncheckedActions)
+
+	s.Len(types, 7)
+	s.True(slices.IsSorted(types), "sorted, so that a new name has one place")
+	for _, kind := range types {
+		s.check("storeRule", nil, `{"actions":[{"type":"`+kind+`","value":""}]}`, "") // the enum has the type
+		s.Require().Error(s.api.Validate(port.FireflyRequest{
+			OperationID: "storeRule", JSON: []byte(`{"actions":[{"type":"` + kind + `"}]}`),
+		}), kind)
+	}
 }

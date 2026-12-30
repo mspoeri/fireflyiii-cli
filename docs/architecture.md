@@ -500,6 +500,7 @@ effect:
 | Body fields and keys of a map with the format `date` or `date-time` | A day that does not exist, with or without a time | The server would book a transaction of 2026-13-01 on today |
 | Body fields | Missing, if the overlay lists them under [`x-ff3-required`](firefly-iii-api.md#required-body-fields) | Their values are lost without an error: an update of a user without `role` removes the role |
 | Splits in `transactions store` and `transactions update` | A part of `latitude`, `longitude` and `zoom_level` | A new split gets no location, without an error. For an existing one, the answer is a server error |
+| Actions in `rules store` and `rules update`, triggers in `rules update` | No `value`, unless the server reports that itself | The answer is a server error that does not name the item |
 | `data` in `preferences store` | `null` and a text without visible characters | The server deletes the preference of that name and reports success |
 
 - Except for the cases in the table, `null` is accepted in every field, but not as the whole body, and an ID in a body

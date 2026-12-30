@@ -3,13 +3,28 @@ package firefly
 import (
 	"encoding/json"
 	"reflect"
+	"slices"
 	"strings"
 
 	"github.com/mspoeri/fireflyiii-cli/internal/port"
 )
 
-// storeTransactionOperation creates a transaction, see [partOfNewLocation].
-const storeTransactionOperation = "storeTransaction"
+// The operations whose bodies have checks of their own, besides those with a name elsewhere.
+const (
+	storeTransactionOperation = "storeTransaction"
+	storeRuleOperation        = "storeRule"
+	updateRuleOperation       = "updateRule"
+)
+
+// uncheckedActions holds the types of rule actions whose value Firefly III 6.7.25 reads although it does not require
+// it, separated by white space: the types of the API description that config/firefly.php has in rule-actions, but not
+// in context-rule-actions. For those in both, the server reports a missing value itself.
+const uncheckedActions = `
+clear_budget clear_category clear_notes convert_deposit convert_withdrawal delete_transaction remove_all_tags
+`
+
+// keyValue is the field for the value of an action or a trigger.
+const keyValue = "value"
 
 // The fields for the location of a split.
 const (
@@ -37,6 +52,13 @@ func checkContent(operationID string, body json.RawMessage) error {
 		reason = eachItem(body, keyTransactions, partOfNewLocation)
 	case port.OperationUpdateTransaction:
 		reason = partOfUpdatedLocation(body)
+	case storeRuleOperation:
+		reason = eachItem(body, "actions", valuelessAction)
+	case updateRuleOperation:
+		reason = eachItem(body, "actions", valuelessAction)
+		if reason == "" {
+			reason = eachItem(body, "triggers", valuelessTrigger)
+		}
 	case storePreferenceOperation:
 		reason = emptyPreference(body)
 	default: // nothing to check
@@ -144,4 +166,25 @@ func emptyPreference(body json.RawMessage) string {
 	}
 
 	return "data: empty value; send a value, because Firefly III stores none and can delete the preference"
+}
+
+// valuelessAction refuses an action without a value if Firefly III would fail on it. A value of null passes: it is
+// stored as an empty one.
+func valuelessAction(action object) string {
+	kind, _ := action.text(keyType)
+	if action.get(keyValue) != nil || !slices.Contains(strings.Fields(uncheckedActions), kind) {
+		return ""
+	}
+
+	return `value is missing, and Firefly III fails without it; send "value": "" if the action needs none`
+}
+
+// valuelessTrigger refuses a trigger without a value in an update, on which Firefly III fails whatever its type is. It
+// reports a missing type itself, and a new rule can have triggers without a value.
+func valuelessTrigger(trigger object) string {
+	if trigger.get(keyValue) != nil || !trigger.has(keyType) {
+		return ""
+	}
+
+	return `value is missing, and Firefly III fails without it; send "value": "true" if the trigger needs none`
 }
