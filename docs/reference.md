@@ -39,6 +39,7 @@ one entry: `accounts list-transaction 1` lists the transactions of account 1.
 - A date in a flag or an argument is a day that exists, written as `YYYY-MM-DD`. `ff3` refuses anything else, such as
   `tomorrow` or a date with a time. The shell can [calculate a date](scripting.md#read-values). A date in a JSON body can
   have a time.
+- `--start` must not be later than `--end`.
 - An empty value such as `--start ''`, or one of only spaces, is an error, because Firefly III would ignore the
   filter.
 

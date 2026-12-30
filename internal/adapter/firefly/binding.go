@@ -53,9 +53,15 @@ func (b *binding) bindPath(values []string) error {
 	return nil
 }
 
+// The names of the query parameters for the two days of a period.
+const (
+	paramStart = "start"
+	paramEnd   = "end"
+)
+
 // bindQuery parses the query values into the Params struct: first the names and the presence of the required
-// parameters, then the values in spec order. A parameter that is not given gets its value from queryDefault, if it has
-// one.
+// parameters, then the values in spec order, and then the period. A parameter that is not given gets its value from
+// queryDefault, if it has one.
 func (b *binding) bindQuery(query map[string][]string) error {
 	if err := b.checkQueryNames(query); err != nil {
 		return err
@@ -79,7 +85,18 @@ func (b *binding) bindQuery(query map[string][]string) error {
 		}
 	}
 
-	return nil
+	return reversedPeriod(query)
+}
+
+// reversedPeriod refuses a start later than the end. Some lists of Firefly III 6.7.25 swap the two dates, others return
+// nothing. Both values are bound, so each one is a day YYYY-MM-DD, and their texts sort like the days.
+func reversedPeriod(query map[string][]string) error {
+	start, end := strings.Join(query[paramStart], ""), strings.Join(query[paramEnd], "")
+	if end == "" || start <= end {
+		return nil
+	}
+
+	return &port.InvalidRequestError{Param: paramStart, Reason: start + " is later than the end " + end}
 }
 
 func (b *binding) checkQueryNames(query map[string][]string) error {

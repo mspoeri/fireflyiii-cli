@@ -72,7 +72,7 @@ func paramExample(param client.QueryMeta, kind port.ValueKind, changes bool) str
 // ones, or one other if there are none. A start and an end go together, because most operations need both or none, and
 // are the last choice.
 func keepExampleParams(params []port.FireflyParam) {
-	isPeriod := func(p port.FireflyParam) bool { return p.Name == "start" || p.Name == "end" }
+	isPeriod := func(p port.FireflyParam) bool { return p.Name == paramStart || p.Name == paramEnd }
 	keep := func(p port.FireflyParam) bool { return p.Required }
 	if !slices.ContainsFunc(params, keep) {
 		keep = isPeriod
@@ -128,7 +128,7 @@ func exampleOfType(word string) string {
 
 // exampleDate returns a date for the field called name, so that a period does not end before it starts.
 func exampleDate(name string) string {
-	if name == "start" {
+	if name == paramStart {
 		return "2026-01-01"
 	}
 

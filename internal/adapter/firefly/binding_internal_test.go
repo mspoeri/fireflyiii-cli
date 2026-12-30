@@ -53,6 +53,43 @@ func (s *BindingSuite) TestPath() {
 	})
 }
 
+// TestPeriod goes through every operation with a period, so that none has other names or a date with a time.
+func (s *BindingSuite) TestPeriod() {
+	both := 0
+	for id, create := range client.Bindings() {
+		has := func(name string) bool {
+			return slices.ContainsFunc(create().Meta.Query, func(p client.QueryMeta) bool { return p.Name == name })
+		}
+		if !has("start") || !has("end") {
+			continue
+		}
+		both++
+		bind := func(start, end string) error {
+			query := map[string][]string{"start": {start}, "end": {end}}
+			for _, param := range create().Meta.Query {
+				if param.Required && query[param.Name] == nil {
+					query[param.Name] = []string{param.Enum[0]}
+				}
+			}
+			b := binding(create())
+
+			return b.bindQuery(query)
+		}
+
+		s.Require().NoError(bind("2026-01-31", "2026-02-01"), id)
+		s.Require().NoError(bind("2026-01-31", "2026-01-31"), id)
+		err := bind("2026-02-01", "2026-01-31")
+		s.Require().ErrorIs(err, port.ErrInvalidRequest, id)
+		s.Equal("invalid request: query start: 2026-02-01 is later than the end 2026-01-31", fullText(err), id)
+	}
+	s.Greater(both, 50)
+
+	for _, query := range []map[string][]string{{"start": {"2026-01-31"}}, {"end": {"2026-01-31"}}} {
+		b := binding(client.Bindings()["listTransaction"]())
+		s.Require().NoError(b.bindQuery(query))
+	}
+}
+
 func (s *BindingSuite) TestQuery() {
 	period := map[string][]string{"start": {"2026-01-01"}, "end": {"2026-01-31"}}
 	for name, in := range map[string]struct {
