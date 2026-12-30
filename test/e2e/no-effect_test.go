@@ -12,7 +12,7 @@ import (
 )
 
 // NoEffectSuite covers the body fields and query flags that the spec or an earlier overlay offered and that Firefly III
-// 6.7.23 accepts without any effect. ff3 does not have them, so that it refuses them instead of reporting success.
+// 6.7.25 accepts without any effect. ff3 does not have them, so that it refuses them instead of reporting success.
 // The tests check through the API, not through ff3, that the server still ignores them: when one fails, a new version
 // of the server reads the field, and ff3 can offer it again.
 //

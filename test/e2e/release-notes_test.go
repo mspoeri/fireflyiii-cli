@@ -3,7 +3,7 @@
 package e2e_test
 
 const (
-	// releaseNotesVersion is a version whose release notes ship with the image of Firefly III 6.7.23.
+	// releaseNotesVersion is a version whose release notes ship with the image of Firefly III 6.7.25.
 	releaseNotesVersion = "6.7.8"
 	// releaseNotesHeading is the first line of its release notes.
 	releaseNotesHeading = "Important new stuff"

@@ -50,7 +50,7 @@ type export struct {
 	store func(f *firefly) (string, map[string]string)
 }
 
-// exports returns the exports without filters except export-piggies, which 6.7.23 cannot answer (see TestMutations).
+// exports returns the exports without filters except export-piggies, which 6.7.25 cannot answer (see TestMutations).
 func (s *groupSuite) exports() []export {
 	exportBill := func(group string) func(f *firefly) (string, map[string]string) {
 		return func(f *firefly) (string, map[string]string) {
@@ -123,7 +123,7 @@ func (s *groupSuite) exports() []export {
 			header: "user_id,rule_id,row_contains,created_at,updated_at,group_id,title,description,order,active," +
 				"stop_processing,strict,trigger_type,trigger_value,trigger_order,trigger_active," +
 				"trigger_stop_processing,action_type,action_value,action_order,action_active,action_stop_processing",
-			// 6.7.23 shifts the columns after group_id: title holds the title of the group, description the title of
+			// 6.7.25 shifts the columns after group_id: title holds the title of the group, description the title of
 			// the rule. Only the columns before that are asserted.
 			store: func(f *firefly) (string, map[string]string) {
 				group := s.storeRuleGroup(f)
@@ -160,7 +160,7 @@ func (s *groupSuite) requireCSV(res dockerResult, header string) [][]string {
 	line, _, _ := strings.Cut(res.stdout, "\n")
 	s.Require().Equal(header, line, "header line")
 	reader := csv.NewReader(strings.NewReader(res.stdout))
-	// 6.7.23 writes some rows with fewer fields than the header, such as those of transactions and recurrences.
+	// 6.7.25 writes some rows with fewer fields than the header, such as those of transactions and recurrences.
 	reader.FieldsPerRecord = -1
 	rows, err := reader.ReadAll()
 	s.Require().NoError(err, "parse CSV:\n%s", res.stdout)
@@ -365,7 +365,7 @@ func (s *DataSuite) TestMutations() {
 		s.requireSameBytes(fresh, "piggy-banks", res)
 	})
 
-	// Upstream bug: 6.7.23 reads the account of a piggy bank, which has several, and answers 500.
+	// Upstream bug: 6.7.25 reads the account of a piggy bank, which has several, and answers 500.
 	// If a later image fixes it, this test fails and is changed to a row like in TestExports.
 	s.Run("export-piggies with a piggy bank is a server error", func() {
 		s.storePiggyBank(fresh, s.storeAccount(fresh))

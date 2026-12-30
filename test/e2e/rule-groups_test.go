@@ -193,7 +193,7 @@ func (s *RuleGroupsSuite) TestDelete() {
 }
 
 // TestTest only reads: `rule-groups test` lists the journals the rules of a group would change, without changing
-// them. 6.7.23 puts all results on one page, so the command has no paging flags.
+// them. 6.7.25 puts all results on one page, so the command has no paging flags.
 func (s *RuleGroupsSuite) TestTest() {
 	shared := s.env.shared
 	match := s.matched(shared, "2026-07-21")

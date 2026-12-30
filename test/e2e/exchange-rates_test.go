@@ -220,7 +220,7 @@ func (s *ExchangeRatesSuite) TestDeletePair() {
 }
 
 // TestOnDate covers the three operations on {from}/{to}/{date}. They find the rate of the pair on that date only on
-// PostgreSQL: Firefly III 6.7.23 looks it up with `where('date', 'Y-m-d')`, which never matches the 'Y-m-d H:i:s' text
+// PostgreSQL: Firefly III 6.7.25 looks it up with `where('date', 'Y-m-d')`, which never matches the 'Y-m-d H:i:s' text
 // that SQLite stores. The harness runs PostgreSQL for this reason.
 func (s *ExchangeRatesSuite) TestOnDate() {
 	shared := s.env.shared

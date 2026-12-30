@@ -115,7 +115,7 @@ func (s *TagsSuite) TestGet() {
 	})
 
 	// Every character here changes the request path or its query unless the CLI escapes it. A name with a slash is
-	// left out: 6.7.23 does not find it by name, however it is escaped, only by id.
+	// left out: 6.7.25 does not find it by name, however it is escaped, only by id.
 	s.Run("get escapes a name with reserved characters", func() {
 		name := newTagName() + " a?b#c %2F&+=ü"
 		id := s.storeTag(shared, name)

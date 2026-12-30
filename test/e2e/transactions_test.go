@@ -349,7 +349,7 @@ func (s *TransactionsSuite) TestStoreLocation() {
 				`  transactions\.0\.latitude: The transactions\.0\.latitude may not be greater than 90\.$`)
 	})
 
-	s.Run("store ignores a location without zoom_level on 6.7.23", func() {
+	s.Run("store ignores a location without zoom_level on 6.7.25", func() {
 		body := s.jsonBody(s.located(shared, map[string]any{"latitude": 52.5, "longitude": 13.25}))
 
 		stored := s.requireJSON(s.runWith(shared, cliInput{stdin: body}, "transactions", "store"))
@@ -374,7 +374,7 @@ func (s *TransactionsSuite) TestUpdateLocation() {
 		"changes a location":          {stored: second, fields: changed, want: changed},
 		"with null values removes it": {stored: second, fields: none, want: none},
 		"without the fields keeps it": {stored: second, fields: nil, want: second},
-		"does not check the range on 6.7.23": {
+		"does not check the range on 6.7.25": {
 			stored: second, fields: location(json.Number("91"), json.Number("181"), json.Number("7")),
 			want: location(json.Number("91"), json.Number("181"), json.Number("7")),
 		},
@@ -394,7 +394,7 @@ func (s *TransactionsSuite) TestUpdateLocation() {
 		})
 	}
 
-	s.Run("update with a part of the location is a server error on 6.7.23 and keeps it", func() {
+	s.Run("update with a part of the location is a server error on 6.7.25 and keeps it", func() {
 		for _, field := range []string{"latitude", "zoom_level"} {
 			id, journals := s.storeLocated(shared, first)
 			body := s.jsonBody(map[string]any{"transactions": []any{

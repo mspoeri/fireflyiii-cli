@@ -7,14 +7,14 @@ import (
 	"github.com/mspoeri/fireflyiii-cli/internal/port"
 )
 
-// The functions of this file change a text as Firefly III 6.7.23 does before it uses or stores it.
+// The functions of this file change a text as Firefly III 6.7.25 does before it uses or stores it.
 
 // spaceLike holds the characters that Firefly III replaces by a space, besides the control characters below U+0020.
 const spaceLike = "\u007f\u00a0\u1680\u180e\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u200b" +
 	"\u202f\u3000\ufeff"
 
 // invisible holds the characters that Laravel trims from both ends of a text, besides those of [unicode.IsSpace]: NUL
-// and the rest of INVISIBLE_CHARACTERS in Str.php of Laravel 13.48.
+// and the rest of INVISIBLE_CHARACTERS in Str.php of Laravel 13.49.
 const invisible = "\x00\u00ad\u034f\u061c\u115f\u1160\u17b4\u17b5\u180e\u200b\u200c\u200d\u200e\u200f" +
 	"\u2060\u2061\u2062\u2063\u2064\u2065\u206a\u206b\u206c\u206d\u206e\u206f\u2800\u3164\ufeff\uffa0" +
 	"\U0001d159\U0001d173\U0001d174\U0001d175\U0001d176\U0001d177\U0001d178\U0001d179\U0001d17a\U000e0020"

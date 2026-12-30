@@ -12,7 +12,7 @@ func (s *NotificationsSuite) TestTest() {
 	s.Run("test sends a test notification through the email channel", func() {
 		res := s.run(s.env.shared, "notifications", "test", "email")
 
-		// Firefly III 6.7.23 answers 204 without a body, a result of kind empty: nothing on stdout.
+		// Firefly III 6.7.25 answers 204 without a body, a result of kind empty: nothing on stdout.
 		s.Require().Zero(res.exitCode, res.stderr)
 		s.Empty(res.stdout)
 	})

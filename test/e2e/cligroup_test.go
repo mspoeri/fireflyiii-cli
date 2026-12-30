@@ -171,7 +171,7 @@ func (r removal) name() string {
 	return fmt.Sprintf("%s %#v", r.field, r.value)
 }
 
-// splitRemovals returns the values with which 6.7.23 removes the budget, the category and the bill of a split, of a
+// splitRemovals returns the values with which 6.7.25 removes the budget, the category and the bill of a split, of a
 // transaction as of a recurrence. It refuses the category "0", see the tests of both groups.
 func splitRemovals() []removal {
 	return []removal{
@@ -338,7 +338,7 @@ func (s *groupSuite) raw(f *firefly, method, path string, body []byte) (int, []b
 
 	req, err := http.NewRequestWithContext(s.T().Context(), method, f.hostURL+"/api"+path, bytes.NewReader(body))
 	s.Require().NoError(err)
-	// 6.7.23 answers a download with only application/octet-stream in Accept with 406 Not Acceptable.
+	// 6.7.25 answers a download with only application/octet-stream in Accept with 406 Not Acceptable.
 	req.Header.Set("Accept", attachmentMediaType+", application/json")
 	req.Header.Set("Authorization", "Bearer "+f.token)
 	req.Header.Set("Content-Type", attachmentMediaType)
@@ -472,7 +472,7 @@ func (s *groupSuite) storeAccount(f *firefly) string {
 }
 
 // withoutNullValues returns v, a value decoded from JSON, without its null values at any depth, as
-// `jq 'del(..|nulls)'` does: null members of objects and null elements of arrays are dropped. 6.7.23 rejects an
+// `jq 'del(..|nulls)'` does: null members of objects and null elements of arrays are dropped. 6.7.25 rejects an
 // explicit null in several fields that the spec marks nullable, for example auto_budget_type of a budget, end_date of
 // a bill and object_group_id of a piggy bank, so a read-modify-write body drops them.
 func withoutNullValues(v any) any {
@@ -664,7 +664,7 @@ func (s *groupSuite) storeBudget(f *firefly) string {
 }
 
 // storeBudgetLimit creates a limit of amount from start to end (YYYY-MM-DD) in the primary currency on the budget
-// budgetID on f through the API, not the CLI, and returns its id. 6.7.23 refuses dates from 2038-01-17 on.
+// budgetID on f through the API, not the CLI, and returns its id. 6.7.25 refuses dates from 2038-01-17 on.
 func (s *groupSuite) storeBudgetLimit(f *firefly, budgetID, start, end, amount string) string {
 	s.T().Helper()
 
@@ -733,7 +733,7 @@ func (s *groupSuite) storeExpenseAccount(f *firefly) string {
 
 // recurrence returns the body of a recurring withdrawal titled title, on the first day of every month of 2030, of 1
 // from the asset account sourceID to the expense account destinationID, with the fields of RecurrenceStore only. The
-// description is set because 6.7.23 rejects an update of a recurrence whose description is empty.
+// description is set because 6.7.25 rejects an update of a recurrence whose description is empty.
 func recurrence(title, sourceID, destinationID string) map[string]any {
 	return map[string]any{
 		"type":         "withdrawal",
@@ -899,7 +899,7 @@ func (s *groupSuite) storeOwnCurrency(f *firefly) ownCurrency {
 }
 
 // storeCurrencyAccount creates an asset account with a unique name in the currency on f through the API, not the CLI,
-// and returns its id and name. It names the currency by id: 6.7.23 limits currency_code of an account to 3 characters.
+// and returns its id and name. It names the currency by id: 6.7.25 limits currency_code of an account to 3 characters.
 func (s *groupSuite) storeCurrencyAccount(f *firefly, currency ownCurrency) (string, string) {
 	s.T().Helper()
 
@@ -966,7 +966,7 @@ func (s *groupSuite) book(f *firefly, bookings ...booking) {
 }
 
 // storeCurrencyLimit creates a limit of amount from start to end (YYYY-MM-DD) in the currency on the budget budgetID
-// on f through the API, not the CLI. It names the currency by code: 6.7.23 fails on a currency_id sent as a string.
+// on f through the API, not the CLI. It names the currency by code: 6.7.25 fails on a currency_id sent as a string.
 func (s *groupSuite) storeCurrencyLimit(f *firefly, budgetID, start, end, amount string, currency ownCurrency) {
 	s.T().Helper()
 

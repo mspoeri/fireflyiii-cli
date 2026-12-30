@@ -100,7 +100,7 @@ func chartDay(day string) string {
 	return day + "T00:00:00+00:00"
 }
 
-// TestGetAccountOverview always sends --preselected or --accounts: without them 6.7.23 shows the accounts of the
+// TestGetAccountOverview always sends --preselected or --accounts: without them 6.7.25 shows the accounts of the
 // preference frontpageAccounts, and stores the preference with the accounts that exist at that moment when it is
 // missing.
 func (s *ChartSuite) TestGetAccountOverview() {
@@ -220,7 +220,7 @@ func (s *ChartSuite) TestGetBalance() {
 		s.Equal(map[string]map[string]string{"earned": {month: "5"}, "spent": {month: "0"}}, balance)
 	})
 
-	// 6.7.23 shows a transaction at the start of the next week: the deposit of the 5th is in the data point of the 8th.
+	// 6.7.25 shows a transaction at the start of the next week: the deposit of the 5th is in the data point of the 8th.
 	s.Run("get-balance --period 1W has one data point per week", func() {
 		balance := s.chart(shared, d.currency, "get-balance", "--accounts", d.account, "--period", "1W")
 
@@ -237,7 +237,7 @@ func (s *ChartSuite) TestGetBalance() {
 
 		s.Equal(map[string]map[string]string{"earned": {month: "100"}, "spent": {month: "-81"}}, balance)
 
-		// Without any liability on the instance 6.7.23 shows all accounts, so the test needs one of its own.
+		// Without any liability on the instance 6.7.25 shows all accounts, so the test needs one of its own.
 		s.apiStore(shared, "/v1/accounts", s.jsonBody(map[string]any{
 			"name": "e2e loan " + randomSuffix(), "type": "liability", "liability_type": "loan",
 			"liability_direction": "debit", "interest": "0", "interest_period": "monthly",

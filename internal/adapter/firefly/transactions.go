@@ -149,7 +149,7 @@ func (a *API) parseTransaction(result port.FireflyResult, id string) (port.Trans
 
 // notUpdatable returns [port.ErrNoTitle] or [port.ErrOtherAccounts] if an update fails or changes more than it says.
 //
-// With every update of several splits, groupUnifyAccounts in ProcessesUpdatedTransactionGroup.php of Firefly III 6.7.23
+// With every update of several splits, groupUnifyAccounts in ProcessesUpdatedTransactionGroup.php of Firefly III 6.7.25
 // gives all of them the source of the first one if that is a withdrawal or a transfer, and its destination if it is a
 // deposit or a transfer. Other types, such as an opening balance, a reconciliation or a liability credit, stay. Which
 // split is the first one depends on dates and order, so here the type of any split counts.

@@ -211,8 +211,9 @@ Do not select by index (`parameters[3]`): after an upgrade, the index would hit 
 
 ## Evidence for the overlay
 
-Everything from here on compares spec 6.7.8 with server 6.7.23 on PostgreSQL. A request was sent for each row, unless it
-says "source": then it was only read in the PHP code of the server.
+Everything from here on compares spec 6.7.8 with server 6.7.25 on PostgreSQL. A request was sent for each row, to
+this server or to an older one with the same code, unless it says "source": then it was only read in the PHP code of the
+server.
 
 ### Added operations
 

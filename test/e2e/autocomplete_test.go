@@ -242,7 +242,7 @@ func (s *AutocompleteSuite) TestGetTransactions() {
 }
 
 // TestGetTransactionTypes queries a seeded transaction type: the types are fixed, English names of the server.
-// Without a query, 6.7.23 ignores limit and suggests every type, so the limit case sends a query that several types
+// Without a query, 6.7.25 ignores limit and suggests every type, so the limit case sends a query that several types
 // match.
 func (s *AutocompleteSuite) TestGetTransactionTypes() {
 	shared := s.env.shared

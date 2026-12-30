@@ -275,7 +275,7 @@ func (s *BudgetsSuite) TestDelete() {
 func (s *BudgetsSuite) TestStoreLimit() {
 	shared := s.env.shared
 
-	// The spec types currency_id as a string, for which 6.7.23 answers 500; the overlay makes it an integer
+	// The spec types currency_id as a string, for which 6.7.25 answers 500; the overlay makes it an integer
 	// (docs/firefly-iii-api.md, "Body fields"). USD is not the primary currency, which a limit gets without
 	// currency_id.
 	s.Run("store-limit takes the currency as a numeric currency_id", func() {
@@ -321,7 +321,7 @@ func (s *BudgetsSuite) TestGetLimit() {
 		s.requireNotFound(s.run(shared, "budgets", "get-limit", id, unknownID))
 	})
 
-	// 6.7.23 answers a limit of another budget with a server error, not 404 (docs/known-limits.md, "What does not
+	// 6.7.25 answers a limit of another budget with a server error, not 404 (docs/known-limits.md, "What does not
 	// work").
 	s.Run("get-limit of a limit of another own budget is a server error", func() {
 		other := s.storeBudgetLimit(shared, s.storeBudget(shared), "2027-05-01", "2027-05-31", "50")

@@ -15,7 +15,7 @@ const (
 	printFields = "--print-fields"
 
 	// jqKeep defines the functions of the jq programs of [groupSuite.rewrite]: keep drops every field that the
-	// shape $s lacks, at every level, and clean drops nulls and empty strings. 6.7.23 returns both, but rejects them in
+	// shape $s lacks, at every level, and clean drops nulls and empty strings. 6.7.25 returns both, but rejects them in
 	// several fields of an update, for example an empty description of a recurrence; for null see [withoutNullValues].
 	jqKeep = `def keep($s):
   if ($s | type) == "object" and type == "object" then
@@ -101,7 +101,7 @@ func (s *groupSuite) attributes(group, id string) map[string]any {
 
 // ruleList returns the triggers or actions of a rule, the list key of its attributes, in their order and without what
 // the server renews when an update replaces the list: the ids and times. The number in the field order is left out too,
-// because 6.7.23 can renumber the triggers, but not reorder them, also when an update does not send them.
+// because 6.7.25 can renumber the triggers, but not reorder them, also when an update does not send them.
 func (s *PrintFieldsSuite) ruleList(attributes map[string]any, key string) []any {
 	s.T().Helper()
 
@@ -136,7 +136,7 @@ func (s *PrintFieldsSuite) ruleAttributes(id string) map[string]any {
 // The fields of the first trigger and the first action differ from the defaults of the server, so that a field that
 // gets lost shows. The second trigger is there because a rule needs an active one; it has no value, and the server
 // returns "true" for it. The first action has no value either, and the server returns "". An update has to send that
-// back: for an action without the key value, 6.7.23 answers 500.
+// back: for an action without the key value, 6.7.25 answers 500.
 func (s *PrintFieldsSuite) storeFullRule() string {
 	s.T().Helper()
 
@@ -211,7 +211,7 @@ func (s *groupSuite) storeThreeSplits() (string, map[string]any, string) {
 
 // storeFullRecurrence stores a recurrence on the shared instance and returns its id. The fields differ from the
 // defaults of the server where they can, so that one that is set back shows. A field that gets lost in a pipe does not
-// show, because 6.7.23 keeps what the update of a recurrence leaves out.
+// show, because 6.7.25 keeps what the update of a recurrence leaves out.
 func (s *PrintFieldsSuite) storeFullRecurrence() string {
 	s.T().Helper()
 
@@ -262,7 +262,7 @@ func (s *PrintFieldsSuite) TestRewrite() {
 			id, name := s.storeAccountOf(body), newAccountName()
 			want := s.attributes("accounts", id)
 
-			// 6.7.23 returns "0" for an asset account without a virtual balance, but rejects that value in an update.
+			// 6.7.25 returns "0" for an asset account without a virtual balance, but rejects that value in an update.
 			s.rewrite("accounts", id, jqBody+`if .virtual_balance == "0" then del(.virtual_balance) else . end | .name = "`+
 				name+`"`)
 

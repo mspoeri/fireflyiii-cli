@@ -213,7 +213,7 @@ func (s *insightBase) incomeCases() []insightCase {
 	}
 }
 
-// transferCases filters by the account that shows how 6.7.23 reads --accounts: transfer-asset, transfer-category and
+// transferCases filters by the account that shows how 6.7.25 reads --accounts: transfer-asset, transfer-category and
 // transfer-no-category count transfers from and to the account, the other three only transfers to it.
 func (s *insightBase) transferCases() []insightCase {
 	d := s.data
@@ -481,7 +481,7 @@ func (s *InsightSuite) TestRows() {
 func (s *InsightSuite) TestDates() {
 	shared := s.env.shared
 
-	// 6.7.23 has no text for this rule and answers with its translation key.
+	// 6.7.25 has no text for this rule and answers with its translation key.
 	s.Run("an end before the start is rejected with the message of the server", func() {
 		s.requireFailure(s.run(shared, "insight", "expense-asset", "--start", "2034-03-31", "--end", "2034-03-01"), 1,
 			`(?m)^error: firefly api: rejected: validation\.after_or_equal\n`+

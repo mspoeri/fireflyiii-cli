@@ -262,7 +262,7 @@ func (s *SearchSuite) TestIgnoredOperators() {
 	}
 }
 
-// TestUnsupportedOperators expects an error of the server: 6.7.23 lists these operators, but has no code for them.
+// TestUnsupportedOperators expects an error of the server: 6.7.25 lists these operators, but has no code for them.
 func (s *SearchSuite) TestUnsupportedOperators() {
 	shared := s.env.shared
 	own := s.storeOperatorTransactions(shared)

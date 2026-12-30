@@ -378,7 +378,7 @@ func (s *AllPagesSuite) TestFlags() {
 			searchList("no"+s.marker, 0, 0, 0))
 	})
 
-	// 6.7.23 ignores --page here, but it also ignores --limit and always answers with the whole list as one page. The
+	// 6.7.25 ignores --page here, but it also ignores --limit and always answers with the whole list as one page. The
 	// balances of the entries have the time of the request, so only the ids are compared.
 	s.Run("search accounts is complete without --all", func() {
 		res := s.run(s.own, "search", "accounts", "--query", s.marker, "--field", "name")

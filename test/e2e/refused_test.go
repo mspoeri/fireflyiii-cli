@@ -10,7 +10,7 @@ import (
 	"time"
 )
 
-// RefusedSuite shows why ff3 refuses some inputs: Firefly III 6.7.23 reads them as something else, mostly with a
+// RefusedSuite shows why ff3 refuses some inputs: Firefly III 6.7.25 reads them as something else, mostly with a
 // success. ff3 never sends them, so these tests go through the API. When one fails, a new version of the server may
 // treat the input right, and ff3 may no longer need the check that the table names.
 //

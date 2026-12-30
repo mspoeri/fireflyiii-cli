@@ -1,6 +1,6 @@
 # Known limits
 
-Checked with Firefly III 6.7.23.
+Checked with Firefly III 6.7.25.
 
 ## Commands that can lose data
 
