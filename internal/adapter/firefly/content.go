@@ -14,6 +14,7 @@ const (
 	storeTransactionOperation = "storeTransaction"
 	storeRuleOperation        = "storeRule"
 	updateRuleOperation       = "updateRule"
+	updateAttachmentOperation = "updateAttachment"
 )
 
 // uncheckedActions holds the types of rule actions whose value Firefly III 6.7.25 reads although it does not require
@@ -59,6 +60,8 @@ func checkContent(operationID string, body json.RawMessage) error {
 		if reason == "" {
 			reason = eachItem(body, "triggers", valuelessTrigger)
 		}
+	case updateAttachmentOperation:
+		reason = attachmentWithoutID(body)
 	case storePreferenceOperation:
 		reason = emptyPreference(body)
 	default: // nothing to check
@@ -187,4 +190,15 @@ func valuelessTrigger(trigger object) string {
 	}
 
 	return `value is missing, and Firefly III fails without it; send "value": "true" if the trigger needs none`
+}
+
+// attachmentWithoutID refuses to move an attachment to an object that only its type names. Firefly III ignores the type
+// then, and reports success.
+func attachmentWithoutID(body json.RawMessage) string {
+	attachment, _ := parseObject(body) // body is a valid object
+	if !attachment.has("attachable_type") || attachment.get("attachable_id") != nil {
+		return ""
+	}
+
+	return "attachable_id is missing; without it Firefly III ignores attachable_type"
 }

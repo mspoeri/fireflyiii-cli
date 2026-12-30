@@ -144,9 +144,6 @@ These commands end with a server error:
 
 Firefly III refuses attachments to a recurrence.
 
-`ff3` refuses some fields that Firefly III would accept, such as a new `order` for an existing bill. The full
-list is in [Fields the CLI cannot set](firefly-iii-api.md#fields-the-cli-cannot-set).
-
 ## One token for each address
 
 The [keychain](reference.md#keychain) has one token for each address of Firefly III. Two config files for two users of

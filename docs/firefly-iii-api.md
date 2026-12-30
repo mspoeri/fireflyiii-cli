@@ -281,6 +281,8 @@ list needs the right `explode`:
 | `TransactionSplitUpdate` | `latitude`, `longitude`, `zoom_level` | 200, changed. Three times `null` removes the location. If one is missing, or `latitude` or `longitude` is `null` but not all three are: 500, and `ff3` refuses it. `null` only in `zoom_level` stores 0. A split that the update adds is stored as in `TransactionSplitStore`. The range is not checked: 91 is stored as latitude |
 | `TransactionStore` | `batch_submission` | `true` stores a journal that is not completed. Only such journals are processed by `batch finish` |
 | `RuleTriggerUpdate` | `prohibited` | `true` negates the trigger. Without the field, reading a rule and sending it back turned `true` into `false` |
+| `BillUpdate` | `order` | `3` on the first of four bills: 200, it is the third, and the second and third moved up. Without the field, the order stays. Used by `bills update` and `subscriptions update` |
+| `AttachmentUpdate` | `attachable_type`, `attachable_id` | `"Budget"` with the ID of a budget: 200, the attachment moved from an account to the budget. The ID alone gives 422. The type alone: 200, no change, so `ff3` [refuses it](architecture.md#request-validation) |
 | `AttachableType` | `Category` | 200 |
 | `AttachableType` | `Transaction` | 200, but it needs the ID of a database row that the API never shows. The usable type is `TransactionJournal` with the `transaction_journal_id` |
 | `AttachableType` | `Recurrence` | In `valid_attachment_models` of the server, but `IsValidAttachmentModel` has no case for it. Every ID gives 422 |
@@ -424,21 +426,15 @@ The reverse exists too. These updates need fields that the spec does not require
 `recurrences update`, `triggers`, `responses` and `deliveries` in `webhooks update`, and `group_title` in
 `transactions update` with several splits.
 
-### Fields the CLI cannot set
+### Fields the spec lacks
 
-The server reads these fields, the spec lacks them, and `ff3` refuses them. Add an overlay action if a user needs one.
+`ff3` refuses a field that the spec lacks, also if the server reads it. Add an overlay action if a user needs it.
 
-| Command | Field |
-| --- | --- |
-| `attachments update` | `attachable_id`, `attachable_type` |
-| `bills update`, `subscriptions update` | `order` |
+An update that leaves out a field that `get` returns and `update` refuses does not lose the stored value. This was
+checked for all stored fields except the object group of a budget, `original_source` of a transaction and `members` of a
+user group: no test could create a value for these.
 
-An update that leaves one of them out does not lose the stored value, neither with a single other field nor with the
-whole object from `get`. The same was checked for the other stored fields that `get` returns and `update` refuses,
-except the object group of a budget, `original_source` of a transaction and `members` of a user group: no test could
-create a value for these.
-
-The server also accepts these fields, but ignores them, so they need no overlay action:
+The server accepts these fields, but ignores them, so they need no overlay action:
 
 | Command | Field |
 | --- | --- |

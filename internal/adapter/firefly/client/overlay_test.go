@@ -233,6 +233,15 @@ func (s *OverlaySuite) TestBodyProperties() {
 		"object group title of a changed account": {
 			reflect.TypeFor[client.AccountUpdate](), "object_group_title", reflect.TypeFor[*string](),
 		},
+		"order of a changed bill": {
+			reflect.TypeFor[client.BillUpdate](), "order", reflect.TypeFor[*int32](),
+		},
+		"type of the object that gets an attachment": {
+			reflect.TypeFor[client.AttachmentUpdate](), "attachable_type", reflect.TypeFor[*client.AttachableType](),
+		},
+		"id of the object that gets an attachment": {
+			reflect.TypeFor[client.AttachmentUpdate](), "attachable_id", reflect.TypeFor[*string](),
+		},
 		"latitude of a new split": {
 			reflect.TypeFor[client.TransactionSplitStore](), "latitude", reflect.TypeFor[*float64](),
 		},
