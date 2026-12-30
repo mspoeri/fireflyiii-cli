@@ -69,7 +69,7 @@ once, without a question. [`--dry-run`](reference.md#dry-run) shows what a comma
 - A single dash excludes the word behind it: `RAILWAY - TICKET` finds what contains "RAILWAY" and not "TICKET".
 - `search count-transactions --description` only counts descriptions that match exactly.
 - These commands do not report a `--start` later than `--end`. Some return nothing, others swap the two dates:
-  - `transactions list`, `currencies list-budget-limit`
+  - `currencies list-budget-limit`
   - `budgets list`, `budgets get`, `budgets list-limit`, `budgets list-transaction-without-budget`, `categories get`
   - `list-transaction` of `budgets`, `categories`, `currencies`, `link-types`, `recurrences` and `tags`
 - `budgets list`, `budgets get` and `categories get` show what was spent only with both `--start` and `--end`.
@@ -132,7 +132,9 @@ send `null` in all three.
 - A new bill or webhook is inactive unless you send `"active": true`.
 - `budgets store-limit` wants `currency_id` as a number, but `budgets get-limit` returns it as text. Send
   `currency_code` instead.
-- `data export-transactions` cannot export a single day: `--end` must be later than `--start`.
+- Several commands, such as `transactions list`, `accounts list-transaction` and `data export-transactions`, refuse a
+  single day: `--end` must be later than `--start`. For the transactions of one day, use
+  `search transactions --query date_on:2026-07-03`. It also finds opening balances and reconciliations.
 - The CSV file of `data export-transactions` has a `'` in front of negative amounts, such as `'-12.50`.
 - In the CSV files of `data export-transactions` and `data export-recurring`, some rows have fewer fields than the
   header. In `data export-rules`, some values are in the wrong column.

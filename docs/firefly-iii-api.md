@@ -220,6 +220,8 @@ The server has these routes, and the spec does not. IDs and descriptions are our
 
 | Route (`GET`) | Evidence |
 | --- | --- |
+| `/v1/chart/account/expense` | Withdrawals by destination account, with `entries.spent`. `start` and `end` are required and can be the same day. `accounts[]`, `preselected` and `period` are checked, but change nothing, so the overlay leaves them out |
+| `/v1/chart/account/revenue` | The same for deposits by source account, with `entries.earned` |
 | `/v1/insight/expense/subscription` | Same server action as `expense/bill` |
 | `/v1/insight/expense/no-subscription` | Same server action as `expense/no-bill` |
 | `/v1/notifications/test/{channel}` | Answers 204 without content for `email` |

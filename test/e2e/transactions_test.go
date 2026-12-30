@@ -139,6 +139,35 @@ func (s *TransactionsSuite) TestList() {
 		s.NotContains(s.ids(deposits), group)
 	})
 
+	// The server wants --start before --end, and both or none. If it accepts a single day, correct
+	// docs/known-limits.md, "Unexpected values".
+	for name, tc := range map[string]struct {
+		flags  []string
+		errors string
+	}{
+		"a single day": {
+			[]string{"--start", "2026-08-14", "--end", "2026-08-14"},
+			`  end: The end must be a date after start\.\n  start: The start must be a date before end\.`,
+		},
+		"--start later than --end": {
+			[]string{"--start", "2026-08-15", "--end", "2026-08-14"},
+			`  end: The end must be a date after start\.\n  start: The start must be a date before end\.`,
+		},
+		"--start alone": {
+			[]string{"--start", "2026-08-14"},
+			`  end: The end field is required when start is present\.\n  start: The start must be a date before end\.`,
+		},
+		"--end alone": {
+			[]string{"--end", "2026-08-14"}, `  start: The start field is required when end is present\.`,
+		},
+	} {
+		s.Run("list with "+name+" is rejected with the field messages", func() {
+			res := s.run(shared, append([]string{"transactions", "list", "--type", "withdrawal"}, tc.flags...)...)
+
+			s.requireFailure(res, 1, `(?m)^error: firefly api: rejected: The start .*\n`+tc.errors+`$`)
+		})
+	}
+
 	s.Run("list --limit 1 --page 2 prints the second object", func() {
 		for range 2 {
 			s.storeTransaction(shared, withdrawal(s.storeAccount(shared), "e2e page "+randomSuffix(), "2026-08-15", "1"))
