@@ -5,6 +5,7 @@ package e2e_test
 import (
 	"encoding/json"
 	"maps"
+	"net/url"
 	"regexp"
 	"strconv"
 )
@@ -174,6 +175,46 @@ func (s *TransactionsSuite) TestList() {
 		}
 
 		s.requireSecondPage(shared, "transactions")
+	})
+}
+
+// TestListTypes covers the type that ff3 sends if there is no --type, see queryDefault in internal/adapter/firefly.
+func (s *TransactionsSuite) TestListTypes() {
+	shared := s.env.shared
+	account := s.str(s.apiStore(shared, "/v1/accounts", s.jsonBody(map[string]string{
+		"name": newAccountName(), "type": "asset", "account_role": "defaultAsset",
+		"opening_balance": "100", "opening_balance_date": "2026-08-20",
+	})), "id")
+	opening := s.ids(s.apiAll(shared, "/v1/accounts/"+account+"/transactions", url.Values{"types": {"opening_balance"}}))
+	s.Require().Len(opening, 1)
+	own := make([]string, 0, 3)
+	for _, b := range []booking{
+		{kind: "withdrawal", from: account, to: s.storeExpenseAccount(shared)},
+		{kind: "deposit", from: s.storeRevenueAccount(shared), to: account},
+		{kind: "transfer", from: account, to: s.storeAccount(shared)},
+	} {
+		group, _ := s.storeTransaction(shared, map[string]any{"transactions": []any{map[string]any{
+			"type": b.kind, "description": "e2e type " + randomSuffix(), "date": "2026-08-21", "amount": "1",
+			"source_id": b.from, "destination_id": b.to,
+		}}})
+		own = append(own, group)
+	}
+
+	s.Run("list without --type has withdrawals, deposits and transfers, but no opening balance", func() {
+		listed := s.ids(s.allPages(shared, "transactions", "list"))
+
+		s.Subset(listed, own)
+		s.NotContains(listed, opening[0])
+	})
+
+	s.Run("list --type all has the opening balance too", func() {
+		s.Subset(s.ids(s.allPages(shared, "transactions", "list", "--type", "all")), append(opening, own...))
+	})
+
+	// If this fails, the server is fixed (issue 13595 of Firefly III). Without a type it then returns opening balances
+	// too, so check what ff3 should send before you remove its default.
+	s.Run("the API lists nothing without type on 6.7.25", func() {
+		s.Empty(s.apiAll(shared, "/v1/transactions", nil))
 	})
 }
 

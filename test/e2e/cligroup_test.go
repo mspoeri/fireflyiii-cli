@@ -292,7 +292,11 @@ func (s *groupSuite) allPages(f *firefly, group, verb string, args ...string) []
 func (s *groupSuite) requireSecondPage(f *firefly, group string) {
 	s.T().Helper()
 
-	status, doc := s.api(f, http.MethodGet, "/v1/"+group+"?limit=2&page=1", "")
+	path := "/v1/" + group + "?limit=2&page=1"
+	if group == "transactions" {
+		path += "&type=default" // see [TransactionsSuite.TestListTypes]
+	}
+	status, doc := s.api(f, http.MethodGet, path, "")
 	s.Require().Equal(http.StatusOK, status, "list %s: %v", group, doc)
 	first := s.items(doc, "data")
 	s.Require().Len(first, 2, "a second page needs two objects")
