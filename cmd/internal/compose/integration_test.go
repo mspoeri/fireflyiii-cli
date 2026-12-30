@@ -780,6 +780,10 @@ func unsendables() map[string]*unsendable {
 		"no date in an argument": call("exchange-rates", "delete-on-date", "",
 			`{"path":{"from":"EUR","to":"USD","date":"2026-01-0x"}}`, noDate+`"2026-01-0x", `+wantDate,
 			"EUR", "USD", "2026-01-0x"),
+		"a start later than the end": call("rules", "fire", "",
+			`{"path":{"id":7},"query":{"start":"2026-02-01","end":"2026-01-31"}}`,
+			"--start: 2026-02-01 is later than the end 2026-01-31", "--start", "2026-02-01", "--end", "2026-01-31", "7",
+		).inBatch("query start: 2026-02-01 is later than the end 2026-01-31"),
 		// Without the filter, the rule would change the transactions of every account or of every day.
 		"an empty filter by account": call("rules", "fire", "",
 			`{"path":{"id":7},"query":{"accounts[]":[]}}`,

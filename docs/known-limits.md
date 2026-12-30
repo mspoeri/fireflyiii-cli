@@ -68,10 +68,6 @@ once, without a question. [`--dry-run`](reference.md#dry-run) shows what a comma
   text, such as `description_contains`. The query `%` finds every transaction.
 - A single dash excludes the word behind it: `RAILWAY - TICKET` finds what contains "RAILWAY" and not "TICKET".
 - `search count-transactions --description` only counts descriptions that match exactly.
-- These commands do not report a `--start` later than `--end`. Some return nothing, others swap the two dates:
-  - `currencies list-budget-limit`
-  - `budgets list`, `budgets get`, `budgets list-limit`, `budgets list-transaction-without-budget`, `categories get`
-  - `list-transaction` of `budgets`, `categories`, `currencies`, `link-types`, `recurrences` and `tags`
 - `budgets list`, `budgets get` and `categories get` show what was spent only with both `--start` and `--end`.
 
 ### Missing splits

@@ -494,6 +494,7 @@ effect:
 | Query values | Empty or only spaces; the wrong type; not in the enum | The server drops many empty filters and returns everything |
 | Query values and body fields with [the name of an ID](firefly-iii-api.md#ids) | Anything but digits, and more than 64 bits; in the query also 0 | The server reads `1e1` as 10 and `abc` as no ID: a transaction gets another account, and a filter is dropped |
 | Path and query values with the format `date` | Anything but an existing day `YYYY-MM-DD` | The server reads some values as another day: `exchange-rates delete-on-date` with `2026-01-0x` would delete the rate of 2025-12-31 |
+| Query values `start` and `end` | A start later than the end | Some lists swap the two dates, others return nothing |
 | Body fields | Unknown; values of a wrong type or not in the enum | The server ignores unknown fields: with `nmae` for `name`, an update would report success and change nothing |
 | Body fields and keys of a map with the format `date` or `date-time` | A day that does not exist, with or without a time | The server would book a transaction of 2026-13-01 on today |
 | Body fields | Missing, if the overlay lists them under [`x-ff3-required`](firefly-iii-api.md#required-body-fields) | Their values are lost without an error: an update of a user without `role` removes the role |
