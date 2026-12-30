@@ -442,7 +442,11 @@ func (s *DataSuite) objects(f *firefly) []string {
 
 	all := []string{}
 	for kind, path := range objectLists() {
-		for _, id := range s.ids(s.apiAll(f, "/v1/"+path, nil)) {
+		var query url.Values
+		if kind == "transaction" {
+			query = url.Values{"type": {"default"}} // see [TransactionsSuite.TestListTypes]
+		}
+		for _, id := range s.ids(s.apiAll(f, "/v1/"+path, query)) {
 			all = append(all, kind+" "+id)
 		}
 	}
