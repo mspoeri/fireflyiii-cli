@@ -50,6 +50,13 @@ func (o object) get(name string) json.RawMessage {
 	return nil
 }
 
+// has tells whether a member has a value other than null.
+func (o object) has(name string) bool {
+	value := o.get(name)
+
+	return value != nil && !isNull(value)
+}
+
 // object returns the object in a member, and false if there is none.
 func (o object) object(name string) (object, bool) { return parseObject(o.get(name)) }
 

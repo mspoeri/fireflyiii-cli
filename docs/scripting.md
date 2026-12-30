@@ -433,6 +433,8 @@ The fields you do not send keep their value. If you send both an ID and a name, 
 `category_name`, Firefly III takes the ID and ignores the name. Without the IDs of the splits, it reports success and
 changes nothing.
 
+To remove the location of a split, send `null` in `latitude`, `longitude` and `zoom_level`.
+
 ### Users
 
 > [!WARNING]

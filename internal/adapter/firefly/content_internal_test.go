@@ -1,0 +1,93 @@
+//go:build unit
+
+package firefly
+
+import (
+	"testing"
+
+	"github.com/stretchr/testify/suite"
+
+	"github.com/mspoeri/fireflyiii-cli/internal/adapter/firefly/client"
+	"github.com/mspoeri/fireflyiii-cli/internal/port"
+)
+
+// ContentSuite sends bodies through [API.Validate], so that they pass the check of their types too.
+type ContentSuite struct {
+	suite.Suite
+
+	api *API
+}
+
+func TestContent(t *testing.T) {
+	suite.Run(t, new(ContentSuite))
+}
+
+func (s *ContentSuite) SetupTest() {
+	s.api = &API{table: client.Bindings()}
+}
+
+// check requires that the operation refuses the body for the reason want, or accepts it if want is empty.
+func (s *ContentSuite) check(operationID string, args []string, body, want string) {
+	s.T().Helper()
+
+	err := s.api.Validate(port.FireflyRequest{OperationID: operationID, Args: args, JSON: []byte(body)})
+	if want == "" {
+		s.Require().NoError(err, body)
+
+		return
+	}
+
+	s.Require().ErrorIs(err, port.ErrInvalidRequest, body)
+	s.Equal("invalid request: "+want, fullText(err), body)
+}
+
+func (s *ContentSuite) TestLocation() {
+	const refused = "a location needs latitude, longitude and zoom_level; send all three or none of them"
+	for fields, want := range map[string]struct{ store, update bool }{
+		`"description":"x"`: {true, true},
+		`"latitude":52.5,"longitude":13.25,"zoom_level":10`:   {true, true},
+		`"latitude":0,"longitude":0,"zoom_level":0`:           {true, true},
+		`"latitude":null,"longitude":null,"zoom_level":null`:  {true, true},
+		`"latitude":52.5,"longitude":13.25,"zoom_level":null`: {false, true},
+		`"latitude":null,"longitude":13.25,"zoom_level":10`:   {false, false},
+		`"latitude":52.5,"longitude":null,"zoom_level":10`:    {false, false},
+		`"latitude":null,"longitude":null,"zoom_level":10`:    {false, false},
+		`"latitude":52.5,"longitude":null,"zoom_level":null`:  {false, false},
+		`"latitude":52.5,"longitude":13.25`:                   {false, false},
+		`"longitude":13.25,"zoom_level":10`:                   {false, false},
+		`"zoom_level":10`:                                     {false, false},
+		`"latitude":null`:                                     {true, false},
+		`"latitude":null,"longitude":null`:                    {true, false},
+	} {
+		body := `{"transactions":[{},{` + fields + `}]}`
+		zero := `{"transactions":[{},{"transaction_journal_id":"0",` + fields + `}]}`
+		changed := `{"transactions":[{},{"transaction_journal_id":"1",` + fields + `}]}`
+		reason := func(accepted bool) string {
+			if accepted {
+				return ""
+			}
+
+			return "transactions[1]: " + refused
+		}
+
+		s.check("storeTransaction", nil, body, reason(want.store))
+		s.check("updateTransaction", []string{"1"}, body, reason(want.store)) // it adds the split
+		s.check("updateTransaction", []string{"1"}, zero, reason(want.store)) // so does this one
+		s.check("updateTransaction", []string{"1"}, changed, reason(want.update))
+	}
+
+	// A single split without an ID, or with the ID 0, can be the one that the transaction has.
+	for _, id := range []string{``, `"transaction_journal_id":"0",`} {
+		single := `{"transactions":[{` + id
+		s.check("updateTransaction", []string{"1"}, single+`"latitude":1,"longitude":2,"zoom_level":null}]}`, "")
+		s.check("updateTransaction", []string{"1"}, single+`"latitude":null}]}`, "transactions[0]: "+refused)
+	}
+
+	for _, body := range []string{`{}`, `{"transactions":null}`, `{"transactions":[]}`, `{"transactions":[null]}`} {
+		s.check("storeTransaction", nil, body, "")
+		s.check("updateTransaction", []string{"1"}, body, "")
+	}
+	// Other objects have their own rules.
+	s.check("updateAccount", []string{"1"}, `{"latitude":null}`, "")
+	s.check("storeTag", nil, `{"tag":"x","latitude":52.5}`, "")
+}
