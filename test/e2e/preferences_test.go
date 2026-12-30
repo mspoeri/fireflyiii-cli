@@ -99,14 +99,14 @@ func (s *PreferencesSuite) TestStoreAndUpdate() {
 	})
 }
 
-// TestStoreWithoutData covers the bodies of `preferences store` that delete an existing preference of that name: 6.7.23
+// TestStoreWithoutData covers the bodies of `preferences store` that delete an existing preference of that name: 6.7.25
 // takes null, also from a missing field or an empty text, as a request to delete, and answers 200 with the id 0.
 func (s *PreferencesSuite) TestStoreWithoutData() {
 	fresh := s.env.fresh(s.T())
 
 	// This is why ff3 requires the data (docs/firefly-iii-api.md, "Required body fields"), so the bodies go through the
 	// API.
-	s.Run("the API deletes the preference without data on 6.7.23", func() {
+	s.Run("the API deletes the preference without data on 6.7.25", func() {
 		for _, data := range []string{``, `,"data":null`, `,"data":""`, `,"data":" "`} {
 			name := s.storePreference(fresh, "kept")
 
@@ -119,7 +119,7 @@ func (s *PreferencesSuite) TestStoreWithoutData() {
 		}
 	})
 
-	s.Run("store with null data deletes the preference on 6.7.23", func() {
+	s.Run("store with null data deletes the preference on 6.7.25", func() {
 		name := s.storePreference(fresh, "kept")
 
 		s.requireJSON(s.runWith(fresh, cliInput{stdin: `{"name":"` + name + `","data":null}`}, "preferences", "store"))
@@ -130,7 +130,7 @@ func (s *PreferencesSuite) TestStoreWithoutData() {
 
 	// The value of language is English too, because the errors of the server follow it.
 	for name, value := range map[string]string{seededPreference: "en_GB", "locale": "de_DE"} {
-		s.Run("store with null data fails for "+name+" and keeps its value on 6.7.23", func() {
+		s.Run("store with null data fails for "+name+" and keeps its value on 6.7.25", func() {
 			status, body := s.api(fresh, http.MethodPut, "/v1/preferences/"+name, `{"data":"`+value+`"}`)
 			s.Require().Equal(http.StatusOK, status, "update preference: %v", body)
 

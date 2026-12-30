@@ -8,7 +8,7 @@ import (
 
 // NotFoundSuite covers the commands whose only argument is the ID of an object. A command whose unknown object is
 // something else, such as a currency code or a limit of an existing budget, has its case in the suite of its group. So
-// do the commands of webhooks, because 6.7.23 answers them differently.
+// do the commands of webhooks, because 6.7.25 answers them differently.
 type NotFoundSuite struct {
 	groupSuite
 }

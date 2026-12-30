@@ -48,7 +48,7 @@ func (s *groupSuite) storeCurrencyBill(f *firefly, currency ownCurrency, lowest,
 }
 
 // summaryValues returns the monetary values of the entries of a summary in the currency by their keys. The spec
-// declares them as numbers, 6.7.23 sends decimal strings.
+// declares them as numbers, 6.7.25 sends decimal strings.
 func (s *groupSuite) summaryValues(summary any, currency ownCurrency) map[string]string {
 	s.T().Helper()
 
@@ -87,7 +87,7 @@ func (s *SummarySuite) TestGetBasic() {
 		s.Equal("90", values["net-worth-in-"+currency.code])
 	})
 
-	// The spec calls the parameter currency_code, which 6.7.23 ignores silently; the overlay renames it to code
+	// The spec calls the parameter currency_code, which 6.7.25 ignores silently; the overlay renames it to code
 	// (docs/firefly-iii-api.md, "Query parameters").
 	s.Run("get-basic --code has the sums of that currency only", func() {
 		other := s.storeOwnCurrency(shared)

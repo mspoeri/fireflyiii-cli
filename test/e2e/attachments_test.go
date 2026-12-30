@@ -186,7 +186,7 @@ func (s *AttachmentsSuite) TestUpdate() {
 func (s *AttachmentsSuite) TestUpload() {
 	shared := s.env.shared
 
-	// 6.7.23 answers with an empty list and writes the reason only to its log.
+	// 6.7.25 answers with an empty list and writes the reason only to its log.
 	s.Run("upload of an empty file is rejected with a hint at the reasons", func() {
 		id := s.storeAttachment(shared, "Account", s.storeAccount(shared))
 

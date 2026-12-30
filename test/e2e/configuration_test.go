@@ -7,7 +7,7 @@ const (
 	configDemoSite = "configuration.is_demo_site"
 	// configSingleUser is true on a new instance; TestSet turns it off.
 	configSingleUser = "configuration.single_user_mode"
-	// configExchangeRates is served by Firefly III 6.7.23 but missing from the enum ConfigValueFilter of the spec.
+	// configExchangeRates is served by Firefly III 6.7.25 but missing from the enum ConfigValueFilter of the spec.
 	configExchangeRates = "configuration.enable_exchange_rates"
 )
 

@@ -193,7 +193,7 @@ func (s *AccountsSuite) TestListTransaction() {
 			`  end: The end must be a date after start\.\n  start: The start must be a date before end\.$`)
 	})
 
-	// The spec calls the parameter type, which 6.7.23 ignores silently; the overlay renames it to types
+	// The spec calls the parameter type, which 6.7.25 ignores silently; the overlay renames it to types
 	// (docs/firefly-iii-api.md, "Query parameters"). The account has a transaction of both types, so each list proves
 	// the filter.
 	s.Run("list-transaction --types lists only the transactions of the type", func() {

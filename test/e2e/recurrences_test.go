@@ -202,7 +202,7 @@ func (s *RecurrencesSuite) TestList() {
 	})
 }
 
-// TestListTransaction expects an error of the server: 6.7.23 filters this list by the recurrence only if the recurrence
+// TestListTransaction expects an error of the server: 6.7.25 filters this list by the recurrence only if the recurrence
 // has transactions. Without any, it returns all transactions of the user.
 func (s *RecurrencesSuite) TestListTransaction() {
 	shared := s.env.shared
@@ -282,7 +282,7 @@ func (s *RecurrencesSuite) TestUpdate() {
 		s.Equal(title, s.str(s.recurrenceAttributes(shared, id), "title"))
 	})
 
-	// The spec requires no field of RecurrenceUpdate, but 6.7.23 requires the transactions.
+	// The spec requires no field of RecurrenceUpdate, but 6.7.25 requires the transactions.
 	s.Run("an update without transactions is rejected with the field message", func() {
 		id, _ := s.storeRecurrence(shared)
 
@@ -427,7 +427,7 @@ func (s *RecurrencesSuite) TestIDs() {
 		s.Equal("e2e without ID", s.str(transactions[1], "description"))
 	})
 
-	s.Run("update with an entry without ID adds a transaction and ignores the other changes on 6.7.23", func() {
+	s.Run("update with an entry without ID adds a transaction and ignores the other changes on 6.7.25", func() {
 		id := s.storeLinked(shared)
 		old := s.items(s.recurrenceAttributes(shared, id), "transactions")
 		body := s.jsonBody(map[string]any{"transactions": []any{

@@ -26,7 +26,7 @@ func webhookUpdateFields() []string {
 	return []string{"active", "deliveries", "responses", "title", "triggers", "url"}
 }
 
-// unauthenticatedLine is the stderr line of a run on a webhook id that does not exist: 6.7.23 answers 401
+// unauthenticatedLine is the stderr line of a run on a webhook id that does not exist: 6.7.25 answers 401
 // `Unauthenticated.` instead of the 404 of the spec, also with the owner's valid token. The answer to a wrong token is
 // the same, so the hint names both.
 const unauthenticatedLine = `(?m)^error: firefly api: unauthorized: Unauthenticated\.; check the access token, ` +
@@ -217,8 +217,8 @@ func (s *WebhooksSuite) TestGet() {
 		s.Equal(title, s.str(got, "data", "attributes", "title"))
 	})
 
-	// 6.7.23 answers 401 for a webhook id that does not exist, not the 404 of the spec.
-	s.Run("get of an unknown id is unauthorized on 6.7.23", func() {
+	// 6.7.25 answers 401 for a webhook id that does not exist, not the 404 of the spec.
+	s.Run("get of an unknown id is unauthorized on 6.7.25", func() {
 		s.requireFailure(s.run(shared, "webhooks", "get", unknownID), 1, unauthenticatedLine)
 	})
 }
@@ -242,7 +242,7 @@ func (s *WebhooksSuite) TestList() {
 func (s *WebhooksSuite) TestUpdate() {
 	shared := s.env.shared
 
-	// 6.7.23 requires triggers, responses and deliveries on every update, although WebhookUpdate requires nothing.
+	// 6.7.25 requires triggers, responses and deliveries on every update, although WebhookUpdate requires nothing.
 	s.Run("update takes the JSON body from stdin and the change is visible", func() {
 		id, _ := s.storeWebhook(shared)
 		title := newWebhookTitle()
@@ -278,7 +278,7 @@ func (s *WebhooksSuite) TestUpdate() {
 		s.requireStripped(shared, "webhooks", id, "title", newWebhookTitle(), webhookUpdateFields())
 	})
 
-	s.Run("update of an unknown id is unauthorized on 6.7.23", func() {
+	s.Run("update of an unknown id is unauthorized on 6.7.25", func() {
 		res := s.runWith(shared, cliInput{stdin: s.jsonBody(webhook(newWebhookTitle()))}, "webhooks", "update",
 			unknownID)
 
@@ -299,7 +299,7 @@ func (s *WebhooksSuite) TestDelete() {
 		s.NotContains(s.webhookIDs(shared), id, "the webhook must be deleted")
 	})
 
-	s.Run("delete of an unknown id is unauthorized on 6.7.23", func() {
+	s.Run("delete of an unknown id is unauthorized on 6.7.25", func() {
 		s.requireFailure(s.run(shared, "webhooks", "delete", unknownID), 1, unauthenticatedLine)
 	})
 }
@@ -316,7 +316,7 @@ func (s *WebhooksSuite) TestSubmit() {
 		s.Empty(res.stdout)
 	})
 
-	s.Run("submit of an unknown id is unauthorized on 6.7.23", func() {
+	s.Run("submit of an unknown id is unauthorized on 6.7.25", func() {
 		s.requireFailure(s.run(shared, "webhooks", "submit", unknownID), 1, unauthenticatedLine)
 	})
 }
@@ -366,7 +366,7 @@ func (s *WebhooksSuite) TestGetMessages() {
 		s.Equal(json.Number("2"), s.field(list, "meta", "pagination", "current_page"))
 	})
 
-	s.Run("get-messages of an unknown webhook is unauthorized on 6.7.23", func() {
+	s.Run("get-messages of an unknown webhook is unauthorized on 6.7.25", func() {
 		s.requireFailure(s.run(shared, "webhooks", "get-messages", unknownID), 1, unauthenticatedLine)
 	})
 }
@@ -385,8 +385,8 @@ func (s *WebhooksSuite) TestGetSingleMessage() {
 		s.Equal(id, s.str(got, "data", "attributes", "webhook_id"))
 	})
 
-	// 6.7.23 answers a message of another webhook with a server error, not with 404.
-	s.Run("get-single-message of a message of another own webhook is a server error on 6.7.23", func() {
+	// 6.7.25 answers a message of another webhook with a server error, not with 404.
+	s.Run("get-single-message of a message of another own webhook is a server error on 6.7.25", func() {
 		messageID := s.message(shared, id)
 		other, _ := s.storeWebhook(shared)
 
@@ -492,7 +492,7 @@ func (s *WebhooksSuite) TestDeleteMessageAttempt() {
 	})
 }
 
-// TestUnauthenticated covers the hint for the answer that 6.7.23 gives both to a wrong token and to a webhook id that
+// TestUnauthenticated covers the hint for the answer that 6.7.25 gives both to a wrong token and to a webhook id that
 // does not exist.
 func (s *WebhooksSuite) TestUnauthenticated() {
 	shared := s.env.shared
@@ -507,7 +507,7 @@ func (s *WebhooksSuite) TestUnauthenticated() {
 		"delete-message-attempt":     {unknownID, "1", "1"},
 		"trigger-transaction":        {unknownID, "1"},
 	} {
-		s.Run(verb+" of an unknown webhook is unauthorized on 6.7.23 and names the id", func() {
+		s.Run(verb+" of an unknown webhook is unauthorized on 6.7.25 and names the id", func() {
 			s.requireFailure(s.run(shared, append([]string{"webhooks", verb}, args...)...), 1, unauthenticatedLine)
 		})
 	}

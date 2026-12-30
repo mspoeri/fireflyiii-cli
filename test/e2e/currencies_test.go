@@ -313,7 +313,7 @@ func (s *CurrenciesSuite) TestListByCurrency() {
 		s.Equal(json.Number("2"), s.field(list, "meta", "pagination", "current_page"))
 	})
 
-	// Upstream server bugs of Firefly III 6.7.23: list-available-budget answers 500 when the currency has an available
+	// Upstream server bugs of Firefly III 6.7.25: list-available-budget answers 500 when the currency has an available
 	// budget, which the server creates with a limit; list-recurrence and list-rule answer 500 when any recurrence or
 	// rule exists, in whatever currency. Each case creates such an object, so the answer does not depend on other
 	// tests. A fixed server image shows up as a failure.
@@ -356,7 +356,7 @@ func (s *CurrenciesSuite) TestListByCurrency() {
 	})
 
 	// Upstream server bug, independent of the database (same on SQLite and PostgreSQL): routes/api.php of Firefly III
-	// 6.7.23 maps GET /v1/currencies/{currency_code}/cer to ListController@cer, but
+	// 6.7.25 maps GET /v1/currencies/{currency_code}/cer to ListController@cer, but
 	// FireflyIII\Api\V1\Controllers\Models\TransactionCurrency\ListController has no method cer, so the server answers
 	// 500 "Method ...::cer does not exist." The test pins that answer, so a fixed server image shows up as a failure.
 	s.Run("list-exchange-rates reaches the server, which fails with a server error", func() {
@@ -402,7 +402,7 @@ func (s *CurrenciesSuite) TestSetPrimary() {
 	})
 
 	// This is why ff3 refuses false.
-	s.Run("the API ignores default false on 6.7.23", func() {
+	s.Run("the API ignores default false on 6.7.25", func() {
 		primary := s.str(s.apiData(fresh, "/v1/currencies/primary"), "attributes", "code")
 
 		status, updated := s.api(fresh, http.MethodPut, "/v1/currencies/"+primary, `{"default":false}`)

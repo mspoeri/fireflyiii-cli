@@ -123,7 +123,7 @@ A query with nothing but ignored operators gives an empty list. There is no warn
 the end of the query, because Firefly III [applies it](known-limits.md#ignored-filters).
 
 Put a value with a colon in quotes, as in `description_contains:"memo:paid"`. Otherwise Firefly III takes `memo` for the
-operator. `ff3` knows the operators of Firefly III 6.7.23, so it also warns about one that a newer version has added.
+operator. `ff3` knows the operators of Firefly III 6.7.25, so it also warns about one that a newer version has added.
 
 ## Create entries
 

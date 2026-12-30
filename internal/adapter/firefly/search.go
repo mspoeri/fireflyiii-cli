@@ -12,7 +12,7 @@ import (
 // opSearchTransactions is the ID of the operation whose query has search operators.
 const opSearchTransactions = "searchTransactions"
 
-// searchOperators holds the names of the search operators of Firefly III 6.7.23, aliases included, separated by white
+// searchOperators holds the names of the search operators of Firefly III 6.7.25, aliases included, separated by white
 // space: the keys of operators in config/search.php of firefly-iii/firefly-iii. The API does not list them. The
 // contract test search-operators compares them with the server.
 const searchOperators = `
@@ -53,7 +53,7 @@ updated_at_after updated_at_before updated_at_is updated_at_on updated_on update
 updated_on_on user_action
 `
 
-// operatorsWithoutEffect holds the names in searchOperators that Firefly III 6.7.23 knows but never applies, separated
+// operatorsWithoutEffect holds the names in searchOperators that Firefly III 6.7.25 knows but never applies, separated
 // by white space: their branch in updateCollector of OperatorQuerySearch.php only writes a log line.
 const operatorsWithoutEffect = `user_action`
 
@@ -162,7 +162,7 @@ func fieldValue(token string) string {
 	return strings.TrimRight(strings.TrimLeft(token, `:"`), `"`)
 }
 
-// queryScan splits a search query into terms as QueryParser.php of Firefly III 6.7.23 does. Brackets are only counted,
+// queryScan splits a search query into terms as QueryParser.php of Firefly III 6.7.25 does. Brackets are only counted,
 // so their depth costs nothing. Every special character is ASCII, so the scan can go byte by byte.
 type queryScan struct {
 	query string

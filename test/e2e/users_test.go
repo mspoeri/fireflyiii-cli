@@ -14,7 +14,7 @@ func userFields() []string {
 
 // UsersSuite covers the users group. Users are global, but a test touches only users it created itself; the owner,
 // whose token is the only login, is never updated or deleted (docs/development.md, "Writing contract tests"). That
-// matters most for `users update`: 6.7.23 removes the role of the user when the body has none, and unblocks the user
+// matters most for `users update`: 6.7.25 removes the role of the user when the body has none, and unblocks the user
 // without blocked. ff3 refuses such a body, and only a null still removes the role.
 type UsersSuite struct {
 	groupSuite
@@ -159,7 +159,7 @@ func (s *UsersSuite) TestUpdate() {
 		s.Equal(email, s.str(attributes, "email"), "the email address must not change")
 	})
 
-	// 6.7.23 never sets a role on update: any valid role in the body, even a different one, keeps the current role.
+	// 6.7.25 never sets a role on update: any valid role in the body, even a different one, keeps the current role.
 	s.Run("update with a role keeps the current role", func() {
 		email := newUserEmail()
 		id := s.str(s.apiStore(shared, "/v1/users", `{"email":"`+email+`","role":"demo"}`), "id")
@@ -176,7 +176,7 @@ func (s *UsersSuite) TestUpdate() {
 
 	// This is why ff3 requires both fields (docs/firefly-iii-api.md, "Evidence for the overlay"), so the bodies go through
 	// the API. A role sent later does not bring the old one back. That is why no test updates the owner.
-	s.Run("the API removes the role and unblocks the user without role and blocked on 6.7.23", func() {
+	s.Run("the API removes the role and unblocks the user without role and blocked on 6.7.25", func() {
 		id := s.storeBlockedDemoUser(shared)
 		before := s.user(shared, id)
 		s.Require().Equal("demo", s.str(before, "role"))
@@ -192,7 +192,7 @@ func (s *UsersSuite) TestUpdate() {
 		}
 	})
 
-	s.Run("the API unblocks the user without blocked on 6.7.23, also with a role", func() {
+	s.Run("the API unblocks the user without blocked on 6.7.25, also with a role", func() {
 		id := s.storeBlockedDemoUser(shared)
 
 		status, updated := s.api(shared, http.MethodPut, "/v1/users/"+id, `{"role":"demo"}`)
@@ -226,7 +226,7 @@ func (s *UsersSuite) TestUpdate() {
 		s.Nil(s.field(attributes, "role"))
 	})
 
-	s.Run("update with a null role removes the role on 6.7.23", func() {
+	s.Run("update with a null role removes the role on 6.7.25", func() {
 		id := s.storeBlockedDemoUser(shared)
 
 		s.requireJSON(s.runWith(shared, cliInput{stdin: s.jsonBody(userUpdate(nil, true))}, "users", "update", id))

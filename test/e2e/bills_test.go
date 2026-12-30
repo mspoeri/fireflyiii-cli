@@ -234,7 +234,7 @@ func (s *billSuite) TestListTransaction() {
 		s.NotContains(s.ids(out), group)
 	})
 
-	// The spec calls the parameter type, which 6.7.23 ignores silently; the overlay renames it to types
+	// The spec calls the parameter type, which 6.7.25 ignores silently; the overlay renames it to types
 	// (docs/firefly-iii-api.md, "Query parameters"). The server links only withdrawals to a bill, so a list of another
 	// type must be empty.
 	s.Run("list-transaction --types lists only the transactions of the type", func() {

@@ -167,7 +167,7 @@ func (s *PiggyBanksSuite) TestGet() {
 
 		got := s.requireJSON(s.run(shared, "piggy-banks", "get", id))
 
-		// 6.7.23 answers a store with the type piggy_banks, and a get with piggy-banks.
+		// 6.7.25 answers a store with the type piggy_banks, and a get with piggy-banks.
 		s.Equal("piggy-banks", s.str(got, "data", "type"))
 		s.Equal(id, s.str(got, "data", "id"))
 		s.Equal(s.str(s.piggy(shared, id), "name"), s.str(got, "data", "attributes", "name"))
@@ -362,7 +362,7 @@ func (s *PiggyBanksSuite) TestIDs() {
 		})
 	}
 
-	// 6.7.23 removes a bill from its object group with 0, but not a piggy bank.
+	// 6.7.25 removes a bill from its object group with 0, but not a piggy bank.
 	s.Run("the object group 0 means none in store and changes nothing in update", func() {
 		body := piggyBank(newPiggyBankName(), s.storeAccount(shared))
 		body["object_group_id"] = "0"

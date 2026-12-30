@@ -13,7 +13,7 @@ import (
 	"github.com/stretchr/testify/assert"
 )
 
-// neverAnswered returns the commands that Firefly III 6.7.23 never answers as they expect, so that no contract test can
+// neverAnswered returns the commands that Firefly III 6.7.25 never answers as they expect, so that no contract test can
 // show a success: the server fails, or it does not have the route yet (docs/firefly-iii-api.md, "New, renamed and
 // removed operations"). The contract test of the command expects the error; for the commands of currencies that is
 // [CurrenciesSuite.TestListByCurrency]. An entry whose command succeeds is reported, so it goes when the server is

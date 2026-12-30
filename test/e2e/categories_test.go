@@ -178,7 +178,7 @@ func (s *CategoriesSuite) TestUpdate() {
 }
 
 // TestUnreadableJSON covers the limits of a check of ff3: it refuses JSON that Go accepts and the JSON decoder of PHP
-// does not, because 6.7.23 takes such a body as empty. JSON that only looks like it must reach the server unchanged.
+// does not, because 6.7.25 takes such a body as empty. JSON that only looks like it must reach the server unchanged.
 func (s *CategoriesSuite) TestUnreadableJSON() {
 	shared := s.env.shared
 
