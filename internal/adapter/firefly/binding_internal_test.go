@@ -180,6 +180,50 @@ func (s *BindingSuite) TestQuery() {
 	})
 }
 
+func (s *BindingSuite) TestQueryDefault() {
+	for name, in := range map[string]struct {
+		query map[string][]string
+		want  client.TransactionTypeFilter
+	}{
+		"without a query":       {nil, "default"},
+		"with another filter":   {map[string][]string{"limit": {"10"}}, "default"},
+		"an explicit type wins": {map[string][]string{"type": {"all"}}, "all"},
+	} {
+		s.Run(name, func() {
+			b := s.sample("listTransaction")
+
+			s.Require().NoError(b.bindQuery(in.query))
+
+			params, ok := b.Params.(*client.ListTransactionParams)
+			s.Require().True(ok)
+			s.Require().NotNil(params.Type)
+			s.Equal(in.want, *params.Type)
+		})
+	}
+
+	s.Run("an empty type is refused, not replaced", func() {
+		for _, values := range [][]string{{}, {""}} {
+			err := s.sample("listTransaction").bindQuery(map[string][]string{"type": values})
+
+			s.Require().ErrorIs(err, port.ErrInvalidRequest)
+		}
+	})
+
+	s.Run("no other parameter has a default", func() {
+		var found []string
+		for id, create := range client.Bindings() {
+			b := binding(create())
+			for _, param := range b.Meta.Query {
+				if b.meta().queryDefault(param.Name) != "" {
+					found = append(found, id+" "+param.Name)
+				}
+			}
+		}
+
+		s.Equal([]string{"listTransaction type"}, found)
+	})
+}
+
 func (s *BindingSuite) TestMissingDay() {
 	const reason = ", this day does not exist"
 	onDate := binding(client.Bindings()["deleteSpecificCurrencyExchangeRateOnDate"]())

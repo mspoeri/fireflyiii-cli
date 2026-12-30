@@ -85,8 +85,8 @@ something, before you upgrade.
     `notUpdatable` in `transactions.go` prevents that an update moves money. If the server starts to give the same account
     to the splits of further transaction types, `tools edit-transactions` stops only after the first such transaction,
     and no test finds it before.
-11. Update the versions and the facts in the comments of `overlay.yaml`, `search.go`, `text.go` and
-    `transactions.go`, in [Known limits](known-limits.md), in
+11. Update the versions and the facts in the comments of `overlay.yaml`, `meta.go`, `search.go`, `text.go`
+    and `transactions.go`, in [Known limits](known-limits.md), in
     [Search transactions](scripting.md#search-transactions) and on this page.
 
 ### New, renamed and removed operations
@@ -379,6 +379,14 @@ the server are in [Known limits](known-limits.md). Each of them has a contract t
 A flag that the server ignores is removed with the overlay and listed in `noEffectQueries` in
 `test/e2e/no-effect_test.go`. `knownIgnored` in `test/e2e/drift_test.go` is for a flag that has to stay although the
 server ignores it, with the reason; at the moment there is none. Both tests fail if the server starts to read a flag.
+
+### Transaction types
+
+Without `--type`, `transactions list` sends `type=default`: withdrawals, deposits and transfers. The code is
+`queryDefault` in `internal/adapter/firefly/meta.go`. Without `type`, 6.7.25 answers 200 with an empty list, see
+[issue 13595](https://github.com/firefly-iii/firefly-iii/issues/13595). The case `the API lists nothing without type` of
+the contract test `transactions` fails once that is fixed. Keep the default then: the fix in the branch `develop` returns
+every type, also opening balances (source).
 
 ### Required fields
 

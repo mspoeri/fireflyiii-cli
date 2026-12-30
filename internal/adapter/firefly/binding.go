@@ -54,7 +54,8 @@ func (b *binding) bindPath(values []string) error {
 }
 
 // bindQuery parses the query values into the Params struct: first the names and the presence of the required
-// parameters, then the values in spec order.
+// parameters, then the values in spec order. A parameter that is not given gets its value from queryDefault, if it has
+// one.
 func (b *binding) bindQuery(query map[string][]string) error {
 	if err := b.checkQueryNames(query); err != nil {
 		return err
@@ -62,7 +63,11 @@ func (b *binding) bindQuery(query map[string][]string) error {
 	for _, param := range b.Meta.Query {
 		values, given := query[param.Name]
 		if !given {
-			continue
+			value := b.meta().queryDefault(param.Name)
+			if value == "" {
+				continue
+			}
+			values = []string{value}
 		}
 		if len(values) == 0 {
 			return &port.InvalidRequestError{

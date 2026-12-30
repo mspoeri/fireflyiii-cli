@@ -614,6 +614,54 @@ func (s *WireSuite) TestAllPages() {
 	s.Positive(tested)
 }
 
+// TestDefaultType checks that every request for the list of transactions has a type, because Firefly III 6.7.25 answers
+// with an empty list otherwise.
+func (s *WireSuite) TestDefaultType() {
+	s.answer = func(n int) string {
+		current := (n-1)%2 + 1
+
+		return fmt.Sprintf(`{"data":[{"type":"transactions","id":"%d","attributes":{"transactions":[`+
+			`{"transaction_journal_id":"%d"}]}}],"meta":{"pagination":{"total":2,"count":1,"per_page":1,`+
+			`"current_page":%d,"total_pages":2}}}`, current, current, current)
+	}
+	for name, tc := range map[string]struct {
+		flags []string
+		stdin string
+		want  []string // the query of each request
+	}{
+		"without a flag": {nil, "", []string{"type=default"}},
+		"an explicit type": {
+			[]string{"--type", "all"}, "", []string{"type=all"},
+		},
+		"every page": {
+			[]string{"--all"}, "", []string{"page=1&type=default", "page=2&type=default"},
+		},
+		"every page of an explicit type": {
+			[]string{"--all", "--type", "deposit"}, "", []string{"page=1&type=deposit", "page=2&type=deposit"},
+		},
+		"a batch": {
+			[]string{"--batch"},
+			"{}\n" + `{"query":{"limit":10}}` + "\n" + `{"query":{"type":"all"}}` + "\n",
+			[]string{"type=default", "limit=10&type=default", "type=all"},
+		},
+	} {
+		s.Run(name, func() {
+			s.got = nil
+
+			_, err := s.run(s.T().Context(), strings.NewReader(tc.stdin),
+				append([]string{"transactions", "list"}, tc.flags...)...)
+
+			s.Require().NoError(err)
+			sent := make([]string, 0, len(s.got))
+			for _, got := range s.got {
+				s.Equal("/api/v1/transactions", got.path)
+				sent = append(sent, got.query.Encode())
+			}
+			s.Equal(tc.want, sent)
+		})
+	}
+}
+
 // input is one call of an operation, as the arguments behind the verb and the standard input.
 type input struct {
 	command []string // group and verb

@@ -41,6 +41,12 @@ func (s *WireSuite) TestHelp() {
 		if isReport(operation) {
 			want = refusedAccounts(want)
 		}
+		if operation.OperationID == "listTransaction" {
+			const usage = "Optional filter on the transaction type(s) returned."
+			s.Require().Contains(want, usage)
+			want = strings.Replace(want, usage,
+				usage+" Without it, ff3 sends default: withdrawals, deposits and transfers.", 1)
+		}
 		s.Equal(want, withoutFixedTexts(help), "help %s", command)
 	}
 }
