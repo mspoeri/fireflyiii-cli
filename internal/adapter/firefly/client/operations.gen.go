@@ -1811,6 +1811,29 @@ func Bindings() map[string]func() Binding {
 				},
 			}
 		},
+		"getChartAccountExpense": func() Binding {
+			var params GetChartAccountExpenseParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "getChartAccountExpense", Method: "GET", Path: "/v1/chart/account/expense",
+					Summary: "Dashboard chart with the expenses, grouped by destination account.",
+					Args:    []ArgMeta{},
+					Query: []QueryMeta{
+						{Name: "start", Explode: true, Required: true, Usage: "A date formatted YYYY-MM-DD.\n", Enum: []string{}, Format: "date", Sample: ""},
+						{Name: "end", Explode: true, Required: true, Usage: "A date formatted YYYY-MM-DD.\n", Enum: []string{}, Format: "date", Sample: ""},
+					},
+					Body:      "",
+					Responses: []string{"application/json"},
+					List:      false,
+				},
+				Path:   []any{},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.GetChartAccountExpense(ctx, &params)
+				},
+			}
+		},
 		"getChartAccountOverview": func() Binding {
 			var params GetChartAccountOverviewParams
 
@@ -1834,6 +1857,29 @@ func Bindings() map[string]func() Binding {
 				Params: &params,
 				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
 					return c.GetChartAccountOverview(ctx, &params)
+				},
+			}
+		},
+		"getChartAccountRevenue": func() Binding {
+			var params GetChartAccountRevenueParams
+
+			return Binding{
+				Meta: OperationMeta{
+					ID: "getChartAccountRevenue", Method: "GET", Path: "/v1/chart/account/revenue",
+					Summary: "Dashboard chart with the income, grouped by source account.",
+					Args:    []ArgMeta{},
+					Query: []QueryMeta{
+						{Name: "start", Explode: true, Required: true, Usage: "A date formatted YYYY-MM-DD.\n", Enum: []string{}, Format: "date", Sample: ""},
+						{Name: "end", Explode: true, Required: true, Usage: "A date formatted YYYY-MM-DD.\n", Enum: []string{}, Format: "date", Sample: ""},
+					},
+					Body:      "",
+					Responses: []string{"application/json"},
+					List:      false,
+				},
+				Path:   []any{},
+				Params: &params,
+				Call: func(ctx context.Context, c *Client, contentType string, body io.Reader) (*http.Response, error) {
+					return c.GetChartAccountRevenue(ctx, &params)
 				},
 			}
 		},

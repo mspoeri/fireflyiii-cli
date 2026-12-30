@@ -148,6 +148,61 @@ func (s *ChartSuite) TestGetAccountOverview() {
 	})
 }
 
+// TestGetAccountExpenseAndRevenue covers two charts that only the overlay has (docs/firefly-iii-api.md, "Added
+// operations"). They have no filter by account, so the data sets are those of the own currency.
+func (s *ChartSuite) TestGetAccountExpenseAndRevenue() {
+	shared := s.env.shared
+	currency := s.storeOwnCurrency(shared)
+	account, _ := s.storeCurrencyAccount(shared, currency)
+	savings, _ := s.storeCurrencyAccount(shared, currency)
+	small, large := s.storeExpenseAccount(shared), s.storeExpenseAccount(shared)
+	loan := s.storeLiability(shared, "loan", currency)
+	second, first := s.storeRevenueAccount(shared), s.storeRevenueAccount(shared)
+	s.book(
+		shared,
+		booking{kind: "deposit", from: second, to: account, date: "2035-03-05", amount: "40"},
+		booking{kind: "deposit", from: first, to: account, date: "2035-03-06", amount: "100"},
+		booking{kind: "withdrawal", from: account, to: small, date: "2035-03-10", amount: "3"},
+		booking{kind: "withdrawal", from: account, to: large, date: "2035-03-10", amount: "10"},
+		booking{kind: "withdrawal", from: account, to: large, date: "2035-03-31", amount: "20"},
+		booking{kind: "withdrawal", from: account, to: loan, date: "2035-03-12", amount: "7"},
+		booking{kind: "transfer", from: account, to: savings, date: "2035-03-20", amount: "5"},
+		booking{kind: "withdrawal", from: account, to: small, date: "2035-04-01", amount: "1000"},
+	)
+	name := func(id string) string {
+		return s.str(s.apiData(shared, "/v1/accounts/"+id), "attributes", "name")
+	}
+	// sums returns the label and the amount of every data set, in the order of the answer.
+	sums := func(verb, entry, start, end string) [][2]string {
+		answer := s.requireJSON(s.run(shared, "chart", verb, "--start", start, "--end", end))
+		own := s.inCurrency(s.items(answer), currency)
+		found := make([][2]string, 0, len(own))
+		for _, set := range own {
+			entries := s.decimals(set, "entries")
+			s.Require().Len(entries, 1, "%v", set)
+			found = append(found, [2]string{s.str(set, "label"), entries[entry]})
+		}
+
+		return found
+	}
+
+	s.Run("get-account-expense sums the withdrawals by destination, the largest first", func() {
+		s.Equal([][2]string{{name(large), "30"}, {name(loan), "7"}, {name(small), "3"}},
+			sums("get-account-expense", "spent", "2035-03-01", "2035-03-31"))
+	})
+
+	s.Run("get-account-revenue sums the deposits by source, the largest first", func() {
+		s.Equal([][2]string{{name(first), "100"}, {name(second), "40"}},
+			sums("get-account-revenue", "earned", "2035-03-01", "2035-03-31"))
+	})
+
+	s.Run("both take a single day", func() {
+		s.Equal([][2]string{{name(large), "10"}, {name(small), "3"}},
+			sums("get-account-expense", "spent", "2035-03-10", "2035-03-10"))
+		s.Equal([][2]string{{name(second), "40"}}, sums("get-account-revenue", "earned", "2035-03-05", "2035-03-05"))
+	})
+}
+
 func (s *ChartSuite) TestGetBalance() {
 	shared := s.env.shared
 	d := s.storeChartData(shared)
@@ -246,8 +301,8 @@ func (s *ChartSuite) TestUsage() {
 	shared := s.env.shared
 
 	for _, verb := range []string{
-		"get-account-overview", "get-balance", "get-budget-overview", "get-budget-overview-with-limits",
-		"get-category-overview",
+		"get-account-expense", "get-account-overview", "get-account-revenue", "get-balance", "get-budget-overview",
+		"get-budget-overview-with-limits", "get-category-overview",
 	} {
 		s.Run(verb+" with a start that is too early is rejected by the server", func() {
 			res := s.run(shared, "chart", verb, "--start", "1970-01-01", "--end", "2035-03-31")

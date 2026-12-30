@@ -370,6 +370,24 @@ func (s *OverlaySuite) TestAddedOperations() {
 			"/api/v1/insight/expense/no-subscription",
 			url.Values{"start": {"2026-01-01"}, "end": {"2026-01-31"}, "accounts[]": {"1", "2"}},
 		},
+		"getChartAccountExpense": {
+			func() (*http.Request, error) {
+				return client.NewGetChartAccountExpenseRequest(server, &client.GetChartAccountExpenseParams{
+					Start: "2026-01-01", End: "2026-01-31",
+				})
+			},
+			"/api/v1/chart/account/expense",
+			url.Values{"start": {"2026-01-01"}, "end": {"2026-01-31"}},
+		},
+		"getChartAccountRevenue": {
+			func() (*http.Request, error) {
+				return client.NewGetChartAccountRevenueRequest(server, &client.GetChartAccountRevenueParams{
+					Start: "2026-01-01", End: "2026-01-31",
+				})
+			},
+			"/api/v1/chart/account/revenue",
+			url.Values{"start": {"2026-01-01"}, "end": {"2026-01-31"}},
+		},
 		"testNotification": {
 			func() (*http.Request, error) {
 				return client.NewTestNotificationRequest(server, "email", &client.TestNotificationParams{})

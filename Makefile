@@ -18,8 +18,8 @@ PLATFORM     ?= linux/$(shell go env GOARCH)
 DOCKER_FLAGS ?= --load
 
 # Firefly III for the e2e and contract tests and `make firefly-up`, in CI and locally. The digest pins the image; the
-# tag documents it (fireflyiii/core:version-6.7.23).
-E2E_FIREFLY_IMAGE ?= fireflyiii/core:version-6.7.23@sha256:7dcdf25e2cbed5370c4e42ddd641835f04e30fd11818befc88a3831b08214613
+# tag documents it (fireflyiii/core:version-6.7.25).
+E2E_FIREFLY_IMAGE ?= fireflyiii/core:version-6.7.25@sha256:725ab52491ee85353234440e831e649b6bf35de84c6d2ee283324cfe055f0d60
 # PostgreSQL of every Firefly III instance, one container per instance; pinned the same way (postgres:18.7-alpine).
 E2E_POSTGRES_IMAGE ?= postgres:18.7-alpine@sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5
 # The tests of test/e2e that are end-to-end tests. `make contract-test` runs all others, so no test is left out.

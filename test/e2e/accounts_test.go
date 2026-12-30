@@ -185,6 +185,14 @@ func (s *AccountsSuite) TestListTransaction() {
 		s.NotContains(s.ids(out), group)
 	})
 
+	// If this succeeds, correct docs/known-limits.md, "Unexpected values".
+	s.Run("list-transaction of a single day is rejected with the field messages", func() {
+		res := s.run(shared, "accounts", "list-transaction", "--start", "2026-05-01", "--end", "2026-05-01", id)
+
+		s.requireFailure(res, 1, `(?m)^error: firefly api: rejected: The start .*\n`+
+			`  end: The end must be a date after start\.\n  start: The start must be a date before end\.$`)
+	})
+
 	// The spec calls the parameter type, which 6.7.23 ignores silently; the overlay renames it to types
 	// (docs/firefly-iii-api.md, "Query parameters"). The account has a transaction of both types, so each list proves
 	// the filter.

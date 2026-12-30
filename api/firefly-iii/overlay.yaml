@@ -1,5 +1,5 @@
 ---
-# Overlay on the vendored spec, applied by oapi-codegen (client.yaml): routes and fields that Firefly III 6.7.23 serves
+# Overlay on the vendored spec, applied by oapi-codegen (client.yaml): routes and fields that Firefly III 6.7.25 serves
 # or needs and that spec 6.7.8 lacks or gets wrong, and, at the end, what the server ignores.
 # docs/firefly-iii-api.md has the evidence for every action.
 #
@@ -10,11 +10,11 @@
 #   - An update merges and never removes, so replacing a node takes a remove before the update.
 overlay: 1.0.0
 info:
-  title: ff3 CLI fixes for Firefly III 6.7.23
+  title: ff3 CLI fixes for Firefly III 6.7.25
   version: 1.0.0
 actions:
   - target: $.paths
-    description: Routes 6.7.23 serves that spec 6.7.8 lacks; operation IDs and schemas are ours.
+    description: Routes 6.7.25 serves that spec 6.7.8 lacks; operation IDs and schemas are ours.
     update:
       /v1/insight/expense/subscription:
         get:
@@ -311,6 +311,150 @@ actions:
                 application/json:
                   schema:
                     $ref: '#/components/schemas/InternalExceptionResponse'
+      /v1/chart/account/expense:
+        get:
+          summary: Dashboard chart with the expenses, grouped by destination account.
+          description: |
+            This endpoint returns the withdrawals of the period: one data set per currency and account that the
+            money went to, such as an expense account or a loan, the largest amount first.
+          operationId: getChartAccountExpense
+          tags:
+            - charts
+          parameters:
+            - name: X-Trace-Id
+              in: header
+              description: Unique identifier associated with this request.
+              required: false
+              example: 40c71bbb-c676-4f24-83cf-cc725d7d7a00
+              schema:
+                type: string
+                format: uuid
+                example: 40c71bbb-c676-4f24-83cf-cc725d7d7a00
+            - in: query
+              name: start
+              description: |
+                A date formatted YYYY-MM-DD.
+              required: true
+              schema:
+                type: string
+                format: date
+            - in: query
+              name: end
+              description: |
+                A date formatted YYYY-MM-DD.
+              required: true
+              schema:
+                type: string
+                format: date
+          responses:
+            '401':
+              description: Unauthenticated
+              content:
+                application/json:
+                  schema:
+                    $ref: '#/components/schemas/UnauthenticatedResponse'
+            '404':
+              description: Page not found
+              content:
+                application/json:
+                  schema:
+                    $ref: '#/components/schemas/NotFoundResponse'
+            '400':
+              description: Bad request
+              content:
+                application/json:
+                  schema:
+                    $ref: '#/components/schemas/BadRequestResponse'
+            '500':
+              description: Internal exception
+              content:
+                application/json:
+                  schema:
+                    $ref: '#/components/schemas/InternalExceptionResponse'
+            '422':
+              description: Validation error. The body will have the exact details.
+              content:
+                application/json:
+                  schema:
+                    $ref: '#/components/schemas/ValidationErrorResponse'
+            '200':
+              description: One data set per account and currency, the largest amount first.
+              content:
+                application/json:
+                  schema:
+                    $ref: '#/components/schemas/ChartLine'
+      /v1/chart/account/revenue:
+        get:
+          summary: Dashboard chart with the income, grouped by source account.
+          description: |
+            This endpoint returns the deposits of the period: one data set per currency and account that the money
+            came from, such as a revenue account or a loan, the largest amount first.
+          operationId: getChartAccountRevenue
+          tags:
+            - charts
+          parameters:
+            - name: X-Trace-Id
+              in: header
+              description: Unique identifier associated with this request.
+              required: false
+              example: 40c71bbb-c676-4f24-83cf-cc725d7d7a00
+              schema:
+                type: string
+                format: uuid
+                example: 40c71bbb-c676-4f24-83cf-cc725d7d7a00
+            - in: query
+              name: start
+              description: |
+                A date formatted YYYY-MM-DD.
+              required: true
+              schema:
+                type: string
+                format: date
+            - in: query
+              name: end
+              description: |
+                A date formatted YYYY-MM-DD.
+              required: true
+              schema:
+                type: string
+                format: date
+          responses:
+            '401':
+              description: Unauthenticated
+              content:
+                application/json:
+                  schema:
+                    $ref: '#/components/schemas/UnauthenticatedResponse'
+            '404':
+              description: Page not found
+              content:
+                application/json:
+                  schema:
+                    $ref: '#/components/schemas/NotFoundResponse'
+            '400':
+              description: Bad request
+              content:
+                application/json:
+                  schema:
+                    $ref: '#/components/schemas/BadRequestResponse'
+            '500':
+              description: Internal exception
+              content:
+                application/json:
+                  schema:
+                    $ref: '#/components/schemas/InternalExceptionResponse'
+            '422':
+              description: Validation error. The body will have the exact details.
+              content:
+                application/json:
+                  schema:
+                    $ref: '#/components/schemas/ValidationErrorResponse'
+            '200':
+              description: One data set per account and currency, the largest amount first.
+              content:
+                application/json:
+                  schema:
+                    $ref: '#/components/schemas/ChartLine'
   - target: $.paths['/v1/summary/basic'].get.parameters[?@.name=='currency_code']
     description: The server reads code, not currency_code.
     update:
@@ -672,7 +816,7 @@ actions:
         description: Store the journals as part of a batch.
   - target: $.components.schemas.RuleTriggerUpdate.properties
     description: >-
-      6.7.23 reads prohibited on update as on store; without it get | update loses the negation of a trigger.
+      6.7.25 reads prohibited on update as on store; without it get | update loses the negation of a trigger.
     update:
       prohibited:
         type: boolean

@@ -6,6 +6,7 @@ import (
 	"crypto/rand"
 	"encoding/json"
 	"net/http"
+	"net/url"
 	"strings"
 	"unicode"
 )
@@ -89,6 +90,29 @@ func (s *SearchSuite) TestTransactions() {
 				marker))
 		})
 	})
+}
+
+// TestTransactionsOfOneDay covers the query that docs/known-limits.md, "Unexpected values", recommends for the
+// transactions of one day. It finds every type.
+func (s *SearchSuite) TestTransactionsOfOneDay() {
+	shared := s.env.shared
+	account := s.str(s.apiStore(shared, "/v1/accounts", s.jsonBody(map[string]string{
+		"name": newAccountName(), "type": "asset", "account_role": "defaultAsset",
+		"opening_balance": "100", "opening_balance_date": "2026-12-11",
+	})), "id")
+	opening := s.ids(s.apiAll(shared, "/v1/accounts/"+account+"/transactions", url.Values{"types": {"opening_balance"}}))
+	s.Require().Len(opening, 1)
+	reconciliation, _ := s.storeTransaction(shared, map[string]any{"transactions": []any{map[string]any{
+		"type": "reconciliation", "description": "e2e reconciliation " + randomSuffix(), "date": "2026-12-11",
+		"amount": "1", "source_id": account, "destination_id": s.storeAccount(shared),
+	}}})
+	day, _ := s.storeTransaction(shared, withdrawal(account, "e2e day "+randomSuffix(), "2026-12-11", "1"))
+	next, _ := s.storeTransaction(shared, withdrawal(account, "e2e day "+randomSuffix(), "2026-12-12", "1"))
+
+	found := s.ids(s.allPages(shared, "search", "transactions", "--query", "date_on:2026-12-11"))
+
+	s.Subset(found, []string{opening[0], reconciliation, day})
+	s.NotContains(found, next)
 }
 
 // noBreakSpace is a space that other programs put into copied text.

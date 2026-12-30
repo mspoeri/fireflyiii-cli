@@ -8474,6 +8474,18 @@ type ListTransactionByCategoryParams struct {
 	XTraceId *string `json:"X-Trace-Id,omitempty"`
 }
 
+// GetChartAccountExpenseParams defines parameters for GetChartAccountExpense.
+type GetChartAccountExpenseParams struct {
+	// Start A date formatted YYYY-MM-DD.
+	Start Date `form:"start" json:"start"`
+
+	// End A date formatted YYYY-MM-DD.
+	End Date `form:"end" json:"end"`
+
+	// XTraceId Unique identifier associated with this request.
+	XTraceId *string `json:"X-Trace-Id,omitempty"`
+}
+
 // GetChartAccountOverviewParams defines parameters for GetChartAccountOverview.
 type GetChartAccountOverviewParams struct {
 	// Start A date formatted YYYY-MM-DD.
@@ -8512,6 +8524,18 @@ type GetChartAccountOverviewParamsPeriod string
 
 // GetChartAccountOverviewParamsPreselected defines parameters for GetChartAccountOverview.
 type GetChartAccountOverviewParamsPreselected string
+
+// GetChartAccountRevenueParams defines parameters for GetChartAccountRevenue.
+type GetChartAccountRevenueParams struct {
+	// Start A date formatted YYYY-MM-DD.
+	Start Date `form:"start" json:"start"`
+
+	// End A date formatted YYYY-MM-DD.
+	End Date `form:"end" json:"end"`
+
+	// XTraceId Unique identifier associated with this request.
+	XTraceId *string `json:"X-Trace-Id,omitempty"`
+}
 
 // GetChartBalanceParams defines parameters for GetChartBalance.
 type GetChartBalanceParams struct {
@@ -11518,12 +11542,28 @@ type ClientInterface interface {
 	// Corresponds with GET /v1/categories/{id}/transactions (the `ListTransactionByCategory` operationId).
 	ListTransactionByCategory(ctx context.Context, id string, params *ListTransactionByCategoryParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetChartAccountExpense Dashboard chart with the expenses, grouped by destination account.
+	//
+	// This endpoint returns the withdrawals of the period: one data set per currency and account that the
+	// money went to, such as an expense account or a loan, the largest amount first.
+	//
+	// Corresponds with GET /v1/chart/account/expense (the `GetChartAccountExpense` operationId).
+	GetChartAccountExpense(ctx context.Context, params *GetChartAccountExpenseParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetChartAccountOverview Dashboard chart with asset account balance information.
 	//
 	// This endpoint returns the data required to generate a chart with basic asset account balance information. This is used on the dashboard.
 	//
 	// Corresponds with GET /v1/chart/account/overview (the `GetChartAccountOverview` operationId).
 	GetChartAccountOverview(ctx context.Context, params *GetChartAccountOverviewParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetChartAccountRevenue Dashboard chart with the income, grouped by source account.
+	//
+	// This endpoint returns the deposits of the period: one data set per currency and account that the money
+	// came from, such as a revenue account or a loan, the largest amount first.
+	//
+	// Corresponds with GET /v1/chart/account/revenue (the `GetChartAccountRevenue` operationId).
+	GetChartAccountRevenue(ctx context.Context, params *GetChartAccountRevenueParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetChartBalance Dashboard chart with balance information.
 	//
@@ -14861,6 +14901,24 @@ func (c *Client) ListTransactionByCategory(ctx context.Context, id string, param
 	return c.Client.Do(req)
 }
 
+// GetChartAccountExpense Dashboard chart with the expenses, grouped by destination account.
+//
+// This endpoint returns the withdrawals of the period: one data set per currency and account that the
+// money went to, such as an expense account or a loan, the largest amount first.
+//
+// Corresponds with GET /v1/chart/account/expense (the `GetChartAccountExpense` operationId).
+func (c *Client) GetChartAccountExpense(ctx context.Context, params *GetChartAccountExpenseParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetChartAccountExpenseRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // GetChartAccountOverview Dashboard chart with asset account balance information.
 //
 // This endpoint returns the data required to generate a chart with basic asset account balance information. This is used on the dashboard.
@@ -14868,6 +14926,24 @@ func (c *Client) ListTransactionByCategory(ctx context.Context, id string, param
 // Corresponds with GET /v1/chart/account/overview (the `GetChartAccountOverview` operationId).
 func (c *Client) GetChartAccountOverview(ctx context.Context, params *GetChartAccountOverviewParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetChartAccountOverviewRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetChartAccountRevenue Dashboard chart with the income, grouped by source account.
+//
+// This endpoint returns the deposits of the period: one data set per currency and account that the money
+// came from, such as a revenue account or a loan, the largest amount first.
+//
+// Corresponds with GET /v1/chart/account/revenue (the `GetChartAccountRevenue` operationId).
+func (c *Client) GetChartAccountRevenue(ctx context.Context, params *GetChartAccountRevenueParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetChartAccountRevenueRequest(c.Server, params)
 	if err != nil {
 		return nil, err
 	}
@@ -24390,6 +24466,79 @@ func NewListTransactionByCategoryRequest(server string, id string, params *ListT
 	return req, nil
 }
 
+// NewGetChartAccountExpenseRequest constructs an http.Request for the GetChartAccountExpense method
+func NewGetChartAccountExpenseRequest(server string, params *GetChartAccountExpenseParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/chart/account/expense"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "start", params.Start, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "date"}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "end", params.End, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "date"}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+
+		if params.XTraceId != nil {
+			var headerParam0 string
+
+			headerParam0, err = runtime.StyleParamWithOptions("simple", false, "X-Trace-Id", *params.XTraceId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: "uuid"})
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("X-Trace-Id", headerParam0)
+		}
+
+	}
+
+	return req, nil
+}
+
 // NewGetChartAccountOverviewRequest constructs an http.Request for the GetChartAccountOverview method
 func NewGetChartAccountOverviewRequest(server string, params *GetChartAccountOverviewParams) (*http.Request, error) {
 	var err error
@@ -24468,6 +24617,79 @@ func NewGetChartAccountOverviewRequest(server string, params *GetChartAccountOve
 				}
 			}
 
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+
+		if params.XTraceId != nil {
+			var headerParam0 string
+
+			headerParam0, err = runtime.StyleParamWithOptions("simple", false, "X-Trace-Id", *params.XTraceId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: "uuid"})
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("X-Trace-Id", headerParam0)
+		}
+
+	}
+
+	return req, nil
+}
+
+// NewGetChartAccountRevenueRequest constructs an http.Request for the GetChartAccountRevenue method
+func NewGetChartAccountRevenueRequest(server string, params *GetChartAccountRevenueParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/chart/account/revenue"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "start", params.Start, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "date"}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "end", params.End, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "date"}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
 		}
 
 		if encoded := queryValues.Encode(); encoded != "" {
