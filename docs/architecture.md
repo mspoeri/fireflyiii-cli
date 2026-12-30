@@ -462,8 +462,8 @@ compares it, so a new API description cannot silently rename a command.
 
 ## Request validation
 
-`ff3` rejects input that Firefly III would misinterpret or silently ignore, with exit code 2. Errors that Firefly III
-reports itself are left to the server.
+`ff3` rejects input that Firefly III would misinterpret or silently ignore, with exit code 2, and also some input on
+which Firefly III ends with a server error. Mistakes that Firefly III reports with a message are left to the server.
 
 **The command line** is checked first, by `LoadOperation`. It rejects misplaced flags, because they would have no
 effect:
@@ -484,7 +484,7 @@ effect:
 | No value, a syntax error, more than one value | The same: the server treats such a body as empty |
 | Duplicate fields, at every level | The server applies only the last one |
 
-**Everything that depends on the API** is checked last, by the adapter (`binding.go`, `body.go`):
+**Everything that depends on the API** is checked last, by the adapter (`binding.go`, `body.go`, `content.go`):
 
 | Part | Refused | Reason |
 | --- | --- | --- |
@@ -498,10 +498,11 @@ effect:
 | Body fields | Unknown; values of a wrong type or not in the enum | The server ignores unknown fields: with `nmae` for `name`, an update would report success and change nothing |
 | Body fields and keys of a map with the format `date` or `date-time` | A day that does not exist, with or without a time | The server would book a transaction of 2026-13-01 on today |
 | Body fields | Missing, if the overlay lists them under [`x-ff3-required`](firefly-iii-api.md#required-body-fields) | Their values are lost without an error: an update of a user without `role` removes the role |
+| Splits in `transactions store` and `transactions update` | A part of `latitude`, `longitude` and `zoom_level` | A new split gets no location, without an error. For an existing one, the answer is a server error |
 
-- `null` is accepted in every field, but not as the whole body, and an ID in a body can be `""` or 0: these remove a
-  link. The exception is a field called `id`, the ID of the object itself: with `""` or `null`, the server can
-  delete the transaction of a recurrence.
+- Except for the cases in the table, `null` is accepted in every field, but not as the whole body, and an ID in a body
+  can be `""` or 0: these remove a link. Another exception is a field called `id`, the ID of the object itself: with
+  `""` or `null`, the server can delete the transaction of a recurrence.
 - The bytes of the input are sent unchanged. Re-encoding the parsed value would lose an explicit `null`.
 - `--print-fields` uses the same Go types as the check, so every printed field is accepted.
 

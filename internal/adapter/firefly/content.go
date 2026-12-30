@@ -1,0 +1,119 @@
+package firefly
+
+import (
+	"encoding/json"
+	"reflect"
+
+	"github.com/mspoeri/fireflyiii-cli/internal/port"
+)
+
+// storeTransactionOperation creates a transaction, see [partOfNewLocation].
+const storeTransactionOperation = "storeTransaction"
+
+// The fields for the location of a split.
+const (
+	keyLatitude    = "latitude"
+	keyLongitude   = "longitude"
+	keyZoom        = "zoom_level"
+	locationFields = 3
+)
+
+// checkJSON checks the JSON body: its form with [checkBody], then what the operation cannot use.
+func (b *binding) checkJSON(body json.RawMessage) error {
+	if err := checkBody(body, reflect.TypeOf(b.Body).Elem(), b.Meta.BodyRequired); err != nil {
+		return err
+	}
+
+	return checkContent(b.Meta.ID, body)
+}
+
+// checkContent refuses values that are valid one by one, but that Firefly III 6.7.25 misreads or fails on because of
+// the operation or of the fields next to them. body has passed [checkBody].
+func checkContent(operationID string, body json.RawMessage) error {
+	reason := ""
+	switch operationID {
+	case storeTransactionOperation:
+		reason = eachItem(body, keyTransactions, partOfNewLocation)
+	case port.OperationUpdateTransaction:
+		reason = partOfUpdatedLocation(body)
+	default: // nothing to check
+	}
+	if reason == "" {
+		return nil
+	}
+
+	return &port.InvalidRequestError{Reason: reason}
+}
+
+// itemsOf returns the items of the list called name in body, or none if it has no such list.
+func itemsOf(body json.RawMessage, name string) []json.RawMessage {
+	fields, _ := parseObject(body) // body is a valid object
+	var items []json.RawMessage
+	if json.Unmarshal(fields.get(name), &items) != nil {
+		return nil
+	}
+
+	return items
+}
+
+// eachItem returns the first finding of check in the objects of the list called name in body, with the path of the
+// object. It is empty if there is none.
+func eachItem(body json.RawMessage, name string, check func(item object) string) string {
+	for i, raw := range itemsOf(body, name) {
+		item, _ := parseObject(raw) // without fields if it is null
+		if reason := check(item); reason != "" {
+			return prefixed(itemPath(name, i), reason)
+		}
+	}
+
+	return ""
+}
+
+// reasonLocation says what a split with a part of a location lacks.
+const reasonLocation = "a location needs latitude, longitude and zoom_level; send all three or none of them"
+
+// partOfNewLocation refuses a new split with a part of a location, which Firefly III drops without an error. Null
+// values without another one pass: there is nothing to drop.
+func partOfNewLocation(split object) string {
+	latitude, longitude, zoom := split.has(keyLatitude), split.has(keyLongitude), split.has(keyZoom)
+	if latitude == longitude && longitude == zoom {
+		return ""
+	}
+
+	return reasonLocation
+}
+
+// partOfUpdatedLocation refuses a part of a location in an update of a transaction. A split without an ID or
+// with the ID 0 is a new one if the update has several splits. A single one counts as a changed split: it is new only
+// if the transaction has several splits, which the body does not tell.
+func partOfUpdatedLocation(body json.RawMessage) string {
+	several := len(itemsOf(body, keyTransactions)) > 1
+
+	return eachItem(body, keyTransactions, func(split object) string {
+		if id, _ := split.text(keyJournal); several && (id == "0" || !split.has(keyJournal)) {
+			return partOfNewLocation(split)
+		}
+
+		return partOfChangedLocation(split)
+	})
+}
+
+// partOfChangedLocation refuses a changed split with a part of a location, on which Firefly III fails. It needs all
+// three fields, and either both coordinates or neither. If only zoom_level is null, it stores 0.
+func partOfChangedLocation(split object) string {
+	given := 0
+	for _, name := range []string{keyLatitude, keyLongitude, keyZoom} {
+		if split.get(name) != nil {
+			given++
+		}
+	}
+	latitude, longitude := split.has(keyLatitude), split.has(keyLongitude)
+	switch {
+	case given == 0,
+		given == locationFields && latitude && longitude,
+		given == locationFields && !latitude && !longitude && !split.has(keyZoom):
+		return ""
+	default:
+		return reasonLocation
+	}
+}

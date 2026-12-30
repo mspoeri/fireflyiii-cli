@@ -228,7 +228,7 @@ func (a *API) prepare(req port.FireflyRequest) (binding, io.Reader, error) {
 	}
 	switch b.meta().bodyKind() {
 	case port.BodyJSON:
-		if err := checkBody(req.JSON, reflect.TypeOf(b.Body).Elem(), b.Meta.BodyRequired); err != nil {
+		if err := b.checkJSON(req.JSON); err != nil {
 			return binding{}, nil, err
 		}
 

@@ -85,8 +85,8 @@ something, before you upgrade.
     `notUpdatable` in `transactions.go` prevents that an update moves money. If the server starts to give the same account
     to the splits of further transaction types, `tools edit-transactions` stops only after the first such transaction,
     and no test finds it before.
-11. Update the versions and the facts in the comments of `overlay.yaml`, `meta.go`, `search.go`, `text.go`
-    and `transactions.go`, in [Known limits](known-limits.md), in
+11. Update the versions and the facts in the comments of `overlay.yaml` and, in the adapter, of `binding.go`,
+    `content.go`, `meta.go`, `search.go`, `text.go` and `transactions.go`, in [Known limits](known-limits.md), in
     [Search transactions](scripting.md#search-transactions) and on this page.
 
 ### New, renamed and removed operations
@@ -273,8 +273,8 @@ list needs the right `explode`:
 | `PiggyBankUpdate` | `transaction_currency_id` instead of `currency_id` and `currency_code` | `"transaction_currency_id": "12"`: 200, EUR became USD. `null` gives 500. With the fields of the spec, or with `transaction_currency_code`: 200, no change |
 | `AccountUpdate` | `liability_direction` | `debit` on a loan with `credit`: 200, changed |
 | `AccountStore`, `AccountUpdate` | `object_group_id`, `object_group_title` | 200, the account is in the group. With both, the ID wins, but in an update an empty or null title removes the account from its group, even with an ID. A `null` ID gives 422 |
-| `TransactionSplitStore` | `latitude`, `longitude`, `zoom_level` | 200, stored. With only some of them: 200, no location. A latitude of 91 gives 422 |
-| `TransactionSplitUpdate` | `latitude`, `longitude`, `zoom_level` | 200, changed. Three times `null` removes the location. If one is missing: 500. The range is not checked: 91 is stored as latitude |
+| `TransactionSplitStore` | `latitude`, `longitude`, `zoom_level` | 200, stored. With only some of them, or with `null` in one: 200, no location. `ff3` [refuses this](architecture.md#request-validation) if a value would be lost. A latitude of 91 gives 422 |
+| `TransactionSplitUpdate` | `latitude`, `longitude`, `zoom_level` | 200, changed. Three times `null` removes the location. If one is missing, or `latitude` or `longitude` is `null` but not all three are: 500, and `ff3` refuses it. `null` only in `zoom_level` stores 0. A split that the update adds is stored as in `TransactionSplitStore`. The range is not checked: 91 is stored as latitude |
 | `TransactionStore` | `batch_submission` | `true` stores a journal that is not completed. Only such journals are processed by `batch finish` |
 | `RuleTriggerUpdate` | `prohibited` | `true` negates the trigger. Without the field, reading a rule and sending it back turned `true` into `false` |
 | `AttachableType` | `Category` | 200 |

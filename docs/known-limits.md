@@ -108,10 +108,6 @@ If you send an account with both `object_group_id` and `object_group_title`, the
 title, leave out the ID. To take an account out of its group, send only `"object_group_title": ""`. For a piggy bank,
 this is the only way: `"object_group_id": "0"` in `piggy-banks update` changes nothing.
 
-The location of a split needs `latitude`, `longitude` and `zoom_level`. If one is missing, `transactions store` reports
-success but stores no location, and `transactions update` ends with a server error. To remove the location,
-send `null` in all three.
-
 ### Misleading checks
 
 - `rules validate-action-expression` answers `{"valid":true}` to invalid expressions too.
