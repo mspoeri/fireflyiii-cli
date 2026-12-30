@@ -481,10 +481,16 @@ func (s *InsightSuite) TestRows() {
 func (s *InsightSuite) TestDates() {
 	shared := s.env.shared
 
-	// 6.7.25 has no text for this rule and answers with its translation key.
-	s.Run("an end before the start is rejected with the message of the server", func() {
-		s.requireFailure(s.run(shared, "insight", "expense-asset", "--start", "2034-03-31", "--end", "2034-03-01"), 1,
-			`(?m)^error: firefly api: rejected: validation\.after_or_equal\n`+
-				`  end: validation\.after_or_equal$`)
+	// ff3 refuses such a period for every command (reversedPeriod), so the request goes through the API. 6.7.25 has no
+	// text for this rule and answers with its translation key.
+	s.Run("the API rejects an end before the start", func() {
+		status, res := s.api(shared, http.MethodGet, "/v1/insight/expense/asset?start=2034-03-31&end=2034-03-01", "")
+
+		s.Equal(http.StatusUnprocessableEntity, status, "%v", res)
+		s.Equal([]any{"validation.after_or_equal"}, s.field(res, "errors", "end"))
+	})
+
+	s.Run("a period of one day is accepted", func() {
+		s.requireJSON(s.run(shared, "insight", "expense-asset", "--start", "2034-03-31", "--end", "2034-03-31"))
 	})
 }

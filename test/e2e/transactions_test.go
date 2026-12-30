@@ -5,6 +5,7 @@ package e2e_test
 import (
 	"encoding/json"
 	"maps"
+	"net/http"
 	"net/url"
 	"regexp"
 	"strconv"
@@ -140,6 +141,15 @@ func (s *TransactionsSuite) TestList() {
 		s.NotContains(s.ids(deposits), group)
 	})
 
+	// ff3 refuses such a period for every command (reversedPeriod), so the request goes through the API.
+	s.Run("the API rejects a start later than the end", func() {
+		status, res := s.api(shared, http.MethodGet, "/v1/transactions?start=2026-08-15&end=2026-08-14&type=withdrawal", "")
+
+		s.Equal(http.StatusUnprocessableEntity, status, "%v", res)
+		s.Equal([]any{"The start must be a date before end."}, s.field(res, "errors", "start"))
+		s.Equal([]any{"The end must be a date after start."}, s.field(res, "errors", "end"))
+	})
+
 	// The server wants --start before --end, and both or none. If it accepts a single day, correct
 	// docs/known-limits.md, "Unexpected values".
 	for name, tc := range map[string]struct {
@@ -148,10 +158,6 @@ func (s *TransactionsSuite) TestList() {
 	}{
 		"a single day": {
 			[]string{"--start", "2026-08-14", "--end", "2026-08-14"},
-			`  end: The end must be a date after start\.\n  start: The start must be a date before end\.`,
-		},
-		"--start later than --end": {
-			[]string{"--start", "2026-08-15", "--end", "2026-08-14"},
 			`  end: The end must be a date after start\.\n  start: The start must be a date before end\.`,
 		},
 		"--start alone": {
@@ -349,9 +355,9 @@ func (s *TransactionsSuite) located(f *firefly, locations ...map[string]any) map
 	return map[string]any{"group_title": "e2e location " + randomSuffix(), "transactions": splits}
 }
 
-// requireLocations requires that the splits of the transaction id on f, read through the API, have the locations want
-// by description, with the numbers as the server writes them.
-func (s *TransactionsSuite) requireLocations(f *firefly, id string, want map[string]map[string]any) {
+// locations returns the locations of the splits of the transaction id on f, read through the API, by description, with
+// the numbers as the server writes them.
+func (s *TransactionsSuite) locations(f *firefly, id string) map[string]map[string]any {
 	s.T().Helper()
 
 	got := map[string]map[string]any{}
@@ -359,7 +365,15 @@ func (s *TransactionsSuite) requireLocations(f *firefly, id string, want map[str
 		got[s.str(split, "description")] = location(s.field(split, "latitude"), s.field(split, "longitude"),
 			s.field(split, "zoom_level"))
 	}
-	s.Require().Equal(want, got, "locations of transaction %s", id)
+
+	return got
+}
+
+// requireLocations requires that the transaction id on f has the locations want, see [TransactionsSuite.locations].
+func (s *TransactionsSuite) requireLocations(f *firefly, id string, want map[string]map[string]any) {
+	s.T().Helper()
+
+	s.Require().Equal(want, s.locations(f, id), "locations of transaction %s", id)
 }
 
 // TestStoreLocation covers the location of new splits. The spec has the fields only in the answer, the overlay adds
@@ -390,12 +404,29 @@ func (s *TransactionsSuite) TestStoreLocation() {
 				`  transactions\.0\.latitude: The transactions\.0\.latitude may not be greater than 90\.$`)
 	})
 
-	s.Run("store ignores a location without zoom_level on 6.7.25", func() {
-		body := s.jsonBody(s.located(shared, map[string]any{"latitude": 52.5, "longitude": 13.25}))
+	// This backs partOfNewLocation in ff3, which refuses such a split, so the bodies go through the API.
+	s.Run("the API stores no location if a part is missing or null on 6.7.25", func() {
+		for name, part := range map[string]map[string]any{
+			"without zoom_level":   {"latitude": 52.5, "longitude": 13.25},
+			"without latitude":     {"longitude": 13.25, "zoom_level": 10},
+			"only latitude":        {"latitude": 52.5},
+			"with a null zoom":     location(52.5, 13.25, nil),
+			"with a null latitude": location(nil, 13.25, 10),
+		} {
+			id, _ := s.storeLocated(shared, part)
+
+			s.Equal(none, s.locations(shared, id)["split 1"], name)
+		}
+	})
+
+	// Without a value there is nothing to lose, so ff3 lets these pass.
+	s.Run("store takes null values without the others", func() {
+		body := s.jsonBody(s.located(shared, none, map[string]any{"latitude": nil}))
 
 		stored := s.requireJSON(s.runWith(shared, cliInput{stdin: body}, "transactions", "store"))
 
-		s.requireLocations(shared, s.str(stored, "data", "id"), map[string]map[string]any{"split 1": none})
+		s.requireLocations(shared, s.str(stored, "data", "id"),
+			map[string]map[string]any{"split 1": none, "split 2": none})
 	})
 }
 
@@ -414,6 +445,11 @@ func (s *TransactionsSuite) TestUpdateLocation() {
 		"sets a location":             {stored: nil, fields: changed, want: changed},
 		"changes a location":          {stored: second, fields: changed, want: changed},
 		"with null values removes it": {stored: second, fields: none, want: none},
+		// The server reads this null as 0, so ff3 lets it pass.
+		"without a zoom level sets it": {
+			stored: second, fields: location(json.Number("10.5"), json.Number("20.5"), nil),
+			want: location(json.Number("10.5"), json.Number("20.5"), json.Number("0")),
+		},
 		"without the fields keeps it": {stored: second, fields: nil, want: second},
 		"does not check the range on 6.7.25": {
 			stored: second, fields: location(json.Number("91"), json.Number("181"), json.Number("7")),
@@ -435,17 +471,66 @@ func (s *TransactionsSuite) TestUpdateLocation() {
 		})
 	}
 
-	s.Run("update with a part of the location is a server error on 6.7.25 and keeps it", func() {
-		for _, field := range []string{"latitude", "zoom_level"} {
+	// This backs partOfChangedLocation in ff3, which refuses such a split, so the bodies go through the API.
+	s.Run("the API fails on a part of the location on 6.7.25 and keeps it", func() {
+		const missing, noNumber = "Undefined array key", "SQLSTATE"
+		for name, tc := range map[string]struct {
+			part    map[string]any
+			message string
+		}{
+			"only latitude":        {map[string]any{"latitude": 9}, missing},
+			"only a null latitude": {map[string]any{"latitude": nil}, missing},
+			"only zoom_level":      {map[string]any{"zoom_level": 9}, missing},
+			"without zoom_level":   {map[string]any{"latitude": 9, "longitude": 9}, missing},
+			"with a null latitude": {location(nil, 9, 9), noNumber},
+			"with only a zoom":     {location(nil, nil, 9), noNumber},
+		} {
 			id, journals := s.storeLocated(shared, first)
-			body := s.jsonBody(map[string]any{"transactions": []any{
-				map[string]any{"transaction_journal_id": journals["split 1"], field: 9},
-			}})
+			split := map[string]any{"transaction_journal_id": journals["split 1"]}
+			maps.Copy(split, tc.part)
 
-			s.requireFailure(s.runWith(shared, cliInput{stdin: body}, "transactions", "update", id), 1,
-				`(?m)^error: firefly api: server error: Internal Firefly III Exception: Undefined array key "longitude"$`)
+			status, res := s.api(shared, http.MethodPut, "/v1/transactions/"+id,
+				s.jsonBody(map[string]any{"transactions": []any{split}}))
+
+			s.Equal(http.StatusInternalServerError, status, "%s: %v", name, res)
+			s.Contains(s.str(res, "message"), tc.message, name)
 			s.requireLocations(shared, id, map[string]map[string]any{"split 1": first})
 		}
+	})
+
+	// updateWithNew returns the body of an update that adds "split 2" with the fields part to the only split of the
+	// transaction id. All splits need the same source account.
+	updateWithNew := func(id string, part map[string]any) string {
+		stored := s.items(s.transaction(shared, id), "transactions")[0]
+		added := s.bodySplit(s.withSplit(withdrawal(s.str(stored, "source_id"), "split 2", "2026-05-03", "1"), part))
+
+		return s.jsonBody(map[string]any{"group_title": "e2e location", "transactions": []any{
+			map[string]any{"transaction_journal_id": s.str(stored, "transaction_journal_id")}, added,
+		}})
+	}
+
+	// This backs partOfUpdatedLocation in ff3, which checks a new split of an update like one of a new transaction.
+	s.Run("the API adds a split to a transaction without its location if a part is missing or null on 6.7.25", func() {
+		for name, part := range map[string]map[string]any{
+			"without zoom_level": {"latitude": 9, "longitude": 9}, "with a null zoom": location(9, 9, nil),
+			"with the ID 0": {"transaction_journal_id": "0", "latitude": 9, "longitude": 9, "zoom_level": nil},
+		} {
+			id, _ := s.storeLocated(shared, first)
+
+			status, res := s.api(shared, http.MethodPut, "/v1/transactions/"+id, updateWithNew(id, part))
+
+			s.Equal(http.StatusOK, status, "%s: %v", name, res)
+			s.requireLocations(shared, id, map[string]map[string]any{"split 1": first, "split 2": none})
+		}
+	})
+
+	s.Run("update adds a split with a null value without the others", func() {
+		id, _ := s.storeLocated(shared, first)
+		body := updateWithNew(id, map[string]any{"latitude": nil})
+
+		s.requireJSON(s.runWith(shared, cliInput{stdin: body}, "transactions", "update", id))
+
+		s.requireLocations(shared, id, map[string]map[string]any{"split 1": first, "split 2": none})
 	})
 }
 

@@ -15,6 +15,12 @@ import (
 // Firefly III drops, because it does not know the name or reads no value for it.
 const ignoredOperatorMessage = "search operator ignored by Firefly III"
 
+// The messages of the warnings about an operator that Firefly III applies with an empty value, and about an empty word.
+const (
+	emptyOperatorMessage = "search operator with an empty value, which can match every transaction"
+	emptyWordMessage     = "empty word in quotes matches every transaction, or none if a dash negates it"
+)
+
 // SearchSuite covers the search group. Every test searches for objects it created itself, named with a marker of its
 // own, and asserts only that its own objects are, or are not, among the results. Transactions are booked in December
 // 2026 on the test's own accounts.
@@ -133,17 +139,30 @@ func jsonLog() map[string]string {
 	return map[string]string{"FIREFLY_LOG_FORMAT": "json"}
 }
 
+// warnings returns the log of a run with [jsonLog]. Every line on stderr must be a warning.
+func (s *SearchSuite) warnings(res dockerResult) []loggedOperator {
+	s.T().Helper()
+
+	var warnings []loggedOperator
+	for line := range strings.Lines(res.stderr) {
+		var logged loggedOperator
+		s.Require().NoError(json.Unmarshal([]byte(line), &logged), "log line %q", line)
+		s.Equal("WARN", logged.Level, "level of %q", line)
+		warnings = append(warnings, logged)
+	}
+
+	return warnings
+}
+
 // ignoredOperators returns the operators that a run with [jsonLog] warned about, in the order of the log. Every line on
 // stderr must be such a warning.
 func (s *SearchSuite) ignoredOperators(res dockerResult) []string {
 	s.T().Helper()
 
-	var operators []string
-	for line := range strings.Lines(res.stderr) {
-		var logged loggedOperator
-		s.Require().NoError(json.Unmarshal([]byte(line), &logged), "log line %q", line)
-		s.Equal("WARN", logged.Level, "level of %q", line)
-		s.Equal(ignoredOperatorMessage, logged.Message, "message of %q", line)
+	warnings := s.warnings(res)
+	operators := make([]string, 0, len(warnings))
+	for _, logged := range warnings {
+		s.Equal(ignoredOperatorMessage, logged.Message)
 		operators = append(operators, logged.Operator)
 	}
 
@@ -262,19 +281,74 @@ func (s *SearchSuite) TestIgnoredOperators() {
 	}
 }
 
-// TestUnsupportedOperators expects an error of the server: 6.7.25 lists these operators, but has no code for them.
+// TestEmptyValues shows what Firefly III finds for an operator with an empty value and for an empty word, and that ff3
+// warns about both.
+func (s *SearchSuite) TestEmptyValues() {
+	shared := s.env.shared
+	own := s.storeOperatorTransactions(shared)
+	marked := "description_contains:" + own.marker + " "
+	all := []string{own.tagged, own.untagged, own.colon}
+	word := loggedOperator{Level: "WARN", Message: emptyWordMessage}
+	operator := func(name string) loggedOperator {
+		return loggedOperator{Level: "WARN", Message: emptyOperatorMessage, Operator: name}
+	}
+
+	for _, tc := range []struct {
+		name, query string
+		want        []string
+		warnings    []loggedOperator
+	}{
+		{"matches everything", marked + "description_starts:", all, []loggedOperator{operator("description_starts")}},
+		// No transaction has an empty tag.
+		{"matches nothing", marked + "tag_is:", nil, []loggedOperator{operator("tag_is")}},
+		{"alone", "tag_is:", nil, []loggedOperator{operator("tag_is")}},
+		{"in quotes", marked + `tag_is:""`, nil, []loggedOperator{operator("tag_is")}},
+		{"an empty word", marked + `""`, all, []loggedOperator{word}},
+		{"a negated empty word", marked + `-""`, nil, []loggedOperator{word}},
+		{"a quote at the end, which is no word", marked + `"`, all, nil},
+		{"an empty word and a value", marked + `"" description_ends:`, all, []loggedOperator{
+			word, operator("description_ends"),
+		}},
+	} {
+		s.Run(tc.name, func() {
+			res := s.runWith(shared, cliInput{env: jsonLog()}, "search", "transactions", "--query", tc.query)
+
+			s.ElementsMatch(tc.want, s.ids(s.items(s.requireJSON(res), "data")))
+			s.Equal(tc.warnings, s.warnings(res))
+		})
+	}
+}
+
+// TestUnsupportedOperators expects an error of the server: 6.7.25 lists these operators, but has no code for them. This
+// backs failingOperator in ff3, which refuses them, so the queries go through the API.
 func (s *SearchSuite) TestUnsupportedOperators() {
 	shared := s.env.shared
 	own := s.storeOperatorTransactions(shared)
 	marked := "description_contains:" + own.marker + " "
 
 	for _, operator := range []string{
-		"created_on:today", "-created_on:today", "updated_on:today", "-updated_on:today", "-sepa_ct_is:x", "-user_action:x",
+		"created_on:today", "-created_on:today", "updated_on:today", "-updated_on:today", "created_on:",
+		"-sepa_ct_is:x", "-user_action:x", "sepa_ct_is:-x", "-(sepa_ct_is:x)", "-(-(-user_action:x))",
 	} {
-		s.Run(operator+" reaches the server, which fails with a server error", func() {
-			res := s.run(shared, "search", "transactions", "--query", marked+operator)
+		s.Run("the API fails with a server error for "+operator, func() {
+			status, res := s.api(shared, http.MethodGet,
+				"/v1/search/transactions?"+url.Values{"query": {marked + operator}}.Encode(), "")
 
-			s.requireFailure(res, 1, `(?m)^error: firefly api: server error: .*Unsupported search operator`)
+			s.Equal(http.StatusInternalServerError, status, "%v", res)
+			s.Contains(s.str(res, "message"), "Unsupported search operator")
+		})
+	}
+
+	// ff3 must not take these for the queries above.
+	for _, query := range []string{
+		"sepa_ct_is:x", "-(-sepa_ct_is:x)", "-type:deposit sepa_ct_is:x", `-"foo"sepa_ct_is:x`, "-(a) sepa_ct_is:x",
+		`sepa_ct_is:"-x"`,
+	} {
+		s.Run(query+" is no error", func() {
+			res := s.runWith(shared, cliInput{env: jsonLog()}, "search", "transactions", "--query", marked+query)
+
+			s.requireJSON(res)
+			s.Empty(res.stderr)
 		})
 	}
 
@@ -308,10 +382,6 @@ func (s *SearchSuite) TestKnownOperators() {
 		{"an operator after a quote", `description_contains:"` + own.marker + `"tag_is:` + tag, []string{own.tagged}},
 		{"a no-break space between two", "tag_is:" + tag + noBreakSpace + marked, []string{own.tagged}},
 		{"a line break of Windows between two", "tag_is:" + tag + "\r\n" + marked, []string{own.tagged}},
-		// At the end, the operator is applied with an empty value, and no transaction has an empty tag.
-		{"no value at the end", marked + "tag_is:", nil},
-		{"no value, alone", "tag_is:", nil},
-		{"an empty value in quotes", marked + `tag_is:""`, nil},
 		{"a colon in quoted words", `"` + own.marker + ` memo:paid"`, []string{own.colon}},
 		{"a colon in a quoted value", `description_contains:"` + own.marker + ` memo:paid"`, []string{own.colon}},
 	}

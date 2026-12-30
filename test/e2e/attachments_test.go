@@ -12,9 +12,9 @@ import (
 const attachmentMediaType = "application/octet-stream"
 
 // attachmentUpdateFields returns the body fields of `attachments update`, the properties of AttachmentUpdate in the
-// spec.
+// spec, and the object that it belongs to, which the overlay adds.
 func attachmentUpdateFields() []string {
-	return []string{"filename", "notes", "title"}
+	return []string{"attachable_id", "attachable_type", "filename", "notes", "title"}
 }
 
 // AttachmentsSuite covers the attachments group. Attachments belong to the owner, whom all suites share, so every
@@ -180,6 +180,49 @@ func (s *AttachmentsSuite) TestUpdate() {
 		s.requireUsage(res, "error: usage error: -: invalid request: unknown fields: "+
 			s.unknownFields(attributes, attachmentUpdateFields()))
 		s.Equal(filename, s.str(s.attachment(shared, id), "filename"), "the attachment must be unchanged")
+	})
+}
+
+// TestMove covers the fields that move an attachment to another object. The spec lacks them for an update.
+func (s *AttachmentsSuite) TestMove() {
+	shared := s.env.shared
+
+	s.Run("update moves the attachment to another account and to a budget", func() {
+		id := s.storeAttachment(shared, "Account", s.storeAccount(shared))
+
+		for _, target := range []struct{ kind, id string }{
+			{"Account", s.storeAccount(shared)}, {"Budget", s.storeBudget(shared)},
+		} {
+			body := s.jsonBody(map[string]string{"attachable_type": target.kind, "attachable_id": target.id})
+
+			updated := s.requireJSON(s.runWith(shared, cliInput{stdin: body}, "attachments", "update", id))
+
+			for _, attributes := range []any{s.field(updated, "data", "attributes"), s.attachment(shared, id)} {
+				s.Equal(target.kind, s.str(attributes, "attachable_type"))
+				s.Equal(target.id, s.str(attributes, "attachable_id"))
+			}
+		}
+	})
+
+	s.Run("an attachable id without its type is rejected with the field message", func() {
+		id := s.storeAttachment(shared, "Account", s.storeAccount(shared))
+
+		res := s.runWith(shared, cliInput{stdin: `{"attachable_id":"` + s.storeAccount(shared) + `"}`}, "attachments",
+			"update", id)
+
+		s.requireFailure(res, 1, `(?m)^  attachable_id: The given ID seems invalid for this model\.$`)
+	})
+
+	// This backs attachmentWithoutID in ff3, which refuses such a body, so it goes through the API.
+	s.Run("the API ignores an attachable type without its id on 6.7.25", func() {
+		account := s.storeAccount(shared)
+		id := s.storeAttachment(shared, "Account", account)
+
+		status, res := s.api(shared, http.MethodPut, "/v1/attachments/"+id, `{"attachable_type":"Budget"}`)
+
+		s.Require().Equal(http.StatusOK, status, "%v", res)
+		s.Equal("Account", s.str(s.attachment(shared, id), "attachable_type"))
+		s.Equal(account, s.str(s.attachment(shared, id), "attachable_id"))
 	})
 }
 

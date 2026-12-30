@@ -245,6 +245,35 @@ func (s *RefusedSuite) TestQuery() {
 	}
 }
 
+// TestReversedPeriod backs reversedPeriod: some lists swap the two dates, others return nothing. ff3 cannot tell what
+// was meant.
+func (s *RefusedSuite) TestReversedPeriod() {
+	shared := s.env.shared
+	budget := s.storeBudget(shared)
+	limit := s.storeBudgetLimit(shared, budget, "2032-04-01", "2032-04-30", "10")
+	outside := s.storeBudgetLimit(shared, budget, "2032-06-01", "2032-06-30", "10")
+	group, _ := s.storeTransaction(shared, s.withSplit(
+		withdrawal(s.storeAccount(shared), "e2e refused "+randomSuffix(), "2032-04-05", "1"),
+		map[string]any{"budget_id": budget}))
+	period, reversed := url.Values{"start": {"2032-04-01"}, "end": {"2032-04-30"}},
+		url.Values{"start": {"2032-04-30"}, "end": {"2032-04-01"}}
+
+	s.Run("the server swaps the dates for the limits of a budget", func() {
+		path := "/v1/budgets/" + budget + "/limits"
+		s.ElementsMatch([]string{limit, outside}, s.ids(s.apiAll(shared, path, url.Values{})), "the control")
+
+		s.Equal([]string{limit}, s.ids(s.apiAll(shared, path, period)))
+		s.Equal([]string{limit}, s.ids(s.apiAll(shared, path, reversed)))
+	})
+
+	s.Run("the server returns no transactions of a budget", func() {
+		path := "/v1/budgets/" + budget + "/transactions"
+		s.Equal([]string{group}, s.ids(s.apiAll(shared, path, period)), "the control")
+
+		s.Empty(s.ids(s.apiAll(shared, path, reversed)))
+	})
+}
+
 // TestBodyDates backs missingDay.
 func (s *RefusedSuite) TestBodyDates() {
 	shared := s.env.shared

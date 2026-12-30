@@ -2,6 +2,8 @@
 
 package e2e_test
 
+import "net/http"
+
 // RulesSuite covers the rules group. Rules belong to the owner, whom all suites share, so every test works on rules it
 // created itself, in rule groups it created itself, whose triggers match only journals with a unique marker in the
 // description on the test's own accounts. `rules fire` changes journals and runs on a fresh instance
@@ -267,6 +269,74 @@ func (s *RulesSuite) TestUpdate() {
 
 		s.Equal(attributes["title"], s.str(s.requireJSON(res), "data", "attributes", "title"))
 		s.Equal(attributes["title"], s.str(s.ruleAttributes(shared, id), "title"))
+	})
+}
+
+// TestMissingValues backs valuelessAction and valuelessTrigger in ff3, which refuse these bodies, so they go through
+// the API. The rules are inactive, because some of them match the journals of other tests.
+func (s *RulesSuite) TestMissingValues() {
+	shared := s.env.shared
+	const noValue = `Undefined array key "value"`
+	inactive := func() map[string]any {
+		body := s.cliRule(shared, newRuleTitle())
+		body["active"] = false
+
+		return body
+	}
+	id := s.str(s.apiStore(shared, "/v1/rules", s.jsonBody(inactive())), "id")
+
+	// The server refuses the types that need a value, such as set_category, with a message.
+	for _, kind := range []string{
+		"clear_budget", "clear_category", "clear_notes", "convert_deposit", "convert_withdrawal", "delete_transaction",
+		"remove_all_tags",
+	} {
+		s.Run("an action "+kind+" without value is a server error on 6.7.25, and an empty one or null is stored", func() {
+			body := inactive()
+			body["actions"] = []any{map[string]any{"type": kind}}
+			change := s.jsonBody(map[string]any{"actions": body["actions"]})
+
+			status, res := s.api(shared, http.MethodPost, "/v1/rules", s.jsonBody(body))
+			s.Equal(http.StatusInternalServerError, status, "%v", res)
+			s.Contains(s.str(res, "message"), noValue)
+			status, res = s.api(shared, http.MethodPut, "/v1/rules/"+id, change)
+			s.Equal(http.StatusInternalServerError, status, "%v", res)
+			s.Contains(s.str(res, "message"), noValue)
+
+			for _, value := range []any{"", nil} {
+				body["title"], s.first(body, "actions")["value"] = newRuleTitle(), value
+				change = s.jsonBody(map[string]any{"actions": body["actions"]})
+				s.requireJSON(s.runWith(shared, cliInput{stdin: s.jsonBody(body)}, "rules", "store"))
+				s.requireJSON(s.runWith(shared, cliInput{stdin: change}, "rules", "update", id))
+				s.Equal(kind, s.str(s.items(s.ruleAttributes(shared, id), "actions")[0], "type"))
+			}
+		})
+	}
+
+	s.Run("an action set_category without value is rejected with the field message", func() {
+		body := inactive()
+		body["actions"] = []any{map[string]any{"type": "set_category"}}
+
+		res := s.runWith(shared, cliInput{stdin: s.jsonBody(body)}, "rules", "store")
+
+		s.requireFailure(res, 1, `(?m)^  actions\.0\.value: The actions\.0\.value field is required when `)
+	})
+
+	for _, kind := range []string{"has_no_category", "description_contains", "reconciled"} {
+		s.Run("an update with a trigger "+kind+" without value is a server error on 6.7.25", func() {
+			status, res := s.api(shared, http.MethodPut, "/v1/rules/"+id, `{"triggers":[{"type":"`+kind+`"}]}`)
+
+			s.Equal(http.StatusInternalServerError, status, "%v", res)
+			s.Contains(s.str(res, "message"), noValue)
+		})
+	}
+
+	s.Run("update takes a trigger that needs no value with true", func() {
+		s.requireJSON(s.runWith(shared, cliInput{stdin: `{"triggers":[{"type":"has_no_category","value":"true"}]}`},
+			"rules", "update", id))
+
+		triggers := s.items(s.ruleAttributes(shared, id), "triggers")
+		s.Require().Len(triggers, 1)
+		s.Equal("has_no_category", s.str(triggers[0], "type"))
 	})
 }
 
