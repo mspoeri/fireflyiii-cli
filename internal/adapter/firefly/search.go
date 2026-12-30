@@ -61,6 +61,15 @@ const operatorsWithoutEffect = `user_action`
 // applies, and any name that it loses because another name or a bracket follows before a value. Each name is there
 // once, in the order of the query and in lower case.
 func ignoredSearchOperators(query string) []string {
+	effective := effectiveOperators()
+
+	return searchNames(query, func(t searchTerm) bool {
+		return t.name != "" && (!t.applied || !effective[t.name])
+	})
+}
+
+// effectiveOperators returns the operators that Firefly III applies.
+func effectiveOperators() map[string]bool {
 	effective := map[string]bool{}
 	for name := range strings.FieldsSeq(searchOperators) {
 		effective[name] = true
@@ -69,9 +78,7 @@ func ignoredSearchOperators(query string) []string {
 		delete(effective, name)
 	}
 
-	return searchNames(query, func(t searchTerm) bool {
-		return t.name != "" && (!t.applied || !effective[t.name])
-	})
+	return effective
 }
 
 // emptySearchTerms returns the operators in query that Firefly III applies with an empty value, and "" for an empty
@@ -81,6 +88,12 @@ func emptySearchTerms(query string) []string {
 	return searchNames(query, func(t searchTerm) bool {
 		return t.applied && (t.name != "" || t.quoted) && trimText(t.value) == ""
 	})
+}
+
+// hasLoneQuote tells whether query ends with an opening quote that belongs to no operator. Firefly III drops it, so it
+// changes nothing, but something is missing.
+func hasLoneQuote(query string) bool {
+	return len(searchNames(query, func(t searchTerm) bool { return t.quoted && !t.applied })) > 0
 }
 
 // CheckQuery is [port.TextRules.CheckQuery].
@@ -95,11 +108,14 @@ func (*API) CheckQuery(query string) error {
 		return &port.QueryError{Reason: fmt.Sprintf("this version of ff3 does not know the operator %q, "+
 			"or knows that Firefly III ignores it", ignored[0])}
 	}
+	if hasLoneQuote(query) {
+		return &port.QueryError{Reason: "the quote at the end has no text behind it"}
+	}
 	switch empty := emptySearchTerms(query); {
 	case len(empty) == 0:
 		return nil
 	case empty[0] == "":
-		return &port.QueryError{Reason: "an empty word in quotes matches every transaction"}
+		return &port.QueryError{Reason: "an empty word in quotes matches every transaction, or none if a dash negates it"}
 	default:
 		return &port.QueryError{Reason: fmt.Sprintf("the operator %q has an empty value", empty[0])}
 	}
@@ -123,14 +139,26 @@ func searchNames(query string, match func(t searchTerm) bool) []string {
 	return names
 }
 
-// warnIgnoredOperators logs the ignored operators in the query of a transaction search. Firefly III drops them without
-// an error, so the search finds something else than intended.
-func (a *API) warnIgnoredOperators(ctx context.Context, operationID string, query map[string][]string) {
+// warnSearch logs the parts of a transaction search that make it find something else than intended: the operators that
+// Firefly III drops without an error, and the operators and words that it applies with an empty value.
+func (a *API) warnSearch(ctx context.Context, operationID string, query map[string][]string) {
 	if operationID != opSearchTransactions {
 		return
 	}
-	for _, name := range ignoredSearchOperators(strings.Join(query["query"], " ")) {
+	text := strings.Join(query["query"], " ")
+	for _, name := range ignoredSearchOperators(text) {
 		a.logger.WarnContext(ctx, "search operator ignored by Firefly III", slog.String("operator", name))
+	}
+	effective := effectiveOperators()
+	for _, name := range emptySearchTerms(text) {
+		switch {
+		case name == "":
+			a.logger.WarnContext(ctx, "empty word in quotes matches every transaction, or none if a dash negates it")
+		case effective[name]:
+			a.logger.WarnContext(ctx, "search operator with an empty value, which can match every transaction",
+				slog.String("operator", name))
+		default: // ignored, whatever its value is
+		}
 	}
 }
 
@@ -152,7 +180,8 @@ type searchTerm struct {
 	value string
 	// quoted tells whether value was in quotes.
 	quoted bool
-	// applied is false for an operator that Firefly III loses, and for a bracket.
+	// applied is false for an operator that Firefly III loses, for a bracket, and for an opening quote at the end of the
+	// query that belongs to no operator.
 	applied bool
 }
 
@@ -176,10 +205,11 @@ type queryScan struct {
 func (s *queryScan) term(report func(t searchTerm)) {
 	t := searchTerm{}
 	for s.pos < len(s.query) {
+		start := s.pos
 		opened, text := s.open()
 		if opened != 0 {
 			t.value, t.quoted = text, opened == '"'
-			t.applied = t.quoted
+			t.applied = t.quoted && (t.name != "" || strings.TrimLeft(s.query[start:s.pos], " -") != `"`)
 			report(t.changed())
 
 			return

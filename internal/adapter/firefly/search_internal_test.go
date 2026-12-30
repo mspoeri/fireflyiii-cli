@@ -254,6 +254,8 @@ func (s *SearchSuite) TestEmptyTerms() {
 		"empty word":                        {`""`, word},
 		"empty word next to others":         {`type:x "" y`, word},
 		"negated empty word":                {`-""`, word},
+		"quote at the end":                  {`type:x "`, nil},
+		"quote at the end of brackets":      {`(type:x -"`, nil},
 		"empty word in brackets":            {`type:x ("")`, word},
 		"space as a word":                   {`" " type:x`, word},
 		"empty word in front of a name":     {`""tag:x`, word},
@@ -290,7 +292,11 @@ func (s *SearchSuite) TestCheckQuery() {
 		"lost, in front of an empty":      {"tag:(a) type:", fmt.Sprintf(lost, "tag")},
 		"lost, behind an empty":           {`type:"" tag: from:x`, fmt.Sprintf(lost, "tag")},
 		"empty value":                     {`tag:"" ""`, `the operator "tag" has an empty value`},
-		"empty word":                      {`type:x ""`, "an empty word in quotes matches every transaction"},
+		"empty word": {
+			`type:x ""`, "an empty word in quotes matches every transaction, or none if a dash negates it",
+		},
+		"quote at the end": {`type:x "`, "the quote at the end has no text behind it"},
+		"only a quote":     {`"`, "the quote at the end has no text behind it"},
 	} {
 		s.Run(name, func() {
 			s.Require().EqualError(new(API).CheckQuery(tc.query), "query refused: "+tc.want)
@@ -390,4 +396,45 @@ func (s *APISuite) TestIgnoredOperatorWarning() {
 		s.Equal(1, strings.Count(s.logs.String(), "operator=foo"))
 		s.Equal(1, strings.Count(s.logs.String(), "operator=bar"))
 	})
+}
+
+// TestEmptyValueWarning has queries that Firefly III applies with an empty value.
+func (s *APISuite) TestEmptyValueWarning() {
+	const (
+		ignored  = `msg="search operator ignored by Firefly III" operator=`
+		operator = `msg="search operator with an empty value, which can match every transaction" operator=`
+		word     = `msg="empty word in quotes matches every transaction, or none if a dash negates it"`
+	)
+	for query, want := range map[string][]string{
+		"type:withdrawal description_contains:":   {operator + "description_contains"},
+		`type:withdrawal -Description_Is:"" x`:    {operator + "description_is"},
+		`type:withdrawal ""`:                      {word},
+		`"" tag_is:"" " " type:`:                  {word, operator + "tag_is", operator + "type"},
+		`type:withdrawal "`:                       nil,
+		"foo:1 tag_is: type:":                     {ignored + "foo", ignored + "tag_is", operator + "type"},
+		`tag_is: type:x tag_is:""`:                {ignored + "tag_is", operator + "tag_is"},
+		"foo:":                                    {ignored + "foo"},
+		"user_action:":                            {ignored + "user_action"},
+		`type:withdrawal "a b" tag_is:x -notes:0`: nil,
+	} {
+		s.Run(query, func() {
+			api := s.api(roundTrip(func(*http.Request) (*http.Response, error) {
+				return answer(http.StatusNoContent, "", ""), nil
+			}))
+			api.table = client.Bindings()
+
+			_, err := api.Call(s.T().Context(), port.FireflyRequest{
+				OperationID: opSearchTransactions, Query: map[string][]string{"query": {query}},
+			})
+
+			s.Require().NoError(err)
+			var warnings []string
+			for line := range strings.Lines(s.logs.String()) {
+				if _, text, ok := strings.Cut(strings.TrimSpace(line), "level=WARN "); ok {
+					warnings = append(warnings, text)
+				}
+			}
+			s.Equal(want, warnings)
+		})
+	}
 }

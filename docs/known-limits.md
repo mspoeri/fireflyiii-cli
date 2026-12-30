@@ -52,8 +52,9 @@ once, without a question. [`--dry-run`](reference.md#dry-run) shows what a comma
   - one in front of a bracket: `tag:(a b)` searches for the words `a` and `b`
   - one without a value in front of another one: `tag_is: type:withdrawal` finds all withdrawals
   - `user_action`, which Firefly III knows but never applies
-- An operator without a value at the end of the query is applied with an empty value. Some then match everything:
-  `type:withdrawal description_contains:` finds all withdrawals. `ff3` does not warn about it.
+- An operator without a value at the end of the query, or with empty quotes as in `tag_is:""`, is applied with an empty
+  value. Some then match everything: `type:withdrawal description_contains:` finds all withdrawals. An empty word in
+  quotes, `""`, matches everything too, or nothing with a dash in front. `ff3` warns about both.
 - `search transactions` also returns transactions that have an external URL for `no_external_url:true`,
   `any_external_url:false` and `-any_external_url:true`. The [scripting guide](scripting.md#search-transactions) shows
   how to find those without one.

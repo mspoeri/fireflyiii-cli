@@ -513,8 +513,9 @@ Not checked:
 - Formats, because Firefly III accepts more than its description says. Dates in the path and in queries are checked. A
   date in a body can contain a time or, in some fields, `tomorrow`.
 - Dates in the text of a search or of a rule trigger. Only the server knows which part of the text is a date.
-- Operators in the query of `search transactions`. An unknown operator only causes a warning, because a newer server may
-  support it. `tools edit-transactions` refuses it, because it changes everything that the search finds.
+- Unknown operators in the query of `search transactions`. They only cause a warning, because a newer server may support
+  them. An empty value only causes a warning too, because a search changes nothing. `tools edit-transactions` refuses
+  both, because it changes everything that the search finds.
 - Whether an ID exists, except for [report IDs](#report-ids). The server reports [most unknown
   ones](known-limits.md#answers-that-mislead).
 - Whether a tag or preference with the name in the path exists ([known
