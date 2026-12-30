@@ -181,7 +181,7 @@ func (a *API) send(ctx context.Context, req port.FireflyRequest, warn bool) (por
 	}
 
 	if warn {
-		a.warnIgnoredOperators(ctx, req.OperationID, req.Query)
+		a.warnSearch(ctx, req.OperationID, req.Query)
 	}
 	err = a.checkReportIDs(ctx, b.meta(), req.Query)
 	if err != nil {
