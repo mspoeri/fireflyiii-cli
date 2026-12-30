@@ -36,6 +36,8 @@ func checkContent(operationID string, body json.RawMessage) error {
 		reason = eachItem(body, keyTransactions, partOfNewLocation)
 	case port.OperationUpdateTransaction:
 		reason = partOfUpdatedLocation(body)
+	case storePreferenceOperation:
+		reason = emptyPreference(body)
 	default: // nothing to check
 	}
 	if reason == "" {
@@ -116,4 +118,17 @@ func partOfChangedLocation(split object) string {
 	default:
 		return reasonLocation
 	}
+}
+
+// emptyPreference refuses a preference whose data is null or a text without visible characters. Firefly III deletes the
+// preference of that name then, and reports success. Only language and locale stay, and the answer is a server error.
+// It stores every other value, also false, 0 and an empty list.
+func emptyPreference(body json.RawMessage) string {
+	preference, _ := parseObject(body) // body is a valid object
+	text, isText := preference.text(keyData)
+	if preference.has(keyData) && (!isText || trimText(text) != "") {
+		return ""
+	}
+
+	return "data: empty value; send a value, because Firefly III stores none and can delete the preference"
 }

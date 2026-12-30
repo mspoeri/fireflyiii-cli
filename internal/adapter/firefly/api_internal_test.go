@@ -190,11 +190,16 @@ func (s *APISuite) fullRequest(b *binding) (port.FireflyRequest, string, url.Val
 	return req, path, query
 }
 
-// requiredBody returns the smallest body that the check of b accepts: every required field with null.
+// requiredBody returns the smallest body that the check of b accepts: every required field with null, but for the
+// data of a preference, which must have a value.
 func requiredBody(b *binding) []byte {
 	fields := make([]string, 0, len(b.Meta.BodyRequired))
 	for _, name := range b.Meta.BodyRequired {
-		fields = append(fields, fmt.Sprintf("%q:null", name))
+		value := "null"
+		if name == keyData {
+			value = "false"
+		}
+		fields = append(fields, fmt.Sprintf("%q:%s", name, value))
 	}
 
 	return []byte("{" + strings.Join(fields, ",") + "}")
