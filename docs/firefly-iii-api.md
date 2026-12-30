@@ -76,7 +76,9 @@ something, before you upgrade.
    `internal/adapter/firefly/search.go`, and correct their number in `TestKnownOperators` next to it.
    `operatorsWithoutEffect` in the same file lists the operators that the server knows but never applies. The `search`
    tests fail if it starts to apply one. To find new ones, look in `updateCollector` of `OperatorQuerySearch.php` for a
-   branch that does nothing.
+   branch that does nothing. `failingOperator` next to it refuses the operators for which `updateCollector` has no
+   branch, some of them only if they are negated. To find new ones, search for every operator with and without a dash in
+   front: the answer is a 500 with `Unsupported search operator`.
 10. Compare the rules in `report.go`, `text.go` and `transactions.go` of the adapter with the sources that their comments
     name. `reportAccounts` in `report.go` has the types of accounts that each report accepts. A new `insight` command
     gets asset accounts and liabilities, and `TestReportIDs` fails until you have looked up whether that is right. If

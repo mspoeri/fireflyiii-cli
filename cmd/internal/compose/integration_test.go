@@ -836,6 +836,23 @@ func (s *WireSuite) TestDryRunRefuses() {
 	}
 }
 
+// TestFailingSearch requires that a search on which Firefly III would fail is not sent. [unsendables] has only commands
+// that change something.
+func (s *WireSuite) TestFailingSearch() {
+	const reason = `Firefly III fails on the operator "created_on"; use created_at_on`
+	command := []string{"search", "transactions"}
+
+	s.refused(input{command: command, args: []string{"--query", "created_on:today"}}, "--query: "+reason)
+
+	stdout, err := s.run(s.T().Context(), strings.NewReader(`{"query":{"query":"created_on:today"}}`),
+		"search", "transactions", "--batch")
+
+	s.Require().Error(err)
+	s.Contains(stdout, `"result":"invalid"`)
+	s.Contains(stdout, "query query: Firefly III fails on the operator")
+	s.Empty(s.got)
+}
+
 // TestReadOnlyComesFirst requires that read-only mode is reported and not the mistake in the input.
 func (s *WireSuite) TestReadOnlyComesFirst() {
 	for _, tc := range unsendables() {

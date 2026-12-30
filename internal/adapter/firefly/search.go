@@ -12,6 +12,9 @@ import (
 // opSearchTransactions is the ID of the operation whose query has search operators.
 const opSearchTransactions = "searchTransactions"
 
+// paramQuery is the name of its query parameter for the text of the search.
+const paramQuery = "query"
+
 // searchOperators holds the names of the search operators of Firefly III 6.7.25, aliases included, separated by white
 // space: the keys of operators in config/search.php of firefly-iii/firefly-iii. The API does not list them. The
 // contract test search-operators compares them with the server.
@@ -57,6 +60,42 @@ updated_on_on user_action
 // by white space: their branch in updateCollector of OperatorQuerySearch.php only writes a log line.
 const operatorsWithoutEffect = `user_action`
 
+// The names in searchOperators on which Firefly III 6.7.25 ends with a server error: updateCollector of
+// OperatorQuerySearch.php has no branch for them, or none for the negated operator.
+const (
+	operatorCreatedOn  = "created_on"
+	operatorUpdatedOn  = "updated_on"
+	operatorSepaCT     = "sepa_ct_is"
+	operatorUserAction = "user_action"
+)
+
+// failingOperator says which operator in query makes Firefly III fail, and what to use instead. It is empty if there is
+// none. An operator that Firefly III loses does no harm.
+func failingOperator(query string) string {
+	names := searchNames(query, func(t searchTerm) bool {
+		switch t.name {
+		case operatorCreatedOn, operatorUpdatedOn:
+			return t.applied
+		case operatorSepaCT, operatorUserAction:
+			return t.applied && t.negated
+		default:
+			return false
+		}
+	})
+	if len(names) == 0 {
+		return ""
+	}
+	reason := fmt.Sprintf("Firefly III fails on the operator %q", names[0])
+	switch names[0] {
+	case operatorCreatedOn:
+		return reason + "; use created_at_on"
+	case operatorUpdatedOn:
+		return reason + "; use updated_at_on"
+	default:
+		return reason + " if a dash negates it; put a value that starts with a dash in quotes"
+	}
+}
+
 // ignoredSearchOperators returns the operators in query that Firefly III drops: names that it does not know or never
 // applies, and any name that it loses because another name or a bracket follows before a value. Each name is there
 // once, in the order of the query and in lower case.
@@ -98,6 +137,9 @@ func hasLoneQuote(query string) bool {
 
 // CheckQuery is [port.TextRules.CheckQuery].
 func (*API) CheckQuery(query string) error {
+	if reason := failingOperator(query); reason != "" {
+		return &port.QueryError{Reason: reason}
+	}
 	if ignored := ignoredSearchOperators(query); len(ignored) > 0 {
 		// The same name with a value tells whether the name or the missing value is the reason.
 		if len(ignoredSearchOperators(ignored[0]+":x")) == 0 {
@@ -145,7 +187,7 @@ func (a *API) warnSearch(ctx context.Context, operationID string, query map[stri
 	if operationID != opSearchTransactions {
 		return
 	}
-	text := strings.Join(query["query"], " ")
+	text := strings.Join(query[paramQuery], " ")
 	for _, name := range ignoredSearchOperators(text) {
 		a.logger.WarnContext(ctx, "search operator ignored by Firefly III", slog.String("operator", name))
 	}
@@ -183,6 +225,9 @@ type searchTerm struct {
 	// applied is false for an operator that Firefly III loses, for a bracket, and for an opening quote at the end of the
 	// query that belongs to no operator.
 	applied bool
+	// negated tells whether Firefly III excludes what the term finds. A dash in front of any name or of the value of a
+	// term negates the term, and one in front of a bracket turns around everything in it.
+	negated bool
 }
 
 // fieldValue removes what createNode in QueryParser.php removes from the value of an operator, except for a backslash
@@ -191,25 +236,32 @@ func fieldValue(token string) string {
 	return strings.TrimRight(strings.TrimLeft(token, `:"`), `"`)
 }
 
-// queryScan splits a search query into terms as QueryParser.php of Firefly III 6.7.25 does. Brackets are only counted,
-// so their depth costs nothing. Every special character is ASCII, so the scan can go byte by byte.
+// queryScan splits a search query into terms as QueryParser.php of Firefly III 6.7.25 does. An open bracket is only an
+// entry in a list, so a deep query needs no stack. Every special character is ASCII, so the scan can go byte by byte.
 type queryScan struct {
 	query string
 	pos   int
-	// depth is the number of open brackets.
-	depth int
+	// groups tells for each open bracket whether its content is negated, with the brackets around it.
+	groups []bool
 }
 
 // term reads up to the end of the next term and calls report for every name in it, or once without a name. A name is
 // applied if a value or the end of the query follows. Firefly III loses it if another name or a bracket comes first.
 func (s *queryScan) term(report func(t searchTerm)) {
 	t := searchTerm{}
+	group := len(s.groups) > 0 && s.groups[len(s.groups)-1]
+	dash := false
 	for s.pos < len(s.query) {
+		dash = s.skip() || dash
+		t.negated = dash != group
 		start := s.pos
 		opened, text := s.open()
 		if opened != 0 {
+			if opened == '(' {
+				s.groups = append(s.groups, t.negated)
+			}
 			t.value, t.quoted = text, opened == '"'
-			t.applied = t.quoted && (t.name != "" || strings.TrimLeft(s.query[start:s.pos], " -") != `"`)
+			t.applied = t.quoted && (t.name != "" || s.query[start:s.pos] != `"`)
 			report(t.changed())
 
 			return
@@ -237,14 +289,20 @@ func (t searchTerm) changed() searchTerm {
 	return t
 }
 
-// open skips the characters that do not belong to a token. If a bracket or a quoted text follows, it moves behind the
-// bracket or the text and returns the first character of it, otherwise 0. The text is returned without its quotes.
-func (s *queryScan) open() (byte, string) {
+// skip moves behind the characters that do not belong to a token, and tells whether a dash was among them.
+func (s *queryScan) skip() bool {
 	rest := s.query[s.pos:]
-	s.pos += len(rest) - len(strings.TrimLeft(rest, " -"))
+	skipped := rest[:len(rest)-len(strings.TrimLeft(rest, " -"))]
+	s.pos += len(skipped)
+
+	return strings.Contains(skipped, "-")
+}
+
+// open moves behind an opening bracket or a quoted text and returns the first character of it, or 0 if there is
+// neither. The text is returned without its quotes.
+func (s *queryScan) open() (byte, string) {
 	switch {
 	case strings.HasPrefix(s.query[s.pos:], "("):
-		s.depth++
 		s.pos++
 
 		return '(', ""
@@ -262,8 +320,8 @@ func (s *queryScan) token() (string, byte) {
 	for ; s.pos < len(s.query); s.pos++ {
 		char := s.query[s.pos]
 		switch {
-		case char == ')' && s.depth > 0:
-			s.depth--
+		case char == ')' && len(s.groups) > 0:
+			s.groups = s.groups[:len(s.groups)-1]
 		case char == ' ', char == ':' && s.pos > start:
 		default:
 			continue

@@ -508,6 +508,7 @@ func (s *ToolsEditWireSuite) TestNothingIsSent() {
 			"descr_contains:x":        `does not know the operator "descr_contains"`,
 			"tag_is: type:withdrawal": `the operator "tag_is" has no value`,
 			`from:""`:                 `the operator "from" has an empty value`,
+			"-sepa_ct_is:x":           `Firefly III fails on the operator "sepa_ct_is" if a dash negates it`,
 		} {
 			_, err := s.run(append(slices.Clone(command), "--query", query, "--category", "Food")...)
 

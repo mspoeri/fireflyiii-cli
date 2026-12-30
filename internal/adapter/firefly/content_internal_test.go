@@ -109,3 +109,22 @@ func (s *ContentSuite) TestPreferenceData() {
 		s.check("updatePreference", []string{"x"}, `{"data":`+data+`}`, "")
 	}
 }
+
+func (s *ContentSuite) TestFailingSearch() {
+	validate := func(operationID, query string) error {
+		return s.api.Validate(port.FireflyRequest{
+			OperationID: operationID, Query: map[string][]string{"query": {query}, "field": {"all"}},
+		})
+	}
+	search := func(query string) error {
+		return s.api.Validate(port.FireflyRequest{
+			OperationID: opSearchTransactions, Query: map[string][]string{"query": {query}},
+		})
+	}
+
+	s.Require().ErrorIs(search("type:x created_on:2026-01-31"), port.ErrInvalidRequest)
+	s.Equal(`invalid request: query query: Firefly III fails on the operator "created_on"; use created_at_on`,
+		fullText(search("type:x created_on:2026-01-31")))
+	s.Require().NoError(search("type:x created_at_on:2026-01-31"))
+	s.Require().NoError(validate("searchAccounts", "created_on:2026-01-31"), "text without operators")
+}

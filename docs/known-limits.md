@@ -143,8 +143,6 @@ These commands end with a server error:
 | `rules store`, `rules update` | An action such as `clear_category` has no `value`. Send `"value": ""` |
 | `rules update` | A trigger such as `has_no_category` has no `value`. Send `"value": "true"` |
 | `webhooks get-single-message` | The message belongs to another webhook |
-| `search transactions` | The query has `created_on:` or `updated_on:`, also with a `-` in front. Use `created_at_on:` or `updated_at_on:` |
-| `search transactions` | The query has `-sepa_ct_is:` or `-user_action:` |
 
 Firefly III refuses attachments to a recurrence.
 
