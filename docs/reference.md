@@ -72,7 +72,8 @@ $ ff3 users store --print-fields
   be wrong or incomplete: `ff3` does not check it, and the server decides. Some fields that are needed only in certain
   cases have no mark, such as the `value` of a rule trigger.
 - `ff3` itself refuses an input without `role` and `blocked` in `users update`, or without `data` in
-  `preferences store`, because Firefly III would lose the current values. These fields are marked too.
+  `preferences store`, because Firefly III would lose the current values. These fields are marked too. `data` must not be
+  `null`, an empty text or only spaces either.
 - `ff3 help <group> <verb>` marks only the fields that `ff3` itself insists on. For `users store`, `--print-fields`
   therefore marks `email`, and the help marks nothing.
 - A list contains the description of one entry. A list, or an object whose fields are shown, is never marked as

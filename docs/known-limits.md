@@ -20,9 +20,6 @@ once, without a question. [`--dry-run`](reference.md#dry-run) shows what a comma
   fail until you delete the recurrence. An entry [without `id`](scripting.md#change-entries) deletes nothing. If your
   list names all transactions but one, an entry with a wrong `id` changes that one.
 - `users update` with `"role": null` removes the [role](scripting.md#users), and the API cannot give it back.
-- `preferences store` with `null`, an empty text or only spaces as `data` deletes the preference of that name. Firefly
-  III can create it again with its default value. `language` and `locale` are not deleted: the command ends with a server
-  error, and they keep their value.
 - `tags get`, `tags update` and `tags delete` look for the name first and then for the ID. If there is a tag *named*
   `1`, `tags delete 1` deletes it and not the tag with the ID 1. If there is no tag with the name, Firefly III takes the
   number at its start for the ID: without a tag `2 weeks holiday`, `tags delete "2 weeks holiday"` deletes the tag with

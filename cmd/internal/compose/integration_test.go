@@ -243,7 +243,11 @@ func (s *WireSuite) call(d *spec, operation *cli.OperationSpec, r *route) call {
 	if len(r.body) > 0 {
 		fields := make([]string, 0, len(r.required))
 		for _, name := range r.required {
-			fields = append(fields, fmt.Sprintf("%q:null", name))
+			value := "null"
+			if name == "data" { // Without a value, Firefly III deletes the preference.
+				value = "false"
+			}
+			fields = append(fields, fmt.Sprintf("%q:%s", name, value))
 		}
 		c.body = "{ " + strings.Join(fields, ",") + "}" // the space would be lost if the CLI wrote the body anew
 		c.envelope.Body = json.RawMessage(c.body)
@@ -767,6 +771,8 @@ func unsendables() map[string]*unsendable {
 			`{"path":{"id":7},"body":{"email":"a@example.com"}}`, "missing fields: role, blocked"+lost, "7"),
 		"a preference without data": call("preferences", "store", `{"name":"a"}`,
 			`{"body":{"name":"a"}}`, "missing fields: data"+lost),
+		"a preference with empty data": call("preferences", "store", `{"name":"a","data":" "}`,
+			`{"body":{"name":"a","data":" "}}`, "data: empty value; send a value, because Firefly III"),
 		"an ID with more than a number": call("accounts", "delete", "", `{"path":{"id":"7 --dry-run"}}`,
 			"an ID is a number from 1 to 2147483646, written in digits only", "7x"),
 		"a day in the body": call("bills", "store", `{"date":"2026-02-30"}`,

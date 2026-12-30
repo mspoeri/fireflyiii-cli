@@ -91,3 +91,21 @@ func (s *ContentSuite) TestLocation() {
 	s.check("updateAccount", []string{"1"}, `{"latitude":null}`, "")
 	s.check("storeTag", nil, `{"tag":"x","latitude":52.5}`, "")
 }
+
+func (s *ContentSuite) TestPreferenceData() {
+	for _, data := range []string{
+		`null`, `""`, `" "`, `"\t\r\n"`, `"\u00a0"`, `"\u200e"`, "\"\u200b \u2060\"", ` null `,
+	} {
+		s.check("storePreference", nil, `{"name":"x","data":`+data+`}`,
+			"data: empty value; send a value, because Firefly III stores none and can delete the preference")
+	}
+	for _, data := range []string{
+		`false`, `true`, `0`, `"0"`, `"x"`, `" x "`, `[]`, `[""]`, `["a",1]`, `{}`, `{"a":null}`, `"null"`, `"\u0001"`,
+	} {
+		s.check("storePreference", nil, `{"name":"x","data":`+data+`}`, "")
+	}
+	// The server refuses these itself, and the preference stays.
+	for _, data := range []string{`null`, `""`} {
+		s.check("updatePreference", []string{"x"}, `{"data":`+data+`}`, "")
+	}
+}

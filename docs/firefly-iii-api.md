@@ -284,16 +284,16 @@ list needs the right `explode`:
 ### Required body fields
 
 `x-ff3-required` at the request body of an operation is our own extension. `ff3` refuses a body that lacks one of these
-fields; `null` passes. `--print-fields` marks them as required. List only top-level fields whose values are lost without
-an error when they are absent, because the message says so. A new entry refuses bodies that were accepted before, so
-mark the commit as a breaking change. Also add it to the commands named under
+fields; `null` passes this check. `--print-fields` marks them as required. List only top-level fields whose values are
+lost without an error when they are absent, because the message says so. A new entry refuses bodies that were accepted
+before, so mark the commit as a breaking change. Also add it to the commands named under
 [Accepted fields](reference.md#accepted-fields).
 
 | Command | Field | Evidence |
 | --- | --- | --- |
 | `users update` | `role` | Without it, 200 and the role `demo` is gone. A later update with `"role": "demo"` does not bring it back |
 | `users update` | `blocked` | Without it, 200 and a blocked user is unblocked, also if the body has a `role`. `null` gives 422 |
-| `preferences store` | `data` | Without it, 200 with the ID 0, and an existing preference of that name is gone. `null` and an empty text do the same. `language` and `locale` stay, and the answer is a 500. `preferences update` needs no entry: the server answers 422 |
+| `preferences store` | `data` | Without it, 200 with the ID 0, and an existing preference of that name is gone. `null` and an empty text do the same, and `ff3` [refuses them](architecture.md#request-validation) too. `false`, `0` and `[]` are stored. `language` and `locale` stay, and the answer is a 500. `preferences update` needs no entry: the server answers 422 |
 
 ### Fields without effect
 
