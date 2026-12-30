@@ -179,8 +179,8 @@ func (s *groupSuite) byKey(items []any, key string) map[string]any {
 }
 
 // storeThreeSplits stores a transaction with three splits, each with a date and a category of its own, from a new own
-// account on the shared instance. The dates are 2026-05-04 to 2026-05-06, in the order of the splits. It returns the id
-// of the transaction, its splits by their journal id, and the journal id of the second split.
+// account on the shared instance. The dates are 2026-05-03, 2026-05-05 and 2026-05-07, in the order of the splits. It
+// returns the id of the transaction, its splits by their journal id, and the journal id of the second split.
 func (s *groupSuite) storeThreeSplits() (string, map[string]any, string) {
 	s.T().Helper()
 
@@ -188,7 +188,7 @@ func (s *groupSuite) storeThreeSplits() (string, map[string]any, string) {
 	splits := make([]any, 0, 3)
 	for i := range 3 {
 		splits = append(splits, map[string]any{
-			"type": "withdrawal", "date": fmt.Sprintf("2026-05-%02d", i+4), "amount": strconv.Itoa(i + 1),
+			"type": "withdrawal", "date": fmt.Sprintf("2026-05-%02d", 2*i+3), "amount": strconv.Itoa(i + 1),
 			"source_id":   account,
 			"description": fmt.Sprintf("e2e split %d", i+1), "destination_name": "e2e shop " + randomSuffix(),
 			"category_name": "e2e category " + randomSuffix(), "notes": "e2e notes",
@@ -412,7 +412,7 @@ func (s *PrintFieldsSuite) TestPartialSplits() {
 		"search transactions":         {"search", "transactions", "--query", `category_is:"` + category + `"`},
 		"categories list-transaction": {"categories", "list-transaction", categoryID},
 		"transactions list with --start and --end": {
-			"transactions", "list", "--start", "2026-05-05", "--end", "2026-05-05", "--limit", "1000",
+			"transactions", "list", "--start", "2026-05-04", "--end", "2026-05-05", "--limit", "1000",
 		},
 	} {
 		s.Run(name+" returns only the split that matches", func() {

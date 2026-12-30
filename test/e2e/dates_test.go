@@ -30,8 +30,10 @@ func (s *DatesSuite) TestAccepted() {
 	}
 
 	s.Run("transactions list takes a leap day and filters by it", func() {
-		s.Contains(s.ids(s.allPages(shared, "transactions", "list", "--start", day, "--end", day)), group)
-		s.NotContains(s.ids(s.allPages(shared, "transactions", "list", "--start", "2028-03-01")), group)
+		s.Contains(s.ids(s.allPages(shared, "transactions", "list", "--start", "2028-02-28", "--end", day)), group)
+		s.Contains(s.ids(s.allPages(shared, "transactions", "list", "--start", day, "--end", "2028-03-01")), group)
+		s.NotContains(s.ids(s.allPages(shared, "transactions", "list", "--start", "2028-03-01", "--end", "2028-03-02")),
+			group)
 	})
 
 	s.Run("recurrences trigger takes a day", func() {

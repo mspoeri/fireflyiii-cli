@@ -127,14 +127,14 @@ func (s *TransactionsSuite) TestList() {
 	})
 
 	s.Run("list filters by date range and type", func() {
-		in := s.allPages(shared, "transactions", "list", "--start", "2026-08-14", "--end", "2026-08-14", "--type",
+		in := s.allPages(shared, "transactions", "list", "--start", "2026-08-13", "--end", "2026-08-14", "--type",
 			"withdrawal")
 		s.Contains(s.ids(in), group)
 
 		out := s.allPages(shared, "transactions", "list", "--start", "2026-08-15", "--end", "2026-08-31")
 		s.NotContains(s.ids(out), group)
 
-		deposits := s.allPages(shared, "transactions", "list", "--start", "2026-08-14", "--end", "2026-08-14",
+		deposits := s.allPages(shared, "transactions", "list", "--start", "2026-08-13", "--end", "2026-08-14",
 			"--type", "deposit")
 		s.NotContains(s.ids(deposits), group)
 	})

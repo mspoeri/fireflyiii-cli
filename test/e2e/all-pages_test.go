@@ -204,7 +204,7 @@ func (s *allPagesBase) longLists() map[string]pagedList {
 		"transactions without splits": accountList(s.single, manyEntries, manyEntries),
 		splitList:                     accountList(s.split, manyEntries, manySplits),
 		"transactions of a period": {
-			args:    []string{"transactions", "list", "--start", pageDay, "--end", pageDay},
+			args:    []string{"transactions", "list", "--start", "2026-02-01", "--end", pageDay},
 			entries: defaultPage + manyEntries + 3, splits: defaultPage + manySplits + 5, total: defaultPage + manySplits + 5,
 		},
 		"a search that counts splits": searchList(s.splitMarker, manyEntries, manySplits, manySplits),
