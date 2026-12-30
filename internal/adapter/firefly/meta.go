@@ -16,6 +16,9 @@ const (
 	testNotificationOperation = "testNotification"
 )
 
+// opListTransaction is the ID of the operation that needs a type, see [operationMeta.queryDefault].
+const opListTransaction = "listTransaction"
+
 // operationMeta adds what the adapter derives from the generated description of an operation.
 type operationMeta client.OperationMeta
 
@@ -54,6 +57,18 @@ func (m *operationMeta) changes() bool {
 // answer with one entry.
 func (m *operationMeta) paged() bool {
 	return m.List && slices.ContainsFunc(m.Query, func(q client.QueryMeta) bool { return q.Name == "page" })
+}
+
+// queryDefault returns the value that is sent for a query parameter that the request leaves out, or an empty string if
+// nothing is sent. Without a type, Firefly III 6.7.25 answers the list of transactions with an empty list (issue
+// 13595). The fix that is not released yet returns every type, also opening balances. The type default is withdrawals,
+// deposits and transfers, which 6.7.23 returned without a type.
+func (m *operationMeta) queryDefault(param string) string {
+	if m.ID == opListTransaction && param == "type" {
+		return "default"
+	}
+
+	return ""
 }
 
 func (m *operationMeta) bodyKind() port.BodyKind {

@@ -39,10 +39,13 @@ func (m *operationMeta) reportAccounts() []string {
 	}
 }
 
-// paramUsage returns the description of a query parameter. For a report, the API description says that wrong accounts
-// are ignored, but [API.checkReportIDs] refuses them.
+// paramUsage returns the description of a query parameter, with the value of [operationMeta.queryDefault]. For a
+// report, the API description says that wrong accounts are ignored, but [API.checkReportIDs] refuses them.
 func (m *operationMeta) paramUsage(param client.QueryMeta) string {
 	usage := oneLine(param.Usage)
+	if value := m.queryDefault(param.Name); value != "" {
+		usage += " Without it, ff3 sends " + value + ": withdrawals, deposits and transfers."
+	}
 	if m.reportAccounts() == nil {
 		return usage
 	}
