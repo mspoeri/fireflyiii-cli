@@ -3,6 +3,7 @@ package firefly
 import (
 	"encoding/json"
 	"reflect"
+	"strings"
 
 	"github.com/mspoeri/fireflyiii-cli/internal/port"
 )
@@ -45,6 +46,18 @@ func checkContent(operationID string, body json.RawMessage) error {
 	}
 
 	return &port.InvalidRequestError{Reason: reason}
+}
+
+// checkQueryContent refuses values that are valid one by one, but that Firefly III 6.7.25 misreads or fails on. The
+// values of query are bound.
+func checkQueryContent(operationID string, query map[string][]string) error {
+	if operationID == opSearchTransactions {
+		if reason := failingOperator(strings.Join(query[paramQuery], " ")); reason != "" {
+			return &port.InvalidRequestError{Param: paramQuery, Reason: reason}
+		}
+	}
+
+	return reversedPeriod(query)
 }
 
 // itemsOf returns the items of the list called name in body, or none if it has no such list.

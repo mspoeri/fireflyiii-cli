@@ -280,12 +280,78 @@ func (s *SearchSuite) TestEmptyTerms() {
 	})
 }
 
+// TestFailingOperators has queries that were sent to Firefly III 6.7.25: it answered with a server error if there is an
+// operator, and with a result if there is none.
+func (s *SearchSuite) TestFailingOperators() {
+	for query, operator := range map[string]string{
+		"created_on:x":                         operatorCreatedOn,
+		"-Created_On:x":                        operatorCreatedOn,
+		"type:x (updated_on:x)":                operatorUpdatedOn,
+		"-(updated_on:x)":                      operatorUpdatedOn,
+		"created_on:":                          operatorCreatedOn,
+		"-sepa_ct_is:x":                        operatorSepaCT,
+		"-user_action:x":                       operatorUserAction,
+		"-sepa_ct_is:":                         operatorSepaCT,
+		`-sepa_ct_is:"x"`:                      operatorSepaCT,
+		"--sepa_ct_is:x":                       operatorSepaCT,
+		"- \u00a0sepa_ct_is:x":                 operatorSepaCT,
+		"sepa_ct_is:-x":                        operatorSepaCT,
+		"sepa_ct_is:- x":                       operatorSepaCT,
+		"-foo:sepa_ct_is:x":                    operatorSepaCT,
+		"-foo: sepa_ct_is:x":                   operatorSepaCT,
+		"sepa_ct_is: -user_action:x":           operatorUserAction,
+		"-(sepa_ct_is:x)":                      operatorSepaCT,
+		"-((sepa_ct_is:x))":                    operatorSepaCT,
+		"-(a sepa_ct_is:x":                     operatorSepaCT,
+		"() -sepa_ct_is:x":                     operatorSepaCT,
+		"(a )-sepa_ct_is:x":                    operatorSepaCT,
+		"-(a (b) sepa_ct_is:x)":                operatorSepaCT,
+		"sepa_ct_is:x":                         "",
+		"user_action:x":                        "",
+		"-(-sepa_ct_is:x)":                     "",
+		"-(-(sepa_ct_is:x))":                   "",
+		"-(foo -(sepa_ct_is:x))":               "",
+		"-(user_action:-x)":                    "",
+		"-type:x sepa_ct_is:y":                 "",
+		`-"foo"sepa_ct_is:y`:                   "",
+		"-(a)sepa_ct_is:x":                     "",
+		"-() sepa_ct_is:x":                     "",
+		"(type:x -) sepa_ct_is:x":              "",
+		"a )-sepa_ct_is:x":                     "",
+		`sepa_ct_is:"-x"`:                      "",
+		"-sepa_ct_is:(a)":                      "",
+		"created_on:(a)":                       "",
+		"created_on: type:withdrawal":          "",
+		`"created_on:x"`:                       "",
+		"created_on":                           "",
+		"created_on_on:x created_at_on:x -a:b": "",
+	} {
+		reason := failingOperator(query)
+		if operator == "" {
+			s.Empty(reason, "%q", query)
+
+			continue
+		}
+		s.Contains(reason, fmt.Sprintf("%q", operator), "%q", query)
+	}
+}
+
 func (s *SearchSuite) TestCheckQuery() {
 	const (
 		unknown = `this version of ff3 does not know the operator "%s", or knows that Firefly III ignores it`
 		lost    = `the operator "%s" has no value in front of the next operator or bracket, so Firefly III ignores it`
 	)
 	for name, tc := range map[string]struct{ query, want string }{
+		"no code in the server": {
+			"foo:1 created_on:x", `Firefly III fails on the operator "created_on"; use created_at_on`,
+		},
+		"no code in the server, negated": {
+			"-updated_on:x", `Firefly III fails on the operator "updated_on"; use updated_at_on`,
+		},
+		"no code for the negated operator": {
+			"-(user_action:x)", `Firefly III fails on the operator "user_action" if a dash negates it; ` +
+				"put a value that starts with a dash in quotes",
+		},
 		"unknown, in front of a lost one": {"foo:1 tag: type:x", fmt.Sprintf(unknown, "foo")},
 		"known, but never applied":        {"USER_ACTION:x", fmt.Sprintf(unknown, "user_action")},
 		"unknown and lost":                {"foo:(a)", fmt.Sprintf(unknown, "foo")},
@@ -312,6 +378,7 @@ func (s *SearchSuite) TestLongQueries() {
 	for name, query := range map[string]string{
 		"open brackets":   strings.Repeat("(", n) + "foo:1",
 		"nested brackets": strings.Repeat("-(", n) + "foo:1" + strings.Repeat(")", n),
+		"dashes":          strings.Repeat("-", n) + "foo:1",
 		"colons":          strings.Repeat("a:", n) + " foo:1",
 		"quotes":          strings.Repeat(`"`, 2*n) + "foo:1",
 		"terms":           strings.Repeat("tag:1 ", n) + "foo:1",

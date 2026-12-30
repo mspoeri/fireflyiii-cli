@@ -60,8 +60,8 @@ const (
 )
 
 // bindQuery parses the query values into the Params struct: first the names and the presence of the required
-// parameters, then the values in spec order, and then the period. A parameter that is not given gets its value from
-// queryDefault, if it has one.
+// parameters, then the values in spec order, and then [checkQueryContent]. A parameter that is not given gets its value
+// from queryDefault, if it has one.
 func (b *binding) bindQuery(query map[string][]string) error {
 	if err := b.checkQueryNames(query); err != nil {
 		return err
@@ -85,7 +85,7 @@ func (b *binding) bindQuery(query map[string][]string) error {
 		}
 	}
 
-	return reversedPeriod(query)
+	return checkQueryContent(b.Meta.ID, query)
 }
 
 // reversedPeriod refuses a start later than the end. Some lists of Firefly III 6.7.25 swap the two dates, others return

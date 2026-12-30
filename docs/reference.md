@@ -238,8 +238,8 @@ What it changes:
 
 When it changes nothing:
 
-- Exit code 2: Firefly III would ignore an operator of the query, or `ff3` does not know it, or a value or a quoted word
-  is empty. Such a query can find all transactions.
+- Exit code 2: `ff3` does not know an operator of the query, Firefly III would ignore it or fail on it, or a value or a
+  quoted word is empty.
 - Exit code 1: a tag or a category of the name exists only in another case, such as `Food` for `--category food`. Some
   databases of Firefly III take both for the same name, others do not. Use the spelling in the message.
 - Exit code 1: the search finds another number of splits than `--expect` says, also in a dry run. The message has both
