@@ -501,6 +501,7 @@ effect:
 | Body fields | Missing, if the overlay lists them under [`x-ff3-required`](firefly-iii-api.md#required-body-fields) | Their values are lost without an error: an update of a user without `role` removes the role |
 | Splits in `transactions store` and `transactions update` | A part of `latitude`, `longitude` and `zoom_level` | A new split gets no location, without an error. For an existing one, the answer is a server error |
 | Actions in `rules store` and `rules update`, triggers in `rules update` | No `value`, unless the server reports that itself | The answer is a server error that does not name the item |
+| `attachable_type` in `attachments update` | Without `attachable_id` | The server ignores it and reports success |
 | `data` in `preferences store` | `null` and a text without visible characters | The server deletes the preference of that name and reports success |
 
 - Except for the cases in the table, `null` is accepted in every field, but not as the whole body, and an ID in a body

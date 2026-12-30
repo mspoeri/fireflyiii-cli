@@ -2497,6 +2497,16 @@ type AttachmentStore struct {
 
 // AttachmentUpdate defines model for AttachmentUpdate.
 type AttachmentUpdate struct {
+	// AttachableId The ID of the object that gets the attachment. It needs attachable_type too.
+	//
+	// Example: 134
+	AttachableId *string `json:"attachable_id,omitempty"`
+
+	// AttachableType The object class to which the attachment must be linked.
+	//
+	// Example: Bill
+	AttachableType *AttachableType `json:"attachable_type,omitempty"`
+
 	// Filename Example: file.pdf
 	Filename *string `json:"filename,omitempty"`
 
@@ -3480,6 +3490,11 @@ type BillUpdate struct {
 	//
 	// Example: Example Group
 	ObjectGroupTitle *string `json:"object_group_title"`
+
+	// Order The new place of the bill in the list. The other bills make room.
+	//
+	// Example: 1
+	Order *int32 `json:"order,omitempty"`
 
 	// RepeatFreq How often the bill must be paid.
 	//

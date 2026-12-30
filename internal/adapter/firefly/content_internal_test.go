@@ -169,3 +169,21 @@ func (s *ContentSuite) TestUncheckedActions() {
 		}), kind)
 	}
 }
+
+func (s *ContentSuite) TestMovedAttachment() {
+	const refused = "attachable_id is missing; without it Firefly III ignores attachable_type"
+	for body, want := range map[string]string{
+		`{"attachable_type":"Budget"}`:                     refused,
+		`{"attachable_type":"Budget","title":"x"}`:         refused,
+		`{"attachable_type":"Budget","attachable_id":"1"}`: "",
+		`{"title":"x"}`: "",
+		// The server refuses these itself.
+		`{"attachable_id":"1"}`:                             "",
+		`{"attachable_type":null}`:                          "",
+		`{"attachable_type":"Budget","attachable_id":null}`: "",
+		`{"attachable_type":"Budget","attachable_id":""}`:   "",
+	} {
+		s.check("updateAttachment", []string{"1"}, body, want)
+	}
+	s.check("storeAttachment", nil, `{"attachable_type":"Budget"}`, "")
+}

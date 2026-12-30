@@ -736,6 +736,23 @@ actions:
       the CLI refuses it. The moments of the other types are no dates and pass.
     update:
       format: date
+  - target: $.components.schemas.BillUpdate.properties
+    description: The server moves the bill in the list.
+    update:
+      order:
+        type: integer
+        format: int32
+        example: 1
+        description: The new place of the bill in the list. The other bills make room.
+  - target: $.components.schemas.AttachmentUpdate.properties
+    description: The server moves the attachment to another object.
+    update:
+      attachable_type:
+        $ref: '#/components/schemas/AttachableType'
+      attachable_id:
+        type: string
+        example: '134'
+        description: The ID of the object that gets the attachment. It needs attachable_type too.
   - target: $.components.schemas.AccountStore.properties
     description: The server puts the account into an object group.
     update:
