@@ -140,8 +140,6 @@ These commands end with a server error:
 | `currencies list-recurrence`, `currencies list-rule` | Any recurrence or any rule exists |
 | `data export-piggies` | A piggy bank exists |
 | `budgets get-limit` | The limit belongs to another budget |
-| `rules store`, `rules update` | An action such as `clear_category` has no `value`. Send `"value": ""` |
-| `rules update` | A trigger such as `has_no_category` has no `value`. Send `"value": "true"` |
 | `webhooks get-single-message` | The message belongs to another webhook |
 
 Firefly III refuses attachments to a recurrence.
