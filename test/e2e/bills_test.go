@@ -2,12 +2,14 @@
 
 package e2e_test
 
-// billUpdateFields returns the body fields of `bills update` and `subscriptions update`, the properties of BillUpdate
-// in the spec.
+import "encoding/json"
+
+// billUpdateFields returns the body fields of `bills update` and `subscriptions update`: the properties of BillUpdate
+// in the spec, and the order, which the overlay adds.
 func billUpdateFields() []string {
 	return []string{
 		"active", "amount_max", "amount_min", "currency_code", "currency_id", "date", "end_date", "extension_date",
-		"name", "notes", "object_group_id", "object_group_title", "repeat_freq", "skip",
+		"name", "notes", "object_group_id", "object_group_title", "order", "repeat_freq", "skip",
 	}
 }
 
@@ -256,6 +258,18 @@ func (s *billSuite) TestUpdate() {
 		s.Equal(name, s.str(updated, "data", "attributes", "name"))
 		s.Equal(name, s.str(s.bill(shared, id), "name"))
 		s.equalDecimal("25", s.str(s.bill(shared, id), "amount_max"))
+	})
+
+	// The spec lacks the field.
+	s.Run("update moves the own bill to another place", func() {
+		id, _ := s.store(shared, "09-05")
+
+		for _, order := range []string{"3", "1"} {
+			updated := s.requireJSON(s.runWith(shared, cliInput{stdin: `{"order":` + order + `}`}, s.group, "update", id))
+
+			s.Equal(json.Number(order), s.field(updated, "data", "attributes", "order"))
+			s.Equal(json.Number(order), s.field(s.bill(shared, id), "order"))
+		}
 	})
 
 	s.Run("update of a get response needs stripping to the update schema", func() {

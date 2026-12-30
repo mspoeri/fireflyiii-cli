@@ -104,10 +104,10 @@ func (s *PreferencesSuite) TestStoreAndUpdate() {
 func (s *PreferencesSuite) TestStoreWithoutData() {
 	fresh := s.env.fresh(s.T())
 
-	// This is why ff3 requires the data (docs/firefly-iii-api.md, "Required body fields"), so the bodies go through the
-	// API.
+	// This is why ff3 requires the data (docs/firefly-iii-api.md, "Required body fields") and refuses these values
+	// (emptyPreference), so the bodies go through the API.
 	s.Run("the API deletes the preference without data on 6.7.25", func() {
-		for _, data := range []string{``, `,"data":null`, `,"data":""`, `,"data":" "`} {
+		for _, data := range []string{``, `,"data":null`, `,"data":""`, `,"data":" "`, `,"data":"\u200e\n"`} {
 			name := s.storePreference(fresh, "kept")
 
 			status, answer := s.api(fresh, http.MethodPost, "/v1/preferences", `{"name":"`+name+`"`+data+`}`)
@@ -119,27 +119,33 @@ func (s *PreferencesSuite) TestStoreWithoutData() {
 		}
 	})
 
-	s.Run("store with null data deletes the preference on 6.7.25", func() {
-		name := s.storePreference(fresh, "kept")
-
-		s.requireJSON(s.runWith(fresh, cliInput{stdin: `{"name":"` + name + `","data":null}`}, "preferences", "store"))
-
-		status, _ := s.api(fresh, http.MethodGet, "/v1/preferences/"+name, "")
-		s.Equal(http.StatusNotFound, status)
-	})
-
 	// The value of language is English too, because the errors of the server follow it.
 	for name, value := range map[string]string{seededPreference: "en_GB", "locale": "de_DE"} {
-		s.Run("store with null data fails for "+name+" and keeps its value on 6.7.25", func() {
+		s.Run("the API fails without data for "+name+" and keeps its value on 6.7.25", func() {
 			status, body := s.api(fresh, http.MethodPut, "/v1/preferences/"+name, `{"data":"`+value+`"}`)
 			s.Require().Equal(http.StatusOK, status, "update preference: %v", body)
 
-			res := s.runWith(fresh, cliInput{stdin: `{"name":"` + name + `","data":null}`}, "preferences", "store")
+			status, body = s.api(fresh, http.MethodPost, "/v1/preferences", `{"name":"`+name+`","data":null}`)
 
-			s.requireFailure(res, 1, `(?m)^error: firefly api: server error: `)
+			s.Equal(http.StatusInternalServerError, status, "%v", body)
 			s.requireData(fresh, name, value)
 		})
 	}
+
+	// ff3 must not take these for the values above.
+	s.Run("store keeps false, 0 and empty lists", func() {
+		for data, want := range map[string]any{
+			`false`: false, `0`: json.Number("0"), `"0"`: json.Number("0"), `[]`: []any{}, `["a"]`: []any{"a"},
+		} {
+			name := s.storePreference(fresh, "before")
+
+			s.requireJSON(s.runWith(fresh, cliInput{stdin: `{"name":"` + name + `","data":` + data + `}`}, "preferences",
+				"store"))
+
+			_, stored := s.api(fresh, http.MethodGet, "/v1/preferences/"+name, "")
+			s.Equal(want, s.field(stored, "data", "attributes", "data"), "data %s", data)
+		}
+	})
 
 	// The server checks an update itself, so ff3 does not require the field there.
 	s.Run("update without data is rejected by the server and changes nothing", func() {

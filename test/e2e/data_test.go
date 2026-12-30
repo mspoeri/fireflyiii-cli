@@ -306,7 +306,7 @@ func (s *DataSuite) TestExportTransactions() {
 	})
 
 	s.Run("dates that the server rejects are reported with the field messages, and nothing is on stdout", func() {
-		res := export("2041-03-31", "2041-03-01")
+		res := export("2041-03-01", "2041-03-01")
 
 		s.requireFailure(res, 1, `(?m)^error: firefly api: rejected: The start must be a date before end\. `+
 			`\(and 1 more error\)\n`+
