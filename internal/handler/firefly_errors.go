@@ -127,6 +127,8 @@ func refusal(err error) string {
 	switch {
 	case !ok:
 		return ""
+	case invalid.Arg != "":
+		return "<" + invalid.Arg + ">: " + invalid.Reason
 	case invalid.Param != "":
 		return "--" + flagName(invalid.Param) + ": " + invalid.Reason
 	default:

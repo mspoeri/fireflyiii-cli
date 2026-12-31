@@ -182,7 +182,7 @@ func (a *API) send(ctx context.Context, req port.FireflyRequest, first bool) (po
 
 	if first {
 		a.warnSearch(ctx, req.OperationID, req.Query)
-		err = a.checkReportIDs(ctx, b.meta(), req.Query)
+		err = a.checkStored(ctx, b.meta(), req)
 	}
 	if err != nil {
 		return port.FireflyResult{}, err

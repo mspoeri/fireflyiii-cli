@@ -55,7 +55,7 @@ func (s *LossSuite) check(operation, path string, cases map[string]lossCase) {
 			}))
 
 			loss, err := a.Loss(s.T().Context(), port.FireflyRequest{
-				OperationID: operation, Args: []string{"7"}, JSON: []byte(tc.body),
+				OperationID: operation, Args: []string{path[strings.Index(path, "/")+1:]}, JSON: []byte(tc.body),
 			})
 
 			s.Require().NoError(err)
@@ -136,7 +136,7 @@ func (s *LossSuite) TestAttributes() {
 		"a user without a role": {`{"role":null}`, nobody, port.Loss{}},
 	})
 	lostLocation := port.Loss{Kind: port.LossLocation}
-	s.check("updateTag", "tags/7", map[string]lossCase{
+	s.check("updateTag", "tags/food", map[string]lossCase{
 		"a tag with a location":    {`{"latitude":1.5}`, `{"tag":"a"}`, lostLocation},
 		"a tag without a location": {`{"latitude":null}`, `{"tag":"a"}`, port.Loss{}},
 	})

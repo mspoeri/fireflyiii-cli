@@ -220,8 +220,12 @@ func (s *WireSuite) call(d *spec, operation *cli.OperationSpec, r *route) call {
 			values = []string{"4, 2"}
 		}
 		if parameter["in"] == "path" {
-			if strings.HasSuffix(strings.ToLower(name), "id") {
+			switch {
+			case strings.HasSuffix(strings.ToLower(name), "id"):
 				values = []string{"7"}
+			case name == "name", name == "tag": // no date, as the spec says; one that starts with a number is looked up
+				values = d.values(object{})
+			default: // the value fits the schema
 			}
 			path[name], c.envelope.Path[name] = values[0], values[0]
 

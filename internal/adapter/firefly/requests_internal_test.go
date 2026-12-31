@@ -52,7 +52,7 @@ func portMethods() map[string]portMethod {
 		"Loss": {
 			call: func(ctx context.Context, a *API) error {
 				_, err := a.Loss(ctx, port.FireflyRequest{
-					OperationID: "updateTag", Args: []string{"2"}, JSON: []byte(`{"description":"a"}`),
+					OperationID: "updateTag", Args: []string{"food"}, JSON: []byte(`{"description":"a"}`),
 				})
 
 				return err
