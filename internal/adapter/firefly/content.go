@@ -44,6 +44,19 @@ const (
 	locationFields = 3
 )
 
+// uselessOperation returns the reason if Firefly III 6.7.25 never gives a right answer to the operation. The commands
+// stay, because every operation of the API description has one.
+func uselessOperation(operationID string) string {
+	switch operationID {
+	case "validateActionExpression":
+		return "Firefly III calls every expression valid"
+	case "listExchangeRatesByCurrency":
+		return "Firefly III has no code for it"
+	default:
+		return ""
+	}
+}
+
 // checkJSON checks the JSON body: its form with [checkBody], then what the operation cannot use.
 func (b *binding) checkJSON(body json.RawMessage) error {
 	if err := checkBody(body, reflect.TypeOf(b.Body).Elem(), b.Meta.BodyRequired); err != nil {
@@ -81,8 +94,11 @@ func checkContent(operationID string, body json.RawMessage) error {
 }
 
 // checkQueryContent refuses values that are valid one by one, but that Firefly III 6.7.25 misreads or fails on. The
-// values of query are bound.
+// values of query are bound. It refuses any query of [uselessOperation].
 func checkQueryContent(operationID string, query map[string][]string) error {
+	if reason := uselessOperation(operationID); reason != "" {
+		return &port.InvalidRequestError{Reason: reason}
+	}
 	if operationID == opSearchTransactions {
 		if reason := misreadOperator(strings.Join(query[paramQuery], " ")); reason != "" {
 			return &port.InvalidRequestError{Param: paramQuery, Reason: reason}
