@@ -157,7 +157,9 @@ func (s *WireSuite) afterLookups(command string) request {
 func (s *WireSuite) answerLookups(c *call, r *route) func(n int) string {
 	return func(n int) string {
 		if got := s.got[n-1]; got.method != r.method || s.decodePath(got.path) != c.path {
-			return `{"data":{"type":"accounts","id":"7","attributes":{"type":"asset"}}}`
+			id := strings.TrimLeft(got.path[strings.LastIndex(got.path, "/")+1:], "0") // some have zeros in front
+
+			return `{"data":{"type":"accounts","id":"` + id + `","attributes":{"type":"asset"}}}`
 		}
 
 		return "{}"
