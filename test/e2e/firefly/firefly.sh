@@ -26,6 +26,7 @@
 # params prints one JSON object per route with an existing controller method, in byte order: method, path, action and
 # keys, the query and body keys the action and its request classes read, found in their source (see params.php).
 # operators prints the names of the search operators the instance knows, aliases included, one per line in byte order.
+# " yes-or-no" follows if the value is only true or false.
 # page prints the HTML of the page <path> of the web interface, as the owner sees it, for example of
 # /transactions/show/1. Nobody can log in over HTTP, because the testing environment keeps no sessions (see page.php).
 # The tests in test/e2e call this script, so local runs and CI bootstrap the same way.

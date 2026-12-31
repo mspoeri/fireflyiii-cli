@@ -121,13 +121,11 @@ func (s *LinkTypesSuite) TestListTransaction() {
 		s.ElementsMatch(groups, s.ids(s.allPages(shared, "link-types", "list-transaction", id)))
 	})
 
-	s.Run("list-transaction of a link type without links lists all transactions", func() {
+	s.Run("list-transaction of a link type without links lists nothing", func() {
 		unused := s.storeLinkType(shared)
 
-		all := s.ids(s.allPages(shared, "transactions", "list"))
-
-		s.Subset(all, groups)
-		s.ElementsMatch(all, s.ids(s.allPages(shared, "link-types", "list-transaction", unused)))
+		s.requireEmptyList(s.run(shared, "link-types", "list-transaction", unused))
+		s.requireEmptyList(s.run(shared, "link-types", "list-transaction", allFlag, unused))
 	})
 
 	s.Run("list-transaction filters by date range and type", func() {

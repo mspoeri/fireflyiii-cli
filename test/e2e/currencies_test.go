@@ -355,14 +355,10 @@ func (s *CurrenciesSuite) TestListByCurrency() {
 			`(?m)^error: firefly api: server error: .*array_any\(\)`)
 	})
 
-	// Upstream server bug, independent of the database (same on SQLite and PostgreSQL): routes/api.php of Firefly III
-	// 6.7.25 maps GET /v1/currencies/{currency_code}/cer to ListController@cer, but
-	// FireflyIII\Api\V1\Controllers\Models\TransactionCurrency\ListController has no method cer, so the server answers
-	// 500 "Method ...::cer does not exist." The test pins that answer, so a fixed server image shows up as a failure.
-	s.Run("list-exchange-rates reaches the server, which fails with a server error", func() {
+	s.Run("list-exchange-rates is refused, because the server has no code for it", func() {
 		res := s.run(shared, "currencies", "list-exchange-rates", code)
 
-		s.requireFailure(res, 1, `(?m)^error: firefly api: server error: .*cer does not exist`)
+		s.requireFailure(res, 2, `(?m)^error: usage error: currencies list-exchange-rates: invalid request: `)
 	})
 }
 

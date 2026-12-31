@@ -21,9 +21,10 @@ import (
 func neverAnswered() []string {
 	return []string{
 		"currencies list-available-budget", // fails as soon as the currency has an available budget
-		"currencies list-exchange-rates",   // the route names a controller method that does not exist
+		"currencies list-exchange-rates",   // refused, see [RefusedSuite.TestUselessCommands]
 		"currencies list-recurrence",       // fails as soon as there is a recurrence, in whatever currency
 		"currencies list-rule",             // fails as soon as there is a rule
+		"rules validate-action-expression", // refused, see [RefusedSuite.TestUselessCommands]
 	}
 }
 

@@ -135,14 +135,37 @@ func (s *TagsSuite) TestGet() {
 		s.Equal(name, s.str(got, "data", "attributes", "tag"))
 	})
 
-	s.Run("get prefers the tag whose name is the argument over the one whose id it is", func() {
-		id := s.storeTag(shared, newTagName())
+	s.Run("get refuses a number that is the name of a tag and the ID of another one", func() {
+		name := newTagName()
+		id := s.storeTag(shared, name)
 		named := s.storeTag(shared, id)
 
-		got := s.requireJSON(s.run(shared, "tags", "get", id))
+		res := s.run(shared, "tags", "get", id)
 
-		s.Equal(named, s.str(got, "data", "id"))
-		s.Equal(id, s.str(got, "data", "attributes", "tag"))
+		s.requireFailure(res, 1, `(?m)^error: invalid request: tags get: <tag>: .*\b`+named+`\b.*`+name)
+		got := s.requireJSON(s.run(shared, "tags", "get", "0"+id))
+		s.Equal(name, s.str(got, "data", "attributes", "tag"), "a zero in front makes it an ID")
+	})
+
+	s.Run("get finds a name that starts with a number", func() {
+		id := s.storeTag(shared, newTagName())
+		// No tag has an ID as high as the first one.
+		for _, name := range []string{"1999" + id, "+" + id, id + " weeks"} {
+			named := s.storeTag(shared, name)
+
+			s.Equal(named, s.str(s.requireJSON(s.run(shared, "tags", "get", name)), "data", "id"), name)
+		}
+	})
+
+	s.Run("get does not take a text for the ID at its start", func() {
+		name := newTagName()
+		id := s.storeTag(shared, name)
+
+		for _, text := range []string{id + " weeks", "+" + id, "\t" + id} {
+			res := s.run(shared, "tags", "get", text)
+
+			s.requireFailure(res, 1, `(?m)^error: invalid request: tags get: <tag>: .*`+name)
+		}
 	})
 
 	s.Run("get of an unknown name is not found", func() {
@@ -298,6 +321,15 @@ func (s *TagsSuite) TestDelete() {
 		s.Require().Zero(res.exitCode, res.stderr)
 		s.Empty(res.stdout)
 		s.Nil(s.tag(shared, id), "the tag must be deleted")
+	})
+
+	s.Run("delete does not take a text for the ID at its start", func() {
+		id := s.storeTag(shared, newTagName())
+
+		res := s.run(shared, "tags", "delete", id+" weeks")
+
+		s.requireFailure(res, 1, `(?m)^error: invalid request: tags delete: <tag>: `)
+		s.NotNil(s.tag(shared, id), "the tag must stay")
 	})
 
 	s.Run("delete removes the own tag by name and prints nothing", func() {

@@ -440,6 +440,7 @@ func (s *InsightSuite) TestMissingIDs() {
 		{"expense-budget", "expense/budget", "budgets", sums(d.budgets, "-25", "-3", "-2")},
 		{"expense-category", "expense/category", "categories", sums(d.categories, "-45", "-3", "-2")},
 		{"expense-bill", "expense/bill", "bills", sums(d.bills, "-15", "-3", "-2")},
+		{"expense-tag", "expense/tag", "tags", sums(d.tags, "-85", "-3", "-2")},
 	} {
 		s.Run(c.verb+" refuses a missing ID in --"+c.flag+", which the server ignores", func() {
 			s.Equal(c.all, s.ofServer(c.path, "2034-03", c.flag+"[]", unknownID))

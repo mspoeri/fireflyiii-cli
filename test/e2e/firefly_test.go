@@ -112,16 +112,22 @@ func (f *firefly) params(t *testing.T) []routeParams {
 	return params
 }
 
-// operators returns the names of the search operators the instance knows, aliases included, sorted in byte order, as
-// printed by `firefly.sh operators`.
-func (f *firefly) operators(t *testing.T) []string {
+// operators returns the names of the search operators the instance knows, aliases included, as printed by `firefly.sh
+// operators`. Each name tells whether the value of the operator is only true or false.
+func (f *firefly) operators(t *testing.T) map[string]bool {
 	t.Helper()
 
 	res, err := execute(t.Context(), dockerTimeout, "", "bash", fireflyScript, "operators", "--name", f.name)
 	require.NoError(t, err)
 	require.Zero(t, res.exitCode, "list the search operators of Firefly III %s:\n%s", f.name, res.stderr)
 
-	return strings.Fields(res.stdout)
+	operators := map[string]bool{}
+	for line := range strings.Lines(res.stdout) {
+		name, kind, _ := strings.Cut(strings.TrimSpace(line), " ")
+		operators[name] = kind == "yes-or-no"
+	}
+
+	return operators
 }
 
 // page returns the HTML of the page path of the web interface as the owner sees it, as printed by `firefly.sh page`.
@@ -383,11 +389,12 @@ func (s *FireflySuite) TestOperators() {
 	s.Run("the shared instance lists its search operators with their aliases", func() {
 		operators := s.env.shared.operators(s.T())
 
-		s.True(slices.IsSorted(operators), "operators not sorted")
-		for _, operator := range operators {
+		for operator := range operators {
 			s.Regexp(`^[a-z][a-z0-9_]*$`, operator)
 		}
-		s.Subset(operators, []string{"tag", "tag_is", "has_no_category", "destination_balance_is"})
+		s.Subset(operators, map[string]bool{
+			"tag": false, "tag_is": false, "has_no_category": true, "destination_balance_is": false,
+		})
 	})
 }
 

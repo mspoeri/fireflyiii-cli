@@ -32,6 +32,8 @@ const (
 	// operatorsConst: one string literal with the names separated by white space.
 	operatorsFile  = "internal/adapter/firefly/search.go"
 	operatorsConst = "searchOperators"
+	// yesOrNoConst is the constant with those of them that take only true or false.
+	yesOrNoConst = "yesOrNoOperators"
 
 	// inputHint, operatorsHint and goldenHint say how to get a missing file of the ones above back.
 	inputHint     = "it is an input of `make generate`, restore it from git"
@@ -542,16 +544,18 @@ func staleFlags(known []ignoredFlags, enabled, unread map[string]bool, pending b
 func (s *DriftSuite) searchOperators() {
 	s.T().Helper()
 
-	served, known := map[string]bool{}, map[string]bool{}
-	for _, name := range s.env.shared.operators(s.T()) {
+	served, yesOrNo := map[string]bool{}, s.env.shared.operators(s.T())
+	for name := range yesOrNo {
 		served[name] = true
 	}
-	for name := range strings.FieldsSeq(s.constant(operatorsFile, operatorsConst, operatorsHint)) {
-		known[name] = true
+	for constant, names := range map[string]map[string]bool{operatorsConst: served, yesOrNoConst: yesOrNo} {
+		known := map[string]bool{}
+		for name := range strings.FieldsSeq(s.constant(operatorsFile, constant, operatorsHint)) {
+			known[name] = true
+		}
+		findings := missing(names, known, "search operator of the server, not in "+constant+": ")
+		s.fail(append(findings, missing(known, names, "search operator in "+constant+", not such on the server: ")...))
 	}
-
-	findings := missing(served, known, "search operator of the server, not in "+operatorsFile+": ")
-	s.fail(append(findings, missing(known, served, "search operator in "+operatorsFile+", unknown to the server: ")...))
 }
 
 // constant returns the value of the constant name in the Go source file, which must be a single string literal. A
