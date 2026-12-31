@@ -4,6 +4,7 @@ package firefly
 
 import (
 	"errors"
+	"io"
 	"net/http"
 	"net/url"
 	"strings"
@@ -144,6 +145,107 @@ func (s *LookupSuite) TestLossOfAnotherTag() {
 
 	s.Require().ErrorIs(err, port.ErrNotFound)
 	s.Equal([]string{"tags/7%20weeks"}, got)
+}
+
+// TestEmptyLists covers the lists for which the server would return all transactions.
+func (s *LookupSuite) TestEmptyLists() {
+	const entry = `{"data":{"id":"7","attributes":{}}}`
+	link := func(typeID string) string {
+		return `{"id":"` + typeID + `","attributes":{"link_type_id":"` + typeID + `"}}`
+	}
+	none := pageOf(1, 1, 0)
+	for name, tc := range map[string]struct {
+		operation string
+		answers   []string
+		// want is the last answer if it is the one to the list itself.
+		want  string
+		paths []string
+		// query is the search for the transactions of a recurrence, without the zero in front of its ID.
+		query string
+	}{
+		"recurrence with transactions": {
+			"listTransactionByRecurrence",
+			[]string{pageOf(1, 1, 1, "{}"), none},
+			none,
+			[]string{"search/transactions", "recurrences/07/transactions"},
+			"recurrence_id:7",
+		},
+		"recurrence without": {
+			"listTransactionByRecurrence",
+			[]string{none, entry},
+			emptyPage,
+			[]string{"search/transactions", "recurrences/07"},
+			"recurrence_id:7",
+		},
+		"link type with links, on a later page": {
+			"listTransactionByLinkType",
+			[]string{pageOf(1, 2, 3, link("1"), link("77")), pageOf(2, 2, 3, link("7")), none},
+			none,
+			[]string{"transaction-links", "transaction-links", "link-types/07/transactions"},
+			"",
+		},
+		"link type without": {
+			"listTransactionByLinkType",
+			[]string{pageOf(1, 1, 1, link("77")), entry},
+			emptyPage,
+			[]string{"transaction-links", "link-types/07"},
+			"",
+		},
+	} {
+		s.Run(name, func() {
+			for all, call := range map[bool]func(*API) (port.FireflyResult, error){
+				false: func(a *API) (port.FireflyResult, error) {
+					return a.Call(s.T().Context(), port.FireflyRequest{OperationID: tc.operation, Args: []string{"07"}})
+				},
+				true: func(a *API) (port.FireflyResult, error) {
+					return a.CallAll(s.T().Context(), port.FireflyRequest{OperationID: tc.operation, Args: []string{"07"}})
+				},
+			} {
+				server, paths := answers(tc.answers...), []string(nil)
+				query := ""
+
+				result, err := call(fullAPI(roundTrip(func(r *http.Request) (*http.Response, error) {
+					paths = append(paths, strings.TrimPrefix(r.URL.Path, "/base/api/v1/"))
+					query += r.URL.Query().Get("query")
+
+					return server.RoundTrip(r)
+				})))
+
+				s.Require().NoError(err)
+				got, err := io.ReadAll(result.Body)
+				s.Require().NoError(err)
+				s.Require().NoError(result.Body.Close())
+				if !all {
+					s.JSONEq(tc.want, string(got))
+				}
+				s.Contains(string(got), `"data":[]`)
+				s.Equal(tc.paths, paths)
+				s.Equal(tc.query, query)
+			}
+		})
+	}
+}
+
+// TestEmptyListsFail covers a parent that does not exist, for which the server answers itself, and lookups that fail.
+func (s *LookupSuite) TestEmptyListsFail() {
+	call := func(a *API, operation string) error {
+		_, err := a.Call(s.T().Context(), port.FireflyRequest{OperationID: operation, Args: []string{"7"}})
+
+		return err
+	}
+
+	var got []string
+	err := call(s.server(map[string]string{"transactions": pageOf(1, 1, 0)}, &got), "listTransactionByRecurrence")
+	s.Require().NoError(err)
+	s.Len(got, 3)
+
+	for _, operation := range []string{"listTransactionByRecurrence", "listTransactionByLinkType"} {
+		got = nil
+		err = call(s.server(nil, &got), operation)
+		s.Require().ErrorIs(err, port.ErrNotSent)
+		s.Len(got, 1)
+	}
+	s.Require().ErrorIs(call(fullAPI(answers(`{}`)), "listTransactionByRecurrence"), port.ErrNoList)
 }
 
 func TestLookup(t *testing.T) {

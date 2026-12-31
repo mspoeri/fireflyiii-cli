@@ -109,9 +109,12 @@ func (s *APISuite) TestEveryOperation() {
 			var sentBody string
 			api := s.api(roundTrip(func(r *http.Request) (*http.Response, error) {
 				if r.Method != b.Meta.Method || r.URL.EscapedPath() != "/base/api"+wantPath {
-					entry := strings.Replace(accountOf(typeAsset), `"id":"1"`, `"id":"42"`, 1)
+					entry := strings.Replace(accountOf(typeAsset), `"id":"1"`, `"id":"42"`, 1) // a lookup
+					if strings.HasSuffix(r.URL.Path, "/transaction-links") || strings.HasSuffix(r.URL.Path, "/transactions") {
+						entry = pageOf(1, 1, 1, `{"id":"1","attributes":{"link_type_id":"42"}}`)
+					}
 
-					return answer(http.StatusOK, typeJSON, entry), nil // a lookup
+					return answer(http.StatusOK, typeJSON, entry), nil
 				}
 				sent = r
 				if r.Body != nil {

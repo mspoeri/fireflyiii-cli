@@ -170,7 +170,7 @@ func (a *API) Call(ctx context.Context, req port.FireflyRequest) (port.FireflyRe
 }
 
 // send does the work of [API.Call]. first is false for the further requests of a list and for a lookup: only the first
-// request of a call warns and looks something up.
+// request of a call warns and looks something up, so an empty list can have an answer without that request.
 func (a *API) send(ctx context.Context, req port.FireflyRequest, first bool) (port.FireflyResult, error) {
 	if err := a.Check(); err != nil {
 		return port.FireflyResult{}, err
@@ -180,12 +180,16 @@ func (a *API) send(ctx context.Context, req port.FireflyRequest, first bool) (po
 		return port.FireflyResult{}, err
 	}
 
+	empty := false
 	if first {
 		a.warnSearch(ctx, req.OperationID, req.Query)
-		err = a.checkStored(ctx, b.meta(), req)
+		empty, err = a.checkStored(ctx, b.meta(), req)
 	}
-	if err != nil {
+	switch {
+	case err != nil:
 		return port.FireflyResult{}, err
+	case empty:
+		return port.FireflyResult{Kind: port.ResultJSON, Body: io.NopCloser(strings.NewReader(emptyPage))}, nil
 	}
 	secrets := newRedactor(a.opts.Token, b.meta(), req.Args)
 	ctx, cancel := context.WithCancelCause(ctx)

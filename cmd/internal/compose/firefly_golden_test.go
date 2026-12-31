@@ -370,7 +370,9 @@ func (s *FireflyCommandsSuite) TestBatchExamples() {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		accepted, _, _ := strings.Cut(r.Header.Get("Accept"), ",")
 		w.Header().Set("Content-Type", accepted)
-		fmt.Fprint(w, "{}")
+		// Some requests come after a lookup of a list, which must not be empty.
+		fmt.Fprint(w, `{"data":[{"id":"1","attributes":{"link_type_id":"1"}}],"meta":{"pagination":`+
+			`{"total":1,"count":1,"per_page":50,"current_page":1,"total_pages":1}}}`)
 	}))
 	defer server.Close()
 	count, refused := 0, refusedExamples()
