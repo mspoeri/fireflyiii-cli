@@ -2,6 +2,7 @@ package firefly
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"slices"
@@ -17,6 +18,7 @@ const (
 	getUser       = "getUser"
 	getPreference = "getPreference"
 	getLinkType   = "getLinkType"
+	getGroup      = "getObjectGroup"
 )
 
 // emptyPage is the answer to a list of transactions that has none.
@@ -59,6 +61,12 @@ func (a *API) checkStored(ctx context.Context, meta *operationMeta, req port.Fir
 		return false, err
 	}
 	if err := a.checkReportIDs(ctx, meta, req.Query); err != nil {
+		return false, err
+	}
+	if err := a.checkLocation(ctx, req); err != nil {
+		return false, err
+	}
+	if err := a.checkGroup(ctx, req.JSON); err != nil {
 		return false, err
 	}
 
@@ -200,4 +208,51 @@ func (a *API) hasLinks(ctx context.Context, typeID string) (bool, error) {
 	}, keyLinkType)
 
 	return slices.ContainsFunc(links, func(link map[string]string) bool { return link[keyLinkType] == typeID }), err
+}
+
+// checkLocation refuses null in the location of an account that has one. Firefly III 6.7.25 keeps the location then.
+func (a *API) checkLocation(ctx context.Context, req port.FireflyRequest) error {
+	body, _ := parseObject(req.JSON)
+	null := slices.ContainsFunc([]string{keyLatitude, keyLongitude, keyZoom}, func(field string) bool {
+		return body.get(field) != nil && !body.has(field)
+	})
+	if req.OperationID != updateAccountOperation || !null {
+		return nil
+	}
+	account, _, err := a.lookup(ctx, getAccount, req.Args[0]) // without an account, the server answers itself
+	if err != nil {
+		return err
+	}
+	if attributes, _ := account.object(keyAttributes); !attributes.has(keyLatitude) {
+		return nil
+	}
+
+	return &port.InvalidRequestError{Reason: "Firefly III cannot remove the location of an account; leave out latitude, " +
+		"longitude and zoom_level, or send all three with a value"}
+}
+
+// checkGroup refuses a body that names two object groups. Firefly III 6.7.25 uses the ID for an account, and the title
+// for a bill or a piggy bank.
+func (a *API) checkGroup(ctx context.Context, body json.RawMessage) error {
+	fields, _ := parseObject(body)
+	id, _ := fields.text(keyGroupID)
+	title, _ := fields.text(keyGroupName)
+	if title = cleanLine(title); title == "" || withoutZeros(id) == "" {
+		return nil
+	}
+	group, found, err := a.lookup(ctx, getGroup, id)
+	if err != nil || !found {
+		return err // the server decides about an unknown ID
+	}
+	attributes, _ := group.object(keyAttributes)
+	stored, ok := attributes.text("title")
+	switch {
+	case !ok:
+		return notSent(fmt.Errorf("%w: incomplete object group", port.ErrAnswer))
+	case stored != title:
+		return &port.InvalidRequestError{Reason: fmt.Sprintf("object_group_id %s is the group %q and not the one in "+
+			"object_group_title; send only one of the two", id, stored)}
+	default:
+		return nil
+	}
 }

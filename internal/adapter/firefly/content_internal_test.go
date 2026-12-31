@@ -170,6 +170,45 @@ func (s *ContentSuite) TestUncheckedActions() {
 	}
 }
 
+func (s *ContentSuite) TestNoObjectGroup() {
+	const refused = `object_group_id: Firefly III ignores 0; send "object_group_title": "" to take the piggy bank out ` +
+		"of its group"
+	for body, want := range map[string]string{
+		`{"object_group_id":"0"}`:                           refused,
+		`{"object_group_id":"00","name":"x"}`:               refused,
+		`{"object_group_id":"10"}`:                          "",
+		`{"object_group_id":"0","object_group_title":"x"}`:  "",
+		`{"object_group_id":"0","object_group_title":""}`:   "",
+		`{"object_group_id":"0","object_group_title":null}`: "",
+		// The server refuses these itself.
+		`{"object_group_id":""}`:   "",
+		`{"object_group_id":null}`: "",
+	} {
+		s.check("updatePiggyBank", []string{"1"}, body, want)
+	}
+}
+
+func (s *ContentSuite) TestIgnoredGroupTitle() {
+	const refused = "object_group_title: Firefly III ignores it next to the object_group_id 0; send only one of the two"
+	const both = `{"object_group_id":"0","object_group_title":"x"}`
+	for body, want := range map[string]string{
+		both: refused,
+		`{"object_group_id":"00","object_group_title":"x"}`: refused,
+		`{"object_group_id":"0","object_group_title":""}`:   "",
+		`{"object_group_id":"0","object_group_title":" "}`:  "",
+		`{"object_group_id":"0","object_group_title":null}`: "",
+		`{"object_group_id":"0"}`:                           "",
+		`{"object_group_id":"1","object_group_title":"x"}`:  "",
+		`{"object_group_title":"x"}`:                        "",
+	} {
+		s.check(updateAccountOperation, []string{"1"}, body, want)
+	}
+	s.check("storeAccount", nil, `{"name":"a","type":"asset","object_group_id":"0","object_group_title":"x"}`, "")
+	s.check("updateBill", []string{"1"}, both, "")
+	s.check("updateSubscription", []string{"1"}, both, "")
+	s.check("updatePiggyBank", []string{"1"}, both, "")
+}
+
 func (s *ContentSuite) TestMovedAttachment() {
 	const refused = "attachable_id is missing; without it Firefly III ignores attachable_type"
 	for body, want := range map[string]string{

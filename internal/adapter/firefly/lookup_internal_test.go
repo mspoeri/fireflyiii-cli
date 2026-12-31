@@ -248,6 +248,72 @@ func (s *LookupSuite) TestEmptyListsFail() {
 	s.Require().ErrorIs(call(fullAPI(answers(`{}`)), "listTransactionByRecurrence"), port.ErrNoList)
 }
 
+// TestBodies covers what a body can say about the stored account or object group.
+func (s *LookupSuite) TestBodies() {
+	account := func(latitude string) string { return `{"data":{"attributes":{"latitude":` + latitude + `}}}` }
+	const (
+		location = "Firefly III cannot remove the location of an account"
+		groups   = `object_group_id 7 is the group "food" and not the one in object_group_title`
+		food     = `{"data":{"attributes":{"title":"food"}}}`
+	)
+	for _, tc := range []struct{ operation, body, stored, path, want string }{
+		{"updateAccount", `{"name":"a","latitude":null}`, account("0"), "accounts/7", location},
+		{"updateAccount", `{"name":"a","longitude":null}`, account("1.5"), "accounts/7", location},
+		{"updateAccount", `{"name":"a","latitude":1,"longitude":2,"zoom_level":null}`, account("1"), "accounts/7", location},
+		{"updateAccount", `{"name":"a","latitude":null}`, account("null"), "accounts/7", ""},
+		{"updateAccount", `{"name":"a","latitude":null}`, "", "accounts/7", ""},
+		{"updateAccount", `{"name":"a","latitude":1,"longitude":2,"zoom_level":3}`, "", "", ""},
+		{"updateAccount", `{"name":"a"}`, "", "", ""},
+		{"updateBill", `{"object_group_id":"7","object_group_title":"rent"}`, food, "object-groups/7", groups},
+		{"updateBill", `{"object_group_id":"7","object_group_title":"Food"}`, food, "object-groups/7", groups},
+		{"updatePiggyBank", `{"object_group_id":"7","object_group_title":" food "}`, food, "object-groups/7", ""},
+		{"updateBill", `{"object_group_id":"7","object_group_title":"rent"}`, "", "object-groups/7", ""},
+		{"updateBill", `{"object_group_id":"7","object_group_title":" "}`, "", "", ""},
+		{"updateBill", `{"object_group_id":"7","object_group_title":null}`, "", "", ""},
+		{"updateBill", `{"object_group_id":"7"}`, "", "", ""},
+		{"updateBill", `{"object_group_id":"0","object_group_title":"rent"}`, "", "", ""},
+		{"updateBill", `{"object_group_title":"rent"}`, "", "", ""},
+	} {
+		s.Run(tc.operation+" "+tc.body+" "+tc.stored, func() {
+			var got []string
+			stored := map[string]string{}
+			if tc.stored != "" {
+				stored["7"] = tc.stored
+			}
+
+			_, err := s.server(stored, &got).Call(s.T().Context(), port.FireflyRequest{
+				OperationID: tc.operation, Args: []string{"7"}, JSON: []byte(tc.body),
+			})
+
+			lookups := got
+			if tc.want == "" {
+				s.Require().NotErrorIs(err, port.ErrInvalidRequest)
+				lookups = got[:len(got)-1]
+			} else {
+				s.Require().ErrorIs(err, port.ErrInvalidRequest)
+				s.Require().ErrorContains(err, tc.want)
+			}
+			s.Equal(tc.path, strings.Join(lookups, " "))
+		})
+	}
+}
+
+// TestBodiesFail covers lookups that say nothing.
+func (s *LookupSuite) TestBodiesFail() {
+	for _, tc := range []struct{ operation, body, answer string }{
+		{"updateAccount", `{"name":"a","latitude":null}`, `{}`},
+		{"updateBill", `{"object_group_id":"7","object_group_title":"rent"}`, `{}`},
+		{"updateBill", `{"object_group_id":"7","object_group_title":"rent"}`, `{"data":{"attributes":{}}}`},
+	} {
+		_, err := fullAPI(answers(tc.answer)).Call(s.T().Context(), port.FireflyRequest{
+			OperationID: tc.operation, Args: []string{"7"}, JSON: []byte(tc.body),
+		})
+
+		s.Require().ErrorIs(err, port.ErrAnswer)
+		s.Require().ErrorIs(err, port.ErrNotSent)
+	}
+}
+
 func TestLookup(t *testing.T) {
 	suite.Run(t, new(LookupSuite))
 }
