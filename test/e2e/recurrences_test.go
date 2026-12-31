@@ -417,10 +417,14 @@ func (s *RecurrencesSuite) TestIDs() {
 
 		s.requireJSON(s.runWith(shared, cliInput{stdin: body}, "recurrences", "update", id))
 
-		transactions := s.items(s.recurrenceAttributes(shared, id), "transactions")
-		s.Equal(s.ids(old), s.ids(transactions))
-		s.Equal("e2e named", s.str(transactions[0], "description"))
-		s.Equal("e2e without ID", s.str(transactions[1], "description"))
+		// The server returns the transactions in any order after an update.
+		descriptions := map[string]string{}
+		for _, transaction := range s.items(s.recurrenceAttributes(shared, id), "transactions") {
+			descriptions[s.str(transaction, "id")] = s.str(transaction, "description")
+		}
+		s.Equal(map[string]string{
+			s.str(old[0], "id"): "e2e named", s.str(old[1], "id"): "e2e without ID",
+		}, descriptions)
 	})
 
 	s.Run("update with an entry without ID adds a transaction and ignores the other changes on 6.7.25", func() {
