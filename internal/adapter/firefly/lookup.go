@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/mspoeri/fireflyiii-cli/internal/port"
@@ -15,7 +16,12 @@ const (
 	getTag        = "getTag"
 	getUser       = "getUser"
 	getPreference = "getPreference"
+	getLinkType   = "getLinkType"
 )
+
+// emptyPage is the answer to a list of transactions that has none.
+const emptyPage = `{"data":[],"meta":{"pagination":` +
+	`{"total":0,"count":0,"per_page":50,"current_page":1,"total_pages":1}}}`
 
 // zeros in front of an ID make the server read it as an ID, unless an entry has the whole text as its name.
 const zeros = "00000000000000000000"
@@ -47,13 +53,16 @@ func (a *API) lookup(ctx context.Context, operationID, id string) (object, bool,
 func notSent(err error) error { return fmt.Errorf("%w: %w", port.ErrNotSent, err) }
 
 // checkStored refuses a request that Firefly III would misread because of what it has stored. Its errors are those that
-// [port.OperationAPI.Call] describes for a lookup.
-func (a *API) checkStored(ctx context.Context, meta *operationMeta, req port.FireflyRequest) error {
+// [port.OperationAPI.Call] describes for a lookup. It returns true if the right answer is [emptyPage].
+func (a *API) checkStored(ctx context.Context, meta *operationMeta, req port.FireflyRequest) (bool, error) {
 	if err := a.checkName(ctx, meta, req.Args); err != nil {
-		return err
+		return false, err
+	}
+	if err := a.checkReportIDs(ctx, meta, req.Query); err != nil {
+		return false, err
 	}
 
-	return a.checkReportIDs(ctx, meta, req.Query)
+	return a.emptyList(ctx, req)
 }
 
 // namedArg is a path argument with the name of a tag or a preference. If Firefly III 6.7.25 finds no such name, it
@@ -138,4 +147,57 @@ func (a *API) lookupNamed(ctx context.Context, arg *namedArg, text string) (name
 	}
 
 	return namedEntry{id: id, name: name}, true, nil
+}
+
+// emptyList tells whether the request is for the transactions of a recurrence or a link type that has none. Firefly III
+// 6.7.25 returns all transactions for them, because findNothing in the ListController of both has no effect.
+func (a *API) emptyList(ctx context.Context, req port.FireflyRequest) (bool, error) {
+	var parent string
+	var filled bool
+	var err error
+	switch req.OperationID {
+	case "listTransactionByRecurrence":
+		parent = getRecurrence
+		filled, err = a.hasRecurred(ctx, withoutZeros(req.Args[0]))
+	case "listTransactionByLinkType":
+		parent = getLinkType
+		filled, err = a.hasLinks(ctx, withoutZeros(req.Args[0]))
+	default:
+		return false, nil
+	}
+	if err != nil {
+		return false, notSent(err)
+	}
+	if filled {
+		return false, nil
+	}
+	_, found, err := a.lookup(ctx, parent, req.Args[0])
+
+	return found, err // without the parent, the server answers itself
+}
+
+// hasRecurred tells whether a recurrence has created a transaction.
+func (a *API) hasRecurred(ctx context.Context, id string) (bool, error) {
+	data, err := a.readPage(ctx, port.FireflyRequest{
+		OperationID: opSearchTransactions,
+		Query:       map[string][]string{"query": {"recurrence_id:" + id}, "limit": {"1"}},
+	}, 1, maxListBytes, false)
+	if err != nil {
+		return false, err
+	}
+	found, err := parsePage(data)
+	if err != nil {
+		return false, err
+	}
+
+	return found.total > 0, nil
+}
+
+// hasLinks tells whether there is a link of the type.
+func (a *API) hasLinks(ctx context.Context, typeID string) (bool, error) {
+	links, err := a.list(ctx, port.FireflyRequest{
+		OperationID: "listTransactionLink", Query: map[string][]string{"limit": {"1000"}},
+	}, keyLinkType)
+
+	return slices.ContainsFunc(links, func(link map[string]string) bool { return link[keyLinkType] == typeID }), err
 }

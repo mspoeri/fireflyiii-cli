@@ -109,8 +109,6 @@ func (s *LinkTypesSuite) TestList() {
 	})
 }
 
-// TestListTransaction expects an error of the server: 6.7.25 filters this list by the link type only if the link type
-// links transactions. Without any, it returns all transactions of the user.
 func (s *LinkTypesSuite) TestListTransaction() {
 	shared := s.env.shared
 	id := s.storeLinkType(shared)

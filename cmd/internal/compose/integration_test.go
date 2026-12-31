@@ -137,7 +137,7 @@ func (s *WireSuite) operations(d *spec) iter.Seq2[*cli.OperationSpec, *route] {
 	}
 }
 
-// afterLookups returns the last request since the last call. The ones before it must be lookups of single entries;
+// afterLookups returns the last request since the last call. The ones before it must be lookups;
 // ReportIDSuite and the tests in lookup_integration_test.go cover which ones.
 func (s *WireSuite) afterLookups(command string) request {
 	s.T().Helper()
@@ -145,24 +145,29 @@ func (s *WireSuite) afterLookups(command string) request {
 	last := len(s.got) - 1
 	for _, lookup := range s.got[:last] {
 		s.Equal(http.MethodGet, lookup.method, command)
-		s.Regexp(`^/api/v1/[a-z-]+/[^/]+$`, lookup.path, command)
+		s.Regexp(`^/api/v1/[a-z-]+(/[^/]+)?$`, lookup.path, command)
 	}
 	s.got = s.got[last:]
 
 	return s.only(command)
 }
 
-// answerLookups returns an answer function for the call c. Every lookup gets an asset account, which every report
-// accepts, and as any other entry it has nothing that a request could delete.
-func (s *WireSuite) answerLookups(c *call, r *route) func(n int) string {
+// answerLookups returns an answer function for the call c, whose own requests get what answer returns. Every lookup
+// gets an asset account, which every report accepts, and as any other entry it has nothing that a request could
+// delete. A list that is looked up is not empty.
+func (s *WireSuite) answerLookups(c *call, r *route, answer func(got *request) string) func(n int) string {
 	return func(n int) string {
-		if got := s.got[n-1]; got.method != r.method || s.decodePath(got.path) != c.path {
-			id := strings.TrimLeft(got.path[strings.LastIndex(got.path, "/")+1:], "0") // some have zeros in front
-
-			return `{"data":{"type":"accounts","id":"` + id + `","attributes":{"type":"asset"}}}`
+		got := &s.got[n-1]
+		if got.method == r.method && s.decodePath(got.path) == c.path {
+			return answer(got)
 		}
+		if got.path == "/api/v1/transaction-links" || got.path == "/api/v1/search/transactions" {
+			return `{"data":[{"id":"1","attributes":{"link_type_id":"7"}}],"meta":{"pagination":` +
+				`{"total":1,"count":1,"per_page":50,"current_page":1,"total_pages":1}}}`
+		}
+		id := strings.TrimLeft(got.path[strings.LastIndex(got.path, "/")+1:], "0") // some have zeros in front
 
-		return "{}"
+		return `{"data":{"type":"accounts","id":"` + id + `","attributes":{"type":"asset"}}}`
 	}
 }
 
@@ -294,7 +299,7 @@ func (s *WireSuite) TestEveryOperation() {
 	for operation, r := range s.operations(d) {
 		c := s.call(d, operation, r)
 		command := strings.Join(c.args, " ")
-		s.answer = s.answerLookups(&c, r)
+		s.answer = s.answerLookups(&c, r, func(*request) string { return "{}" })
 
 		stdout, err := s.run(s.T().Context(), strings.NewReader(c.body), confirmed(operation, c.args)...)
 
@@ -586,9 +591,11 @@ func (s *WireSuite) TestForgottenValue() {
 func (s *WireSuite) TestAllPages() {
 	const pages = 3
 	d := s.readSpec()
-	s.answer = func(n int) string {
-		return fmt.Sprintf(`{"data":[{"type":"x","id":"%d"}],"meta":{"pagination":{"total":%d,"count":1,"per_page":1,`+
-			`"current_page":%d,"total_pages":%d}}}`, n, pages, n, pages)
+	answer := func(got *request) string {
+		page := got.query.Get("page")
+
+		return fmt.Sprintf(`{"data":[{"type":"x","id":"%s"}],"meta":{"pagination":{"total":%d,"count":1,"per_page":1,`+
+			`"current_page":%s,"total_pages":%d}}}`, page, pages, page, pages)
 	}
 	tested := 0
 	for operation, r := range s.operations(d) {
@@ -598,12 +605,14 @@ func (s *WireSuite) TestAllPages() {
 		tested++
 		c := s.call(d, operation, r)
 		args := slices.DeleteFunc(slices.Clone(c.args), func(arg string) bool { return strings.HasPrefix(arg, "--page=") })
+		s.answer = s.answerLookups(&c, r, answer)
 
 		stdout, err := s.run(s.T().Context(), strings.NewReader(""), append(args, "--all")...)
 
 		s.Require().NoError(err, args)
 		s.JSONEq(`{"data":[{"type":"x","id":"1"},{"type":"x","id":"2"},{"type":"x","id":"3"}],"meta":{"pagination":`+
 			`{"total":3,"count":3,"per_page":3,"current_page":1,"total_pages":1}}}`, stdout, args)
+		s.got = slices.DeleteFunc(s.got, func(got request) bool { return s.decodePath(got.path) != c.path })
 		s.Require().Len(s.got, pages, args)
 		for n := range pages {
 			c.query["page"] = []string{strconv.Itoa(n + 1)}
