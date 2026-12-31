@@ -226,11 +226,18 @@ func (s *UsersSuite) TestUpdate() {
 		s.Nil(s.field(attributes, "role"))
 	})
 
-	s.Run("update with a null role removes the role on 6.7.25", func() {
+	s.Run("update with a null role is refused for a user with a role, which the API removes on 6.7.25", func() {
 		id := s.storeBlockedDemoUser(shared)
+		before, body := s.user(shared, id), s.jsonBody(userUpdate(nil, true))
 
-		s.requireJSON(s.runWith(shared, cliInput{stdin: s.jsonBody(userUpdate(nil, true))}, "users", "update", id))
+		res := s.runWith(shared, cliInput{stdin: body}, "users", "update", id)
 
+		s.requireFailure(res, 1, `(?m)^error: invalid request: users update: .*\brole\b`)
+		s.Equal(before, s.user(shared, id), "the user must not change")
+
+		status, updated := s.api(shared, http.MethodPut, "/v1/users/"+id, body)
+
+		s.Require().Equal(http.StatusOK, status, "answer: %v", updated)
 		attributes := s.user(shared, id)
 		s.Nil(s.field(attributes, "role"))
 		s.Equal(true, s.field(attributes, "blocked"))

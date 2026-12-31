@@ -3,9 +3,11 @@
 package e2e_test
 
 import (
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"time"
 )
@@ -167,6 +169,142 @@ func (s *RefusedSuite) TestRecurrenceIDs() {
 			left := s.ids(s.items(s.apiData(shared, path), "attributes", "transactions"))
 			s.Require().Len(left, 1)
 			s.Equal(tc.kept, left[0] == first, "the transactions are now %v, the first one was %s", left, first)
+		})
+	}
+}
+
+// journalIDs returns the journal ids of the splits of the transaction id on the shared instance, or nil if the server
+// has none.
+func (s *groupSuite) journalIDs(id string) []string {
+	s.T().Helper()
+
+	data := s.apiData(s.env.shared, "/v1/transactions/"+id)
+	if data == nil {
+		return nil
+	}
+	var ids []string
+	for _, split := range s.items(data, "attributes", "transactions") {
+		ids = append(ids, s.str(split, "transaction_journal_id"))
+	}
+
+	return ids
+}
+
+// TestLostSplits backs the check that an update of a transaction names every stored split: the server deletes the
+// others. All answers are a success.
+func (s *RefusedSuite) TestLostSplits() {
+	shared := s.env.shared
+	split := func(fields map[string]any) any {
+		return s.bodySplit(s.withSplit(withdrawal(s.storeAccount(shared), "e2e new", "2026-05-03", "1"), fields))
+	}
+	zero := map[string]any{"transaction_journal_id": "0"}
+	incomplete := map[string]any{"description": "e2e new"}
+	named := func(id string) any { return map[string]any{"transaction_journal_id": id} }
+
+	for name, tc := range map[string]struct {
+		sent func(ids []string) []any
+		// left is the number of old splits that the update leaves, and splits the number of all.
+		left, splits int
+	}{
+		"every split, the control":     {func(ids []string) []any { return []any{named(ids[0]), named(ids[1])} }, 2, 2},
+		"only the ID of one split":     {func(ids []string) []any { return []any{named(ids[0])} }, 1, 1},
+		"the ID of one split twice":    {func(ids []string) []any { return []any{named(ids[0]), named(ids[0])} }, 1, 1},
+		"a complete split without ID":  {func([]string) []any { return []any{split(nil)} }, 0, 1},
+		"two complete splits, no ID":   {func([]string) []any { return []any{split(nil), split(nil)} }, 0, 2},
+		"no splits, only a new title":  {func([]string) []any { return []any{} }, 2, 2},
+		"a complete split of ID 0":     {func([]string) []any { return []any{split(zero)} }, 0, 1},
+		"an incomplete one without ID": {func([]string) []any { return []any{incomplete} }, 2, 2},
+	} {
+		s.Run("of two splits, the server keeps those that the update names: "+name, func() {
+			id, before := s.storeSplits(shared)
+
+			s.requirePut("/v1/transactions/"+id, s.jsonBody(map[string]any{
+				"group_title": "e2e title", "transactions": tc.sent(before),
+			}))
+
+			after := s.journalIDs(id)
+			s.Len(after, tc.splits)
+			s.Len(slices.DeleteFunc(slices.Clone(after), func(id string) bool { return !slices.Contains(before, id) }), tc.left)
+		})
+	}
+
+	s.Run("the server replaces the only split by two complete ones without ID", func() {
+		id, journal := s.storeTransaction(shared, withdrawal(s.storeAccount(shared), "e2e old", "2026-05-03", "1"))
+
+		s.requirePut("/v1/transactions/"+id, s.jsonBody(map[string]any{
+			"group_title": "e2e title", "transactions": []any{split(nil), split(nil)},
+		}))
+
+		after := s.journalIDs(id)
+		s.Len(after, 2)
+		s.NotContains(after, journal)
+	})
+}
+
+// storeRecurring stores a recurrence of n transactions on the shared instance through the API, not the CLI. It returns
+// its path in the API and the ids of the transactions.
+func (s *groupSuite) storeRecurring(n int) (string, []string) {
+	s.T().Helper()
+
+	body := recurrence("e2e recurring "+randomSuffix(), s.storeAccount(s.env.shared), s.storeExpenseAccount(s.env.shared))
+	body["transactions"] = slices.Repeat(s.items(body, "transactions"), n)
+	stored := s.apiStore(s.env.shared, "/v1/recurrences", s.jsonBody(body))
+
+	return "/v1/recurrences/" + s.str(stored, "id"), s.ids(s.items(stored, "attributes", "transactions"))
+}
+
+// TestLostRecurring backs the check that an update of a recurrence names every stored transaction, with its two
+// exceptions, see also [RecurrencesSuite.TestIDs].
+func (s *RefusedSuite) TestLostRecurring() {
+	shared := s.env.shared
+
+	s.Run("the server deletes what the update leaves out and ignores the change in the other one", func() {
+		path, ids := s.storeRecurring(2)
+
+		s.requirePut(path, `{"transactions":[{"id":"`+ids[0]+`","amount":"7"}]}`)
+
+		left := s.items(s.apiData(shared, path), "attributes", "transactions")
+		s.Equal(ids[:1], s.ids(left))
+		s.equalDecimal("1", s.str(left[0], "amount"))
+	})
+
+	s.Run("the server deletes what is left out next to the ID 0 and then fails", func() {
+		path, ids := s.storeRecurring(3)
+
+		status, res := s.api(shared, http.MethodPut, path, `{"transactions":[{"id":"`+ids[0]+`"},{"id":"0"}]}`)
+
+		s.Equal(http.StatusInternalServerError, status, "%v", res)
+		s.Equal(ids[:1], s.ids(s.items(s.apiData(shared, path), "attributes", "transactions")))
+	})
+
+	s.Run("the server deletes everything for an ID of another recurrence, and get fails then", func() {
+		path, _ := s.storeRecurring(2)
+
+		status, res := s.api(shared, http.MethodPut, path, `{"transactions":[{"id":"`+unknownID+`","amount":"7"}]}`)
+		s.Equal(http.StatusInternalServerError, status, "%v", res)
+
+		status, res = s.api(shared, http.MethodGet, path, "")
+		s.Equal(http.StatusInternalServerError, status, "%v", res)
+		// Such a recurrence would break the list of all recurrences.
+		status, res = s.api(shared, http.MethodDelete, path, "")
+		s.Equal(http.StatusNoContent, status, "%v", res)
+	})
+}
+
+// TestLostTagLocation backs the check that an update of a tag keeps its location.
+func (s *RefusedSuite) TestLostTagLocation() {
+	shared := s.env.shared
+
+	for body, latitude := range map[string]any{
+		`{"description":"e2e"}`: nil,
+		`{"latitude":51.5,"longitude":5.25,"zoom_level":6,"description":"e2e"}`: json.Number("51.5"),
+	} {
+		s.Run("the server sets the latitude of the tag to "+fmt.Sprint(latitude)+" with "+body, func() {
+			id := s.storeLocatedTag(shared, newTagName())
+
+			s.requirePut("/v1/tags/"+id, body)
+
+			s.Equal(latitude, s.field(s.tag(shared, id), "latitude"))
 		})
 	}
 }

@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"maps"
-	"slices"
 	"strconv"
 	"strings"
 )
@@ -400,9 +399,8 @@ func (s *PrintFieldsSuite) TestRecipeAlsoSend() {
 }
 
 // TestPartialSplits shows why the recipes read a transaction with `transactions get` before they change it: searches
-// and lists return only the splits that match, a page can end inside a transaction, and an update deletes the splits
-// it does not get. If a new version of the server behaves differently, docs/scripting.md and docs/known-limits.md need
-// a change.
+// and lists return only the splits that match, and a page can end inside a transaction. If a new version of the server
+// behaves differently, docs/scripting.md and docs/known-limits.md need a change.
 func (s *PrintFieldsSuite) TestPartialSplits() {
 	shared := s.env.shared
 	id, stored, journal := s.storeThreeSplits()
@@ -435,16 +433,6 @@ func (s *PrintFieldsSuite) TestPartialSplits() {
 
 	s.Run("transactions get returns all splits", func() {
 		s.Len(s.items(s.requireJSON(s.run(shared, "transactions", "get", id)), "data", "attributes", "transactions"), 3)
-	})
-
-	s.Run("an update with the id of one split deletes the others", func() {
-		id, _, journal := s.storeThreeSplits()
-
-		s.requireJSON(s.runWith(shared, cliInput{stdin: s.jsonBody(map[string]any{
-			"group_title": "e2e splits", "transactions": []any{map[string]any{"transaction_journal_id": journal}},
-		})}, "transactions", "update", id))
-
-		s.Equal([]string{journal}, slices.Collect(maps.Keys(s.splits(id))), "the splits that are left")
 	})
 }
 

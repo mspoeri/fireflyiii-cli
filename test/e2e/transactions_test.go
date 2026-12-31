@@ -651,6 +651,31 @@ func (s *TransactionsSuite) TestUpdateIDs() {
 		s.Equal(before, s.transaction(shared, group), "the transaction must be unchanged")
 	})
 
+	s.Run("update that leaves out a split or has a wrong ID is refused and changes nothing", func() {
+		group, journals := s.storeSplits(shared)
+		before := s.transaction(shared, group)
+
+		for id, message := range map[string]string{
+			journals[0]: `\b` + journals[1] + `\b.*ff3 transaction-journals delete`,
+			unknownID:   `\b` + unknownID + `\b.*not in this`,
+		} {
+			res := s.runWith(shared, cliInput{stdin: s.jsonBody(map[string]any{"transactions": []any{
+				map[string]any{"transaction_journal_id": id, "description": "e2e lost"},
+			}})}, "transactions", "update", group)
+
+			s.requireFailure(res, 1, `(?m)^error: invalid request: transactions update: .*`+message)
+			s.Equal(before, s.transaction(shared, group))
+		}
+	})
+
+	s.Run("transaction-journals delete deletes a single split", func() {
+		group, journals := s.storeSplits(shared)
+
+		s.Require().Zero(s.run(shared, "transaction-journals", "delete", journals[0]).exitCode)
+
+		s.Equal(journals[1:], s.journalIDs(group))
+	})
+
 	s.Run("update adds a split with the ID 0", func() {
 		group, journals := s.storeSplits(shared)
 		description := "e2e added " + randomSuffix()

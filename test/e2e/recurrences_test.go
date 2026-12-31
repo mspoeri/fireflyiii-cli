@@ -447,14 +447,32 @@ func (s *RecurrencesSuite) TestIDs() {
 		s.Equal("e2e added", s.str(transactions[2], "description"))
 	})
 
-	s.Run("update with only an entry without ID is rejected if there are two transactions", func() {
+	s.Run("update that leaves out a transaction or has a wrong ID is refused and changes nothing", func() {
 		id := s.storeLinked(shared)
 		before := s.recurrenceAttributes(shared, id)
+		ids := s.ids(s.items(before, "transactions"))
 
-		res := s.runWith(shared, cliInput{stdin: `{"transactions":[{"amount":"3"}]}`}, "recurrences", "update", id)
+		for body, message := range map[string]string{
+			`{"id":"` + ids[0] + `","amount":"3"}`:    `\b` + ids[1] + `\b`,
+			`{"amount":"3"}`:                          `\b` + ids[0] + `, ` + ids[1] + `\b`,
+			`{"id":"0"}`:                              `\b` + ids[0] + `, ` + ids[1] + `\b`,
+			`{"id":"` + unknownID + `","amount":"3"}`: `\b` + unknownID + `\b.*not in this recurrence`,
+		} {
+			res := s.runWith(shared, cliInput{stdin: `{"transactions":[` + body + `]}`}, "recurrences", "update", id)
 
-		s.requireFailure(res, 1, `(?m)^  transactions\.0\.id: You need to submit this entry with an ID `)
-		s.Equal(before, s.recurrenceAttributes(shared, id), "the recurrence must be unchanged")
+			s.requireFailure(res, 1, `(?m)^error: invalid request: recurrences update: .*`+message)
+			s.Equal(before, s.recurrenceAttributes(shared, id))
+		}
+	})
+
+	s.Run("update with nothing but the IDs of some transactions deletes the others", func() {
+		id := s.storeLinked(shared)
+		ids := s.ids(s.items(s.recurrenceAttributes(shared, id), "transactions"))
+
+		s.requireJSON(s.runWith(shared, cliInput{stdin: `{"transactions":[{"id":"` + ids[1] + `"}]}`}, "recurrences",
+			"update", id))
+
+		s.Equal(ids[1:], s.ids(s.items(s.recurrenceAttributes(shared, id), "transactions")))
 	})
 
 	// The flow of docs/scripting.md, get | jq | update, with every ID as get returns it, also null.
