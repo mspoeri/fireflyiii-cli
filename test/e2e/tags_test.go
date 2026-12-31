@@ -29,6 +29,15 @@ func (s *groupSuite) storeTag(f *firefly, name string) string {
 	return s.str(s.apiStore(f, "/v1/tags", s.jsonBody(map[string]string{"tag": name})), "id")
 }
 
+// storeLocatedTag does the same as storeTag for a tag with a location.
+func (s *groupSuite) storeLocatedTag(f *firefly, name string) string {
+	s.T().Helper()
+
+	return s.str(s.apiStore(f, "/v1/tags", s.jsonBody(map[string]any{
+		"tag": name, "latitude": 51.5, "longitude": 5.25, "zoom_level": 6,
+	})), "id")
+}
+
 // tag returns the attributes of the tag id on f, read through the API, or nil if it does not exist.
 func (s *groupSuite) tag(f *firefly, id string) any {
 	s.T().Helper()
@@ -229,6 +238,28 @@ func (s *TagsSuite) TestUpdate() {
 
 	s.Run("update of a get response needs stripping to the update schema", func() {
 		s.requireStripped(shared, "tags", s.storeTag(shared, newTagName()), "tag", newTagName(), tagFields())
+	})
+
+	s.Run("update without the location of the tag is refused and changes nothing", func() {
+		id := s.storeLocatedTag(shared, newTagName())
+		before := s.tag(shared, id)
+
+		res := s.runWith(shared, cliInput{stdin: `{"description":"e2e"}`}, "tags", "update", id)
+
+		s.requireFailure(res, 1, `(?m)^error: invalid request: tags update: .*\blatitude\b`)
+		s.Equal(before, s.tag(shared, id))
+	})
+
+	s.Run("update with the location keeps it, and with null removes it", func() {
+		id := s.storeLocatedTag(shared, newTagName())
+		got := s.requireJSON(s.run(shared, "tags", "get", id))
+
+		s.requireJSON(s.runWith(shared, cliInput{stdin: s.jsonBody(
+			s.withoutNulls(s.field(got, "data", "attributes"), tagFields()))}, "tags", "update", id))
+		s.Equal(json.Number("51.5"), s.field(s.tag(shared, id), "latitude"))
+
+		s.requireJSON(s.runWith(shared, cliInput{stdin: s.jsonBody(location(nil, nil, nil))}, "tags", "update", id))
+		s.Nil(s.field(s.tag(shared, id), "latitude"))
 	})
 
 	s.Run("update to a taken name is rejected with the field message", func() {
