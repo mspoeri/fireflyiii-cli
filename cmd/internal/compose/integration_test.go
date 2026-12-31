@@ -118,7 +118,13 @@ func (s *WireSuite) only(command string) request {
 	return got
 }
 
-// operations returns the commands with their operations of the spec, and requires that each side has all of the other.
+// uselessOperations returns the operations that ff3 refuses in any case, see TestUselessOperations.
+func uselessOperations() []string {
+	return []string{"validateActionExpression", "listExchangeRatesByCurrency"}
+}
+
+// operations returns the commands with their operations of the spec, except for [uselessOperations], and requires that
+// each side has all of the other.
 func (s *WireSuite) operations(d *spec) iter.Seq2[*cli.OperationSpec, *route] {
 	s.T().Helper()
 	routes := d.routes()
@@ -130,6 +136,9 @@ func (s *WireSuite) operations(d *spec) iter.Seq2[*cli.OperationSpec, *route] {
 		for i := range specs {
 			r, ok := routes[specs[i].OperationID]
 			s.Require().True(ok, "%s is not in the spec", specs[i].OperationID)
+			if slices.Contains(uselessOperations(), specs[i].OperationID) {
+				continue
+			}
 			if !yield(&specs[i], &r) {
 				return
 			}
@@ -324,6 +333,14 @@ func (s *WireSuite) TestEveryOperation() {
 		s.Require().NoError(err, "%s", line)
 		s.JSONEq(`{"input":"-","line":1,"result":"ok","kind":"json","body":{}}`, stdout, "%s", line)
 		s.Equal(single, s.afterLookups(command), "the batch line %s must give the same request", line)
+	}
+}
+
+func (s *WireSuite) TestUselessOperations() {
+	for _, args := range [][]string{
+		{"rules", "validate-action-expression", "--expression", "=x"}, {"currencies", "list-exchange-rates", "EUR"},
+	} {
+		s.refused(input{command: args[:2], args: args[2:]}, args[1]+": invalid request: Firefly III ")
 	}
 }
 

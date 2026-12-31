@@ -101,6 +101,9 @@ func sampleValue(name string, t reflect.Type, enum []string) string {
 func (s *APISuite) TestEveryOperation() {
 	table := client.Bindings()
 	for _, id := range slices.Sorted(maps.Keys(table)) {
+		if uselessOperation(id) != "" {
+			continue
+		}
 		s.Run(id, func() {
 			b := binding(table[id]())
 			req, wantPath, wantQuery := s.fullRequest(&b)

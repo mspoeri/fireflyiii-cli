@@ -318,6 +318,8 @@ func refusedExamples() map[string]string {
 		"getCron":                     noDay,
 		"fireRule":                    noAccount,
 		"fireRuleGroup":               noAccount,
+		"validateActionExpression":    "every expression valid",
+		"listExchangeRatesByCurrency": "no code for it",
 		"deleteSpecificCurrencyExchangeRateOnDate": noDate,
 		"storeCurrencyExchangeRatesByDate":         noDate,
 		"updateCurrencyExchangeRateByDate":         noDate,

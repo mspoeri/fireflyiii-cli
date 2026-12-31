@@ -170,6 +170,15 @@ func (s *ContentSuite) TestUncheckedActions() {
 	}
 }
 
+func (s *ContentSuite) TestUselessOperations() {
+	s.check("listExchangeRatesByCurrency", []string{"EUR"}, "", "Firefly III has no code for it")
+
+	err := s.api.Validate(port.FireflyRequest{
+		OperationID: "validateActionExpression", Query: map[string][]string{"expression": {"=x"}},
+	})
+	s.Require().EqualError(err, "invalid request: Firefly III calls every expression valid")
+}
+
 func (s *ContentSuite) TestNoObjectGroup() {
 	const refused = `object_group_id: Firefly III ignores 0; send "object_group_title": "" to take the piggy bank out ` +
 		"of its group"
