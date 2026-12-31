@@ -202,8 +202,6 @@ func (s *RecurrencesSuite) TestList() {
 	})
 }
 
-// TestListTransaction expects an error of the server: 6.7.25 filters this list by the recurrence only if the recurrence
-// has transactions. Without any, it returns all transactions of the user.
 func (s *RecurrencesSuite) TestListTransaction() {
 	shared := s.env.shared
 	id, _ := s.storeRecurrence(shared)
@@ -214,13 +212,11 @@ func (s *RecurrencesSuite) TestListTransaction() {
 		s.ElementsMatch(created, s.ids(s.allPages(shared, "recurrences", "list-transaction", id)))
 	})
 
-	s.Run("list-transaction of a recurrence without transactions lists all transactions", func() {
+	s.Run("list-transaction of a recurrence without transactions lists nothing", func() {
 		unused, _ := s.storeRecurrence(shared)
 
-		all := s.ids(s.allPages(shared, "transactions", "list"))
-
-		s.Contains(all, created[0])
-		s.ElementsMatch(all, s.ids(s.allPages(shared, "recurrences", "list-transaction", unused)))
+		s.requireEmptyList(s.run(shared, "recurrences", "list-transaction", unused))
+		s.requireEmptyList(s.run(shared, "recurrences", "list-transaction", allFlag, unused))
 	})
 
 	s.Run("list-transaction filters by date range and type", func() {

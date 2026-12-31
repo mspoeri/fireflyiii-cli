@@ -41,6 +41,22 @@ func (s *PreferencesSuite) TestGet() {
 		s.Equal(seededPreference, s.str(pref, "data", "attributes", "name"))
 	})
 
+	s.Run("get does not take a text for the ID in it, but finds a name that starts with a number", func() {
+		name := newPreferenceName()
+		s.requirePreference(name)
+		id := s.preferenceID(name)
+
+		for _, text := range []string{id + " weeks", "#" + id} {
+			res := s.run(s.env.shared, "preferences", "get", text)
+
+			s.requireFailure(res, 1, `(?m)^error: invalid request: preferences get: <name>: .*`+name)
+		}
+
+		s.requirePreference(id + "abc")
+		found := s.requireJSON(s.run(s.env.shared, "preferences", "get", id+" ABC"))
+		s.Equal(id+"abc", s.str(found, "data", "attributes", "name"))
+	})
+
 	s.Run("get of an unknown name is not found", func() {
 		res := s.run(s.env.shared, "preferences", "get", newPreferenceName())
 

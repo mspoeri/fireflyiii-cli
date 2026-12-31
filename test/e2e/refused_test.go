@@ -309,6 +309,194 @@ func (s *RefusedSuite) TestLostTagLocation() {
 	}
 }
 
+// TestNames backs the lookup of a tag or preference whose argument starts with a digit: if the server finds no such
+// name, it takes the number at the start for an ID.
+func (s *RefusedSuite) TestNames() {
+	shared := s.env.shared
+	name := newTagName()
+	id := s.storeTag(shared, name)
+	preference := newPreferenceName()
+	s.requirePreference(preference)
+	preferenceID := s.preferenceID(preference)
+
+	for _, format := range []string{"%s weeks", "+%s", "\t%s", "0%s", "00000000000000000000%s"} {
+		s.Run(fmt.Sprintf("the server takes the tag %q for the one with the ID 12", fmt.Sprintf(format, "12")), func() {
+			found := s.apiData(shared, "/v1/tags/"+url.PathEscape(fmt.Sprintf(format, id)))
+
+			s.Equal(name, s.str(found, "attributes", "tag"))
+		})
+	}
+
+	for _, format := range []string{"%s weeks", "#%s", "+%s", "00000000000000000000%s"} {
+		s.Run(fmt.Sprintf("the server takes the preference %q for that of ID 12", fmt.Sprintf(format, "12")), func() {
+			found := s.apiData(shared, "/v1/preferences/"+url.PathEscape(fmt.Sprintf(format, preferenceID)))
+
+			s.Equal(preference, s.str(found, "attributes", "name"))
+		})
+	}
+
+	s.Run("the server prefers a tag with that name, and zeros in front lead to the ID", func() {
+		named := s.storeTag(shared, id)
+
+		s.Equal(named, s.str(s.apiData(shared, "/v1/tags/"+id), "id"))
+		s.Equal(id, s.str(s.apiData(shared, "/v1/tags/00000000000000000000"+id), "id"))
+	})
+}
+
+// requirePreference stores a preference on the shared instance through the API, not the CLI.
+func (s *groupSuite) requirePreference(name string) {
+	s.T().Helper()
+
+	status, body := s.api(s.env.shared, http.MethodPost, "/v1/preferences", `{"name":"`+name+`","data":"e2e"}`)
+	s.Require().Equal(http.StatusOK, status, "store preference: %v", body)
+}
+
+// preferenceID returns the ID of the preference on the shared instance, which only the list shows.
+func (s *groupSuite) preferenceID(name string) string {
+	s.T().Helper()
+
+	for _, preference := range s.apiAll(s.env.shared, "/v1/preferences", nil) {
+		if s.str(preference, "attributes", "name") == name {
+			return s.str(preference, "id")
+		}
+	}
+	s.Require().Fail("no preference " + name)
+
+	return ""
+}
+
+// TestUnfilteredLists backs emptyList: the server drops the filter if it finds nothing to filter by.
+func (s *RefusedSuite) TestUnfilteredLists() {
+	shared := s.env.shared
+	group, _ := s.storeTransaction(shared, withdrawal(s.storeAccount(shared), "e2e refused", "2026-05-03", "1"))
+	recurrence, _ := s.storeRecurrence(shared)
+
+	for name, path := range map[string]string{
+		"recurrence without transactions": "/v1/recurrences/" + recurrence,
+		"link type without links":         "/v1/link-types/" + s.storeLinkType(shared),
+	} {
+		s.Run("the server lists all transactions for a "+name, func() {
+			s.Contains(s.ids(s.apiAll(shared, path+"/transactions", nil)), group)
+		})
+	}
+}
+
+// TestSearchValues backs misreadOperator, with two transactions of an account. Only one of them has a tag, an external
+// URL and an external ID.
+func (s *RefusedSuite) TestSearchValues() {
+	shared := s.env.shared
+	account := s.storeAccount(shared)
+	plain, _ := s.storeTransaction(shared, withdrawal(account, "e2e plain", "2026-05-03", "1"))
+	fields := map[string]any{
+		"tags": []string{newTagName()}, "external_url": "https://example.com/" + randomSuffix(), "external_id": "e2e 1",
+	}
+	full, _ := s.storeTransaction(shared, s.withSplit(withdrawal(account, "e2e full", "2026-05-03", "12.5"), fields))
+	both := []string{plain, full}
+
+	for query, want := range map[string][]string{
+		// The controls: these work.
+		"amount_more:12": {full}, `amount_more:"12,4"`: {full}, `amount_more:"+12."`: {full}, `amount_more:" 12 "`: {full},
+		"amount_more:.5": both, "has_any_tag:true": {full}, "has_any_tag:false": {plain},
+		"any_external_url:true": {full}, "no_external_url:false": {full}, "-no_external_url:true": {full},
+		"any_external_id:true": {full}, "no_external_id:false": {full},
+		// No number is 0.
+		"amount_more:abc": both, "amount_more:1e1": both, `amount_more:"1,234.56"`: both, `amount_more:"12.5 EUR"`: both,
+		"amount_less:abc": {}, `foreign_amount_less:"EUR 5"`: {},
+		// Any value but false is true.
+		"has_any_tag:no": {full}, "has_any_tag:False": {full}, "has_no_tag:0": {plain},
+		// The search for a missing value finds the others too.
+		"no_external_url:true": both, "any_external_url:false": both, "-any_external_url:true": both,
+		"-(no_external_url:false)": both, "has_any_external_url:false": both, "no_external_id:true": both,
+		"has_any_external_id:false": both,
+	} {
+		s.Run("the server finds for "+query, func() {
+			found := s.ids(s.apiAll(shared, "/v1/search/transactions",
+				url.Values{"query": {"account_id:" + account + " " + query}}))
+
+			s.ElementsMatch(want, found)
+		})
+	}
+}
+
+// TestIgnoredFields backs the refusal of fields that the server ignores although it reports success.
+func (s *RefusedSuite) TestIgnoredFields() {
+	shared := s.env.shared
+
+	for _, zoom := range []any{nil, 3} {
+		s.Run(fmt.Sprintf("the server keeps the location of an account for null and the zoom level %v", zoom), func() {
+			path := "/v1/accounts/" + s.storeLocatedAccount(shared)
+
+			s.requirePut(path, s.jsonBody(location(nil, nil, zoom)))
+
+			s.Equal(json.Number("51.5"), s.field(s.apiData(shared, path), "attributes", "latitude"))
+		})
+	}
+
+	s.Run("the server uses the ID of an object group for an account and the title for a bill and a piggy bank", func() {
+		first, second := newObjectGroupTitle(), newObjectGroupTitle()
+		account := s.apiStore(shared, "/v1/accounts", s.jsonBody(map[string]string{
+			"name": newAccountName(), "type": "asset", "account_role": "defaultAsset", "object_group_title": first,
+		}))
+		group := s.str(account, "attributes", "object_group_id")
+		body := s.jsonBody(map[string]string{"object_group_id": group, "object_group_title": second})
+		billID, _ := s.storeBill(shared, "bills", "2026-05-01")
+
+		for path, want := range map[string]string{
+			"/v1/accounts/" + s.storeAccount(shared):                              first,
+			"/v1/bills/" + billID:                                                 second,
+			"/v1/piggy-banks/" + s.storePiggyBank(shared, s.storeAccount(shared)): second,
+		} {
+			s.requirePut(path, body)
+
+			s.Equal(want, s.str(s.apiData(shared, path), "attributes", "object_group_title"), path)
+		}
+	})
+
+	s.Run("the server ignores the title of an object group next to the ID 0 only in an update of an account", func() {
+		title := newObjectGroupTitle()
+		body := map[string]string{
+			"name": newAccountName(), "type": "asset", "account_role": "defaultAsset",
+			"object_group_id": "0", "object_group_title": title,
+		}
+		stored := s.apiStore(shared, "/v1/accounts", s.jsonBody(body))
+		s.Equal(title, s.str(stored, "attributes", "object_group_title"))
+
+		path := "/v1/accounts/" + s.str(stored, "id")
+		s.requirePut(path, s.jsonBody(body))
+
+		s.Nil(s.field(s.apiData(shared, path), "attributes", "object_group_id"))
+	})
+
+	s.Run("the server keeps a piggy bank in its object group for the ID 0", func() {
+		id, group := s.storeGroupedPiggyBank(shared, s.storeAccount(shared))
+
+		s.requirePut("/v1/piggy-banks/"+id, `{"object_group_id":"0"}`)
+
+		s.Equal(group, s.str(s.piggy(shared, id), "object_group_id"))
+	})
+}
+
+// TestUselessCommands backs the two commands that ff3 always refuses.
+func (s *RefusedSuite) TestUselessCommands() {
+	shared := s.env.shared
+
+	s.Run("the server calls every expression valid", func() {
+		status, res := s.api(shared, http.MethodGet, "/v1/rules/validate-expression?"+
+			url.Values{"expression": {"=(("}}.Encode(), "")
+
+		s.Require().Equal(http.StatusOK, status, "%v", res)
+		s.Equal(true, s.field(res, "valid"))
+	})
+
+	// The route names ListController@cer, but the controller has no such method.
+	s.Run("the server has no code for the exchange rates of a currency", func() {
+		status, res := s.api(shared, http.MethodGet, "/v1/currencies/EUR/cer", "")
+
+		s.Equal(http.StatusInternalServerError, status, "%v", res)
+		s.Contains(s.str(res, "message"), "cer does not exist")
+	})
+}
+
 // TestPathDates backs invalidDate for arguments.
 func (s *RefusedSuite) TestPathDates() {
 	shared := s.env.shared

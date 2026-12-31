@@ -564,6 +564,15 @@ func (s *groupSuite) storePiggyBank(f *firefly, accountID string) string {
 // "Resource not found" (docs/reference.md, "Error messages").
 const notFoundLine = `(?m)^error: firefly api: not found: Resource not found$`
 
+// requireEmptyList requires that the command printed a page of a list without entries.
+func (s *groupSuite) requireEmptyList(res dockerResult) {
+	s.T().Helper()
+
+	list := s.requireJSON(res)
+	s.Empty(s.items(list, "data"))
+	s.Equal(json.Number("0"), s.field(list, "meta", "pagination", "total"))
+}
+
 // requireNotFound requires exit code 1, nothing on stdout and [notFoundLine] on stderr.
 func (s *groupSuite) requireNotFound(res dockerResult) {
 	s.T().Helper()

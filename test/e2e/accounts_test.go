@@ -283,6 +283,16 @@ func (s *AccountsSuite) TestUpdate() {
 	})
 }
 
+// storeLocatedAccount creates an asset account with a location on f through the API, not the CLI, and returns its id.
+func (s *groupSuite) storeLocatedAccount(f *firefly) string {
+	s.T().Helper()
+
+	return s.str(s.apiStore(f, "/v1/accounts", s.jsonBody(map[string]any{
+		"name": newAccountName(), "type": "asset", "account_role": "defaultAsset",
+		"latitude": 51.5, "longitude": 5.25, "zoom_level": 6,
+	})), "id")
+}
+
 // storeGroupedAccount creates an asset account in the object group title, which the server creates if there is none of
 // that title, on f through the API, not the CLI. It returns the ids of the account and of the group.
 func (s *AccountsSuite) storeGroupedAccount(f *firefly, title string) (string, string) {
@@ -338,19 +348,6 @@ func (s *AccountsSuite) TestStoreObjectGroup() {
 		}
 	})
 
-	s.Run("store with the id and the title of different object groups uses the id", func() {
-		title, other := newObjectGroupTitle(), newObjectGroupTitle()
-		_, group := s.storeGroupedAccount(shared, title)
-		s.storeGroupedAccount(shared, other)
-
-		stored := s.requireJSON(s.runWith(shared, cliInput{stdin: s.jsonBody(map[string]string{
-			"name": newAccountName(), "type": "asset", "account_role": "defaultAsset",
-			"object_group_id": group, "object_group_title": other,
-		})}, "accounts", "store"))
-
-		s.requireGroup(shared, s.str(stored, "data", "id"), group, title)
-	})
-
 	s.Run("store with the id of an object group that does not exist is rejected with the field message", func() {
 		res := s.runWith(shared, cliInput{stdin: grouped("object_group_id", unknownID)}, "accounts", "store")
 
@@ -387,17 +384,32 @@ func (s *AccountsSuite) TestUpdateObjectGroup() {
 		}
 	})
 
-	// A get response holds both fields. The title is the one of the current group, so only the ID can move the account.
-	s.Run("update with the id and the title of different object groups uses the id", func() {
-		title, other := newObjectGroupTitle(), newObjectGroupTitle()
-		id, _ := s.storeGroupedAccount(shared, title)
-		_, otherGroup := s.storeGroupedAccount(shared, other)
+	// A get response holds both fields.
+	s.Run("update takes the id and the title of the same object group, and refuses those of different ones", func() {
+		title := newObjectGroupTitle()
+		id, group := s.storeGroupedAccount(shared, title)
+		_, otherGroup := s.storeGroupedAccount(shared, newObjectGroupTitle())
 
 		s.requireJSON(s.runWith(shared, cliInput{stdin: s.jsonBody(map[string]string{
-			"object_group_id": otherGroup, "object_group_title": title,
+			"object_group_id": group, "object_group_title": title,
 		})}, "accounts", "update", id))
+		s.requireGroup(shared, id, group, title)
 
-		s.requireGroup(shared, id, otherGroup, other)
+		res := s.runWith(shared, cliInput{stdin: s.jsonBody(map[string]string{
+			"object_group_id": otherGroup, "object_group_title": title,
+		})}, "accounts", "update", id)
+		s.requireFailure(res, 1, `(?m)^error: invalid request: accounts update: .*\bobject_group_title\b`)
+		s.requireGroup(shared, id, group, title)
+	})
+
+	// A get response has null for an account without a location.
+	s.Run("update with a null location is refused only for an account with a location", func() {
+		body := cliInput{stdin: s.jsonBody(location(nil, nil, nil))}
+
+		s.requireJSON(s.runWith(shared, body, "accounts", "update", s.storeAccount(shared)))
+
+		res := s.runWith(shared, body, "accounts", "update", s.storeLocatedAccount(shared))
+		s.requireFailure(res, 1, `(?m)^error: invalid request: accounts update: .*\blocation\b`)
 	})
 
 	s.Run("update with a valid id and an empty or null title takes the account out of its object group", func() {

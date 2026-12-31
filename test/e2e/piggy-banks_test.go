@@ -362,17 +362,11 @@ func (s *PiggyBanksSuite) TestIDs() {
 		})
 	}
 
-	// 6.7.25 removes a bill from its object group with 0, but not a piggy bank.
-	s.Run("the object group 0 means none in store and changes nothing in update", func() {
+	s.Run("the object group 0 means none in store", func() {
 		body := piggyBank(newPiggyBankName(), s.storeAccount(shared))
 		body["object_group_id"] = "0"
 		stored := s.requireJSON(s.runWith(shared, cliInput{stdin: s.jsonBody(body)}, "piggy-banks", "store"))
 		s.Nil(s.field(s.piggy(shared, s.str(stored, "data", "id")), "object_group_id"))
-		id, group := s.storeGroupedPiggyBank(shared, s.storeAccount(shared))
-
-		s.requireJSON(s.runWith(shared, cliInput{stdin: `{"object_group_id":"0"}`}, "piggy-banks", "update", id))
-
-		s.Equal(group, s.str(s.piggy(shared, id), "object_group_id"))
 	})
 }
 

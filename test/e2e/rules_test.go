@@ -422,9 +422,9 @@ func (s *RulesSuite) TestFire() {
 func (s *RulesSuite) TestValidateActionExpression() {
 	shared := s.env.shared
 
-	s.Run("validate-action-expression prints the verdict on the expression", func() {
+	s.Run("validate-action-expression is refused, because the server calls every expression valid", func() {
 		res := s.run(shared, "rules", "validate-action-expression", "--expression", "{{ description | upper }}")
 
-		s.Equal(true, s.field(s.requireJSON(res), "valid"))
+		s.requireFailure(res, 2, `(?m)^error: usage error: rules validate-action-expression: invalid request: `)
 	})
 }
