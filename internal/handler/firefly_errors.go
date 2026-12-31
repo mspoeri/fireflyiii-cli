@@ -10,6 +10,7 @@ import (
 
 	"github.com/mspoeri/fireflyiii-cli/internal/apperror"
 	"github.com/mspoeri/fireflyiii-cli/internal/cli"
+	"github.com/mspoeri/fireflyiii-cli/internal/domain"
 	"github.com/mspoeri/fireflyiii-cli/internal/port"
 )
 
@@ -105,9 +106,8 @@ func callError(spec *cli.OperationSpec, err error) error {
 		return fmt.Errorf("%w, read it page by page", err)
 	}
 	// Requests were sent to find this out, so it is not a usage error.
-	if invalid, ok := errors.AsType[*port.InvalidRequestError](err); ok && invalid.Param != "" {
-		return fmt.Errorf("%w: %s %s: --%s: %s",
-			port.ErrInvalidRequest, spec.Group, spec.Verb, flagName(invalid.Param), invalid.Reason)
+	if reason := refusal(err); reason != "" && !spec.Tool {
+		return fmt.Errorf("%w: %s %s: %s", port.ErrInvalidRequest, spec.Group, spec.Verb, reason)
 	}
 	answer, ok := errors.AsType[*port.ResponseError](err)
 	if !ok {
@@ -115,6 +115,37 @@ func callError(spec *cli.OperationSpec, err error) error {
 	}
 
 	return fmt.Errorf("firefly api: %w%s%s", err, answerMessage(answer), answerDetails(spec, answer))
+}
+
+// refusal returns the reason to refuse a request after a lookup, with the place in the command line. It is empty for
+// any other error.
+func refusal(err error) string {
+	if loss, ok := errors.AsType[*domain.LossError](err); ok {
+		return lossDetail(loss)
+	}
+	invalid, ok := errors.AsType[*port.InvalidRequestError](err)
+	switch {
+	case !ok:
+		return ""
+	case invalid.Param != "":
+		return "--" + flagName(invalid.Param) + ": " + invalid.Reason
+	default:
+		return invalid.Reason
+	}
+}
+
+// lossDetail says what an update leaves out and how to change the body.
+func lossDetail(loss *domain.LossError) string {
+	hints := map[port.LossKind]string{
+		port.LossSplit: "send every split with its transaction_journal_id, or delete one with " +
+			"'ff3 transaction-journals delete <id>'",
+		port.LossRecurring: "send every transaction with its id, or, to delete some, " +
+			"nothing but the id of each of the others",
+		port.LossRole:     "no update can give it back, so send the role that the user has",
+		port.LossLocation: "send latitude, longitude and zoom_level, or null in them to delete it",
+	}
+
+	return loss.Error() + "; " + hints[loss.Loss.Kind]
 }
 
 // answerMessage returns the text of the API as it follows the kind of a failure, or nothing if the answer has none.
@@ -169,8 +200,27 @@ func fieldLines(fields map[string][]string) string {
 	return lines.String()
 }
 
-// batchError describes a failed line of a batch. The kinds are part of the output format.
+// resultFailed is the result of a request that was not successful.
+const resultFailed = "failed"
+
+// batchError describes a failed line of a batch. If a lookup has failed, the request was not sent, so its result is
+// known.
 func batchError(err error) batchLine {
+	line := errorLine(err)
+	if !errors.Is(err, port.ErrNotSent) {
+		return line
+	}
+	line.Result = resultFailed
+	line.Error = port.ErrNotSent.Error() + ": " + strings.TrimPrefix(line.Error, port.ErrNotSent.Error()+": ")
+
+	return line
+}
+
+// errorLine describes an error of a call. The kinds are part of the output format.
+func errorLine(err error) batchLine {
+	if loss, ok := errors.AsType[*domain.LossError](err); ok {
+		return batchLine{Result: "invalid", Kind: "invalid-request", Error: lossDetail(loss)}
+	}
 	invalid, refused := errors.AsType[*port.InvalidRequestError](err)
 	if refused && !errors.Is(err, port.ErrNotFound) {
 		return batchLine{Result: "invalid", Kind: "invalid-request", Error: invalidDetail(invalid)}
@@ -178,7 +228,7 @@ func batchError(err error) batchLine {
 	if transport, ok := errors.AsType[*port.TransportError](err); ok {
 		return batchLine{Result: "unknown", Kind: "transport", Error: transport.Cause.Error()}
 	}
-	line := batchLine{Result: "failed", Kind: "unexpected", Error: err.Error()}
+	line := batchLine{Result: resultFailed, Kind: "unexpected", Error: err.Error()}
 	if refused {
 		line.Kind, line.Error = answerKind(err), invalidDetail(invalid)
 	}

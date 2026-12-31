@@ -147,9 +147,9 @@ func (a *API) confirm(ctx context.Context, req port.FireflyRequest, p page) erro
 	return nil
 }
 
-// readPage requests one page and returns its answer of at most limit bytes. warn is as in send.
+// readPage requests one page and returns its answer of at most limit bytes. first is as in send.
 func (a *API) readPage(
-	ctx context.Context, req port.FireflyRequest, number, limit int, warn bool,
+	ctx context.Context, req port.FireflyRequest, number, limit int, first bool,
 ) ([]byte, error) {
 	if ctx.Err() != nil {
 		return nil, &port.TransportError{Cause: context.Cause(ctx)}
@@ -159,7 +159,7 @@ func (a *API) readPage(
 	query["page"] = []string{strconv.Itoa(number)}
 	req.Query = query
 
-	result, err := a.send(ctx, req, warn)
+	result, err := a.send(ctx, req, first)
 	if err != nil {
 		return nil, err
 	}

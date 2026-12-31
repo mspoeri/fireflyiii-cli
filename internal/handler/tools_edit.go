@@ -178,7 +178,7 @@ func editResult(state domain.EditState) string {
 	case domain.EditDone:
 		return "ok"
 	case domain.EditFailed:
-		return "failed"
+		return resultFailed
 	case domain.EditUnknown:
 		return "unknown"
 	default:

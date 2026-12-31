@@ -169,9 +169,9 @@ func (a *API) Call(ctx context.Context, req port.FireflyRequest) (port.FireflyRe
 	return a.send(ctx, req, true)
 }
 
-// send does the work of [API.Call]. warn is false for the further requests of a list, because the first
-// one has warned already.
-func (a *API) send(ctx context.Context, req port.FireflyRequest, warn bool) (port.FireflyResult, error) {
+// send does the work of [API.Call]. first is false for the further requests of a list and for a lookup: only the first
+// request of a call warns and looks something up.
+func (a *API) send(ctx context.Context, req port.FireflyRequest, first bool) (port.FireflyResult, error) {
 	if err := a.Check(); err != nil {
 		return port.FireflyResult{}, err
 	}
@@ -180,10 +180,10 @@ func (a *API) send(ctx context.Context, req port.FireflyRequest, warn bool) (por
 		return port.FireflyResult{}, err
 	}
 
-	if warn {
+	if first {
 		a.warnSearch(ctx, req.OperationID, req.Query)
+		err = a.checkReportIDs(ctx, b.meta(), req.Query)
 	}
-	err = a.checkReportIDs(ctx, b.meta(), req.Query)
 	if err != nil {
 		return port.FireflyResult{}, err
 	}

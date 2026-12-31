@@ -47,7 +47,7 @@ type ReportIDSuite struct {
 	suite.Suite
 
 	server  *httptest.Server
-	replies map[string]reply // by path; every other one gets an empty object
+	replies map[string]reply // by path; every other one gets an entry without a value
 	got     []string         // method and path of the requests of the last run
 	query   url.Values       // of the last request
 }
@@ -75,7 +75,7 @@ func (s *ReportIDSuite) SetupTest() {
 		s.got, s.query = append(s.got, r.Method+" "+r.URL.Path), r.URL.Query()
 		answer, ok := s.replies[r.URL.Path]
 		if !ok {
-			answer = reply{http.StatusOK, "{}"}
+			answer = reply{http.StatusOK, `{"data":{"attributes":{}}}`}
 		}
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(answer.status)
@@ -289,7 +289,8 @@ func (s *ReportIDSuite) TestFailedLookup() {
 			stdout, err := s.report(command[0], command[1], "--accounts", refusedID)
 
 			s.Require().ErrorIs(err, port.ErrUnauthorized)
-			s.Require().EqualError(err, "firefly api: unauthorized: Unauthenticated.; check the access token")
+			s.Require().EqualError(err, "firefly api: request not sent, a lookup failed: "+
+				"unauthorized: Unauthenticated.; check the access token")
 			s.Equal(1, exitcode.Of(err))
 			s.Empty(stdout)
 			s.Equal([]string{lookup("accounts", refusedID)}, s.got)
@@ -329,7 +330,7 @@ func (s *ReportIDSuite) TestBatch() {
 		{"failed", "not-found", []string{"accounts", missingID, "does not exist"}},
 		{"invalid", "invalid-request", []string{"accounts", revenueID, "revenue", "asset", "liabilities"}},
 		{"failed", "not-found", []string{"bills", missingID, "does not exist"}},
-		{"failed", "unauthorized", []string{"Unauthenticated."}},
+		{"failed", "unauthorized", []string{"not sent", "Unauthenticated."}},
 		{"ok", "json", nil},
 	}
 	s.Require().Len(lines, len(want), stdout)

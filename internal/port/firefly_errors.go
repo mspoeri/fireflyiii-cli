@@ -12,6 +12,9 @@ var (
 	ErrUnknownOperation = errors.New("unknown operation")
 	// ErrTransport marks a call without a complete answer; the request may have been applied.
 	ErrTransport = errors.New("transport")
+	// ErrNotSent marks a call that ended because a lookup before it failed. It is reported together with the error of the
+	// lookup, also with [ErrTransport]: nothing was changed.
+	ErrNotSent = errors.New("request not sent, a lookup failed")
 )
 
 // The findings about unusable settings, each reported together with [ErrNotConfigured]. Their texts are part of the

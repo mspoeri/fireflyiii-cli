@@ -2,7 +2,6 @@ package firefly
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -107,22 +106,19 @@ func (a *API) checkReportID(ctx context.Context, param, id string, accepted []st
 		return missing
 	}
 	operation := lookupOperation(param)
-	result, err := a.Call(ctx, port.FireflyRequest{OperationID: operation, Args: []string{id}})
-	if errors.Is(err, port.ErrNotFound) {
+	entry, found, err := a.lookup(ctx, operation, id)
+	switch {
+	case err != nil:
+		return err
+	case !found:
 		return missing
+	case operation != getAccount:
+		return nil
 	}
-	if err != nil {
-		return err
-	}
-	answer, err := readAnswer(result)
-	if err != nil || operation != getAccount {
-		return err
-	}
-	data, _ := answer.object(keyData)
-	attributes, _ := data.object(keyAttributes)
-	kind, ok := attributes.text("type")
+	attributes, _ := entry.object(keyAttributes)
+	kind, ok := attributes.text(keyType)
 	if !ok {
-		return fmt.Errorf("%w: no account type", port.ErrAnswer)
+		return notSent(fmt.Errorf("%w: no account type", port.ErrAnswer))
 	}
 	if !slices.Contains(accepted, kind) {
 		return &port.InvalidRequestError{Param: param, Reason: fmt.Sprintf(
