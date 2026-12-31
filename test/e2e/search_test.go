@@ -320,7 +320,7 @@ func (s *SearchSuite) TestEmptyValues() {
 }
 
 // TestUnsupportedOperators expects an error of the server: 6.7.25 lists these operators, but has no code for them. This
-// backs failingOperator in ff3, which refuses them, so the queries go through the API.
+// backs failingTerm in ff3, which refuses them, so the queries go through the API.
 func (s *SearchSuite) TestUnsupportedOperators() {
 	shared := s.env.shared
 	own := s.storeOperatorTransactions(shared)

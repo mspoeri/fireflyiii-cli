@@ -326,13 +326,73 @@ func (s *SearchSuite) TestFailingOperators() {
 		"created_on":                           "",
 		"created_on_on:x created_at_on:x -a:b": "",
 	} {
-		reason := failingOperator(query)
+		reason := misreadOperator(query)
 		if operator == "" {
 			s.Empty(reason, "%q", query)
 
 			continue
 		}
 		s.Contains(reason, fmt.Sprintf("%q", operator), "%q", query)
+	}
+}
+
+// TestMisreadValues has values that were sent to Firefly III 6.7.25.
+func (s *SearchSuite) TestMisreadValues() {
+	const (
+		amount  = "needs a number"
+		yesOrNo = "needs true or false"
+		missing = "cannot search for a missing external ID or URL"
+	)
+	for query, want := range map[string]string{
+		"amount_more:abc":                   amount,
+		`amount:"1,234.56"`:                 amount,
+		"less:1e1":                          amount,
+		`foreign_amount_max:"12.5 EUR"`:     amount,
+		"Amount_Is:€12":                     amount,
+		"-amount:.":                         amount,
+		"more:+":                            amount,
+		"amount:- 12":                       "",
+		`amount:"- 12"`:                     amount,
+		"amount_min:12)":                    amount,
+		"(amount_min:12)":                   "",
+		"amount:12,5":                       "",
+		"amount:.5":                         "",
+		"amount:+12.":                       "",
+		`amount:"-12"`:                      "",
+		`amount:" 12 "`:                     "",
+		"amount:":                           "",
+		"source_balance_gt:abc":             "",
+		"amount:(abc)":                      "",
+		"has_any_tag:no":                    yesOrNo,
+		"has_any_tag:yes":                   yesOrNo,
+		"-reconciled:False":                 yesOrNo,
+		`has_no_bill:"true "`:               yesOrNo,
+		`has_any_tag:"false"`:               "",
+		"-reconciled:true exists:true":      "",
+		"has_any_tag:":                      "",
+		"tag_is:no":                         "",
+		"no_external_url:true":              missing,
+		"no_external_id:true":               missing,
+		"any_external_url:false":            missing,
+		"has_any_external_id:false":         missing,
+		"-any_external_id:true":             missing,
+		"-has_any_external_url:true":        missing,
+		"-no_external_url:false":            missing,
+		"-(any_external_url:true)":          missing,
+		"no_external_url:false":             "",
+		"-no_external_id:true":              "",
+		"any_external_url:true":             "",
+		"-any_external_url:false":           "",
+		"no_notes:true":                     "",
+		"tag_is:x amount:abc reconciled:no": amount,
+	} {
+		reason := misreadOperator(query)
+		if want == "" {
+			s.Empty(reason, query)
+
+			continue
+		}
+		s.Contains(reason, want, query)
 	}
 }
 
@@ -351,6 +411,17 @@ func (s *SearchSuite) TestCheckQuery() {
 		"no code for the negated operator": {
 			"-(user_action:x)", `Firefly III fails on the operator "user_action" if a dash negates it; ` +
 				"put a value that starts with a dash in quotes",
+		},
+		"a value that is no amount": {
+			"amount_more:abc",
+			`the operator "amount_more" needs a number such as 1234.56, and Firefly III does not read "abc" as one`,
+		},
+		"a value that is neither true nor false": {
+			"has_any_tag:no", `the operator "has_any_tag" needs true or false, and Firefly III takes "no" for true`,
+		},
+		"a missing URL": {
+			"no_external_url:true", "Firefly III cannot search for a missing external ID or URL: " +
+				`with the operator "no_external_url", it also finds transactions that have one`,
 		},
 		"unknown, in front of a lost one": {"foo:1 tag: type:x", fmt.Sprintf(unknown, "foo")},
 		"known, but never applied":        {"USER_ACTION:x", fmt.Sprintf(unknown, "user_action")},

@@ -77,7 +77,7 @@ func checkContent(operationID string, body json.RawMessage) error {
 // values of query are bound.
 func checkQueryContent(operationID string, query map[string][]string) error {
 	if operationID == opSearchTransactions {
-		if reason := failingOperator(strings.Join(query[paramQuery], " ")); reason != "" {
+		if reason := misreadOperator(strings.Join(query[paramQuery], " ")); reason != "" {
 			return &port.InvalidRequestError{Param: paramQuery, Reason: reason}
 		}
 	}
