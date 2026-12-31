@@ -27,10 +27,11 @@ type OperationAPI interface {
 	// Call checks the request and sends it. The caller closes the body of the result. The error matches
 	// [ErrInvalidRequest], [ErrTransport] or, as a [*ResponseError], the kind of the API's answer.
 	//
-	// It first looks up what the API would misread: the IDs in the query of a report, and the name of a tag or a
-	// preference that starts with a number. A wrong one is an [*InvalidRequestError], which also matches [ErrNotFound] if
-	// the entry does not exist. A lookup can fail like any call, and with [ErrAnswer]. Its error also matches
-	// [ErrNotSent]. For a list that the API would fill with other entries, the result is an empty list.
+	// It first looks up what the API would misread: the IDs in the query of a report, the name of a tag or a
+	// preference that starts with a number, and an object group or a location in a body. A wrong one is an
+	// [*InvalidRequestError], which also matches [ErrNotFound] if the entry does not exist. A lookup can fail like any
+	// call, and with [ErrAnswer]. Its error also matches [ErrNotSent]. For a list that the API would fill with other
+	// entries, the result is an empty list.
 	Call(ctx context.Context, req FireflyRequest) (FireflyResult, error)
 	// Loss returns what an update leaves out and the API can delete, or a zero value. It only reads, and it sends
 	// nothing if the request cannot lose anything or its entry does not exist. Its errors are those of Call, with an

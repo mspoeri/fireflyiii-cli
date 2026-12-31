@@ -1,6 +1,7 @@
 package firefly
 
 import (
+	"cmp"
 	"encoding/json"
 	"reflect"
 	"slices"
@@ -15,6 +16,8 @@ const (
 	storeRuleOperation        = "storeRule"
 	updateRuleOperation       = "updateRule"
 	updateAttachmentOperation = "updateAttachment"
+	updateAccountOperation    = "updateAccount"
+	updatePiggyBankOperation  = "updatePiggyBank"
 )
 
 // uncheckedActions holds the types of rule actions whose value Firefly III 6.7.25 reads although it does not require
@@ -27,7 +30,13 @@ clear_budget clear_category clear_notes convert_deposit convert_withdrawal delet
 // keyValue is the field for the value of an action or a trigger.
 const keyValue = "value"
 
-// The fields for the location of a split.
+// The fields for the object group of an account, a bill or a piggy bank.
+const (
+	keyGroupID   = "object_group_id"
+	keyGroupName = "object_group_title"
+)
+
+// The fields for a location.
 const (
 	keyLatitude    = "latitude"
 	keyLongitude   = "longitude"
@@ -47,30 +56,28 @@ func (b *binding) checkJSON(body json.RawMessage) error {
 // checkContent refuses values that are valid one by one, but that Firefly III 6.7.25 misreads or fails on because of
 // the operation or of the fields next to them. body has passed [checkBody].
 func checkContent(operationID string, body json.RawMessage) error {
-	reason := ""
-	switch operationID {
-	case storeTransactionOperation:
-		reason = eachItem(body, keyTransactions, partOfNewLocation)
-	case port.OperationUpdateTransaction:
-		reason = partOfUpdatedLocation(body)
-	case storeRuleOperation:
-		reason = eachItem(body, "actions", valuelessAction)
-	case updateRuleOperation:
-		reason = eachItem(body, "actions", valuelessAction)
-		if reason == "" {
-			reason = eachItem(body, "triggers", valuelessTrigger)
-		}
-	case updateAttachmentOperation:
-		reason = attachmentWithoutID(body)
-	case storePreferenceOperation:
-		reason = emptyPreference(body)
-	default: // nothing to check
-	}
-	if reason == "" {
+	check, ok := map[string]func(body json.RawMessage) string{
+		storeTransactionOperation: func(body json.RawMessage) string {
+			return eachItem(body, keyTransactions, partOfNewLocation)
+		},
+		port.OperationUpdateTransaction: partOfUpdatedLocation,
+		storeRuleOperation:              valuelessActions,
+		updateRuleOperation: func(body json.RawMessage) string {
+			return cmp.Or(valuelessActions(body), eachItem(body, "triggers", valuelessTrigger))
+		},
+		updateAttachmentOperation: attachmentWithoutID,
+		updateAccountOperation:    ignoredGroupTitle,
+		updatePiggyBankOperation:  noObjectGroup,
+		storePreferenceOperation:  emptyPreference,
+	}[operationID]
+	if !ok {
 		return nil
 	}
+	if reason := check(body); reason != "" {
+		return &port.InvalidRequestError{Reason: reason}
+	}
 
-	return &port.InvalidRequestError{Reason: reason}
+	return nil
 }
 
 // checkQueryContent refuses values that are valid one by one, but that Firefly III 6.7.25 misreads or fails on. The
@@ -171,6 +178,8 @@ func emptyPreference(body json.RawMessage) string {
 	return "data: empty value; send a value, because Firefly III stores none and can delete the preference"
 }
 
+func valuelessActions(body json.RawMessage) string { return eachItem(body, "actions", valuelessAction) }
+
 // valuelessAction refuses an action without a value if Firefly III would fail on it. A value of null passes: it is
 // stored as an empty one.
 func valuelessAction(action object) string {
@@ -201,4 +210,33 @@ func attachmentWithoutID(body json.RawMessage) string {
 	}
 
 	return "attachable_id is missing; without it Firefly III ignores attachable_type"
+}
+
+// noObjectGroup refuses the ID 0 to take a piggy bank out of its object group, which only a title does. Firefly III
+// ignores the ID next to one.
+func noObjectGroup(body json.RawMessage) string {
+	piggyBank, _ := parseObject(body) // body is a valid object
+	if !hasGroupZero(piggyBank) || piggyBank.get(keyGroupName) != nil {
+		return ""
+	}
+
+	return `object_group_id: Firefly III ignores 0; send "object_group_title": "" to take the piggy bank out of its group`
+}
+
+// ignoredGroupTitle refuses the ID 0 next to a title in an update of an account: Firefly III takes the account out of
+// its object group and ignores the title. A new account, a bill and a piggy bank get the group with the title.
+func ignoredGroupTitle(body json.RawMessage) string {
+	account, _ := parseObject(body) // body is a valid object
+	title, _ := account.text(keyGroupName)
+	if !hasGroupZero(account) || cleanLine(title) == "" {
+		return ""
+	}
+
+	return "object_group_title: Firefly III ignores it next to the object_group_id 0; send only one of the two"
+}
+
+func hasGroupZero(body object) bool {
+	id, _ := body.text(keyGroupID)
+
+	return id != "" && withoutZeros(id) == ""
 }
