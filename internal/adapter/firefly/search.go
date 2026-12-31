@@ -4,6 +4,8 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/mspoeri/fireflyiii-cli/internal/port"
@@ -60,6 +62,25 @@ updated_on_on user_action
 // by white space: their branch in updateCollector of OperatorQuerySearch.php only writes a log line.
 const operatorsWithoutEffect = `user_action`
 
+// yesOrNoOperators holds the names in searchOperators whose value Firefly III 6.7.25 takes for true unless it is false,
+// separated by white space: needs_context is false in config/search.php. The contract test search-operators compares
+// them with the server.
+const yesOrNoOperators = `
+account_is_cash any_external_id any_external_url any_notes destination_is_cash exists has_any_bill has_any_budget
+has_any_category has_any_external_id has_any_external_url has_any_notes has_any_subscription has_any_tag
+has_attachments has_foreign_amount has_no_attachments has_no_bill has_no_budget has_no_category has_no_subscription
+has_no_tag has_notes no_external_id no_external_url no_notes reconciled source_is_cash
+`
+
+// amountOperators holds the names in searchOperators whose value is an amount, separated by white space.
+const amountOperators = `
+amount amount_exactly amount_is amount_less amount_max amount_min amount_more foreign_amount foreign_amount_is
+foreign_amount_less foreign_amount_max foreign_amount_min foreign_amount_more less more
+`
+
+// amountValue matches what Firefly III 6.7.25 reads as an amount. It takes any other text for 0, or fails on it.
+var amountValue = regexp.MustCompile(`^ *[+-]?(\d+[.,]?\d*|[.,]\d+) *$`)
+
 // The names in searchOperators on which Firefly III 6.7.25 ends with a server error: updateCollector of
 // OperatorQuerySearch.php has no branch for them, or none for the negated operator.
 const (
@@ -69,32 +90,63 @@ const (
 	operatorUserAction = "user_action"
 )
 
-// failingOperator says which operator in query makes Firefly III fail, and what to use instead. It is empty if there is
-// none. An operator that Firefly III loses does no harm.
-func failingOperator(query string) string {
-	names := searchNames(query, func(t searchTerm) bool {
-		switch t.name {
-		case operatorCreatedOn, operatorUpdatedOn:
-			return t.applied
-		case operatorSepaCT, operatorUserAction:
-			return t.applied && t.negated
-		default:
-			return false
+// misreadOperator says which operator in query makes Firefly III fail or find something else, and what to use instead.
+// It is empty if there is none. An operator that Firefly III loses does no harm.
+func misreadOperator(query string) string {
+	reason := ""
+	searchNames(query, func(t searchTerm) bool {
+		if reason == "" && t.applied {
+			if reason = failingTerm(t); reason == "" {
+				reason = misreadValue(t)
+			}
 		}
+
+		return false
 	})
-	if len(names) == 0 {
+
+	return reason
+}
+
+// failingTerm returns the reason if Firefly III ends with a server error on t.
+func failingTerm(t searchTerm) string {
+	reason := fmt.Sprintf("Firefly III fails on the operator %q", t.name)
+	switch {
+	case t.name == operatorCreatedOn:
+		return reason + "; use created_at_on"
+	case t.name == operatorUpdatedOn:
+		return reason + "; use updated_at_on"
+	case t.negated && (t.name == operatorSepaCT || t.name == operatorUserAction):
+		return reason + " if a dash negates it; put a value that starts with a dash in quotes"
+	default:
 		return ""
 	}
-	reason := fmt.Sprintf("Firefly III fails on the operator %q", names[0])
-	switch names[0] {
-	case operatorCreatedOn:
-		return reason + "; use created_at_on"
-	case operatorUpdatedOn:
-		return reason + "; use updated_at_on"
-	default:
-		return reason + " if a dash negates it; put a value that starts with a dash in quotes"
-	}
 }
+
+// misreadValue returns the reason if Firefly III 6.7.25 takes the value of t for another one. An empty value only leads
+// to a warning, see emptySearchTerms.
+func misreadValue(t searchTerm) string {
+	switch {
+	case trimText(t.value) == "":
+		return ""
+	case isOneOf(t.name, amountOperators) && !amountValue.MatchString(t.value):
+		return fmt.Sprintf("the operator %q needs a number such as 1234.56, and Firefly III does not read %q as one",
+			t.name, t.value)
+	case !isOneOf(t.name, yesOrNoOperators):
+		return ""
+	case t.value != "true" && t.value != "false":
+		return fmt.Sprintf("the operator %q needs true or false, and Firefly III takes %q for true", t.name, t.value)
+	}
+	if (strings.HasSuffix(t.name, "_external_id") || strings.HasSuffix(t.name, "_external_url")) &&
+		(strings.HasPrefix(t.name, "no_") == (t.value == "true")) != t.negated {
+		return fmt.Sprintf("Firefly III cannot search for a missing external ID or URL: with the operator %q, it also "+
+			"finds transactions that have one", t.name)
+	}
+
+	return ""
+}
+
+// isOneOf tells whether names, separated by white space, contain name.
+func isOneOf(name, names string) bool { return slices.Contains(strings.Fields(names), name) }
 
 // ignoredSearchOperators returns the operators in query that Firefly III drops: names that it does not know or never
 // applies, and any name that it loses because another name or a bracket follows before a value. Each name is there
@@ -137,7 +189,7 @@ func hasLoneQuote(query string) bool {
 
 // CheckQuery is [port.TextRules.CheckQuery].
 func (*API) CheckQuery(query string) error {
-	if reason := failingOperator(query); reason != "" {
+	if reason := misreadOperator(query); reason != "" {
 		return &port.QueryError{Reason: reason}
 	}
 	if ignored := ignoredSearchOperators(query); len(ignored) > 0 {
