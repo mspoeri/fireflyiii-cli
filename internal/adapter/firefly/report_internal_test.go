@@ -79,7 +79,11 @@ func (s *ReportSuite) TestAccepted() {
 		"a budget": {
 			"insightExpenseBudget", "budgets[]", "7", nil, []string{"budgets/7", "insight/expense/budget"},
 		},
-		"a tag is not looked up": {"insightExpenseTag", "tags[]", "7", nil, []string{"insight/expense/tag"}},
+		"a tag, by its ID and not by its name": {
+			"insightExpenseTag", "tags[]", "07",
+			[]string{tagOf("7", "a")},
+			[]string{"tags/" + zeros + "07", "insight/expense/tag"},
+		},
 	} {
 		s.Run(name, func() {
 			got, err := s.call(tc.operation, tc.param, tc.value, tc.answers...)
@@ -97,6 +101,15 @@ func (s *ReportSuite) TestIgnoredType() {
 	s.Equal("invalid request: query accounts[]: the account 4 has the type expense, "+
 		"which Firefly III ignores here; accepted: asset, liabilities", fullText(err))
 	s.Require().NotErrorIs(err, port.ErrNotFound)
+}
+
+// TestOtherTag covers a tag whose name is the ID with its zeros.
+func (s *ReportSuite) TestOtherTag() {
+	got, err := s.call("insightExpenseTag", "tags[]", "7", tagOf("9", zeros+"7"))
+
+	s.Len(got, 1)
+	s.Require().ErrorIs(err, port.ErrNotFound)
+	s.Require().ErrorContains(err, "the ID 7 does not exist")
 }
 
 func (s *ReportSuite) TestTooLarge() {
@@ -140,7 +153,7 @@ func (s *ReportSuite) TestUnusableAnswer() {
 	}
 }
 
-// TestParameters fails if a report gets a filter by ID that is not looked up. tags[] is the known one.
+// TestParameters fails if a report gets a filter by ID that is not looked up.
 func (s *ReportSuite) TestParameters() {
 	for id, create := range client.Bindings() {
 		b := binding(create())
@@ -148,7 +161,7 @@ func (s *ReportSuite) TestParameters() {
 			continue
 		}
 		for _, param := range b.Meta.Query {
-			looksUp := (isQueryID(param.Name) || isQueryIDList(param.Name)) && param.Name != "tags[]"
+			looksUp := isQueryID(param.Name) || isQueryIDList(param.Name)
 			s.Equal(looksUp, lookupOperation(param.Name) != "", "%s: %s", id, param.Name)
 		}
 		s.True(slices.ContainsFunc(b.Meta.Query, func(q client.QueryMeta) bool {

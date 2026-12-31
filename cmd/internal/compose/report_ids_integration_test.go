@@ -66,7 +66,7 @@ func (s *ReportIDSuite) SetupTest() {
 		}
 	}
 	for _, entries := range lookedUp() {
-		s.replies["/api/v1/"+entries+"/"+missingID] = reply{
+		s.replies[entryPath(entries, missingID)] = reply{
 			http.StatusNotFound, `{"message":"Resource not found","exception":"NotFoundHttpException"}`,
 		}
 	}
@@ -75,7 +75,7 @@ func (s *ReportIDSuite) SetupTest() {
 		s.got, s.query = append(s.got, r.Method+" "+r.URL.Path), r.URL.Query()
 		answer, ok := s.replies[r.URL.Path]
 		if !ok {
-			answer = reply{http.StatusOK, `{"data":{"attributes":{}}}`}
+			answer = reply{http.StatusOK, `{"data":{"id":"` + oneID + `","attributes":{}}}`}
 		}
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(answer.status)
@@ -125,9 +125,18 @@ func (s *ReportIDSuite) requireRefused(stdout string, err error, verb string, wo
 }
 
 // lookedUp returns the flags whose IDs are looked up. The paths of the entries have the same names.
-func lookedUp() []string { return []string{"accounts", "budgets", "categories", "bills"} }
+func lookedUp() []string { return []string{"accounts", "budgets", "categories", "bills", "tags"} }
 
-func lookup(entries, id string) string { return "GET /api/v1/" + entries + "/" + id }
+func lookup(entries, id string) string { return "GET " + entryPath(entries, id) }
+
+// entryPath returns the path that reads an entry. A tag needs zeros in front of its ID, or it is taken for a name.
+func entryPath(entries, id string) string {
+	if entries == "tags" {
+		id = strings.Repeat("0", 20) + id
+	}
+
+	return "/api/v1/" + entries + "/" + id
+}
 
 // reports returns every command that looks up IDs.
 func (s *ReportIDSuite) reports() []*cli.OperationSpec {
@@ -359,13 +368,6 @@ func (s *ReportIDSuite) TestNoLookup() {
 	}{
 		{append([]string{"insight", "expense-total"}, dates...), expenseTotal},
 		{append([]string{"data", "export-transactions"}, dates...), exportTransactions},
-		{
-			append([]string{"insight", "expense-tag", "--tags", missingID}, dates...), "GET /api/v1/insight/expense/tag",
-		},
-		{append([]string{"insight", "income-tag", "--tags", missingID}, dates...), "GET /api/v1/insight/income/tag"},
-		{
-			append([]string{"insight", "transfer-tag", "--tags", missingID}, dates...), "GET /api/v1/insight/transfer/tag",
-		},
 		{[]string{"rules", "test", "--accounts", missingID, "1"}, "GET /api/v1/rules/1/test"},
 		{[]string{"rules", "fire", "--accounts", missingID, "1"}, "POST /api/v1/rules/1/trigger"},
 		{[]string{"rule-groups", "test", "--accounts", missingID, "1"}, "GET /api/v1/rule-groups/1/test"},

@@ -56,7 +56,7 @@ func (m *operationMeta) paramUsage(param client.QueryMeta) string {
 }
 
 // lookupOperation returns the operation that reads an entry of the query parameter of a report, or an empty string if
-// its values are not looked up. tags[] is one of these: the server looks for the name of a tag before its ID.
+// it has no IDs.
 func lookupOperation(param string) string {
 	switch param {
 	case "accounts", "accounts[]":
@@ -67,6 +67,8 @@ func lookupOperation(param string) string {
 		return "getBudget"
 	case "categories[]":
 		return "getCategory"
+	case "tags[]":
+		return getTag
 	default:
 		return ""
 	}
@@ -106,13 +108,18 @@ func (a *API) checkReportID(ctx context.Context, param, id string, accepted []st
 		return missing
 	}
 	operation := lookupOperation(param)
-	entry, found, err := a.lookup(ctx, operation, id)
-	switch {
-	case err != nil:
+	text := id
+	if operation == getTag {
+		text = zeros + id // the server looks for the name of a tag first
+	}
+	entry, found, err := a.lookup(ctx, operation, text)
+	if err != nil {
 		return err
-	case !found:
+	}
+	if got, _ := entry.text(keyID); !found || operation == getTag && got != withoutZeros(id) {
 		return missing
-	case operation != getAccount:
+	}
+	if operation != getAccount {
 		return nil
 	}
 	attributes, _ := entry.object(keyAttributes)
