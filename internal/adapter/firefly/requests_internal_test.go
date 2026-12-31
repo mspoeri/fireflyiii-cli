@@ -49,6 +49,16 @@ func portMethods() map[string]portMethod {
 			},
 			answers: []string{`{}`}, changes: "enableCurrency",
 		},
+		"Loss": {
+			call: func(ctx context.Context, a *API) error {
+				_, err := a.Loss(ctx, port.FireflyRequest{
+					OperationID: "updateTag", Args: []string{"2"}, JSON: []byte(`{"description":"a"}`),
+				})
+
+				return err
+			},
+			answers: []string{`{"data":{"attributes":{}}}`}, reads: []string{"getTag"},
+		},
 		"CallAll": {
 			call: func(ctx context.Context, a *API) error {
 				_, err := a.CallAll(ctx, port.FireflyRequest{OperationID: "listAccount"})

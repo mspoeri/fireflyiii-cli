@@ -31,8 +31,8 @@ const (
 // reading returns the methods of the port that change nothing, whatever they are called with.
 func reading() []string {
 	return []string{
-		"Check", "CheckQuery", "ExtentOf", "LinkTypes", "Links", "MaxLength", "Names", "Operations", "SearchTransactions",
-		"Splits", "StoredText", "Transaction", "Validate",
+		"Check", "CheckQuery", "ExtentOf", "LinkTypes", "Links", "Loss", "MaxLength", "Names", "Operations",
+		"SearchTransactions", "Splits", "StoredText", "Transaction", "Validate",
 	}
 }
 

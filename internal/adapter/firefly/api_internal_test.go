@@ -108,8 +108,8 @@ func (s *APISuite) TestEveryOperation() {
 			var sent *http.Request
 			var sentBody string
 			api := s.api(roundTrip(func(r *http.Request) (*http.Response, error) {
-				if b.meta().reportAccounts() != nil && r.URL.Path != "/base/api"+wantPath {
-					return answer(http.StatusOK, typeJSON, accountOf(typeAsset)), nil // the lookup of an ID
+				if r.Method != b.Meta.Method || r.URL.EscapedPath() != "/base/api"+wantPath {
+					return answer(http.StatusOK, typeJSON, accountOf(typeAsset)), nil // a lookup
 				}
 				sent = r
 				if r.Body != nil {

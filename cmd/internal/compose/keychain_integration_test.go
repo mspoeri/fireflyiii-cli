@@ -53,6 +53,11 @@ func (s *KeychainWireSuite) setup() {
 		// The program waits for the answer, so nothing else touches the list now.
 		s.sent = append(s.sent, r.Header.Get("Authorization"))
 		w.Header().Set("Content-Type", "application/json")
+		if r.URL.Path == "/api/v1/bills/1" {
+			fmt.Fprint(w, `{"data":{"attributes":{}}}`)
+
+			return
+		}
 		fmt.Fprint(w, `{"data":[]}`)
 	}))
 	s.T().Cleanup(s.server.Close)

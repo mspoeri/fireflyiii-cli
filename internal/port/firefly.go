@@ -29,9 +29,34 @@ type OperationAPI interface {
 	//
 	// For a report, it first looks up the IDs in the query that the API would ignore. A wrong one is an
 	// [*InvalidRequestError], which also matches [ErrNotFound] if the ID does not exist. A lookup can fail like any call,
-	// and with [ErrAnswer].
+	// and with [ErrAnswer]. Its error also matches [ErrNotSent].
 	Call(ctx context.Context, req FireflyRequest) (FireflyResult, error)
+	// Loss returns what an update leaves out and the API can delete, or a zero value. It only reads, and it sends
+	// nothing if the request cannot lose anything or its entry does not exist. Its errors are those of Call, with an
+	// [*InvalidRequestError] for an ID that is not in the entry.
+	Loss(ctx context.Context, req FireflyRequest) (Loss, error)
 }
+
+// Loss is what an update of an entry leaves out and the API can delete for that reason.
+type Loss struct {
+	// Kind tells what it is, empty if nothing would be lost.
+	Kind LossKind
+	// IDs are the IDs of the lost parts of the entry, if it has parts.
+	IDs []string
+	// OnlyIDs tells whether the sent parts have nothing but their IDs.
+	OnlyIDs bool
+}
+
+// LossKind is a word for what an update can delete.
+type LossKind string
+
+// What an update can delete.
+const (
+	LossSplit     LossKind = "split"
+	LossRecurring LossKind = "recurring transaction"
+	LossRole      LossKind = "role"
+	LossLocation  LossKind = "location"
+)
 
 // ConnectionTester sends requests that change nothing to an address that is not in the settings yet. Its errors are
 // those of [OperationAPI.Call].

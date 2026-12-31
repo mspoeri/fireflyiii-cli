@@ -119,6 +119,10 @@ func (f *fakeAPI) Call(_ context.Context, req port.FireflyRequest) (port.Firefly
 	return f.answer("call ", req)
 }
 
+func (*fakeAPI) Loss(context.Context, port.FireflyRequest) (port.Loss, error) {
+	return port.Loss{}, nil
+}
+
 func (f *fakeAPI) CallAll(_ context.Context, req port.FireflyRequest) (port.FireflyResult, error) {
 	return f.answer("call all ", req)
 }
@@ -1026,6 +1030,21 @@ func (s *FireflySuite) TestErrors() {
 			"transport: broken", `"result":"unknown","kind":"transport","error":"broken"`,
 		},
 		"any other": {errBroken, "broken", `"result":"failed","kind":"unexpected","error":"broken"`},
+		"transport of a lookup": {
+			fmt.Errorf("%w: %w", port.ErrNotSent, &port.TransportError{Cause: errBroken}),
+			"request not sent, a lookup failed: transport: broken",
+			`"result":"failed","kind":"transport","error":"request not sent, a lookup failed: broken"`,
+		},
+		"unauthorized in a lookup": {
+			fmt.Errorf("%w: %w", port.ErrNotSent, &port.ResponseError{Kind: port.ErrUnauthorized, Message: "no"}),
+			"firefly api: request not sent, a lookup failed: unauthorized: no",
+			`"result":"failed","kind":"unauthorized","error":"request not sent, a lookup failed: no"`,
+		},
+		"an unusable answer to a lookup": {
+			fmt.Errorf("%w: %w", port.ErrNotSent, port.ErrAnswer),
+			"request not sent, a lookup failed: unusable answer",
+			`"result":"failed","kind":"unexpected","error":"request not sent, a lookup failed: unusable answer"`,
+		},
 	} {
 		s.Run(name, func() {
 			s.api.respond = func(int, string) (port.FireflyResult, error) { return port.FireflyResult{}, in.err }
@@ -1062,6 +1081,49 @@ func (s *FireflySuite) TestIgnoredID() {
 		s.out.Reset()
 		s.Require().Error(s.run("{}", batch("list")))
 		s.Equal(`{"input":"-","line":1,`+tc.line+`,"error":"query accounts[]: no account"}`+"\n", s.out.String())
+	}
+}
+
+// TestRefusedAfterLookup covers the refusals that are about the body, and what they advise.
+func (s *FireflySuite) TestRefusedAfterLookup() {
+	parts := []string{"3", "4"}
+	for _, tc := range []struct {
+		err  error
+		want string
+	}{
+		{
+			&domain.LossError{Loss: port.Loss{Kind: port.LossSplit, IDs: parts}},
+			"the update leaves out the split 3, 4, which Firefly III can delete; send every split with its " +
+				"transaction_journal_id, or delete one with 'ff3 transaction-journals delete <id>'",
+		},
+		{
+			&domain.LossError{Loss: port.Loss{Kind: port.LossRecurring, IDs: parts}},
+			"the update leaves out the recurring transaction 3, 4, which Firefly III can delete; send every " +
+				"transaction with its id, or, to delete some, nothing but the id of each of the others",
+		},
+		{
+			&domain.LossError{Loss: port.Loss{Kind: port.LossRole}},
+			"the update leaves out the role, which Firefly III can delete; no update can give it back, so send the " +
+				"role that the user has",
+		},
+		{
+			&domain.LossError{Loss: port.Loss{Kind: port.LossLocation}},
+			"the update leaves out the location, which Firefly III can delete; send latitude, longitude and " +
+				"zoom_level, or null in them to delete it",
+		},
+		{&port.InvalidRequestError{Reason: "transactions[0]: no"}, "transactions[0]: no"},
+	} {
+		s.reset()
+		s.api.respond = func(int, string) (port.FireflyResult, error) { return port.FireflyResult{}, tc.err }
+
+		err := s.run("{}", store())
+		s.Require().EqualError(err, "invalid request: accounts store: "+tc.want)
+		s.Require().NotErrorIs(err, apperror.ErrUsage)
+
+		s.out.Reset()
+		s.Require().Error(s.run(`{"body":{}}`, batch("store")))
+		s.Equal(`{"input":"-","line":1,"result":"invalid","kind":"invalid-request","error":"`+tc.want+`"}`+"\n",
+			s.out.String())
 	}
 }
 

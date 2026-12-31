@@ -27,12 +27,12 @@ type ReportSuite struct {
 }
 
 // call runs the operation for January 2026 with one value for a parameter. It returns the last part of the path of
-// every request. The server answers the first ones with the texts and then with an empty object.
+// every request. The server answers the first ones with the texts and then with an entry.
 func (s *ReportSuite) call(operation, param, value string, texts ...string) ([]string, error) {
 	s.T().Helper()
 	var got []string
 	a := fullAPI(roundTrip(func(r *http.Request) (*http.Response, error) {
-		text := `{}`
+		text := accountOf(typeAsset)
 		if len(got) < len(texts) {
 			text = texts[len(got)]
 		}
@@ -125,6 +125,7 @@ func (s *ReportSuite) TestFailedLookup() {
 
 		s.Require().ErrorIs(err, want)
 		s.Equal(status == http.StatusNotFound, errors.Is(err, port.ErrInvalidRequest))
+		s.Equal(status != http.StatusNotFound, errors.Is(err, port.ErrNotSent))
 		s.Equal(1, requests)
 	}
 }
@@ -134,6 +135,7 @@ func (s *ReportSuite) TestUnusableAnswer() {
 		got, err := s.call("insightExpenseTotal", accountsParam, "1", text)
 
 		s.Require().ErrorIs(err, port.ErrAnswer, text)
+		s.Require().ErrorIs(err, port.ErrNotSent, text)
 		s.Len(got, 1)
 	}
 }
