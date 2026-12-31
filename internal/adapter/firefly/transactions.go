@@ -21,6 +21,7 @@ const (
 	keyDestination = "destination_id"
 	keyGroupTitle  = "group_title"
 	keyTags        = "tags"
+	keyTag         = "tag"
 	keyCategory    = "category_name"
 	keyNotes       = "notes"
 )
@@ -30,7 +31,7 @@ func (a *API) Names(ctx context.Context, field port.TextField) ([]string, error)
 	var operationID, attribute string
 	switch field {
 	case port.TextTag:
-		operationID, attribute = "listTag", "tag"
+		operationID, attribute = "listTag", keyTag
 	case port.TextCategory:
 		operationID, attribute = "listCategory", keyName
 	default:

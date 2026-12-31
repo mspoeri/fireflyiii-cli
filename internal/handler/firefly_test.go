@@ -1127,6 +1127,21 @@ func (s *FireflySuite) TestRefusedAfterLookup() {
 	}
 }
 
+// TestOtherEntry covers an argument that the server takes for another entry.
+func (s *FireflySuite) TestOtherEntry() {
+	s.api.respond = func(int, string) (port.FireflyResult, error) {
+		return port.FireflyResult{}, fmt.Errorf("%w: %w", port.ErrNotFound,
+			&port.InvalidRequestError{Arg: "id", Reason: "it is another one"})
+	}
+
+	err := s.run("", cli.Invocation{Group: "accounts", Verb: "delete", Args: []string{"7x"}})
+	s.Require().EqualError(err, "invalid request: accounts delete: <id>: it is another one")
+
+	s.Require().Error(s.run(`{"path":{"id":"7x"}}`, batch("delete")))
+	s.JSONEq(`{"input":"-","line":1,"result":"failed","kind":"not-found","error":"path id: it is another one"}`,
+		s.out.String())
+}
+
 // TestUnauthenticatedHint covers the hint of a 401 that Firefly III gives to a wrong token and to some unknown ids.
 func (s *FireflySuite) TestUnauthenticatedHint() {
 	unauthenticated := func(int, string) (port.FireflyResult, error) {

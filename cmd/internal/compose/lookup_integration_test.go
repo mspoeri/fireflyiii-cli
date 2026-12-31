@@ -3,6 +3,7 @@
 package compose_test
 
 import (
+	"path"
 	"strings"
 
 	"github.com/mspoeri/fireflyiii-cli/cmd/internal/exitcode"
@@ -31,11 +32,12 @@ func (s *WireSuite) TestLosses() {
 			`{"transactions":[{"id":"3","amount":"1"}]}`,
 		},
 		{"users", "users/7", `{"role":"demo"}`, `{"role":null,"blocked":false}`},
-		{"tags", "tags/7", `{"latitude":1.5}`, `{"description":"a"}`},
+		{"tags", "tags/food", `{"latitude":1.5}`, `{"description":"a"}`},
 	} {
 		s.answer = func(int) string { return `{"data":{"attributes":` + tc.stored + `}}` }
 		run := func(flags ...string) error {
-			stdout, err := s.run(s.T().Context(), strings.NewReader(tc.body), append(flags, tc.group, "update", "7")...)
+			stdout, err := s.run(s.T().Context(), strings.NewReader(tc.body),
+				append(flags, tc.group, "update", path.Base(tc.path))...)
 			s.Empty(stdout)
 
 			return err
@@ -55,7 +57,7 @@ func (s *WireSuite) TestLosses() {
 		})
 
 		s.Run(tc.group+" update sends nothing in a dry run", func() {
-			_, err := s.run(s.T().Context(), strings.NewReader(tc.body), tc.group, "update", "--dry-run", "7")
+			_, err := s.run(s.T().Context(), strings.NewReader(tc.body), tc.group, "update", "--dry-run", path.Base(tc.path))
 
 			s.Require().NoError(err)
 			s.Empty(s.requests())

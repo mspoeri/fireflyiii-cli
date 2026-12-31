@@ -46,12 +46,18 @@ func (a *API) Loss(ctx context.Context, req port.FireflyRequest) (port.Loss, err
 	if !ok {
 		return port.Loss{}, nil
 	}
-	if _, _, err := a.prepare(req); err != nil {
+	b, _, err := a.prepare(req)
+	if err != nil {
 		return port.Loss{}, err
 	}
 	body, _ := parseObject(req.JSON) // a valid object
 	if !check.possible(body) {
 		return port.Loss{}, nil
+	}
+	// The location of another tag would lead to a wrong answer.
+	err = a.checkName(ctx, b.meta(), req.Args)
+	if err != nil {
+		return port.Loss{}, err
 	}
 	entry, found, err := a.lookup(ctx, check.read, req.Args[0])
 	if err != nil || !found {
