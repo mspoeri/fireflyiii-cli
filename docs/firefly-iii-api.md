@@ -72,11 +72,12 @@ something, before you upgrade.
    [IDs](#ids).
 9. Run the checks for Go changes of [AGENTS.md](../AGENTS.md). [Which check reports what](#which-check-reports-what)
    helps with a failure. The contract tests expect most known errors of the server, so a fixed one shows up as a
-   failed test. If `search-operators` fails, add or remove the names that it reports in `searchOperators` in
-   `internal/adapter/firefly/search.go`, and correct their number in `TestKnownOperators` next to it.
+   failed test. If `search-operators` fails, add or remove the names that it reports in `searchOperators` or
+   `yesOrNoOperators` in `internal/adapter/firefly/search.go`, and correct the number of all operators in
+   `TestKnownOperators` next to it. Add a new operator for an amount to `amountOperators` too, which no test compares.
    `operatorsWithoutEffect` in the same file lists the operators that the server knows but never applies. The `search`
    tests fail if it starts to apply one. To find new ones, look in `updateCollector` of `OperatorQuerySearch.php` for a
-   branch that does nothing. `failingOperator` next to it refuses the operators for which `updateCollector` has no
+   branch that does nothing. `failingTerm` next to it refuses the operators for which `updateCollector` has no
    branch, some of them only if they are negated. To find new ones, search for every operator with and without a dash in
    front: the answer is a 500 with `Unsupported search operator`.
    `uncheckedActions` in `content.go` has the rule actions that fail without a `value`. No test finds a new one: if the
@@ -89,9 +90,11 @@ something, before you upgrade.
     `notUpdatable` in `transactions.go` prevents that an update moves money. If the server starts to give the same account
     to the splits of further transaction types, `tools edit-transactions` stops only after the first such transaction,
     and no test finds it before.
+    `lossCheckOf` in `loss.go` has the updates that delete what they leave out. No test finds a new one: for a new field
+    in the body of an update, check that an update without it keeps the value.
 11. Update the versions and the facts in the comments of `overlay.yaml` and, in the adapter, of `binding.go`,
-    `content.go`, `meta.go`, `search.go`, `text.go` and `transactions.go`, in [Known limits](known-limits.md), in
-    [Search transactions](scripting.md#search-transactions) and on this page.
+    `content.go`, `lookup.go`, `loss.go`, `meta.go`, `search.go`, `text.go` and `transactions.go`, in
+    [Known limits](known-limits.md), in [Search transactions](scripting.md#search-transactions) and on this page.
 
 ### New, renamed and removed operations
 
@@ -151,7 +154,7 @@ An operation that the overlay adds probably gets another ID when upstream adds i
 | `TestReportIDs` (integration) | A new or removed `insight` command, see step 10 of [Upgrading](#upgrading-to-a-new-version) |
 | `spec-routes` (contract) | Routes that the server has and the spec with the overlay lacks, and the reverse |
 | `spec-params` (contract) | Flags that the server does not read. It does not report parameters that the spec lacks |
-| `search-operators` (contract) | Search operators that the server has and `ff3` does not know, and the reverse |
+| `search-operators` (contract) | Search operators that the server has and `ff3` does not know, and the reverse; the same for those that take only `true` or `false` |
 | `no-effect` (contract) | A removed field or flag that the server now reads. Remove its overlay action then |
 | `refused` (contract) | An input that `ff3` refuses and that the server no longer misreads. The comment of the test names the check in `ff3`. Look whether it is still needed |
 | `TestContract` itself (contract) | A command generated from the API description, so none of `tools`, that the server has not answered as expected in any contract test, and an entry of `neverAnswered` whose command now works or no longer exists |
@@ -375,12 +378,13 @@ yourself among the new fields of an upgrade.
 | `rule_group_id`, `account_id`, `attachable_id`, `link_type_id`, `inward_id`, `outward_id`, `piggy_bank_id`, `currency_id` and the other fields for currencies | Converted with `(int)` (source). On MariaDB, `12abc` is found as 12 in many of them |
 | `--accounts` of `data export-transactions` | `abc` exports the transactions of all accounts. Spaces around an ID and empty entries are skipped |
 | `--accounts` and the other lists of `insight` | 0 and negative values are dropped. Without another one, there is no filter |
-| The same filters, but for `--tags` | An ID that does not exist, or an account of a type that the report does not take, is dropped in the same way. `ff3` [looks them up](architecture.md#report-ids) |
+| The same filters | An ID that does not exist, or an account of a type that the report does not take, is dropped in the same way. `ff3` [looks them up](architecture.md#lookups) |
 
 ## Differences without a correction
 
 The code works around some of them; the reasons are in [Architecture](architecture.md#request-validation). Errors of
-the server are in [Known limits](known-limits.md). Each of them has a contract test that expects it.
+the server that a user has to know are in [Known limits](known-limits.md). Each of them has a contract test that expects
+it.
 
 A flag that the server ignores is removed with the overlay and listed in `noEffectQueries` in
 `test/e2e/no-effect_test.go`. `knownIgnored` in `test/e2e/drift_test.go` is for a flag that has to stay although the
@@ -445,9 +449,9 @@ The server accepts these fields, but ignores them, so they need no overlay actio
 ## How spec and server are compared
 
 `spec-routes` compares the routes of the running server with the spec and the overlay. `spec-params` looks for every
-flag of `commands.golden` in the PHP source of the server. `search-operators` compares the operators in the configuration
-of the server with `searchOperators` in `internal/adapter/firefly/search.go`; the spec does not list them. All three are
-in `test/e2e/drift_test.go`. They do not notice
+flag of `commands.golden` in the PHP source of the server. `search-operators` compares the operators in the
+configuration of the server with `searchOperators` and `yesOrNoOperators` in `internal/adapter/firefly/search.go`; the
+spec does not list them. All three are in `test/e2e/drift_test.go`. They do not notice
 
 - a parameter that the server reads and the spec lacks. The source also contains names of other arrays, which would give
   hundreds of wrong findings;

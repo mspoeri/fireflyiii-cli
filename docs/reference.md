@@ -65,8 +65,7 @@ $ ff3 users store --print-fields
   not describe further, such as an object with free keys. The type always comes first; later versions can add further
   parts.
 - A field for an ID, such as `source_id`, takes only digits. Most are a `string`, some an `integer`. `null`, and `""` or
-  `"0"` in a `string`, go to the server, which removes the link in many fields. Only the field `id` cannot be empty or
-  `null`.
+  `"0"` in a `string`, remove the link in many fields. Only the field `id` cannot be empty or `null`.
 - `one of` lists the allowed values. `ff3` refuses any other except `null`, which the server decides on.
 - `required` marks fields that a command which creates something needs. It is a hint from the API description, which can
   be wrong or incomplete: `ff3` does not check it, and the server decides. Some fields that are needed only in certain
@@ -94,9 +93,8 @@ $ ff3 categories list --all | jq -c '.meta.pagination'
 
 - The document has `data` and `meta`, but no `links` to other pages.
 - `count` is the number of entries in `data`. For transactions, `total` can be higher, because Firefly III usually counts
-  their splits. Some searches count a split several times, for example `has_any_tag:true` once for each tag,
-  `has_attachments:true` once for each attachment, and `no_external_url:true`. A search for a tag, such as
-  `tag_is:food`, counts transactions.
+  their splits. Some searches count a split several times, for example `has_any_tag:true` once for each tag
+  and `has_attachments:true` once for each attachment. A search for a tag, such as `tag_is:food`, counts transactions.
 - Without `--all` and `--page`, a list that has more entries gives a warning on stderr, also with `--limit`. The output
   on stdout is the same:
 
@@ -119,9 +117,9 @@ Commands that return a single entry have neither `--page` nor `--all`.
 ### IDs in reports
 
 Firefly III ignores a wrong ID in a filter of the `insight` commands and of `data export-transactions`, and can then
-return the data of everything. Before the report, `ff3` therefore requests the entry of every ID in `--accounts`,
-`--budgets`, `--categories` and `--bills`, one after the other. It does not request the report, and ends with exit code
-1, if an entry does not exist or an account has a type that the command ignores:
+return the data of everything. Before the report, `ff3` therefore [looks up](#lookups) every ID in `--accounts`,
+`--budgets`, `--categories`, `--bills` and `--tags`, one after the other. It refuses the report if an entry does not
+exist or an account has a type that the command ignores:
 
 | Command | Accepted types of accounts |
 | --- | --- |
@@ -130,8 +128,14 @@ return the data of everything. Before the report, `ff3` therefore requests the e
 | `insight income-revenue` | `asset`, `liabilities`, `revenue` |
 | All other `insight` commands | `asset`, `liabilities` |
 
-`liabilities` are loans, debts and mortgages. `accounts get` shows the type of an account. IDs in `--tags` are
-[not checked](known-limits.md#ignored-filters).
+`liabilities` are loans, debts and mortgages. `accounts get` shows the type of an account.
+
+### Lookups
+
+Before some requests, `ff3` reads from Firefly III what they would change or report, and refuses a request that Firefly
+III would misread, or that would delete something without saying so. Examples are an update without all splits, a wrong
+[ID in a report](#ids-in-reports), and `tags delete "2 weeks"` if there is no such tag, because Firefly III would delete
+the tag with the ID 2. The exit code is then 1, and the request was not sent.
 
 ### Dry run
 
@@ -150,7 +154,7 @@ Commands without JSON input have no `body`; the file of an upload is not opened.
 A dry run needs no address and no token, unless the token is in the [keychain](#keychain).
 [`--read-only`](#read-only-mode) allows it. It refuses every mistake in arguments, flags and JSON that a real run
 refuses before it sends anything. It does not report missing settings, a missing `--yes` or a missing upload file, and
-it does not ask Firefly III, so it does not notice an ID that does not exist or what else
+it does not ask Firefly III, so it shows neither what a [lookup](#lookups) would refuse nor what
 [Firefly III reports](scripting.md#create-entries).
 
 The group [`tools`](#tools) is the exception: its dry run reads from Firefly III, so it needs address and token, and
@@ -172,9 +176,9 @@ The command changes everything that the search finds, at once. `ff3` cannot undo
 the output, so save it.
 
 Look at the result of `--dry-run` first: it prints the same changes as the real run. Check that it has only the splits
-you mean, because Firefly III can [read a condition in another way](known-limits.md#ignored-filters), and `ff3` does not
-notice each of these cases. A dry run cannot foresee that Firefly III refuses a change, for example a note that gets
-longer than 32768 characters or more than 255 tags.
+you mean, because Firefly III can [read a condition in another way](known-limits.md#searches-and-filters), and `ff3`
+does not notice each of these cases. A dry run cannot foresee that Firefly III refuses a change, for example a note that
+gets longer than 32768 characters or more than 255 tags.
 
 | Flag | Change |
 | --- | --- |
@@ -238,8 +242,8 @@ What it changes:
 
 When it changes nothing:
 
-- Exit code 2: `ff3` does not know an operator of the query, Firefly III would ignore it or fail on it, or a value or a
-  quoted word is empty.
+- Exit code 2: `ff3` does not know an operator of the query, Firefly III would ignore it, fail on it or misread its
+  value, or a value or a quoted word is empty.
 - Exit code 1: a tag or a category of the name exists only in another case, such as `Food` for `--category food`. Some
   databases of Firefly III take both for the same name, others do not. Use the spelling in the message.
 - Exit code 1: the search finds another number of splits than `--expect` says, also in a dry run. The message has both
@@ -496,12 +500,13 @@ Only the messages that need an explanation:
 | Message | What to check |
 | --- | --- |
 | `transport: ...` | No answer: wrong host or port, server down, or [timeout](#timeout) too short |
-| `unauthorized: Unauthenticated.; check the access token` | The [token in effect](#settings) is wrong or has expired, whether it comes from `--token`, `FIREFLY_TOKEN`, the config file or the [keychain](#keychain). If the message also names an argument, such as `<id>`, that can be wrong instead: a [webhook ID that does not exist](known-limits.md#misleading-checks), or the token of `cron get`, which is not the access token |
+| `unauthorized: Unauthenticated.; check the access token` | The [token in effect](#settings) is wrong or has expired, whether it comes from `--token`, `FIREFLY_TOKEN`, the config file or the [keychain](#keychain). If the message also names an argument, such as `<id>`, that can be wrong instead: a webhook ID that does not exist, or the token of `cron get`, which is not the access token. With `--batch`, the message ends with `Unauthenticated.` in all these cases |
 | `the keychain has no token for ...` | The keychain has no entry for exactly this address, see [Keychain](#keychain) |
 | `cannot use the keychain: ...` | There is no keychain, it is locked, or its question was cancelled or not answered within a minute. See [Keychain](#keychain) |
 | `unauthorized: This action is unauthorized.` or `forbidden` | The token is valid, but your user may not do this |
 | `not found: Resource not found` | The ID does not exist. If it happens with every command, the address has a path too many, such as `/api` |
 | `invalid request: ...: --accounts: the ID 9 does not exist`, or `... has the type ...` | A report would ignore this ID, see [IDs in reports](#ids-in-reports). If it says that every ID does not exist, the address has a path too many, such as `/api` |
+| `request not sent, a lookup failed: ...` | `ff3` could not read what it needs [before the request](#lookups). The rest of the message has the reason |
 | `redirected; check FIREFLY_URL` | Often `http` instead of `https` in the address |
 | `unexpected response: the server answered in a format this command does not return` | Something other than Firefly III answered, often with a web page: the wrong address, or a login page in front of Firefly III |
 | `rejected; the server gives no reason` | Only for uploads: the file is empty, or Firefly III does not accept its type |
@@ -526,14 +531,15 @@ To see each request with its route, status and duration, use `ff3 --log-level de
 | Code | Meaning |
 | --- | --- |
 | 0 | Success. With `--batch`: every line is `ok`, or `planned` in a dry run, and has no `error` |
-| 1 | Firefly III refused a request or did not answer, a [report](#ids-in-reports) would ignore an ID, a command of `tools` found a reason not to make the change, something else answered in its place, an answer cannot be shown, a file cannot be read, a batch line is neither `ok` nor `planned`, a batch or the wait for the keychain was interrupted, or `ff3 init` was cancelled or could not save |
+| 1 | Firefly III refused a request or did not answer, `ff3` refused it after a [lookup](#lookups), a command of `tools` found a reason not to make the change, something else answered in its place, an answer cannot be shown, a file cannot be read, a batch line is neither `ok` nor `planned`, a batch or the wait for the keychain was interrupted, or `ff3 init` was cancelled or could not save |
 | 2 | Wrong command, flag, input or setting, or no terminal for `ff3 init`. Nothing was sent |
 
 After code 1, earlier requests of the same call may have been carried out, and the failed request too:
 
 - If the message contains `(the request was applied)`, it was carried out, but its answer cannot be shown. Do not repeat
   a change.
-- If the message says that the request was refused, such as `rejected` or `not found`, it was not.
+- If the message says that the request was refused or not sent, such as `rejected`, `not found`, `invalid request` or
+  `request not sent`, it was not.
 - After an error of a command of [`tools`](#tools), no change was made, unless the message says that it may have been.
   `tools edit-transactions` can fail after some of its changes: its [output](#tools-edit-transactions) shows what
   became of each split.
@@ -622,11 +628,12 @@ Each line that was read gives one line of output, in the same order:
 | `ok` | `json`, `binary` or `empty`: the type of the answer |
 | `planned` | `dry-run` |
 | `invalid` | `invalid-request` |
-| `failed` | `unauthorized`, `forbidden`, `not-found`, `rejected`, `redirected`, `server`, `unexpected` |
+| `failed` | `unauthorized`, `forbidden`, `not-found`, `rejected`, `redirected`, `server`, `unexpected`, or `transport` if a [lookup](#lookups) got no answer |
 | `unknown` | `transport` |
 
-After `server` and `unexpected`, the change may have been made. After the other kinds of `failed`, it was not. If the
-error of `unexpected` ends with `check FIREFLY_URL`, another server may have answered.
+After `server` and `unexpected`, the change may have been made, unless `error` begins with `request not sent`. After the
+other kinds of `failed`, it was not. If the error of `unexpected` ends with `check FIREFLY_URL`, another server may have
+answered.
 
 An `ok` line can have an `error` too, if its answer cannot be shown, see [Exit codes](#exit-codes).
 

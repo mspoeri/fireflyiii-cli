@@ -100,8 +100,8 @@ ff3 search transactions --query 'has_no_category:true type:withdrawal'
 `has_no_category:true` finds transactions without a category, `has_no_attachments:true` those without an attachment.
 With several operators, a transaction has to match all of them.
 
-The operators for a missing external URL [do not work](known-limits.md#ignored-filters). This finds the withdrawals
-without one. `--all` is needed because `jq` filters the withdrawals only after they are read:
+Firefly III cannot search for a missing external URL. This finds the withdrawals without one. `--all` is needed because
+`jq` filters the withdrawals only after they are read:
 
 ```sh
 ff3 search transactions --all --query 'type:withdrawal' \
@@ -109,18 +109,24 @@ ff3 search transactions --all --query 'type:withdrawal' \
       | {date, amount, description}'
 ```
 
-Firefly III ignores an operator that it does not know, for example a misspelled one. It also ignores an operator without
-a value if another operator or a bracket follows. The search can then return more transactions than intended: with an
-empty variable, `"tag_is:$TAG type:withdrawal"` finds all withdrawals. `ff3` still sends the search, but writes a
-warning to stderr for each ignored operator, unless `--log-level error` hides it:
+Firefly III does not report these mistakes, and the search can then return more transactions than intended:
+
+- An operator that it does not know, for example a misspelled one, is ignored.
+- An operator without a value is ignored if another operator follows. With an empty variable,
+  `"tag_is:$TAG type:withdrawal"` finds all withdrawals.
+- An operator in front of a bracket is ignored: `tag:(a b)` searches for the words `a` and `b`.
+- An operator without a value at the end, or with empty quotes as in `tag_is:""`, is applied with an empty value. Some
+  then match everything: `type:withdrawal description_contains:` finds all withdrawals.
+- An empty word in quotes, `""`, matches everything, or nothing with a dash in front.
+
+`ff3` still sends the search, but writes a warning to stderr, unless `--log-level error` hides it:
 
 ```console
 $ ff3 search transactions --query 'has_no_categry:true type:withdrawal' > found.json
 time=2026-07-01T12:00:00.000+02:00 level=WARN msg="search operator ignored by Firefly III" operator=has_no_categry
 ```
 
-A query with nothing but ignored operators gives an empty list. `ff3` also warns about
-[empty values](known-limits.md#ignored-filters).
+A query with nothing but ignored operators gives an empty list.
 
 Put a value with a colon in quotes, as in `description_contains:"memo:paid"`. Otherwise Firefly III takes `memo` for the
 operator. `ff3` knows the operators of Firefly III 6.7.25, so it also warns about one that a newer version has added.
@@ -163,21 +169,16 @@ For some commands, the changed value alone is not enough:
 | `transactions update`, if `transactions get` shows several splits | all splits, see [Split transactions](#split-transactions) |
 | `rules update`, if you change `triggers` or `actions` | the whole list, see [Change a list inside an entry](#change-a-list-inside-an-entry) |
 | `users update` | `role` and `blocked`, see [Users](#users) |
-| `recurrences update` | `transactions`, a list with the `id` of each |
+| `recurrences update` | `transactions`, a list with the `id` of each, see [Recurrences](#recurrences) |
+| `tags update`, if the tag has a location | `latitude`, `longitude` and `zoom_level` |
 | `webhooks update` | `triggers`, `responses` and `deliveries` |
 
-Take the `id` of each transaction of a recurrence from `recurrences get`. A number that is not the `id` of one of them
-[can destroy the recurrence](known-limits.md#commands-that-can-lose-data).
+For currencies:
 
-An entry without `id` deletes nothing. What it does depends on the other entries:
-
-- If they name all transactions of the recurrence, it adds a new one. If it is incomplete, the update fails and changes
-  nothing.
-- If they name all but one, it changes that one, for example the only transaction of a recurrence.
-- In any other case, Firefly III refuses the update.
-
-An update that adds a transaction ignores the changes in the other entries and still reports success. Send these changes
-in an update of their own.
+- To make a currency primary, use `currencies set-primary`, or send `"default": true`.
+- To change the currency of a piggy bank, send `transaction_currency_id`.
+- For `budgets store-limit`, send `currency_code`. `currency_id` must be a number there, but `budgets get-limit` returns
+  it as text.
 
 ## Link a refund with its purchase
 
@@ -382,7 +383,7 @@ For other fields, combine `search transactions`, `transactions get` and `transac
 | --- | --- | --- |
 | `ok` | Firefly III accepted the line | Do not send it again, even if it has an `error`: only the answer could not be shown |
 | `invalid` | The line has a mistake and was not sent | Correct it and send it again |
-| `failed` | The server answered with an error | Correct the line and send it again. If `kind` is `server` or `unexpected`, first check whether the change was made |
+| `failed` | The server answered with an error, or a [lookup](reference.md#lookups) failed | Correct the line and send it again. If `kind` is `server` or `unexpected`, first check whether the change was made, unless `error` begins with `request not sent` |
 | `unknown` | No answer arrived, for example because of a timeout | Check in Firefly III whether the change was made |
 
 Send only the corrected lines again, not the whole file, or you get duplicates.
@@ -392,8 +393,12 @@ sent.
 
 ## Change a list inside an entry
 
-Some entries contain a list, such as the triggers and actions of a rule. An update replaces the whole list and deletes
-what you leave out, so read it, change it and send all of it back. This adds a trigger to rule 1:
+Some entries contain a list, such as the triggers and actions of a rule. An update replaces the whole list. An account
+that is missing from `accounts` in `piggy-banks update` is unlinked, and a repetition that is missing from `repetitions`
+in `recurrences update` is deleted. `ff3` refuses an incomplete list only for the splits of a transaction and the
+transactions of a recurrence.
+
+So read the list, change it and send all of it back. This adds a trigger to rule 1:
 
 ```sh
 ff3 rules get 1 \
@@ -407,11 +412,8 @@ the command accepts.
 
 ### Split transactions
 
-> [!WARNING]
-> If you send some of the splits of a transaction with their IDs, **Firefly III deletes the splits you left out**.
-
-Always take the splits from `transactions get`. Lists and searches can leave out splits, and an update built from such
-an answer deletes them.
+An update needs all splits of the transaction. Take them from `transactions get`, because lists and searches can leave
+out splits.
 
 Find the ID of the split you want to change:
 
@@ -431,19 +433,37 @@ ff3 transactions get 8 \
 ```
 
 The fields you do not send keep their value. If you send both an ID and a name, for example `category_id` and
-`category_name`, Firefly III takes the ID and ignores the name. Without the IDs of the splits, it reports success and
-changes nothing.
+`category_name`, Firefly III takes the ID and ignores the name.
 
 To remove the location of a split, send `null` in `latitude`, `longitude` and `zoom_level`.
 
+To delete a split, use its `transaction_journal_id`:
+
+```sh
+ff3 transaction-journals delete 9
+```
+
+### Recurrences
+
+An update needs the `id` of every transaction of the recurrence, as `recurrences get` shows it. An entry without `id`
+has one of two meanings:
+
+- If the other entries name all transactions, it adds a new one. Firefly III then ignores changes in the other entries
+  and still reports success, so send these in an update of their own.
+- If they name all but one, it changes that one, for example the only transaction of a recurrence.
+
+To delete a transaction, send the IDs of all others and nothing else. This deletes the transaction 4 of recurrence 3:
+
+```sh
+ff3 recurrences get 3 \
+  | jq '{transactions: (.data.attributes.transactions | map({id} | select(.id != "4")))}' \
+  | ff3 recurrences update 3
+```
+
 ### Users
 
-> [!WARNING]
-> `users update` with `"role": null` **removes the role of the user, and the API cannot give it back**. If you do this
-> to the owner, you lock yourself out of everything that needs an administrator.
-
-Always send the current `role` and `blocked`. `ff3` refuses a body without them, because Firefly III would remove the
-role and unblock the user. Send `null` only if `users get` shows `null`:
+Always send the current `role` and `blocked`. Without them, Firefly III would remove the role, which the API cannot give
+back, and unblock the user:
 
 ```sh
 ff3 users get 2 \
@@ -524,7 +544,9 @@ changes transactions:
   names first.
 - Before you update a transaction, read it with `ff3 transactions get`, because searches and
   lists can leave out splits. If it has several, send its `group_title` and all splits with
-  their `transaction_journal_id`. Splits you leave out are deleted.
+  their `transaction_journal_id`. Delete a split with `ff3 transaction-journals delete`.
+- An update replaces a whole list, such as the `triggers` of a rule or the `accounts` of a
+  piggy bank. Read the list, change it and send all of it.
 - Tags, categories and notes of several transactions: `ff3 tools edit-transactions`. Run it
   with `--dry-run` first and show me the result. Only after I agree, run it with
   `--expect <count>`, the `count` of `splits found` on stderr. It can be higher than the

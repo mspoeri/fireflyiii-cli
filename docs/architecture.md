@@ -60,15 +60,17 @@ license texts.
 
 Business logic is the decision whether a request or a change is allowed or needed, or in what order they are made. The
 accounting rules are in Firefly III. The domain contains only what `ff3` adds: [read-only
-mode](reference.md#read-only-mode), and the rules of the commands that combine several requests.
+mode](reference.md#read-only-mode), the refusal of an update that leaves out something that Firefly III can then delete,
+and the rules of the commands that combine several requests.
 
-How an external system behaves is not business logic. It is a fact, known to the adapter. Two examples, where an
+How an external system behaves is not business logic. It is a fact, known to the adapter. Three examples, where an
 operation is one kind of API request, such as `storeCategory`:
 
 | Fact, in the adapter | Decision, in the domain |
 | --- | --- |
 | An update of some transactions would give all splits the same account (`NotUpdatable`) | `tools edit-transactions` skips such a transaction and continues with the next one |
 | An operation changes something (`Changes`): all except GET requests, plus two GET requests that trigger an action, `getCron` and `testNotification` | Read-only mode refuses it, and every operation that the domain does not know |
+| An update leaves out a split, a recurring transaction, the role of a user or the location of a tag, which the server can then delete (`Loss`) | `Call` refuses it with a `LossError`. It allows one case: the body has nothing but the IDs of recurring transactions, because the API has no other way to delete one |
 
 If a new GET operation triggers an action, add it to `changes` in `meta.go` of the adapter and to `TestSafetyFlags`.
 
@@ -172,6 +174,7 @@ sequenceDiagram
 ```
 
 - `Allow` and `Check` run before any input is read. `Call` checks read-only mode again, so no command can bypass it.
+- `Call` can send [lookups](#lookups) before the request.
 - `Validate` runs the checks of `Call` that need no request. The handler calls it for all inputs before it sends the
   first one, so an error in the third file does not leave two objects behind. Only a [batch](#batch-processing) is
   processed line by line.
@@ -484,7 +487,8 @@ effect:
 | No value, a syntax error, more than one value | The same: the server treats such a body as empty |
 | Duplicate fields, at every level | The server applies only the last one |
 
-**Everything that depends on the API** is checked last, by the adapter (`binding.go`, `body.go`, `content.go`):
+**Everything that depends on the API** is checked last, by the adapter (`binding.go`, `body.go`, `content.go`,
+`search.go`):
 
 | Part | Refused | Reason |
 | --- | --- | --- |
@@ -496,13 +500,16 @@ effect:
 | Path and query values with the format `date` | Anything but an existing day `YYYY-MM-DD` | The server reads some values as another day: `exchange-rates delete-on-date` with `2026-01-0x` would delete the rate of 2025-12-31 |
 | Query values `start` and `end` | A start later than the end | Some lists swap the two dates, others return nothing |
 | The query of `search transactions` | An operator that the server knows but has no code for, such as `created_on` | The search ends with a server error |
+| The query of `search transactions` | An amount that is not a number; anything but `true` and `false` for a yes-or-no operator; the search for a missing external ID or URL | The server finds something else: `amount_more:abc` matches everything, and `has_any_tag:no` what has a tag |
 | Body fields | Unknown; values of a wrong type or not in the enum | The server ignores unknown fields: with `nmae` for `name`, an update would report success and change nothing |
 | Body fields and keys of a map with the format `date` or `date-time` | A day that does not exist, with or without a time | The server would book a transaction of 2026-13-01 on today |
 | Body fields | Missing, if the overlay lists them under [`x-ff3-required`](firefly-iii-api.md#required-body-fields) | Their values are lost without an error: an update of a user without `role` removes the role |
 | Splits in `transactions store` and `transactions update` | A part of `latitude`, `longitude` and `zoom_level` | A new split gets no location, without an error. For an existing one, the answer is a server error |
 | Actions in `rules store` and `rules update`, triggers in `rules update` | No `value`, unless the server reports that itself | The answer is a server error that does not name the item |
 | `attachable_type` in `attachments update` | Without `attachable_id` | The server ignores it and reports success |
+| `object_group_id` with the value 0 | In `piggy-banks update` without `object_group_title`, in `accounts update` next to a title | The server ignores the ID of the one and the title of the other, and reports success |
 | `data` in `preferences store` | `null` and a text without visible characters | The server deletes the preference of that name and reports success |
+| `rules validate-action-expression`, `currencies list-exchange-rates` | Every request (`uselessOperation`) | The server calls every expression valid, and has no code for the other. The commands exist because every operation of the API description has one |
 
 - Except for the cases in the table, `null` is accepted in every field, but not as the whole body, and an ID in a body
   can be `""` or 0: these remove a link. Another exception is a field called `id`, the ID of the object itself: with
@@ -519,22 +526,33 @@ Not checked:
 - Unknown operators in the query of `search transactions`. They only cause a warning, because a newer server may support
   them. An empty value only causes a warning too, because a search changes nothing. `tools edit-transactions` refuses
   both, because it changes everything that the search finds.
-- Whether an ID exists, except for [report IDs](#report-ids). The server reports [most unknown
-  ones](known-limits.md#answers-that-mislead).
-- Whether a tag or preference with the name in the path exists ([known
-  limit](known-limits.md#commands-that-can-lose-data)).
+- The amounts of the search operators with `_balance_` in their name.
+- Whether an ID exists, except in a [lookup](#lookups). The server reports most unknown ones.
 - Path values against their enum. The server accepts names that the description lacks, for example
   `configuration.enable_exchange_rates` for `configuration get-single`.
 - The text of an upload.
 
-### Report IDs
+### Lookups
 
-Firefly III ignores wrong IDs in the [filters of a report](reference.md#ids-in-reports). So `Call` looks them up before
-it sends the report (`report.go` of the adapter).
+Some requests are only wrong because of what the server has stored. `Call` reads that first. The domain asks the adapter
+for the `Loss` of an update (`loss.go`), and the adapter checks the rest in `checkStored` (`lookup.go`, `report.go`):
 
-- A wrong ID gives an `InvalidRequestError`, which also matches `ErrNotFound` if the entry does not exist. The exit code
-  is 1 and not 2, because requests were sent.
+| Request | Refused | Reason |
+| --- | --- | --- |
+| [Reports](reference.md#ids-in-reports) | An ID that does not exist, an account of another type | The server ignores it, and without another ID the report has the data of everything |
+| `tags` and `preferences` with a name that starts with a number | The server finds another entry, or the number is the name of one entry and the ID of another | If there is no such name, the server takes the number for an ID |
+| Bodies with `object_group_id` and `object_group_title` | The two are different groups | The server uses the ID for an account and the title for the others |
+| `accounts update` with `null` in a field of the location | The account has a location | The server keeps it and reports success |
+
+For a recurrence or a link type without transactions, `list-transaction` returns an empty list without sending the
+request, because the server would return all transactions.
+
+- A refusal has the exit code 1 and not 2, because requests were sent. If the entry does not exist, the
+  `InvalidRequestError` also matches `ErrNotFound`.
+- A failed lookup matches `ErrNotSent`. Without it, a batch would report the result `unknown` after a timeout.
 - Lookups are not cached between the lines of a batch, because an entry can be deleted while the batch runs.
+- A new kind of `Loss` needs a case in `lossCheckOf` (`loss.go`), a `LossKind` in the port and a hint in `lossDetail`
+  (`firefly_errors.go` of the handler).
 
 ## HTTP client
 
@@ -573,8 +591,8 @@ it and writes the result before it reads the next one. So the input size is unli
 before it writes the next line.
 
 - A failed line does not stop the batch, because the lines are independent.
-- `unknown` is used for every transport error, even a refused connection. The adapter does not distinguish them, so the
-  change may have been made.
+- `unknown` is used for every transport error except in a [lookup](#lookups), even for a refused connection. The adapter
+  does not distinguish them, so the change may have been made.
 
 The help shows an example line for every command with `--batch` (`example.go` of the adapter, `firefly_example.go` of
 the handler). `TestBatchExamples` runs it. Running a copied line must be safe:
