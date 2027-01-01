@@ -97,7 +97,7 @@ Use `ff3` for everything in Firefly III. Address and token are set. Never print 
 - Exit code 0: done. 1: refused or no answer; check before you repeat a change. 2: wrong
   call, nothing sent.
 - Before you update a transaction, read it with `ff3 transactions get`: searches and lists
-  can leave out splits, and an update deletes the splits you leave out.
+  can leave out splits, and an update needs all of them.
 - To change tags, categories or notes of several transactions, use
   `ff3 tools edit-transactions`, first with `--dry-run`.
 - Nothing asks for confirmation. Ask me before you delete anything, change more than ten
@@ -131,7 +131,7 @@ chip). There is no Windows binary. You can also use the [container image](docs/r
 
 - [Scripting guide](docs/scripting.md): searches, CSV imports, bulk changes, cron jobs
 - [Reference](docs/reference.md): settings, error messages, exit codes, batch format
-- [Known limits](docs/known-limits.md): tested Firefly III version, commands that can lose data, answers that mislead
+- [Known limits](docs/known-limits.md): tested Firefly III version, commands that can lose data, what does not work
 - For developers: [development](docs/development.md), [architecture](docs/architecture.md),
   [Firefly III API](docs/firefly-iii-api.md) and [releases](docs/releases.md)
 
